@@ -158,17 +158,27 @@ function buildRoom(id, surfaces) {
   }
 
   // Surfaces. Interior finishes are their own materials so a lobby's pale
-  // plaster does not recolour anything on the street outside.
+  // plaster does not recolour anything on the street outside. Each keeps the
+  // street material's normal and roughness maps — a polished lobby floor and a
+  // painted wall both catch the light unevenly, and a flat colour reads as
+  // plastic next to the paving outside.
+  const floorSource = S[spec.floor];
   const floor = new THREE.MeshStandardMaterial({
-    map: S[spec.floor].map, color: spec.floorTint,
-    roughness: 0.42, metalness: 0.04, envMapIntensity: 0.7
+    map: floorSource.map, normalMap: floorSource.normalMap, roughnessMap: floorSource.roughnessMap,
+    color: spec.floorTint, roughness: 0.55, metalness: 0.04, envMapIntensity: 0.7,
+    normalScale: new THREE.Vector2(0.45, 0.45)
   });
-  const wall = new THREE.MeshStandardMaterial({ color: spec.wall, roughness: 0.92, metalness: 0 });
+  const wall = new THREE.MeshStandardMaterial({
+    map: S.render.map, normalMap: S.render.normalMap,
+    color: spec.wall, roughness: 0.92, metalness: 0, envMapIntensity: 0.35,
+    normalScale: new THREE.Vector2(0.3, 0.3)
+  });
   const accent = new THREE.MeshStandardMaterial({ color: spec.accent, roughness: 0.55, metalness: 0.1 });
-  const ceiling = new THREE.MeshStandardMaterial({ color: 0xf2efe8, roughness: 0.95 });
+  const ceiling = new THREE.MeshStandardMaterial({ color: 0xf2efe8, roughness: 0.95, envMapIntensity: 0.25 });
   const dark = new THREE.MeshStandardMaterial({ color: 0x24282c, roughness: 0.55, metalness: 0.3 });
   const oak = new THREE.MeshStandardMaterial({
-    map: S.timber.map, color: 0xbfa480, roughness: 0.55, metalness: 0.02
+    map: S.timber.map, normalMap: S.timber.normalMap, color: 0xbfa480,
+    roughness: 0.55, metalness: 0.02, envMapIntensity: 0.4
   });
   const fabric = new THREE.MeshStandardMaterial({
     color: id === 'scape' ? 0x087f7a : id === 'felda' ? 0x596d62 : 0x68716a,

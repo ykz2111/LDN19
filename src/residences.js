@@ -89,6 +89,10 @@ export function buildResidences(scene,paint,S){
     const accent=amber&&(i*5+Math.floor(j/2)*3)%7<3;
     const h=dy*(isFelda ? .71 : grey ? .69 : .76);
     box(t,y,.087,w,h,.04,glass,'glass');
+    // Behind most of these panes somebody has a light on after dark: warm in the
+    // studios, cooler where a shared kitchen runs along the floor. The lit pane
+    // sits a few millimetres proud of the glass and is invisible until evening.
+    if(seed%7<4)box(t,y,.112,w*.9,h*.86,.02,0xffffff,seed%3===0?'window-cool':'window-warm');
     box(t,y+h*.31,.12,w,.055,.06,dark,'paint-matte');
     if(accent)box(t+w*.21,y,.137,w*.57,dy-.05,.08,[0xff9618,0xda6218,0xf5af28][i%3],'paint-matte');
     else if(seed%4===1)box(t,y+.26*h,.124,w*.9,h*.31,.02,0xc0bcb2,'paint-matte');
@@ -107,6 +111,9 @@ export function buildResidences(scene,paint,S){
   for(let i=0;i<n;i++){
    const t=(i+.5)*w;
    box(t,h*.45,.12,w-.14,h*.78,.05,i%3===0?0x536672:0x344653,'glass-dark');
+   // Some of the units are still trading after dark; the rest are shut, which is
+   // what stops a row of shopfronts reading as one continuous light box.
+   if(i%2===0)box(t,h*.38,.152,w-.26,h*.62,.012,0xffffff,'window-warm');
    box(t,h*.43,.16,w,.06,.06,0x96a6a7,'metal-bright');
    box(t-w/2+.12,h/2,.17,.24,h,.38,trim,'metal');
    box(t,h*.75,.16,w,.08,.08,dark,'paint-matte');

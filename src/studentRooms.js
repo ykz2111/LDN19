@@ -75,9 +75,13 @@ function batcher() {
 function makeMaterial(surface, color, roughness = 0.78, metalness = 0) {
   return new THREE.MeshStandardMaterial({
     map: surface?.map,
+    normalMap: surface?.normalMap,
+    roughnessMap: surface?.roughnessMap,
+    normalScale: new THREE.Vector2(0.4, 0.4),
     color,
     roughness,
-    metalness
+    metalness,
+    envMapIntensity: 0.6
   });
 }
 
@@ -102,8 +106,12 @@ export function buildStudentRoom(id, surfaces) {
   const obstacles = [];
 
   const floor = makeMaterial(S[spec.floor], spec.floorTint, 0.9);
-  const wall = new THREE.MeshStandardMaterial({ color: spec.wall, roughness: 0.92 });
-  const ceiling = new THREE.MeshStandardMaterial({ color: 0xf1f0eb, roughness: 0.96 });
+  const wall = new THREE.MeshStandardMaterial({
+    map: S.render.map, normalMap: S.render.normalMap,
+    normalScale: new THREE.Vector2(0.25, 0.25),
+    color: spec.wall, roughness: 0.92, envMapIntensity: 0.35
+  });
+  const ceiling = new THREE.MeshStandardMaterial({ color: 0xf1f0eb, roughness: 0.96, envMapIntensity: 0.25 });
   const white = new THREE.MeshStandardMaterial({ color: 0xf2f3f1, roughness: 0.55 });
   const laminate = new THREE.MeshStandardMaterial({ color: 0xe9e9e4, roughness: 0.36 });
   const wood = makeMaterial(S['wood-floor'], 0xc8ad88, 0.62);

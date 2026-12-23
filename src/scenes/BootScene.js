@@ -8,6 +8,7 @@ import {streetAt} from '../streets.js';
 import {residenceAt,blocked} from '../residences.js';
 import {Bicycle} from '../bicycle.js';
 import {ScooterFleet} from '../scooter.js';
+import {LocalMap} from '../navigation.js';
 const time=t=>`${String(Math.floor(t/60)).padStart(2,'0')}:${(t%60).toFixed(1).padStart(4,'0')}`;
 const BIKE_CORNERS=[[-1,-1],[1,-1],[-1,1],[1,1],[0,0]];
 export class BootScene extends Scene {
@@ -31,7 +32,14 @@ export class BootScene extends Scene {
   this.result=addText('');this.result.className='result';
   this.buttons=['rotate-ccw','footprints'].map((icon,i)=>addButton({icon,label:i?'Explore freely':'Replay',onPress:()=>this.choose(i),style:{position:'absolute',top:'55%',left:`calc(50% + ${i?27:-91}px)`,backgroundColor:i?'#315373':'#dc214f'}}));
   this.keys=new Set();this.ctrl=new AbortController();const on=(el,n,f)=>el.addEventListener(n,f,{signal:this.ctrl.signal});
-  on(window,'keydown',e=>{if(!/^(Key[WASDFREVB]|Arrow\w+|Enter|Space|ShiftLeft|ShiftRight)$/.test(e.code))return;e.preventDefault();
+  on(window,'keydown',e=>{
+   if(this.localMap?.isOpen){
+    if(e.code==='KeyM'||e.code==='Escape'){e.preventDefault();if(!e.repeat)this.setMapOpen(false);return}
+    if(/^Digit[1-6]$/.test(e.code)){e.preventDefault();if(!e.repeat)this.localMap.selectIndex(Number(e.code.slice(-1))-1);return}
+    return;
+   }
+   if(e.code==='KeyM'){e.preventDefault();if(!e.repeat)this.setMapOpen(true);return}
+   if(!/^(Key[WASDFREVB]|Arrow\w+|Enter|Space|ShiftLeft|ShiftRight)$/.test(e.code))return;e.preventDefault();
    if(e.code==='KeyF'){if(!e.repeat)this.interact();return}
    if(e.code==='KeyB'){if(!e.repeat&&!this.done)this.toggleBicycle();return}
    if(e.code==='KeyV'){if(!e.repeat&&!this.done)this.toggleScooter();return}
@@ -58,10 +66,22 @@ export class BootScene extends Scene {
      this.roomButton.hidden=true;
    this.doorButton.hidden=true;
   }
-  this.best=Infinity;this.bob=0;this.choose(0);this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,this.bicycle.bike,...this.scooters.items.map(item=>item.group));this.interiors=new Interiors(this.root,this.surfaces,this.tube);
+  this.best=Infinity;this.bob=0;this.choose(0);this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,this.bicycle.bike,...this.scooters.items.map(item=>item.group));this.interiors=new Interiors(this.root,this.surfaces,this.tube);this.localMap=new LocalMap(this.bicycle,open=>this.setMapOpen(open));
  }
  center(){this.ax=this.az=0;this.id=null;if(this.pad)this.pad.firstChild.style.transform='none'}
  release(){this.center();this.keys.clear();this.look=null;this.padSprint=false}
+  setMapOpen(open){if(!this.localMap||open===this.localMap.isOpen)return;if(open)this.release();this.localMap.setOpen(open)}
+  syncNavigation(){
+   if(!this.localMap||!this.bar)return;
+   this.localMap.update(this.x,this.s,this.yaw);
+   const guide=this.localMap.guidance;if(!guide)return;
+   const section=this.bar.querySelector('section'),title=this.bar.querySelector('strong');
+   this.bar.querySelector('small').textContent='NAVIGATION';
+   title.textContent=guide.name;title.style.fontSize=guide.name.length>15?'clamp(14px,4.7vw,20px)':'';
+   this.bar.querySelector('b').textContent=`${Math.ceil(guide.distance)} m`;
+   section.hidden=false;section.firstChild.style.transform=`rotate(${guide.arrowRotation}deg)`;
+   section.lastChild.textContent='Local street route';
+  }
  choose(free){this.release();this.done=false;this.free=free;this.result.hidden=true;this.buttons.forEach(b=>b.hidden=true);if(this.pad)this.pad.hidden=false;this.tip.hidden=!!free;
   if(this.interiors&&this.interiors.active)this.leaveBuilding();
   if(!free){this.x=0;this.s=0;this.y=5;this.v=this.yaw=this.t=this.cp=0;this.pitch=.055}
@@ -206,7 +226,7 @@ export class BootScene extends Scene {
    for(const [a,b,c,d] of this.walls)if(x+ex>a&&x-ex<b&&s+es>c&&s-es<d)return false;
    return true
   }
-  update(dt){if(this.done)return;
+  update(dt){if(this.localMap?.isOpen){this.localMap.update(this.x,this.s,this.yaw);return}if(this.done){this.syncNavigation();return}
   const key=(a,b)=>+(this.keys.has(a)||this.keys.has(b));let a=this.ax+key('KeyD','ArrowRight')-key('KeyA','ArrowLeft'),b=this.az+key('KeyW','ArrowUp')-key('KeyS','ArrowDown');
   const running=this.keys.has('ShiftLeft')||this.keys.has('ShiftRight')||this.padSprint;
   const inside=!!this.interiors.active;
@@ -236,7 +256,7 @@ export class BootScene extends Scene {
    if(this.scooterButton)this.scooterButton.hidden=true;
    if(this.scooterReadout)this.scooterReadout.hidden=true;
    if(this.doorButton)this.doorButton.hidden=false;
-   return;
+   this.syncNavigation();return;
   }
   let x=this.x,s=this.s,spanish;
    if(this.scooters.mounted){
@@ -322,6 +342,7 @@ export class BootScene extends Scene {
   let turn=this.cp===2&&s>=530&&s<=542,dx=turn?129-x:0,ds=this.cp===0?230-s:this.cp===1?532-s:turn?0:536-s;
   section.firstChild.style.transform=`rotate(${Math.atan2(dx,ds)-this.yaw}rad)`;
   section.lastChild.textContent=`${this.cp+1}/3   ${['Fulton Road','Olympic Steps','Spanish Steps'][this.cp]} · ${Math.ceil(Math.hypot(dx,ds))} m`;
+   this.syncNavigation();
  }
- dispose(){this.ctrl.abort();this.bicycle?.dispose();this.scooters?.dispose();clearHUD();if(this.surfaces)this.surfaces.dispose()}
+ dispose(){this.ctrl.abort();this.localMap?.dispose();this.bicycle?.dispose();this.scooters?.dispose();clearHUD();if(this.surfaces)this.surfaces.dispose()}
 }

@@ -16,9 +16,9 @@ const hud = () => document.getElementById('hud');
 ///
 /// `onPress` fires on pointerdown rather than click: a game control has to
 /// respond the moment the thumb lands, and click waits for the release.
-export function addButton({ icon, label, onPress, onRelease, style = {} }) {
+export function addButton({ icon, label, onPress, onRelease, style = {}, className = 'hud-button' }) {
   const button = document.createElement('button');
-  button.className = 'hud-button';
+  button.className = className;
   button.type = 'button';
   if (icon) button.style.backgroundImage = `var(--icon-${icon})`;
   // Every control needs a name for VoiceOver even though it shows a symbol.

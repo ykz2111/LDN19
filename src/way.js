@@ -89,19 +89,49 @@ export function build(scene, renderer) {
   const surfaces = createSurfaces(renderer);
   const S = surfaces.materials;
   scene.environment = surfaces.environment;
-  scene.environmentIntensity = 0.95;
+  scene.environmentIntensity = 1.05;
 
   // A low late-afternoon London sun from the west-north-west and a sky that
   // carries the weather: one directional light, one weak fill from the sky, and
   // the rest of the ambient term arriving as image-based light through the
-  // environment map.
-  const sun = new THREE.DirectionalLight(0xffeeda, 3.1);
+  // environment map. Nothing casts a shadow — the sun is fixed, so every
+  // shadow in the world is baked once into a contact decal instead.
+  const sun = new THREE.DirectionalLight(0xffeedd, 3.35);
   sun.position.copy(surfaces.sunDirection).multiplyScalar(260);
   scene.add(sun);
-  scene.add(new THREE.HemisphereLight(0xcfe0f0, 0x8d8578, 0.55));
-  scene.add(new THREE.AmbientLight(0xffffff, 0.12));
+  const hemi = new THREE.HemisphereLight(0xd2e2f2, 0x8d8578, 0.5);
+  scene.add(hemi);
+  const ambient = new THREE.AmbientLight(0xffffff, 0.1);
+  scene.add(ambient);
 
-  scene.fog = new THREE.FogExp2(0xc7d6e1, 0.00092);
+  // Thinner air than the old fog: the arch and the stadium roof stay legible
+  // from the station forecourt, and the haze that remains matches the sky's own
+  // horizon band so the two do not seam.
+  scene.fog = new THREE.FogExp2(0xc6d4de, 0.00078);
+
+  // ---------------------------------------------------------------- evening
+  // Everything that exists only after dark hangs off one group: the lit panes
+  // belong to the façades, but the bulbs in the lamp heads, the pools they throw
+  // on the paving, the haloes round the signs and the floodlit arch are added
+  // here and switched on together.
+  const night = new THREE.Group();
+  night.name = 'night';
+  night.visible = false;
+  scene.add(night);
+
+  const glowMap = surfaces.glow;
+  const bulbMaterial = new THREE.MeshBasicMaterial({ color: 0xfff0cd, toneMapped: false, fog: false });
+  const poolMaterial = new THREE.MeshBasicMaterial({
+    map: glowMap, color: 0xffb877, transparent: true, opacity: 0.5, depthWrite: false,
+    blending: THREE.AdditiveBlending, toneMapped: false, fog: false
+  });
+  const archMaterial = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(0xf4f9ff).multiplyScalar(1.9), toneMapped: false
+  });
+  const haloMaterial = new THREE.MeshBasicMaterial({
+    map: glowMap, color: 0xbcd4ff, transparent: true, opacity: 0.45, depthWrite: false,
+    blending: THREE.AdditiveBlending, toneMapped: false, fog: false, side: THREE.DoubleSide
+  });
 
   function paint(w, h, draw) {
     const c = document.createElement('canvas');
@@ -116,7 +146,7 @@ export function build(scene, renderer) {
   // The visible sky is the same equirectangular canvas the reflections were
   // prefiltered from, so the environment and the horizon agree exactly.
   const sky = new THREE.Mesh(
-    new THREE.SphereGeometry(1500, 48, 32),
+    new THREE.SphereGeometry(1500, 72, 48),
     new THREE.MeshBasicMaterial({ map: surfaces.sky, side: THREE.BackSide, fog: false, toneMapped: false })
   );
   scene.add(sky);
@@ -141,6 +171,16 @@ export function build(scene, renderer) {
     obj.scale.set(r, r, a.distanceTo(b) + r * 0.35);
     put(c, key);
   }
+  // The arch is floodlit after dark, so it gets a second set of tubes just clear
+  // of the steel, lit from within and hidden by day.
+  const litBeams = [];
+  function floodlit(a, b, r) {
+    obj.position.lerpVectors(a, b, 0.5);
+    obj.lookAt(b);
+    obj.scale.set(r, r, a.distanceTo(b) + r * 0.35);
+    obj.updateMatrix();
+    litBeams.push(obj.matrix.clone());
+  }
   function sign(x, y, s, w, h, text, color = '#142847', back = false) {
     const map = paint(512, 128, g => {
       g.fillStyle = color;
@@ -154,21 +194,34 @@ export function build(scene, renderer) {
     m.position.set(x, y, -s);
     if (back) m.rotation.y = Math.PI;
     scene.add(m);
+    // The halo that makes the same sign read as illuminated once the light goes.
+    const halo = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.55, h * 2.6), haloMaterial);
+    halo.position.set(x, y, -s + (back ? 0.05 : -0.05));
+    if (back) halo.rotation.y = Math.PI;
+    night.add(halo);
   }
 
   buildResidences(scene, paint, S);
 
-  // The promenade floor. One 2.4 m tile of three-by-four flags keeps the joints
-  // about 600 mm apart at any distance, and anisotropy keeps them from
-  // smearing into stripes underfoot.
+  // The promenade floor. A 3.6 m tile of six-by-four flags keeps the joints
+  // about 600 mm apart at any distance, and anisotropy keeps them from smearing
+  // into stripes underfoot.
   const paving = S['paving-floor'];
-  paving.map.repeat.set(1600 / 2.4, 1600 / 2.4);
+  paving.map.repeat.set(1600 / 3.6, 1600 / 3.6);
   if (paving.normalMap) paving.normalMap.repeat.copy(paving.map.repeat);
   if (paving.roughnessMap) paving.roughnessMap.repeat.copy(paving.map.repeat);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), paving);
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(0, 0, -300);
   scene.add(floor);
+
+  // Damp and dry patches over the whole promenade: a 64 m drift of tone that
+  // stops the tiled floor repeating visibly all the way to the stadium.
+  const damp = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), surfaces.dampMaterial);
+  damp.rotation.x = -Math.PI / 2;
+  damp.position.set(0, 0.0035, -300);
+  damp.renderOrder = 2;
+  scene.add(damp);
 
   // Lighter banding courses across the walk, laid every 12 m as in the
   // reference views.
@@ -253,7 +306,10 @@ export function build(scene, renderer) {
       for (let j = -extent; j <= extent; j += 3) {
         box(k * 16.4, 2, s + j, 0.3, 4, 0.16, metal, 'metal');
         for (let y = 6; y < h - 1; y += 3.2) {
-          box(k * 16.94, y, s + j, 0.2, 2.28, 1.86, (j + y) % 4 > 2 ? 0x52768d : 0x314757, 'glass');
+          const pane = (j + y) % 4 > 2 ? 0x52768d : 0x314757;
+          box(k * 16.94, y, s + j, 0.2, 2.28, 1.86, pane, 'glass');
+          // The student rooms above the shopfronts light up after dark.
+          if ((Math.round(j + y * 3)) % 5 < 3) box(k * 16.82, y, s + j, 0.03, 2.06, 1.66, 0xffffff, (Math.round(y) % 3) ? 'window-warm' : 'window-cool');
           box(k * 16.8, y - 1.2, s + j, 0.5, 0.13, 2, white, 'stone');
         }
       }

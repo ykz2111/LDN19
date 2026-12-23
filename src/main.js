@@ -14,14 +14,17 @@ const renderer = new THREE.WebGLRenderer({
 });
 
 // Phones report a device pixel ratio of 3, which means rendering nine times the
-// pixels for a difference nobody can see and a frame rate everybody can.
+// pixels for a difference nobody can see and a frame rate everybody can. The
+// scene manager lowers this further if the frame budget is missed and restores
+// it when there is headroom, so this is a ceiling rather than a fixed size.
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setClearColor(themeColor('--bg'));
 // Photographic daylight needs a filmic curve: without it the sky clips to a
 // flat white and the sunlit stone loses every highlight. ACES keeps the
 // highlights and puts the shadows where the eye expects them.
+renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+renderer.toneMappingExposure = 1.08;
 stage.appendChild(renderer.domElement);
 
 const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 500);

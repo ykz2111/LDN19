@@ -1,0 +1,335 @@
+import { addButton, addText } from './hud.js';
+import { registerIcons } from './icons.js';
+import { MAP_ROADS } from './streets.js';
+import { DOORS } from './interiors.js';
+
+const MAP_PATHS = [
+  ...MAP_ROADS.map(([name, width, points]) => ({ name, width, points })),
+  // Olympic Way is the broad pedestrian spine from the station to the boulevard.
+  { name: 'Olympic Way', width: 18, points: [[0, -3], [0, 230], [0, 474], [73, 474]] }
+];
+
+const MAP = {
+  left: 24,
+  top: 16,
+  scale: 0.94,
+  east: -180,
+  north: -12
+};
+
+function mapPoint(x, s) {
+  return {
+    x: MAP.left + (350 - x) * MAP.scale,
+    y: MAP.top + (s - MAP.north) * MAP.scale
+  };
+}
+
+function distance(a, b) {
+  return Math.hypot(a.x - b.x, a.s - b.s);
+}
+
+function cross(ax, ay, bx, by) {
+  return ax * by - ay * bx;
+}
+
+function pathData(points) {
+  return points.map((point, index) => {
+    const p = mapPoint(point.x, point.s);
+    return `${index ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
+  }).join(' ');
+}
+
+function buildNetwork() {
+  const segments = [];
+  for (let pathIndex = 0; pathIndex < MAP_PATHS.length; pathIndex++) {
+    const path = MAP_PATHS[pathIndex];
+    for (let i = 1; i < path.points.length; i++) {
+      const a = { x: path.points[i - 1][0], s: path.points[i - 1][1] };
+      const b = { x: path.points[i][0], s: path.points[i][1] };
+      segments.push({ a, b, pathIndex, splits: [{ t: 0, point: a }, { t: 1, point: b }] });
+    }
+  }
+
+  // Add junctions where mapped street centerlines cross between authored vertices.
+  for (let i = 0; i < segments.length; i++) {
+    const first = segments[i];
+    const rx = first.b.x - first.a.x, ry = first.b.s - first.a.s;
+    for (let j = i + 1; j < segments.length; j++) {
+      const second = segments[j];
+      const sx = second.b.x - second.a.x, sy = second.b.s - second.a.s;
+      const qx = second.a.x - first.a.x, qy = second.a.s - first.a.s;
+      const denominator = cross(rx, ry, sx, sy);
+      if (Math.abs(denominator) < 1e-8) continue;
+      const t = cross(qx, qy, sx, sy) / denominator;
+      const u = cross(qx, qy, rx, ry) / denominator;
+      if (t < -1e-7 || t > 1.0000001 || u < -1e-7 || u > 1.0000001) continue;
+      const point = { x: first.a.x + t * rx, s: first.a.s + t * ry };
+      first.splits.push({ t, point });
+      second.splits.push({ t: u, point });
+    }
+  }
+
+  const nodes = [];
+  const edges = [];
+  const adjacency = [];
+  function nodeFor(point) {
+    let best = -1, bestDistance = 2.4;
+    for (let i = 0; i < nodes.length; i++) {
+      const d = Math.hypot(nodes[i].x - point.x, nodes[i].s - point.s);
+      if (d < bestDistance) { best = i; bestDistance = d; }
+    }
+    if (best >= 0) return best;
+    const index = nodes.length;
+    nodes.push({ x: point.x, s: point.s });
+    adjacency.push([]);
+    return index;
+  }
+
+  for (const segment of segments) {
+    segment.splits.sort((a, b) => a.t - b.t);
+    for (let i = 1; i < segment.splits.length; i++) {
+      const from = nodeFor(segment.splits[i - 1].point);
+      const to = nodeFor(segment.splits[i].point);
+      if (from === to) continue;
+      const cost = distance(nodes[from], nodes[to]);
+      const edge = { from, to, cost };
+      edges.push(edge);
+      adjacency[from].push({ node: to, cost });
+      adjacency[to].push({ node: from, cost });
+    }
+  }
+  return { nodes, edges, adjacency };
+}
+
+const NETWORK = buildNetwork();
+
+function nearestEdge(point) {
+  let best = null;
+  let bestDistance = Infinity;
+  for (const edge of NETWORK.edges) {
+    const a = NETWORK.nodes[edge.from], b = NETWORK.nodes[edge.to];
+    const dx = b.x - a.x, ds = b.s - a.s;
+    const lengthSquared = dx * dx + ds * ds;
+    const t = lengthSquared ? Math.max(0, Math.min(1, ((point.x - a.x) * dx + (point.s - a.s) * ds) / lengthSquared)) : 0;
+    const projection = { x: a.x + dx * t, s: a.s + ds * t };
+    const d = distance(point, projection);
+    if (d < bestDistance) {
+      bestDistance = d;
+      best = { edge, point: projection, distance: d };
+    }
+  }
+  return best;
+}
+
+function routeBetween(origin, destination) {
+  const start = nearestEdge(origin);
+  const end = nearestEdge(destination);
+  if (!start || !end) return { points: [origin, destination], distance: distance(origin, destination) };
+
+  const direct = start.edge === end.edge
+    ? distance(origin, start.point) + distance(start.point, end.point) + distance(end.point, destination)
+    : Infinity;
+
+  const { nodes, adjacency } = NETWORK;
+  const distances = new Float64Array(nodes.length);
+  distances.fill(Infinity);
+  const previous = new Int32Array(nodes.length);
+  previous.fill(-1);
+  const visited = new Uint8Array(nodes.length);
+  for (const node of [start.edge.from, start.edge.to]) {
+    const cost = distance(start.point, nodes[node]);
+    if (cost < distances[node]) distances[node] = cost;
+  }
+
+  for (let step = 0; step < nodes.length; step++) {
+    let current = -1, best = Infinity;
+    for (let i = 0; i < nodes.length; i++) {
+      if (!visited[i] && distances[i] < best) { current = i; best = distances[i]; }
+    }
+    if (current < 0) break;
+    visited[current] = 1;
+    for (const edge of adjacency[current]) {
+      const next = edge.node, cost = best + edge.cost;
+      if (cost < distances[next]) { distances[next] = cost; previous[next] = current; }
+    }
+  }
+
+  let bestNode = -1, networkDistance = Infinity;
+  for (const node of [end.edge.from, end.edge.to]) {
+    const cost = distances[node] + distance(nodes[node], end.point);
+    if (cost < networkDistance) { bestNode = node; networkDistance = cost; }
+  }
+
+  if (bestNode < 0 || !Number.isFinite(networkDistance) || direct <= distance(origin, start.point) + networkDistance + distance(end.point, destination)) {
+    if (direct < Infinity) {
+      return { points: [origin, start.point, end.point, destination], distance: direct };
+    }
+  }
+  if (bestNode < 0 || !Number.isFinite(networkDistance)) {
+    return { points: [origin, destination], distance: distance(origin, destination) };
+  }
+
+  const chain = [];
+  for (let current = bestNode; current >= 0; current = previous[current]) chain.push(nodes[current]);
+  chain.reverse();
+  const points = [origin, start.point, ...chain, end.point, destination];
+  const compact = points.filter((point, i) => i === 0 || distance(point, points[i - 1]) > 0.08);
+  const totalDistance = distance(origin, start.point) + networkDistance + distance(end.point, destination);
+  return { points: compact, distance: totalDistance };
+}
+
+function streetSvg() {
+  return MAP_PATHS.map(({ width, points }) => {
+    const path = pathData(points.map(([x, s]) => ({ x, s })));
+    const roadWidth = width > 0 ? Math.max(4, width * 0.9) : 7;
+    if (width === 0) return `<path class="map-street-walk" d="${path}" stroke-width="${roadWidth}"/>`;
+    return `<path class="map-street-outline" d="${path}" stroke-width="${roadWidth + 2.2}"/><path class="map-street" d="${path}" stroke-width="${roadWidth}"/>`;
+  }).join('');
+}
+
+const STREET_LABELS = [
+  ['NORTH END ROAD', -126, 119], ['FULTON ROAD', -57, 239],
+  ['EMPIRE WAY', 242, 258], ['OLYMPIC WAY', 0, 395],
+  ['ENGINEERS WAY', 45, 468], ['WEMBLEY PARK BLVD', 114, 510],
+  ['LAKESIDE WAY', 270, 569]
+];
+
+export class LocalMap {
+  constructor(bicycle, onToggle) {
+    this.onToggle = onToggle;
+    this.isOpen = false;
+    this.player = { x: 0, s: 0, yaw: 0 };
+    this.destination = null;
+    this.route = null;
+    this.routeOrigin = null;
+
+    const station = DOORS.find(door => door.id === 'station');
+    const residences = DOORS.filter(door => door.id !== 'station');
+    this.destinations = [
+      { id: 'station', name: 'Wembley Park station', type: 'station', x: station.x, s: station.s },
+      { id: 'bike-rack', name: 'Olympic Way bike rack', type: 'bike', x: bicycle.rackX, s: bicycle.rackS },
+      ...residences.map(door => ({ id: door.id, name: door.label, type: 'residence', x: door.x, s: door.s }))
+    ];
+
+    registerIcons(['map', 'x']);
+    this.toggleButton = addButton({
+      icon: 'map', label: 'Open local map', className: 'hud-button local-map-toggle',
+      onPress: () => this.onToggle(!this.isOpen)
+    });
+    this.panel = addText('', { inset: '0' });
+    this.panel.className = 'local-map-overlay';
+    this.panel.hidden = true;
+    this.panel.innerHTML = `<div class="local-map-card">
+      <header class="local-map-head"><div><div class="local-map-kicker">WEMBLEY PARK · HA9</div><h2>Local street map</h2></div></header>
+      <div class="local-map-layout">
+        <div class="local-map-stage">
+          <svg class="local-map-svg" viewBox="0 0 548 650" role="img" aria-label="Local street map of Wembley Park with your heading and destination markers">
+            <rect class="local-map-canvas" x="0" y="0" width="548" height="650" rx="12"/>
+            <g aria-hidden="true">${streetSvg()}</g>
+            <g class="map-street-names" aria-hidden="true">${STREET_LABELS.map(([name, x, s]) => {
+              const p = mapPoint(x, s);
+              return `<text class="map-street-label" x="${p.x.toFixed(1)}" y="${p.y.toFixed(1)}">${name}</text>`;
+            }).join('')}</g>
+            <path class="map-route" id="local-map-route" d=""/>
+            <g class="local-map-markers" aria-hidden="true">${this.destinations.map((destination, index) => {
+              const p = mapPoint(destination.x, destination.s);
+              return `<g class="map-marker map-marker--${destination.type}" data-destination="${destination.id}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})"><circle class="map-marker-halo" r="10"/><circle class="map-marker-dot" r="8"/><text class="map-marker-index" y=".5">${index + 1}</text></g>`;
+            }).join('')}</g>
+            <g id="local-map-player" transform="translate(0 0) rotate(180)"><circle class="map-user-ring" r="9"/><path class="map-user-arrow" d="M0 -7 L4.8 5.5 L0 3.3 L-4.8 5.5 Z"/></g>
+          </svg>
+          <div class="local-map-legend" aria-hidden="true"><span><i></i>Station</span><span><i class="legend-bike"></i>Bike rack</span><span><i class="legend-home"></i>Residence</span></div>
+        </div>
+        <aside class="local-map-destinations">
+          <div class="local-map-list-title"><span>DESTINATIONS</span><span>TAP · OR PRESS 1–6</span></div>
+          <div class="local-map-list"></div>
+          <div class="local-map-route-summary"><span class="local-map-route-label">Choose a destination to plot a route</span><strong class="local-map-distance">—</strong></div>
+        </aside>
+      </div>
+      <footer class="local-map-foot"><span>NORTH UP · STREET DISTANCES</span><span>M OR ESC TO CLOSE</span></footer>
+    </div>`;
+
+    const card = this.panel.querySelector('.local-map-card');
+    this.closeButton = addButton({
+      icon: 'x', label: 'Close local map', className: 'hud-button local-map-close',
+      onPress: () => this.onToggle(false)
+    });
+    card.querySelector('.local-map-head').appendChild(this.closeButton);
+
+    const list = this.panel.querySelector('.local-map-list');
+    this.destinationButtons = this.destinations.map((destination, index) => {
+      const button = addButton({
+        label: `Route to ${destination.name}`,
+        className: 'map-destination',
+        style: { position: 'relative', width: '100%', height: '48px' },
+        onPress: () => this.selectDestination(destination.id)
+      });
+      button.innerHTML = `<span class="map-destination-number">${index + 1}</span><span class="map-destination-name">${destination.name}</span>`;
+      button.setAttribute('aria-pressed', 'false');
+      list.appendChild(button);
+      return button;
+    });
+
+    this.routePath = this.panel.querySelector('#local-map-route');
+    this.playerMarker = this.panel.querySelector('#local-map-player');
+    this.distanceLabel = this.panel.querySelector('.local-map-distance');
+    this.routeLabel = this.panel.querySelector('.local-map-route-label');
+  }
+
+  setOpen(open) {
+    this.isOpen = !!open;
+    this.panel.hidden = !this.isOpen;
+    this.toggleButton.setAttribute('aria-label', this.isOpen ? 'Close local map' : 'Open local map');
+    if (this.isOpen) this.update(this.player.x, this.player.s, this.player.yaw, true);
+  }
+
+  selectIndex(index) {
+    const destination = this.destinations[index];
+    if (destination) this.selectDestination(destination.id);
+  }
+
+  selectDestination(id) {
+    this.destination = this.destinations.find(destination => destination.id === id) || null;
+    if (!this.destination) return;
+    for (let i = 0; i < this.destinationButtons.length; i++) {
+      const selected = this.destinations[i].id === id;
+      this.destinationButtons[i].setAttribute('aria-pressed', String(selected));
+      this.panel.querySelector(`[data-destination="${this.destinations[i].id}"]`)?.classList.toggle('is-selected', selected);
+    }
+    this.routeOrigin = null;
+    this.update(this.player.x, this.player.s, this.player.yaw, true);
+  }
+
+  update(x, s, yaw, forceRoute = false) {
+    this.player.x = x;
+    this.player.s = s;
+    this.player.yaw = yaw;
+    const p = mapPoint(x, s);
+    this.playerMarker.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${(180 + yaw * 180 / Math.PI).toFixed(1)})`);
+
+    if (!this.destination) return;
+    const moved = !this.routeOrigin || Math.hypot(x - this.routeOrigin.x, s - this.routeOrigin.s) >= 0.45;
+    if (!forceRoute && !moved) return;
+    this.routeOrigin = { x, s };
+    this.route = routeBetween({ x, s }, this.destination);
+    this.routePath.setAttribute('d', pathData(this.route.points));
+    this.distanceLabel.textContent = `${Math.ceil(this.route.distance)} m`;
+    this.routeLabel.textContent = `ROUTE TO ${this.destination.name.toUpperCase()}`;
+  }
+
+  get guidance() {
+    if (!this.destination || !this.route) return null;
+    let next = this.route.points.find(point => distance(point, this.player) > 0.35);
+    if (!next) next = this.destination;
+    const bearing = Math.atan2(next.x - this.player.x, next.s - this.player.s);
+    return {
+      name: this.destination.name,
+      distance: this.route.distance,
+      arrowRotation: -(bearing - this.player.yaw) * 180 / Math.PI
+    };
+  }
+
+  dispose() {
+    this.panel.remove();
+    this.toggleButton.remove();
+  }
+}

@@ -73,6 +73,14 @@ export class SceneManager {
   }
 
   run() {
+    // A phone that cannot hold the frame budget is better served by a slightly
+    // softer picture than by a stuttering one. The pixel ratio steps down when
+    // frames run long and recovers once there is headroom again; it never goes
+    // above what main.js asked for, so this can only ever lighten the load.
+    const ceiling = this.renderer.getPixelRatio();
+    let ratio = ceiling;
+    let total = 0, frames = 0, calm = 0;
+
     // setAnimationLoop rather than requestAnimationFrame: it pauses when the
     // page is hidden, which rAF does not reliably do in a web view.
     this.renderer.setAnimationLoop(() => {
@@ -82,6 +90,32 @@ export class SceneManager {
       if (this.scene) {
         this.scene.update(dt);
         this.renderer.render(this.scene.root, this.camera);
+      }
+
+      total += dt;
+      frames++;
+      if (frames < 45) return;
+      const average = total / frames;
+      total = 0;
+      frames = 0;
+      if (average > 0.023 && ratio > 1) {
+        ratio = Math.max(1, ratio - 0.25);
+        this.renderer.setPixelRatio(ratio);
+        this.resize();
+        calm = 0;
+        // Under about 57 fps the display itself is the limit, not the device, so
+        // a ratio that was lowered can be given back once frames come in on
+        // time again — otherwise one slow passage would soften the picture for
+        // the rest of the session.
+      } else if (average < 0.0178 && ratio < ceiling) {
+        if (++calm > 2) {
+          ratio = Math.min(ceiling, ratio + 0.25);
+          this.renderer.setPixelRatio(ratio);
+          this.resize();
+          calm = 0;
+        }
+      } else {
+        calm = 0;
       }
     });
   }

@@ -17,6 +17,9 @@ const roads=[
  ['Lakeside Way',0,[[263,574],[263,620]]],
  ['Lakeside Way',0,[[329,575],[329,620]]]
 ];
+
+// Shared with the on-screen street map and its pedestrian route planner.
+export const MAP_ROADS = roads;
 const segments=[],facades=[];
 function segment([x,s],[endX,endS]){
  const dx=endX-x,ds=endS-s,len=Math.hypot(dx,ds);
@@ -64,7 +67,13 @@ export function streets({face,flush}){
   f.box(L/2,4,.25,L,.3,.6,0xc9c5bd,'stone');
   for(let i=1.6;i<L;i+=3.4){
    f.box(i,2,.18,.24,4,.24,tone,'stone');
-   for(let y=6;y<h-1;y+=3.1)f.box(i,y,.04,1.94,2.1,.12,(Math.floor(i+y)%3)?0x8d9fa8:0xa9bcc4,'glass');
+   for(let y=6;y<h-1;y+=3.1){
+    const shade=(Math.floor(i+y)%3)?0x8d9fa8:0xa9bcc4;
+    f.box(i,y,.04,1.94,2.1,.12,shade,'glass');
+    // Flats above the shops: some lit, some not, so the terrace has the uneven
+    // sparkle of a street at night rather than a grid of identical squares.
+    if((Math.floor(i*3+y*5))%5<3)f.box(i,y,.175,1.7,1.86,.02,0xffffff,(Math.floor(i+y)%4)?'window-warm':'window-cool');
+   }
   }
  }
  frontage([-20,12],[-97,64],18,0xb8977d);
