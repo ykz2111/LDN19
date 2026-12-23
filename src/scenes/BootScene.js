@@ -1,6 +1,7 @@
 import {Scene} from '../scene.js';
 import {addText,addButton,clearHUD} from '../hud.js';
 import {registerIcons} from '../icons.js';
+import {Tube} from '../tube.js';
 import {build} from '../way.js';
 const time=t=>`${String(Math.floor(t/60)).padStart(2,'0')}:${(t%60).toFixed(1).padStart(4,'0')}`;
 export class BootScene extends Scene {
@@ -23,7 +24,7 @@ export class BootScene extends Scene {
    const move=e=>{if(this.id!==e.pointerId)return;let r=pad.getBoundingClientRect(),a=e.clientX-r.left-60,b=r.top+60-e.clientY,l=Math.max(40,Math.hypot(a,b));this.ax=a/l;this.az=b/l;pad.firstChild.style.transform=`translate(${40*this.ax}px,${-40*this.az}px)`};
    on(pad,'pointerdown',e=>{if(this.id!=null)return;this.id=e.pointerId;pad.setPointerCapture(this.id);move(e)});on(pad,'pointermove',move);on(pad,'lostpointercapture',()=>this.center());
   }
-  this.best=Infinity;this.choose(0);
+  this.best=Infinity;this.choose(0);this.tube=new Tube(this,on);
  }
  center(){this.ax=this.az=0;this.id=null;if(this.pad)this.pad.firstChild.style.transform='none'}
  release(){this.center();this.keys.clear();this.look=null}
@@ -36,6 +37,7 @@ export class BootScene extends Scene {
  }
  update(dt){if(this.done)return;
   const key=(a,b)=>+(this.keys.has(a)||this.keys.has(b));let a=this.ax+key('KeyD','ArrowRight')-key('KeyA','ArrowLeft'),b=this.az+key('KeyW','ArrowUp')-key('KeyS','ArrowDown');
+  if(this.tube.update(dt,a,b))return;
   let l=Math.hypot(a,b),speed=5*dt/Math.max(1,l),u=Math.sin(this.yaw),v=Math.cos(this.yaw);
   if(!this.free&&(l||this.t))this.t+=dt;
   let nx=this.x+(a*v+b*u)*speed;if(this.allowed(nx,this.s))this.x=nx;
