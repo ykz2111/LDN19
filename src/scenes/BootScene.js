@@ -2,24 +2,43 @@ import {Scene} from '../scene.js';
 import {addText,addButton,clearHUD} from '../hud.js';
 import {registerIcons} from '../icons.js';
 import {Tube} from '../tube.js';
-import {build} from '../way.js';
+import {Interiors} from '../interiors.js';
+import {build,stationGround} from '../way.js';
 import {streetAt} from '../streets.js';
 import {residenceAt,blocked} from '../residences.js';
+import {Bicycle} from '../bicycle.js';
+import {ScooterFleet} from '../scooter.js';
 const time=t=>`${String(Math.floor(t/60)).padStart(2,'0')}:${(t%60).toFixed(1).padStart(4,'0')}`;
+const BIKE_CORNERS=[[-1,-1],[1,-1],[-1,1],[1,1],[0,0]];
 export class BootScene extends Scene {
  create(){
   const world=build(this.root,this.game.renderer);
   this.walls=world.walls.slice();this.furniture=world.furniture;this.surfaces=world.surfaces;
+   
   this.game.camera.far=3200;
-  registerIcons(['rotate-ccw','footprints','arrow-up']);
+   this.bicycle=new Bicycle(this.root,this.game.camera);
+   this.scooters=new ScooterFleet(this.root,this.game.camera);
+   this.bicycleCanRide=(x,s,yaw)=>this.rideAllowed(x,s,yaw,.42,1.05);
+    this.scooterCanRide=(x,s,yaw)=>this.rideAllowed(x,s,yaw,.25,.62);
+   
+  registerIcons(['rotate-ccw','footprints','arrow-up','door-open','log-out','zap','bike','bed-double']);
   const touch=matchMedia('(any-pointer: coarse)').matches;
+  this.touch=touch;
   this.bar=addText('');this.bar.className='route';this.bar.innerHTML='<small>WEMBLEY PARK</small><strong>Olympic Way</strong><b></b><section><i></i><span></span></section>';
-  this.tip=addText(touch?'Use the stick to walk · Drag to look':'WASD to walk · Drag to look');this.tip.className='tip';
+  this.tip=addText(touch?'Use the stick to walk · Drag to look':'WASD to walk · Shift to run · Drag to look');this.tip.className='tip';
+  this.prompt=addText('');this.prompt.className='prompt';this.prompt.hidden=true;
+   this.scooterReadout=addText('');this.scooterReadout.className='scooter-speed';this.scooterReadout.innerHTML='<small>SHARED E-SCOOTER</small><strong>0</strong><span>km/h</span>';this.scooterReadout.hidden=true;
   this.result=addText('');this.result.className='result';
   this.buttons=['rotate-ccw','footprints'].map((icon,i)=>addButton({icon,label:i?'Explore freely':'Replay',onPress:()=>this.choose(i),style:{position:'absolute',top:'55%',left:`calc(50% + ${i?27:-91}px)`,backgroundColor:i?'#315373':'#dc214f'}}));
   this.keys=new Set();this.ctrl=new AbortController();const on=(el,n,f)=>el.addEventListener(n,f,{signal:this.ctrl.signal});
-  on(window,'keydown',e=>{if(!/^(Key[WASDRE]|Arrow\w+|Enter|Space)$/.test(e.code))return;e.preventDefault();if(this.done&&!e.repeat)this.choose(e.code==='KeyE'?1:0);else this.keys.add(e.code)});
+  on(window,'keydown',e=>{if(!/^(Key[WASDFREVB]|Arrow\w+|Enter|Space|ShiftLeft|ShiftRight)$/.test(e.code))return;e.preventDefault();
+   if(e.code==='KeyF'){if(!e.repeat)this.interact();return}
+   if(e.code==='KeyB'){if(!e.repeat&&!this.done)this.toggleBicycle();return}
+   if(e.code==='KeyV'){if(!e.repeat&&!this.done)this.toggleScooter();return}
+   if(e.code==='KeyE'&&!e.repeat&&this.interiors?.roomTour){this.enterAccommodationRoom();return}
+   if(this.done&&!e.repeat)this.choose(e.code==='KeyE'?1:0);else this.keys.add(e.code)});
   on(window,'keyup',e=>this.keys.delete(e.code));on(window,'blur',()=>this.release());
+   on(document,'visibilitychange',()=>{if(document.hidden)this.release()});
   const canvas=this.game.renderer.domElement;
   on(canvas,'pointerdown',e=>{if(this.look!=null||this.done)return;canvas.setPointerCapture(e.pointerId);this.look=e.pointerId;this.lx=e.clientX;this.ly=e.clientY});
   on(canvas,'pointermove',e=>{if(e.pointerId!==this.look)return;this.yaw+=(e.clientX-this.lx)*.006;this.pitch=Math.max(-1.35,Math.min(1.35,this.pitch-(e.clientY-this.ly)*.005));this.lx=e.clientX;this.ly=e.clientY});
@@ -27,38 +46,272 @@ export class BootScene extends Scene {
   if(touch){const pad=this.pad=addText('');pad.className='pad';pad.innerHTML='<div></div>';
    const move=e=>{if(this.id!==e.pointerId)return;let r=pad.getBoundingClientRect(),a=e.clientX-r.left-60,b=r.top+60-e.clientY,l=Math.max(40,Math.hypot(a,b));this.ax=a/l;this.az=b/l;pad.firstChild.style.transform=`translate(${40*this.ax}px,${-40*this.az}px)`};
    on(pad,'pointerdown',e=>{if(this.id!=null)return;this.id=e.pointerId;pad.setPointerCapture(this.id);move(e)});on(pad,'pointermove',move);on(pad,'lostpointercapture',()=>this.center());
+   // Sprint under the thumb that steers, the door action where a thumb reaches
+   // on the other side.
+   this.sprintButton=addButton({icon:'zap',label:'Run',onPress:()=>this.padSprint=true,onRelease:()=>this.padSprint=false,style:{position:'absolute',left:'24px',bottom:'calc(env(safe-area-inset-bottom) + 158px)',width:'60px',height:'60px',backgroundColor:'#0b20418c'}});
+   this.doorButton=addButton({icon:'door-open',label:'Go through the door',onPress:()=>this.interact(),style:{position:'absolute',left:'50%',transform:'translateX(-50%)',bottom:'calc(env(safe-area-inset-bottom) + 26px)',backgroundColor:'#0b2041d9'}});
+    this.bikeButton=addButton({icon:'bike',label:'Mount bicycle',onPress:()=>this.toggleBicycle(),style:{position:'absolute',right:'22px',bottom:'calc(env(safe-area-inset-bottom) + 98px)',backgroundColor:'#dc214f',boxShadow:'0 5px 16px #091d3970'}});
+    this.bikeButton.hidden=true;
+     this.scooterButton=addButton({icon:'zap',label:'Mount shared e-scooter',onPress:()=>this.toggleScooter(),style:{position:'absolute',right:'22px',bottom:'calc(env(safe-area-inset-bottom) + 98px)',backgroundColor:'#9acb2c',boxShadow:'0 5px 16px #091d3970'}});
+     this.scooterButton.hidden=true;
+     this.roomButton=addButton({icon:'bed-double',label:'Tour student room',onPress:()=>this.enterAccommodationRoom(),style:{position:'absolute',right:'22px',bottom:'calc(env(safe-area-inset-bottom) + 98px)',backgroundColor:'#315373',boxShadow:'0 5px 16px #091d3970'}});
+     this.roomButton.hidden=true;
+   this.doorButton.hidden=true;
   }
-  this.best=Infinity;this.choose(0);this.tube=new Tube(this,on);
+  this.best=Infinity;this.bob=0;this.choose(0);this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,this.bicycle.bike,...this.scooters.items.map(item=>item.group));this.interiors=new Interiors(this.root,this.surfaces,this.tube);
  }
  center(){this.ax=this.az=0;this.id=null;if(this.pad)this.pad.firstChild.style.transform='none'}
- release(){this.center();this.keys.clear();this.look=null}
+ release(){this.center();this.keys.clear();this.look=null;this.padSprint=false}
  choose(free){this.release();this.done=false;this.free=free;this.result.hidden=true;this.buttons.forEach(b=>b.hidden=true);if(this.pad)this.pad.hidden=false;this.tip.hidden=!!free;
-  if(!free){this.x=this.s=this.y=this.v=this.yaw=this.t=this.cp=0;this.pitch=.055}
+  if(this.interiors&&this.interiors.active)this.leaveBuilding();
+  if(!free){this.x=0;this.s=0;this.y=5;this.v=this.yaw=this.t=this.cp=0;this.pitch=.055}
+ }
+ /// Pressing the action control: through a door, out of a room, or down to the
+ /// platforms from the ticket hall.
+ interact(){
+   if(this.bicycle.mounted||this.scooters.mounted)return;
+  if(this.done)return;
+  if(this.interiors.active?.spec.suite){this.leaveAccommodationRoom();return}
+   if(this.interiors.active){this.leaveBuilding();return}
+  const door=this.interiors.nearDoor(this.x,this.s);
+  if(door)this.enterBuilding(door.id);
+ }
+ toggleBicycle(){
+   if(this.done||this.scooters.mounted)return false;
+   this.release();
+   if(this.bicycle.mounted){
+    const ground=this.groundAt(this.bicycle.x,this.bicycle.s);
+    const pose=this.bicycle.dismount(ground,(x,s)=>this.allowed(x,s));
+    this.x=pose.x;this.s=pose.s;this.y=this.groundAt(this.x,this.s);this.v=0;this.yaw=pose.yaw;this.bob=0;this.pitch=.055;
+    this.tip.textContent=this.touch?'Use the stick to walk · Drag to look':'WASD to walk · Shift to run · Drag to look';
+    this.tip.hidden=this.free||this.t>4;
+    return true;
+   }
+   if(this.interiors?.active||!this.bicycle.near(this.x,this.s))return false;
+   const pose=this.bicycle.mount();
+   this.x=pose.x;this.s=pose.s;this.y=this.groundAt(this.x,this.s);this.v=0;this.yaw=pose.yaw;this.bob=0;this.pitch=.055;
+   this.tip.textContent=this.touch?'Stick up pedal · back brake · left/right steer · release to coast':'W pedal · S brake · A/D steer · release to coast · B dismount';
+   this.tip.hidden=false;
+   return true;
+  }
+  enterAccommodationRoom(){
+   if(this.done||this.bicycle.mounted||this.scooters.mounted||!this.interiors?.roomTour)return false;
+   const yaw=this.interiors.enterSuite(this.interiors.roomTour);if(yaw==null)return false;
+   this.yaw=yaw;this.pitch=0.02;this.bob=0;this.release();
+   if(this.roomButton)this.roomButton.hidden=true;
+   this.prompt.hidden=true;this.tip.hidden=false;
+   this.tip.textContent=this.touch?'Room tour · exit button returns to reception':'Room tour · F returns to reception';
+   this.setPrompt(true);return true;
+  }
+  leaveAccommodationRoom(){
+   const yaw=this.interiors.leaveSuite();if(yaw==null)return false;
+   this.yaw=yaw;this.pitch=0.02;this.bob=0;this.release();
+   if(this.roomButton)this.roomButton.hidden=!this.interiors.roomTour;
+   this.prompt.hidden=true;this.tip.hidden=false;
+   this.tip.textContent=this.touch?'Room button tours the suite · exit button leaves the building':'E tours the suite · F leaves the building';
+   this.setPrompt(true);return true;
+  }
+  toggleScooter(){
+   if(this.done||this.bicycle.mounted)return false;
+   this.release();
+   if(this.scooters.mounted){
+    const pose=this.scooters.dismount(this.groundAt(this.scooters.x,this.scooters.s),(x,s)=>this.allowed(x,s));
+    this.x=pose.x;this.s=pose.s;this.y=this.groundAt(this.x,this.s);this.v=0;this.yaw=pose.yaw;this.bob=0;this.pitch=0.055;
+    this.tip.textContent=this.touch?'Use the stick to walk · Drag to look':'WASD to walk · Shift to run · Drag to look';
+    this.tip.hidden=this.free||this.t>4;return true;
+   }
+   if(this.interiors?.active||!this.scooters.near(this.x,this.s))return false;
+   const pose=this.scooters.mount(this.x,this.s);if(!pose)return false;
+   this.x=pose.x;this.s=pose.s;this.y=this.groundAt(this.x,this.s);this.v=0;this.yaw=pose.yaw;this.bob=0;this.pitch=0.055;
+   this.tip.textContent=this.touch?'Stick up throttle · down brake · left/right steer · scooter button dismount':'W throttle · S brake · A/D steer · release to coast · V dismount';
+   this.tip.hidden=false;return true;
+  }
+  enterBuilding(id){
+  // Remember the street pose so stepping back out puts the player on the same
+  // paving, facing the same way down it.
+  this.streetPose={x:this.x,s:this.s,yaw:this.yaw};
+   if(this.bikeButton)this.bikeButton.hidden=true;
+   if(this.scooterButton)this.scooterButton.hidden=true;
+   if(this.roomButton)this.roomButton.hidden=true;
+  this.yaw=this.interiors.enter(id,this.x,this.s,this.yaw);
+   if(this.roomButton)this.roomButton.hidden=!this.interiors.roomTour;
+  this.pitch=0.02;this.bob=0;this.release();
+  this.tube.actions.forEach(a=>a.hidden=true);
+  if(this.pad)this.pad.hidden=false;
+  this.tip.hidden=true;
+  this.prompt.hidden=true;
+  this.setPrompt(true);
+ }
+ leaveBuilding(){
+  this.interiors.leave();
+   if(this.roomButton)this.roomButton.hidden=true;
+   if(this.scooterButton)this.scooterButton.hidden=true;
+   if(this.scooterReadout)this.scooterReadout.hidden=true;
+  const pose=this.streetPose;
+  if(pose&&!this.descending){this.x=pose.x;this.s=pose.s;this.yaw=pose.yaw;this.v=0;this.y=Math.max(0,this.y)}
+  this.descending=false;this.streetPose=null;this.setPrompt(false);
+  this.bar.hidden=false;this.tip.hidden=!!this.free;
+  this.tip.textContent=this.touch?'Use the stick to walk · Drag to look':'WASD to walk · Shift to run · Drag to look';
+  if(this.pad)this.pad.hidden=false;
+  if(this.doorButton)this.doorButton.hidden=true;
+  this.prompt.hidden=true;this.prompt.textContent='';
+  this.tube.actions.forEach(a=>a.hidden=true);
+  this.tube.update(0,0,0);
+ }
+ /// The escalator at the back of the ticket hall hands over to the Underground.
+ descend(){
+  this.descending=true;
+  this.streetPose=null;
+  this.interiors.cancel();
+  this.tube.show();
+  this.tube.act(0);
+  this.descending=false;
+  if(this.doorButton)this.doorButton.hidden=true;
+  this.prompt.hidden=true;this.prompt.textContent='';
+ }
+ setPrompt(inside){
+  if(this.doorButton){
+   this.doorButton.hidden=false;
+   this.doorButton.style.backgroundImage=`var(--icon-${inside?'log-out':'door-open'})`;
+   this.doorButton.setAttribute('aria-label',inside?(this.interiors?.active?.spec.suite?'Return to reception':'Leave building'):'Go through the door');
+  }
  }
  resize(w,h){let c=this.game.camera;c.fov=w<h?74:61;c.updateProjectionMatrix()}
  allowed(x,s){
+  // Grand Felda's student door sits a stride beyond the Empire Way pavement, so
+  // its entrance forecourt is walkable as far as the frontage itself.
   const main=s>=-2&&s<=548.4&&x>=-19.5&&x<=149&&(s>=489||Math.abs(x)<=10.4)&&(x<=19.5||s>=524)&&(x<=35.5||Math.abs(s-536)<=6.35);
-  if(!main&&(!streetAt(x,s)||blocked(x,s)))return false;
-  return !this.walls.some(([a,b,c,d])=>x>a&&x<b&&s>c&&s<d)
+  const forecourt=Math.hypot(x-253.8,s-264.1)<3.4&&!blocked(x,s);
+  if(!main&&!forecourt&&(!streetAt(x,s)||blocked(x,s)))return false;
+  if(this.bicycle?.blocks(x,s)||this.scooters?.blocks(x,s))return false;
+   for(const [a,b,c,d] of this.walls)if(x>a&&x<b&&s>c&&s<d)return false;
+   return true
  }
- update(dt){if(this.done)return;
+ groundAt(x,s){
+   const spanish=x>=36&&x<=129.5&&Math.abs(s-536)<=6.35;
+   const q=Math.max(0,s-495),steps=Math.floor(q/7)*12+Math.min(12,1+Math.floor(q%7/.4));
+   return spanish?Math.max(0,8-Math.floor((x-36)/1.6)*8/58):s>=495&&x<36?Math.min(8,steps/6):s<495?stationGround(s):0;
+  }
+  rideAllowed(x,s,yaw,halfWidth=.42,halfLength=1.05){
+   const ex=Math.abs(Math.cos(yaw))*halfWidth+Math.abs(Math.sin(yaw))*halfLength;
+   const es=Math.abs(Math.sin(yaw))*halfWidth+Math.abs(Math.cos(yaw))*halfLength;
+   
+   let low=Infinity,high=-Infinity;
+   for(const [ox,os] of BIKE_CORNERS){
+    const px=x+ox*ex,ps=s+os*es;
+    if(!this.allowed(px,ps))return false;
+    const ground=this.groundAt(px,ps);low=Math.min(low,ground);high=Math.max(high,ground);
+   }
+   if(high-low>.08)return false;
+   for(const [a,b,c,d] of this.walls)if(x+ex>a&&x-ex<b&&s+es>c&&s-es<d)return false;
+   return true
+  }
+  update(dt){if(this.done)return;
   const key=(a,b)=>+(this.keys.has(a)||this.keys.has(b));let a=this.ax+key('KeyD','ArrowRight')-key('KeyA','ArrowLeft'),b=this.az+key('KeyW','ArrowUp')-key('KeyS','ArrowDown');
-  if(this.tube.update(dt,a,b))return;
-  let l=Math.hypot(a,b),speed=5*dt/Math.max(1,l),u=Math.sin(this.yaw),v=Math.cos(this.yaw);
+  const running=this.keys.has('ShiftLeft')||this.keys.has('ShiftRight')||this.padSprint;
+  const inside=!!this.interiors.active;
+  if(!inside&&this.tube.update(dt,a,b))return;
+  let cam=this.game.camera;
+  if(inside){
+   // A room is walked at the same speed as the street, with its own walls.
+   const position=this.interiors.move(dt,a,b,this.yaw,5*(running?1.6:1));
+   cam.position.set(position.x,1.66,position.z);
+   cam.rotation.set(this.pitch,-this.yaw,0,'YXZ');
+   this.bob=0;
+   if(this.interiors.atTrain){this.descend();return}
+   const spec=this.interiors.active.spec;
+   this.bar.hidden=false;
+   this.bar.querySelector('small').textContent=spec.tag;
+   const title=this.bar.querySelector('strong');
+   title.textContent=spec.name;title.style.fontSize=spec.name.length>15?'clamp(14px,4.7vw,20px)':'';
+   this.bar.querySelector('b').textContent=this.free?'Free walk':time(this.t);
+   this.bar.querySelector('section').hidden=true;
+   const atEscalator=!!spec.train&&Math.abs(this.interiors.x)<3.1&&this.interiors.s>spec.depth-2.6;
+   this.prompt.hidden=!atEscalator;
+   this.prompt.textContent=atEscalator?'Walk on down to the platforms':'';
+   this.tip.textContent=spec.suite?(this.touch?'Room tour · exit button returns to reception':'Room tour · F returns to reception'):this.interiors.roomTour?(this.touch?'Room button tours the suite · exit button leaves':'E tours the suite · F leaves'):this.touch?'Walk around · exit button steps outside':'Walk around · F steps outside';
+   this.tip.hidden=false;
+   if(this.pad)this.pad.hidden=false;
+   if(this.roomButton)this.roomButton.hidden=!!spec.suite||!this.interiors.roomTour;
+   if(this.scooterButton)this.scooterButton.hidden=true;
+   if(this.scooterReadout)this.scooterReadout.hidden=true;
+   if(this.doorButton)this.doorButton.hidden=false;
+   return;
+  }
+  let x=this.x,s=this.s,spanish;
+   if(this.scooters.mounted){
+    this.scooters.update(dt,Math.max(0,b),Math.max(0,-b),a,this.yaw,this.scooterCanRide);
+    this.x=this.scooters.x;this.s=this.scooters.s;this.y=this.groundAt(this.x,this.s);this.yaw=this.scooters.yaw;this.v=0;this.bob=0;
+    x=this.x;s=this.s;spanish=x>=36&&x<=129.5&&Math.abs(s-536)<=6.35;
+    if(!this.free&&(Math.abs(a)+Math.abs(b)>.08||this.t))this.t+=dt;
+    cam.position.set(x,this.y+1.45,-s);cam.rotation.set(this.pitch,-this.yaw,0,'YXZ');
+    this.furniture.update(cam);
+   }else{
+   if(this.bicycle.mounted){
+    this.bicycle.update(dt,b,Math.max(0,-b),a,this.yaw,this.bicycleCanRide);
+    this.x=this.bicycle.x;this.s=this.bicycle.s;this.y=this.groundAt(this.x,this.s);this.yaw=this.bicycle.yaw;this.v=0;this.bob=0;
+    x=this.x;s=this.s;spanish=x>=36&&x<=129.5&&Math.abs(s-536)<=6.35;
+    if(!this.free&&(Math.abs(a)+Math.abs(b)>.08||this.t))this.t+=dt;
+    cam.position.set(x,this.y+1.58,-s);cam.rotation.set(this.pitch,-this.yaw,0,'YXZ');
+    this.furniture.update(cam);
+   }else{
+   let l=Math.hypot(a,b),speed=5*dt*(running?1.6:1)/Math.max(1,l),u=Math.sin(this.yaw),v=Math.cos(this.yaw);
   if(!this.free&&(l||this.t))this.t+=dt;
   let nx=this.x+(a*v+b*u)*speed;if(this.allowed(nx,this.s))this.x=nx;
   let ns=this.s+(b*v-a*u)*speed;if(this.allowed(this.x,ns))this.s=ns;
-  const {x,s}=this,q=Math.max(0,s-495),steps=Math.floor(q/7)*12+Math.min(12,1+Math.floor(q%7/.4));
+  x=this.x;s=this.s;const q=Math.max(0,s-495),steps=Math.floor(q/7)*12+Math.min(12,1+Math.floor(q%7/.4));
   const spanish=x>=36&&x<=129.5&&Math.abs(s-536)<=6.35;
-  const ground=spanish?Math.max(0,8-Math.floor((x-36)/1.6)*8/58):s>=495&&x<36?Math.min(8,steps/6):0;
-  this.v-=18*dt;this.y+=this.v*dt;if(this.y<=ground){this.y=ground;this.v=0}
-  let cam=this.game.camera;cam.position.set(x,this.y+1.68,-s);cam.rotation.set(this.pitch,-this.yaw,0,'YXZ');
+  const ground=spanish?Math.max(0,8-Math.floor((x-36)/1.6)*8/58):s>=495&&x<36?Math.min(8,steps/6):s<495?stationGround(s):0;
+  if(this.y<=ground+.2){this.y=ground;this.v=0}else{this.v-=18*dt;this.y+=this.v*dt;if(this.y<=ground){this.y=ground;this.v=0}}
+  // A short stride bob when walking, a longer and quicker one at a run.
+  const pace=Math.hypot(this.x-nx,this.s-ns)>0.0002?1:0;
+  if(pace)this.bob+=dt*(running?13.5:9.2);
+  cam.position.set(x,this.y+1.68+Math.sin(this.bob)*(running?0.045:0.028)*pace,-s);
+  cam.rotation.set(this.pitch,-this.yaw,0,'YXZ');
   this.furniture.update(cam);
-  if(!this.free){if(!this.cp&&Math.abs(x)<=10.4&&s>=230&&s<240)this.cp=1;if(this.cp===1&&Math.abs(x)<20&&s>=532)this.cp=2;
+  }
+   x=this.x;s=this.s;spanish=x>=36&&x<=129.5&&Math.abs(s-536)<=6.35;
+   if(!this.free){if(!this.cp&&Math.abs(x)<=10.4&&s>=230&&s<240)this.cp=1;if(this.cp===1&&Math.abs(x)<20&&s>=532)this.cp=2;
    if(this.cp===2&&spanish&&x>=129){this.cp=3;this.done=true;this.release();this.best=Math.min(this.best,this.t);this.result.hidden=false;this.result.innerHTML=`<small>3 / 3 · SPANISH STEPS</small><h2>Walk complete</h2>${time(this.t)} · Best ${time(this.best)}<p>Replay (R)　　　　 Explore (E)</p>`;this.buttons.forEach(b=>b.hidden=false);if(this.pad)this.pad.hidden=true}
   }
+  // The door prompt: what is beside you, and whether F would open it.
+  }
+   const door=this.interiors.nearDoor(x,s);
+  if(door&&!this.bicycle.mounted&&!this.scooters.mounted){
+   this.prompt.hidden=false;
+   this.prompt.textContent=this.touch?`Enter ${door.label}`:`Enter ${door.label}  ·  F`;
+   if(this.doorButton){this.doorButton.hidden=false;this.doorButton.style.backgroundImage='var(--icon-door-open)';this.doorButton.setAttribute('aria-label',`Enter ${door.label}`)}
+  }else{
+   this.prompt.hidden=true;
+   if(this.doorButton)this.doorButton.hidden=true;
+  }
+  this.bar.hidden=false;
   this.tip.hidden=this.free||this.t>4;
-  const bar=this.bar;bar.querySelector('b').textContent=this.free?'Free walk':time(this.t);
+  if(!this.bicycle.mounted&&!this.scooters.mounted&&this.bicycle.near(x,s)){
+    this.prompt.hidden=false;this.prompt.textContent=this.touch?'Mount the bicycle':'Press B to mount the bicycle';
+    if(this.doorButton)this.doorButton.hidden=true;
+   }
+   if(this.bikeButton){
+    const mounted=this.bicycle.mounted,label=mounted?'Dismount bicycle':'Mount bicycle';
+    this.bikeButton.hidden=this.scooters.mounted||(!mounted&&(!!this.scooters.near(x,s)||!this.bicycle.near(x,s)));
+    this.bikeButton.style.backgroundImage=`var(--icon-${mounted?'log-out':'bike'})`;
+    this.bikeButton.setAttribute('aria-label',label);
+   }
+   const scooterNear=!!this.scooters.near(x,s);
+   if(scooterNear&&!this.scooters.mounted){
+    this.prompt.hidden=false;this.prompt.textContent=this.touch?'Mount the shared e-scooter':'Press V to mount the e-scooter';
+    if(this.doorButton)this.doorButton.hidden=true;
+   }
+   if(this.scooterButton){
+    const mounted=this.scooters.mounted;
+    this.scooterButton.hidden=!mounted&&!scooterNear;
+    this.scooterButton.style.backgroundImage=`var(--icon-${mounted?'log-out':'zap'})`;
+    this.scooterButton.setAttribute('aria-label',mounted?'Dismount e-scooter':'Mount shared e-scooter');
+   }
+   if(this.bicycle.mounted||this.scooters.mounted)this.tip.hidden=false;
+   this.bar.hidden=!!this.scooters.mounted;
+   if(this.scooterReadout){this.scooterReadout.hidden=!this.scooters.mounted;if(this.scooters.mounted)this.scooterReadout.innerHTML=`<small>SHARED E-SCOOTER</small><strong>${(this.scooters.speed*3.6).toFixed(0)}</strong><span>km/h</span>`;}
+   const bar=this.bar;bar.querySelector('b').textContent=this.free?'Free walk':time(this.t);
   const street=Math.abs(x)>10.4&&!spanish?streetAt(x,s):'';
   const hall=street?residenceAt(x,s):'';
   bar.querySelector('small').textContent=hall?street.toUpperCase():street?'WEMBLEY PARK':spanish?'SPANISH STEPS':s>494?'STADIUM':'WEMBLEY PARK';
@@ -70,5 +323,5 @@ export class BootScene extends Scene {
   section.firstChild.style.transform=`rotate(${Math.atan2(dx,ds)-this.yaw}rad)`;
   section.lastChild.textContent=`${this.cp+1}/3   ${['Fulton Road','Olympic Steps','Spanish Steps'][this.cp]} · ${Math.ceil(Math.hypot(dx,ds))} m`;
  }
- dispose(){this.ctrl.abort();clearHUD();if(this.surfaces)this.surfaces.dispose()}
+ dispose(){this.ctrl.abort();this.bicycle?.dispose();this.scooters?.dispose();clearHUD();if(this.surfaces)this.surfaces.dispose()}
 }

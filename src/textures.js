@@ -393,6 +393,104 @@ function timberTexture() {
   return { albedo, height };
 }
 
+/// Pale timber-effect room flooring: narrow boards, fine grain and recessed seams.
+function woodFloorTexture() {
+  const size = 512, { albedo, height, a, h } = surface(size);
+  const random = rng(83), board = size / 4;
+  a.fillStyle = '#b8a181';
+  a.fillRect(0, 0, size, size);
+  h.fillStyle = '#777777';
+  h.fillRect(0, 0, size, size);
+  for (let col = 0; col < 4; col++) {
+    const shade = Math.round(174 + random() * 24);
+    a.fillStyle = `rgb(${shade},${Math.round(shade * 0.91)},${Math.round(shade * 0.78)})`;
+    a.fillRect(col * board + 2, 2, board - 4, size - 4);
+    h.fillStyle = '#b8b8b8';
+    h.fillRect(col * board + 2, 2, board - 4, size - 4);
+    for (let i = 0; i < 28; i++) {
+      const y = random() * size;
+      a.strokeStyle = random() < 0.5 ? 'rgba(94,67,42,.12)' : 'rgba(255,246,225,.17)';
+      a.lineWidth = 0.6 + random() * 1.1;
+      a.beginPath();
+      a.moveTo(col * board + 4, y);
+      a.bezierCurveTo(col * board + board * 0.3, y - 2, col * board + board * 0.7, y + 2, col * board + board - 4, y);
+      a.stroke();
+    }
+    a.fillStyle = 'rgba(83,67,52,.25)';
+    a.fillRect(col * board, 0, 2, size);
+    h.fillStyle = '#555555';
+    h.fillRect(col * board, 0, 2, size);
+  }
+  a.fillStyle = 'rgba(87,72,55,.22)';
+  a.fillRect(0, 0, size, 2);
+  h.fillStyle = '#5c5c5c';
+  h.fillRect(0, 0, size, 2);
+  return { albedo, height };
+}
+
+/// Dense low-pile carpet with a quiet speckled fibre, matching the room tours.
+function carpetTexture() {
+  const size = 256, { albedo, height, a, h } = surface(size);
+  const random = rng(89);
+  a.fillStyle = '#85847f';
+  a.fillRect(0, 0, size, size);
+  h.fillStyle = '#808080';
+  h.fillRect(0, 0, size, size);
+  for (let i = 0; i < 17000; i++) {
+    const x = random() * size, y = random() * size;
+    const tone = random();
+    a.fillStyle = tone < 0.5 ? 'rgba(42,43,42,.16)' : 'rgba(245,244,238,.18)';
+    a.fillRect(x, y, 1, 1 + random() * 2);
+    h.fillStyle = tone < 0.5 ? '#686868' : '#999999';
+    h.fillRect(x, y, 1, 1 + random() * 2);
+  }
+  return { albedo, height };
+}
+
+/// Neutral ceramic wall/floor tile with visible grout, kept subtle at room scale.
+function bathroomTileTexture() {
+  const size = 256, { albedo, height, a, h } = surface(size);
+  a.fillStyle = '#d0cec7';
+  a.fillRect(0, 0, size, size);
+  h.fillStyle = '#626262';
+  h.fillRect(0, 0, size, size);
+  const tile = size / 4;
+  for (let row = 0; row < 4; row++) for (let col = 0; col < 4; col++) {
+    const tone = 237 + ((row * 7 + col * 11) % 9);
+    a.fillStyle = `rgb(${tone},${tone - 1},${tone - 5})`;
+    a.fillRect(col * tile + 2, row * tile + 2, tile - 4, tile - 4);
+    h.fillStyle = '#b9b9b9';
+    h.fillRect(col * tile + 2, row * tile + 2, tile - 4, tile - 4);
+  }
+  return { albedo, height };
+}
+
+/// The black-and-white checked duvet visible in the Felda House Bronze Studio scan.
+function checkedBeddingTexture() {
+  const size = 256, { albedo, height, a, h } = surface(size);
+  const cell = size / 8;
+  for (let row = 0; row < 8; row++) for (let col = 0; col < 8; col++) {
+    const light = (row + col) % 2 === 0;
+    a.fillStyle = light ? '#e8e7e1' : '#292b2d';
+    a.fillRect(col * cell, row * cell, cell, cell);
+    h.fillStyle = light ? '#a2a2a2' : '#686868';
+    h.fillRect(col * cell, row * cell, cell, cell);
+  }
+  grain(a, size, 3500, 0.035, 97, true);
+  return { albedo, height };
+}
+
+function blueFabricTexture() {
+  const size = 256, { albedo, height, a, h } = surface(size);
+  a.fillStyle = '#426d91';
+  a.fillRect(0, 0, size, size);
+  h.fillStyle = '#808080';
+  h.fillRect(0, 0, size, size);
+  grain(a, size, 7600, 0.045, 101);
+  grain(a, size, 4200, 0.055, 103, true);
+  return { albedo, height };
+}
+
 /// Foliage for the tree canopies and the planting beds: a dark leaf mass with a
 /// lighter fleck, tiled at a couple of metres.
 function leafTexture() {
@@ -618,6 +716,21 @@ export function createSurfaces(renderer) {
 
   const oak = pair(timberTexture(), { repeat: 1, normal: 1.0 });
   register('timber', { ...oak, roughness: 0.62, metalness: 0.02, envMapIntensity: 0.45 });
+
+  const woodFloor = pair(woodFloorTexture(), { repeat: 1, normal: 1.2 });
+  register('wood-floor', { ...woodFloor, color: 0xffffff, roughness: 0.68, metalness: 0.0, envMapIntensity: 0.35 });
+
+  const carpet = pair(carpetTexture(), { repeat: 2, normal: 0.9 });
+  register('carpet', { ...carpet, color: 0xffffff, roughness: 0.98, metalness: 0.0, envMapIntensity: 0.25 });
+
+  const bathroomTile = pair(bathroomTileTexture(), { repeat: 1, normal: 1.2 });
+  register('bathroom-tile', { ...bathroomTile, color: 0xffffff, roughness: 0.54, metalness: 0.0, envMapIntensity: 0.4 });
+
+  const checkedBedding = pair(checkedBeddingTexture(), { repeat: 1, normal: 0.6 });
+  register('checked-bedding', { ...checkedBedding, color: 0xffffff, roughness: 0.98, metalness: 0.0, envMapIntensity: 0.2 });
+
+  const blueFabric = pair(blueFabricTexture(), { repeat: 1, normal: 0.7 });
+  register('blue-fabric', { ...blueFabric, color: 0xffffff, roughness: 0.98, metalness: 0.0, envMapIntensity: 0.18 });
 
   const leaf = pair(leafTexture(), { repeat: 2, normal: 1.4 });
   register('leaf', { ...leaf, roughness: 0.85, metalness: 0.0, envMapIntensity: 0.35 });

@@ -3,6 +3,24 @@ import {buildResidences} from './residences.js';
 import {buildFurniture} from './furniture.js';
 import {createSurfaces} from './textures.js';
 
+const STATION_TREAD = 0.46;
+const STATION_RISE = 5 / 36;
+const STATION_FLIGHT_STEPS = 12;
+const STATION_FLIGHT_LENGTH = STATION_TREAD * STATION_FLIGHT_STEPS;
+const STATION_LANDING = 1;
+
+export function stationGround(s) {
+  if (s < 0) return 5;
+  const flightStride = STATION_FLIGHT_LENGTH + STATION_LANDING;
+  const totalLength = STATION_FLIGHT_LENGTH * 3 + STATION_LANDING * 2;
+  if (s >= totalLength) return 0;
+  const flight = Math.min(2, Math.floor(s / flightStride));
+  const local = s - flight * flightStride;
+  if (local >= STATION_FLIGHT_LENGTH) return 5 - (flight + 1) * STATION_FLIGHT_STEPS * STATION_RISE;
+  const step = Math.min(STATION_FLIGHT_STEPS - 1, Math.floor(local / STATION_TREAD));
+  return 5 - (flight * STATION_FLIGHT_STEPS + step + 1) * STATION_RISE;
+}
+
 // Metres south from the station forecourt, west positive x. Approximate alignment:
 // © OpenStreetMap contributors (openstreetmap.org/copyright), way 287131757,
 // relation 12942437; wembleypark.com/olympicsteps/ and Yellow 25 guide.
@@ -156,18 +174,63 @@ export function build(scene, renderer) {
   // reference views.
   for (let s = 18; s < 490; s += 12) box(0, 0.008, s, 33, 0.016, 0.62, 0xffffff, 'banding');
 
-  slabs.add('render', 0, 6, -6, 48, 12, 6);
-  box(0, 2, -2.8, 24, 4, 0.4, metal, 'metal');
-  sign(0, 4, -2.5, 11, 1.3, 'WEMBLEY PARK', '#123c91', true);
-  // Station frontage: glazed entrance bays either side of the sign, and a
-  // canopy on slim columns over the forecourt the walk starts on.
+  // Wembley Park's raised ticket hall and deep station canopy sit above the
+  // broad stair flights that lead down to Olympic Way.
+  slabs.add('render', 0, 8.6, -6, 48, 7.2, 6);
+  box(0, 5.03, -1.4, 34, 0.08, 2.8, 0xcacdd2, 'granite');
   for (const bx of [-9.2, 9.2]) {
-    box(bx, 1.85, -2.58, 6.2, 3.3, 0.1, 0x2c3f4c, 'glass-dark');
-    for (let m = -3; m <= 3; m += 1.55) box(bx + m, 1.85, -2.54, 0.1, 3.3, 0.08, metal, 'metal');
-    box(bx, 3.55, -2.56, 6.4, 0.16, 0.28, metal, 'metal');
+    box(bx, 6.85, -2.58, 6.2, 3.3, 0.1, 0x2c3f4c, 'glass-dark');
+    for (let m = -3; m <= 3; m += 1.55) box(bx + m, 6.85, -2.54, 0.1, 3.3, 0.08, metal, 'metal');
+    box(bx, 8.55, -2.56, 6.4, 0.16, 0.28, metal, 'metal');
   }
-  slabs.add('render-ivory', 0, 9.4, -6, 30, 0.5, 13);
-  for (const cx of [-12, 12]) box(cx, 4.7, -10, 0.22, 9.4, 0.22, metal, 'metal');
+  box(0, 6.85, -2.58, 11.2, 3.3, 0.1, 0x243746, 'glass-dark');
+  box(0, 6.85, -2.66, 4.6, 2.9, 0.08, 0x182b38, 'glass-dark');
+  for (const x of [-2.35, 0, 2.35]) box(x, 6.85, -2.72, 0.12, 3.05, 0.08, metal, 'metal');
+  box(0, 9.55, -2.55, 23, 0.72, 0.32, 0x123c91, 'metal-dark');
+  sign(0, 9.55, -2.36, 19, 0.5, 'WEMBLEY PARK STATION', '#123c91', true);
+  sign(0, 13.05, -6, 25, 1.35, 'WEMBLEY PARK', '#102d54', true);
+  slabs.add('render-ivory', 0, 10.2, -6, 46, 0.5, 14);
+  for (const cx of [-17, 17]) {
+    for (const s of [-10, -2]) box(cx, 4.7, s, 0.24, 9.4, 0.24, metal, 'metal');
+  }
+
+  // Three shallow flights, two rest landings, and the dense stainless-steel
+  // handrails that make the station staircase recognisable from Olympic Way.
+  const stairWidth = 22.4;
+  const flightLength = STATION_FLIGHT_LENGTH;
+  for (let flight = 0; flight < 3; flight++) {
+    const start = flight * (flightLength + STATION_LANDING);
+    for (let step = 0; step < STATION_FLIGHT_STEPS; step++) {
+      const s = start + step * STATION_TREAD;
+      const top = 5 - (flight * STATION_FLIGHT_STEPS + step + 1) * STATION_RISE;
+      box(0, top / 2, s + STATION_TREAD / 2, stairWidth, top, STATION_TREAD, 0xc8c7c1, 'granite');
+      box(0, top + 0.02, s + STATION_TREAD - 0.035, stairWidth, 0.035, 0.07, 0xd5cdb7, 'stone');
+    }
+    const flightTop = 5 - flight * STATION_FLIGHT_STEPS * STATION_RISE;
+    const flightBottom = flightTop - STATION_FLIGHT_STEPS * STATION_RISE;
+    for (const x of [-9.6, -6.4, -3.2, 3.2, 6.4, 9.6]) {
+      beam(V(x, flightTop + 1.05, start), V(x, flightBottom + 1.05, start + flightLength), 0.075, 0xaeb8bf, 'metal-bright');
+      beam(V(x, flightTop + 0.45, start), V(x, flightBottom + 0.45, start + flightLength), 0.045, metal, 'metal');
+      for (let post = 0; post <= STATION_FLIGHT_STEPS; post += 2) {
+        const y = flightTop - post * STATION_RISE;
+        const at = start + post * STATION_TREAD;
+        box(x, y + 0.52, at, 0.075, 1.04, 0.075, metal, 'metal');
+      }
+      walls.push([x - 0.13, x + 0.13, start, start + flightLength]);
+    }
+    if (flight < 2) {
+      const landingStart = start + flightLength;
+      const landingLevel = flightBottom;
+      box(0, landingLevel / 2, landingStart + STATION_LANDING / 2, stairWidth, landingLevel, STATION_LANDING, 0xc8c7c1, 'granite');
+      box(0, landingLevel + 0.025, landingStart + STATION_LANDING - 0.14, stairWidth - 0.3, 0.035, 0.08, 0xd5cdb7, 'stone');
+    }
+  }
+  const turret = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 2.5, 24, 20), S['render-ivory']);
+  turret.position.set(19, 12, -1.8);
+  scene.add(turret);
+  const turretBase = new THREE.Mesh(new THREE.CylinderGeometry(3, 3.4, 1.2, 20), S.stone);
+  turretBase.position.set(19, 0.6, -1.8);
+  scene.add(turretBase);
 
   for (const k of [-1, 1]) {
     box(k * 7, 0.009, 244, 0.36, 0.016, 495, 0x5c6165, 'granite');
