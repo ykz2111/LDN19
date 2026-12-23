@@ -8,7 +8,9 @@ import {residenceAt,blocked} from '../residences.js';
 const time=t=>`${String(Math.floor(t/60)).padStart(2,'0')}:${(t%60).toFixed(1).padStart(4,'0')}`;
 export class BootScene extends Scene {
  create(){
-  this.walls=build(this.root);this.game.camera.far=1800;
+  const world=build(this.root,this.game.renderer);
+  this.walls=world.walls.slice();this.furniture=world.furniture;this.surfaces=world.surfaces;
+  this.game.camera.far=3200;
   registerIcons(['rotate-ccw','footprints','arrow-up']);
   const touch=matchMedia('(any-pointer: coarse)').matches;
   this.bar=addText('');this.bar.className='route';this.bar.innerHTML='<small>WEMBLEY PARK</small><strong>Olympic Way</strong><b></b><section><i></i><span></span></section>';
@@ -51,6 +53,7 @@ export class BootScene extends Scene {
   const ground=spanish?Math.max(0,8-Math.floor((x-36)/1.6)*8/58):s>=495&&x<36?Math.min(8,steps/6):0;
   this.v-=18*dt;this.y+=this.v*dt;if(this.y<=ground){this.y=ground;this.v=0}
   let cam=this.game.camera;cam.position.set(x,this.y+1.68,-s);cam.rotation.set(this.pitch,-this.yaw,0,'YXZ');
+  this.furniture.update(cam);
   if(!this.free){if(!this.cp&&Math.abs(x)<=10.4&&s>=230&&s<240)this.cp=1;if(this.cp===1&&Math.abs(x)<20&&s>=532)this.cp=2;
    if(this.cp===2&&spanish&&x>=129){this.cp=3;this.done=true;this.release();this.best=Math.min(this.best,this.t);this.result.hidden=false;this.result.innerHTML=`<small>3 / 3 · SPANISH STEPS</small><h2>Walk complete</h2>${time(this.t)} · Best ${time(this.best)}<p>Replay (R)　　　　 Explore (E)</p>`;this.buttons.forEach(b=>b.hidden=false);if(this.pad)this.pad.hidden=true}
   }
@@ -67,5 +70,5 @@ export class BootScene extends Scene {
   section.firstChild.style.transform=`rotate(${Math.atan2(dx,ds)-this.yaw}rad)`;
   section.lastChild.textContent=`${this.cp+1}/3   ${['Fulton Road','Olympic Steps','Spanish Steps'][this.cp]} · ${Math.ceil(Math.hypot(dx,ds))} m`;
  }
- dispose(){this.ctrl.abort();clearHUD()}
+ dispose(){this.ctrl.abort();clearHUD();if(this.surfaces)this.surfaces.dispose()}
 }

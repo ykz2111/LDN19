@@ -45,25 +45,26 @@ export function streets({face,flush}){
  for(const e of segments){
   const f=face([e.x,e.s],[e.x+e.len*e.u,e.s+e.len*e.v]);
   const L=e.len,w=e.width;
-  if(!w){f.box(L/2,.006,0,L+2,.012,10,0xc0b8ad);continue}
-  f.box(L/2,.012,0,L+2.6,.02,w,0x535760);
+  if(!w){f.box(L/2,.006,0,L+2,.012,10,0xffffff,'paving');continue}
+  f.box(L/2,.012,0,L+2.6,.02,w,0x6b7075,'asphalt');
   for(const k of [-1,1]){
-   f.box(L/2,.027,k*w/2,L-.4,.03,.24,0xe2ddd1);
-   for(const offset of [.32,.5])f.box(L/2,.03,k*(w/2-offset),L-2,.01,.085,0xeac564);
+   // Kerb, then the double yellow line along the carriageway edge.
+   f.box(L/2,.027,k*w/2,L-.4,.03,.24,0xffffff,'stone');
+   for(const offset of [.32,.5])f.box(L/2,.03,k*(w/2-offset),L-2,.01,.085,0xeac564,'paint-matte');
   }
-  if(w>6)for(let d=4;d<L-2;d+=6)f.box(d,.031,0,2,.01,.12,0xe1dfd7);
+  if(w>6)for(let d=4;d<L-2;d+=6)f.box(d,.031,0,2,.01,.12,0xe1dfd7,'paint-matte');
  }
  // Frame the connecting streets with simple, non-landmark frontage walls.
  facades.length=0;
  function frontage(a,b,h,tone){
   facades.push(segment(a,b));
   const f=face(a,b),L=f.len;
-  f.box(L/2,h/2,-6,L,h,12,tone);
-  f.box(L/2,1.9,.05,L,3.8,.12,0x293d4b);
-  f.box(L/2,4,.25,L,.3,.6,0xc9c5bd);
+  f.box(L/2,h/2,-6,L,h,12,tone,'brick-buff');
+  f.box(L/2,1.9,.05,L,3.8,.12,0x293d4b,'glass-dark');
+  f.box(L/2,4,.25,L,.3,.6,0xc9c5bd,'stone');
   for(let i=1.6;i<L;i+=3.4){
-   f.box(i,2,.18,.24,4,.24,tone);
-   for(let y=6;y<h-1;y+=3.1)f.box(i,y,.04,1.94,2.1,.12,(Math.floor(i+y)%3)?0x384e60:0x5d7786);
+   f.box(i,2,.18,.24,4,.24,tone,'stone');
+   for(let y=6;y<h-1;y+=3.1)f.box(i,y,.04,1.94,2.1,.12,(Math.floor(i+y)%3)?0x8d9fa8:0xa9bcc4,'glass');
   }
  }
  frontage([-20,12],[-97,64],18,0xb8977d);
@@ -91,7 +92,7 @@ export function streets({face,flush}){
  // street-name and residence blades are interpretive, not surveyed signage.
  function blade(x,s,heading,line,reverse=false){
   const d=reverse?-1:1,f=face([x-d*1.65,s],[x+d*1.65,s]);
-  f.box(1.65,1.56,0,.095,3.12,.1,0x273440);
+  f.box(1.65,1.56,0,.095,3.12,.1,0x273440,'metal-dark');
   f.box(1.65,2.65,0,3.26,.93,.12,0x182e43);
   f.label(1.65,2.85,.068,3.22,.44,heading,'#163653','#ffda7c');
   f.label(1.65,2.41,.068,3.22,.44,line,'#163653');
@@ -104,7 +105,7 @@ export function streets({face,flush}){
  blade(153,542,'LAKESIDE WAY','Raffles House   ›');
  for(const [x,s,text] of [[-156,223,'ALBION WAY'],[-158,158,'NORTH END ROAD'],[219,219,'EMPIRE WAY'],[179,236,'HARBUTT ROAD'],[184,565,'LAKESIDE WAY']]){
   const f=face([x,s+1.4],[x,s-1.4]);
-  f.box(1.4,1.3,0,.1,2.6,.12,0x31425a);
+  f.box(1.4,1.3,0,.1,2.6,.12,0x31425a,'metal-dark');
   f.label(1.4,2.55,.08,2.8,.46,text,'#eeefea','#1d2634');
   face([x,s-1.4],[x,s+1.4]).label(1.4,2.55,.08,2.8,.46,text,'#eeefea','#1d2634');
  }

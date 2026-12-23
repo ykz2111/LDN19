@@ -1,67 +1,307 @@
 import * as THREE from 'three';
 import {buildResidences} from './residences.js';
+import {buildFurniture} from './furniture.js';
+import {createSurfaces} from './textures.js';
+
 // Metres south from the station forecourt, west positive x. Approximate alignment:
 // © OpenStreetMap contributors (openstreetmap.org/copyright), way 287131757,
 // relation 12942437; wembleypark.com/olympicsteps/ and Yellow 25 guide.
 // Original geometry and canvas artwork; visual refs Commons Olympic Way 2024-04-15,
 // At London 2025 820 and Harry Styles LoT-16623 Olympic Steps. Turn simplified.
-export function build(scene){
- const sun=new THREE.DirectionalLight(0xffefd4,2.1); sun.position.set(6,8,3);
- scene.add(sun,new THREE.HemisphereLight(0xe4f3ff,0xd4c0af,1.85));
- scene.fog=new THREE.FogExp2(0xcce3f3,.00105);
- function paint(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'));const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t}
- const sky=paint(4,512,g=>{let a=g.createLinearGradient(0,0,0,256);a.addColorStop(0,'#1461b1');a.addColorStop(.7,'#57acf1');a.addColorStop(1,'#daefff');g.fillStyle=a;g.fillRect(0,0,4,512)});
- scene.add(new THREE.Mesh(new THREE.SphereGeometry(990,48,32),new THREE.MeshBasicMaterial({map:sky,side:THREE.BackSide,fog:false})));
- const blocks=[],walls=[],obj=new THREE.Object3D(),white=0xfafcff,metal=0x465368;
- function put(color){obj.updateMatrix();blocks.push([obj.matrix.clone(),new THREE.Color(color)])}
- function box(x,y,s,w,h,d,c,solid=false){obj.position.set(x,y,-s);obj.scale.set(w,h,d);obj.rotation.set(0,0,0);put(c);if(solid)walls.push([x-w/2-.32,x+w/2+.32,s-d/2-.32,s+d/2+.32])}
- const V=(x,y,s)=>new THREE.Vector3(x,y,-s);
- function beam(a,b,r,c){obj.position.lerpVectors(a,b,.5);obj.lookAt(b);obj.scale.set(r,r,a.distanceTo(b)+r*.35);put(c)}
- function sign(x,y,s,w,h,text,color='#142847',back=false){const map=paint(512,128,g=>{g.fillStyle=color;g.fillRect(0,0,512,128);g.fillStyle='white';g.font='900 74px Arial';g.textAlign='center';g.fillText(text,256,91,468)});const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map}));m.position.set(x,y,-s);if(back)m.rotation.y=Math.PI;scene.add(m)}
- const paving=paint(512,512,g=>{g.fillStyle='#888991';g.fillRect(0,0,512,512);for(let i=0;i<16;i++)for(let j=-1;j<8;j++){let v=177+Math.floor(Math.random()*29);g.fillStyle=`rgb(${v+5},${v+3},${v})`;g.fillRect(j*64+i%2*32,i*32,63,31)}for(let i=0;i<45000;i++){g.fillStyle='rgba(40,40,60,.09)';g.fillRect(Math.random()*512,Math.random()*512,1,1)}});
- paving.wrapS=paving.wrapT=THREE.RepeatWrapping;paving.repeat.set(100,100);paving.anisotropy=8;
- buildResidences(scene,paint);
- const floor=new THREE.Mesh(new THREE.PlaneGeometry(800,800),new THREE.MeshStandardMaterial({map:paving}));floor.rotation.x=-Math.PI/2;floor.position.set(0,0,-300);scene.add(floor);
- box(0,6,-6,48,12,6,0xbfa28a);box(0,2,-2.8,24,4,.4,metal);sign(0,4,-2.5,11,1.3,'WEMBLEY PARK','#123c91',true);
- for(let k of [-1,1]){
-  box(k*7,.009,244,.36,.016,495,0x737886);
-  for(let i=0;i<10;i++){
-   if(k<0&&i===0)continue;
-   const reduced=i===4||i===5||k<0&&i===1;
-   const s=22+i*46+(reduced?(i===4?-5:5):0),h=18+((i*7+k+4)%6)*4,x=k*30;
-   const depth=reduced?30:41,extent=reduced?12:18;
-   box(x,h/2,s,26,h,depth,[0xc78968,0xe5cfaf,0x857578,0xdac6b6][(i+k+1)%4]);
-   box(k*16.8,2,s,.5,4,depth,0x25394a);box(k*16.5,4,s,1.5,.4,depth,white);
-   for(let j=-extent;j<=extent;j+=3){box(k*16.4,2,s+j,.3,4,.16,metal);for(let y=6;y<h-1;y+=3.2){box(k*16.94,y,s+j,.2,2.28,1.86,(j+y)%4>2?0x52768d:0x314757);box(k*16.8,y-1.2,s+j,.5,.13,2,white)}}
+
+/// A merged mesh per surface, with UVs measured in metres.
+///
+/// The large masses of the street are 30 m long and 40 m tall. A BoxGeometry's
+/// UVs run 0..1 on every face whatever its size, so a brick map on one stretches
+/// its courses out of all proportion. Here the UV is written from the face's own
+/// dimensions instead, so one texture unit is one metre whichever way the wall
+/// runs, and a merged mesh keeps a whole row of buildings at one draw call.
+function slabLibrary(scene, materials) {
+  const library = new Map();
+  const _v = new THREE.Vector3();
+
+  function pushBox(target, cx, cy, cz, w, h, d) {
+    const hx = w / 2, hy = h / 2, hz = d / 2;
+    const faces = [
+      [[1, 0, 0], [0, 0, -1], [0, 1, 0], d, h, [hx, 0, 0]],
+      [[-1, 0, 0], [0, 0, 1], [0, 1, 0], d, h, [-hx, 0, 0]],
+      [[0, 1, 0], [1, 0, 0], [0, 0, -1], w, d, [0, hy, 0]],
+      [[0, -1, 0], [1, 0, 0], [0, 0, 1], w, d, [0, -hy, 0]],
+      [[0, 0, 1], [1, 0, 0], [0, 1, 0], w, h, [0, 0, hz]],
+      [[0, 0, -1], [-1, 0, 0], [0, 1, 0], w, h, [0, 0, -hz]]
+    ];
+    for (const [n, ua, va, us, vs, off] of faces) {
+      const base = target.positions.length / 3;
+      for (const [su, sv] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        _v.set(
+          cx + off[0] + ua[0] * su * us / 2 + va[0] * sv * vs / 2,
+          cy + off[1] + ua[1] * su * us / 2 + va[1] * sv * vs / 2,
+          cz + off[2] + ua[2] * su * us / 2 + va[2] * sv * vs / 2
+        );
+        target.positions.push(_v.x, _v.y, _v.z);
+        target.normals.push(n[0], n[1], n[2]);
+        target.uvs.push((su + 1) / 2 * us, (sv + 1) / 2 * vs);
+      }
+      target.indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
   }
-  for(let s=16;s<466;s+=20){if(Math.abs(s-230)<10)continue;
-   const x=k*9;box(x,5,s,.18,10,.18,metal,true);box(x,9.7,s,4,.09,.1,metal);
-   for(let j of [-1,1]){let u=x+j*.98;box(u,7.3,s,1.65,4.6,.04,0xc11446);sign(u,8.4,s-.03,1.63,.65,'WEMBLEY','#bc1241');box(u,5.55,s-.04,1.64,.24,.02,0xff884e)}
-   beam(V(x,.03,s),V(x-6,.03,s+3),.055,0x848692);
+
+  return {
+    add(key, x, y, s, w, h, d) {
+      let target = library.get(key);
+      if (!target) library.set(key, target = { positions: [], normals: [], uvs: [], indices: [] });
+      pushBox(target, x, y, -s, w, h, d);
+    },
+    flush() {
+      for (const [key, data] of library) {
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute('position', new THREE.Float32BufferAttribute(data.positions, 3));
+        geometry.setAttribute('normal', new THREE.Float32BufferAttribute(data.normals, 3));
+        geometry.setAttribute('uv', new THREE.Float32BufferAttribute(data.uvs, 2));
+        geometry.setIndex(data.indices);
+        geometry.computeBoundingSphere();
+        scene.add(new THREE.Mesh(geometry, materials[key] || materials.concrete));
+      }
+      library.clear();
+    }
+  };
+}
+
+export function build(scene, renderer) {
+  const surfaces = createSurfaces(renderer);
+  const S = surfaces.materials;
+  scene.environment = surfaces.environment;
+  scene.environmentIntensity = 0.95;
+
+  // A low late-afternoon London sun from the west-north-west and a sky that
+  // carries the weather: one directional light, one weak fill from the sky, and
+  // the rest of the ambient term arriving as image-based light through the
+  // environment map.
+  const sun = new THREE.DirectionalLight(0xffeeda, 3.1);
+  sun.position.copy(surfaces.sunDirection).multiplyScalar(260);
+  scene.add(sun);
+  scene.add(new THREE.HemisphereLight(0xcfe0f0, 0x8d8578, 0.55));
+  scene.add(new THREE.AmbientLight(0xffffff, 0.12));
+
+  scene.fog = new THREE.FogExp2(0xc7d6e1, 0.00092);
+
+  function paint(w, h, draw) {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    draw(c.getContext('2d'));
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
   }
-  const rails=k<0?[[-3,12],[36,220],[240,487]]:[[-3,220],[240,464],[484,487]];
-  for(const [a,b] of rails)box(k*11,.52,(a+b)/2,.5,1.04,b-a,0xadb4bd,true);
-  for(let s of [224,236]){for(let i=1;i<10;i+=2){box(k*i,.45,s,.18,.9,.18,metal,true);box(k*i,.76,s,.2,.11,.2,white)}box(k*8,1.6,s,.2,3.2,.2,metal,true);box(k*8,2.9,s,.52,1,.42,0x171f2a);box(k*8,2.68,s-.23,.24,.24,.05,0x2dfa89)}
- }
- box(-45,.01,474,90,.02,8,0x505560);
- for(let s of [225,230,235])box(0,.03,s,20,.02,1,s===230?0xb7b9b9:0xe6bf73);
- for(let x=-10;x<=10;x+=2)for(let s of [226,234])box(x,.031,s,.5,.01,.13,white);
- // Four flights with level landings, then a westbound terrace and 58 descending treads.
- const rise=8/48;
- for(let i=0;i<48;i++){let s=495+Math.floor(i/12)*7+i%12*.4,y=(i+1)*rise,d=i%12===11?2.6:.4;box(0,y/2,s+d/2,40,y,d,0xcacdd2);box(0,y,s+.03,40,.015,.065,white)}
- for(let x of [-19,-10,-4,4,10,19])for(let i=0;i<4;i++){let s=495+i*7,y=2*i;beam(V(x,y+1,s),V(x,y+3,s+4.8),.085,metal);box(x,y+.5,s,.09,1,.09,metal);box(x,y+2.5,s+4.8,.09,1,.09,metal);walls.push([x-.38,x+.38,s-.32,s+5.12])}
- box(8,4,536,56,8,26,0xb5bbc3);box(8,8.55,549,56,1.1,.4,metal);box(28,8.55,523,16,1.1,.4,metal);
- for(let i=0;i<58;i++){let y=8-i*8/58,x=36+i*1.6;box(x+.8,y/2,536,1.6,y,14,0xffbe24+i*300);for(let k of [-1,1]){box(x+.8,y/2+.24,536+k*9,1.6,y+.48,4,0x64933d);box(x+.8,y+.5,536+k*6.8,.08,1,.08,metal);box(x+.8,y+1,536+k*6.8,1.6,.08,.08,metal)}}
- // Leave the boulevard open beside the foot of the Spanish Steps.
- box(163,9,507,20,18,42,0xc4b9ad);
- // Stadium curtain wall, roof truss and 315 m lattice span.
- box(0,25,640,304,50,154,0x396484);
- for(let x=-152;x<=152;x+=2)box(x,25,562.8,.16,50,.5,0xbecfdb);
- for(let y=4;y<50;y+=3)box(0,y,562.6,304,.18,.4,0xaac0cb);
- box(0,19,562,304,6,1,0x164078);sign(0,19,561.4,42,6,'W E M B L E Y');
- for(let y of [48,55])box(0,y,565,310,1,19,white);
- for(let x=-150;x<150;x+=6)beam(V(x,48,556),V(x+6,55,556),.55,white);
- function arch(i,j){const a=Math.PI*i/96,b=Math.PI*j/2;return V(157.5*Math.cos(a),8+133*Math.sin(a)+3.5*Math.cos(b),635-54*Math.sin(a)+3.5*Math.sin(b))}
- for(let i=0;i<96;i++){for(let j=0;j<4;j++){beam(arch(i,j),arch(i+1,j),.95,white);beam(arch(i,j),arch(i+1,j+1),.51,white)}if(i%3===0)beam(arch(i,2),V(145*Math.cos(i*Math.PI/96),55,558),.22,white)}
- const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(),new THREE.MeshStandardMaterial(),blocks.length);blocks.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)});scene.add(mesh);return walls;
+
+  // The visible sky is the same equirectangular canvas the reflections were
+  // prefiltered from, so the environment and the horizon agree exactly.
+  const sky = new THREE.Mesh(
+    new THREE.SphereGeometry(1500, 48, 32),
+    new THREE.MeshBasicMaterial({ map: surfaces.sky, side: THREE.BackSide, fog: false, toneMapped: false })
+  );
+  scene.add(sky);
+
+  const blocks = [], walls = [], obj = new THREE.Object3D(), white = 0xfafcff, metal = 0x465368;
+  const slabs = slabLibrary(scene, S);
+  function put(color, key) {
+    obj.updateMatrix();
+    blocks.push([obj.matrix.clone(), new THREE.Color(color), key]);
+  }
+  function box(x, y, s, w, h, d, c, key = 'paint', solid = false) {
+    obj.position.set(x, y, -s);
+    obj.scale.set(w, h, d);
+    obj.rotation.set(0, 0, 0);
+    put(c, key);
+    if (solid) walls.push([x - w / 2 - 0.32, x + w / 2 + 0.32, s - d / 2 - 0.32, s + d / 2 + 0.32]);
+  }
+  const V = (x, y, s) => new THREE.Vector3(x, y, -s);
+  function beam(a, b, r, c, key = 'paint') {
+    obj.position.lerpVectors(a, b, 0.5);
+    obj.lookAt(b);
+    obj.scale.set(r, r, a.distanceTo(b) + r * 0.35);
+    put(c, key);
+  }
+  function sign(x, y, s, w, h, text, color = '#142847', back = false) {
+    const map = paint(512, 128, g => {
+      g.fillStyle = color;
+      g.fillRect(0, 0, 512, 128);
+      g.fillStyle = 'white';
+      g.font = '900 74px Arial';
+      g.textAlign = 'center';
+      g.fillText(text, 256, 91, 468);
+    });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map }));
+    m.position.set(x, y, -s);
+    if (back) m.rotation.y = Math.PI;
+    scene.add(m);
+  }
+
+  buildResidences(scene, paint, S);
+
+  // The promenade floor. One 2.4 m tile of three-by-four flags keeps the joints
+  // about 600 mm apart at any distance, and anisotropy keeps them from
+  // smearing into stripes underfoot.
+  const paving = S['paving-floor'];
+  paving.map.repeat.set(1600 / 2.4, 1600 / 2.4);
+  if (paving.normalMap) paving.normalMap.repeat.copy(paving.map.repeat);
+  if (paving.roughnessMap) paving.roughnessMap.repeat.copy(paving.map.repeat);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), paving);
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.set(0, 0, -300);
+  scene.add(floor);
+
+  // Lighter banding courses across the walk, laid every 12 m as in the
+  // reference views.
+  for (let s = 18; s < 490; s += 12) box(0, 0.008, s, 33, 0.016, 0.62, 0xffffff, 'banding');
+
+  slabs.add('render', 0, 6, -6, 48, 12, 6);
+  box(0, 2, -2.8, 24, 4, 0.4, metal, 'metal');
+  sign(0, 4, -2.5, 11, 1.3, 'WEMBLEY PARK', '#123c91', true);
+  // Station frontage: glazed entrance bays either side of the sign, and a
+  // canopy on slim columns over the forecourt the walk starts on.
+  for (const bx of [-9.2, 9.2]) {
+    box(bx, 1.85, -2.58, 6.2, 3.3, 0.1, 0x2c3f4c, 'glass-dark');
+    for (let m = -3; m <= 3; m += 1.55) box(bx + m, 1.85, -2.54, 0.1, 3.3, 0.08, metal, 'metal');
+    box(bx, 3.55, -2.56, 6.4, 0.16, 0.28, metal, 'metal');
+  }
+  slabs.add('render-ivory', 0, 9.4, -6, 30, 0.5, 13);
+  for (const cx of [-12, 12]) box(cx, 4.7, -10, 0.22, 9.4, 0.22, metal, 'metal');
+
+  for (const k of [-1, 1]) {
+    box(k * 7, 0.009, 244, 0.36, 0.016, 495, 0x5c6165, 'granite');
+    for (let i = 0; i < 10; i++) {
+      if (k < 0 && i === 0) continue;
+      const reduced = i === 4 || i === 5 || (k < 0 && i === 1);
+      const s = 22 + i * 46 + (reduced ? (i === 4 ? -5 : 5) : 0);
+      const h = 18 + ((i * 7 + k + 4) % 6) * 4;
+      const x = k * 30;
+      const depth = reduced ? 30 : 41, extent = reduced ? 12 : 18;
+      // The blocks lining the boulevard: brick, buff stock and painted render,
+      // each keeping the window rhythm of the elevation study.
+      const wall = ['brick-buff', 'render', 'brick-red', 'brick-grey'][(i + k + 1 + 4) % 4];
+      slabs.add(wall, x, h / 2, s, 26, h, depth);
+      // Ground-floor shopfront band: dark metal, a continuous glass line, and
+      // a canopy over the pavement.
+      box(k * 16.8, 2, s, 0.5, 4, depth, 0x25394a, 'metal-dark');
+      box(k * 16.5, 4, s, 1.5, 0.4, depth, white, 'metal-bright');
+      box(k * 16.55, 2.1, s, 0.1, 3.4, depth - 1, 0x334a58, 'glass-dark');
+      for (let j = -extent; j <= extent; j += 3) {
+        box(k * 16.4, 2, s + j, 0.3, 4, 0.16, metal, 'metal');
+        for (let y = 6; y < h - 1; y += 3.2) {
+          box(k * 16.94, y, s + j, 0.2, 2.28, 1.86, (j + y) % 4 > 2 ? 0x52768d : 0x314757, 'glass');
+          box(k * 16.8, y - 1.2, s + j, 0.5, 0.13, 2, white, 'stone');
+        }
+      }
+    }
+    // The rail line down the promenade, with its posts and panel infill.
+    const rails = k < 0 ? [[-3, 12], [36, 220], [240, 487]] : [[-3, 220], [240, 464], [484, 487]];
+    for (const [a, b] of rails) {
+      box(k * 11, 0.52, (a + b) / 2, 0.5, 1.04, b - a, 0xadb4bd, 'metal-bright', true);
+      for (let s = a + 2; s < b; s += 2.4) box(k * 11, 0.78, s, 0.56, 0.06, 0.12, 0x7f878f, 'metal');
+    }
+    for (const s of [224, 236]) {
+      for (let i = 1; i < 10; i += 2) {
+        box(k * i, 0.45, s, 0.18, 0.9, 0.18, metal, 'metal', true);
+        box(k * i, 0.76, s, 0.2, 0.11, 0.2, white, 'paint-matte');
+      }
+      box(k * 8, 1.6, s, 0.2, 3.2, 0.2, metal, 'metal', true);
+      box(k * 8, 2.9, s, 0.52, 1, 0.42, 0x171f2a, 'paint-matte');
+      box(k * 8, 2.68, s - 0.23, 0.24, 0.24, 0.05, 0x2dfa89, 'paint-matte');
+    }
+  }
+  // The Fulton Road carriageway and its crossings.
+  box(-45, 0.01, 474, 90, 0.02, 8, 0x505560, 'asphalt');
+  for (const s of [225, 230, 235]) {
+    box(0, 0.03, s, 20, 0.02, 1, s === 230 ? 0xb7b9b9 : 0xe6bf73, 'paint-matte');
+  }
+  for (let x = -10; x <= 10; x += 2) {
+    for (const s of [226, 234]) box(x, 0.031, s, 0.5, 0.01, 0.13, white, 'paint-matte');
+  }
+
+  // Four flights with level landings, then a westbound terrace and 58
+  // descending treads. Granite treads with the nosing picked out in a paler
+  // stone.
+  const rise = 8 / 48;
+  for (let i = 0; i < 48; i++) {
+    const s = 495 + Math.floor(i / 12) * 7 + i % 12 * 0.4;
+    const y = (i + 1) * rise;
+    const d = i % 12 === 11 ? 2.6 : 0.4;
+    box(0, y / 2, s + d / 2, 40, y, d, 0xcacdd2, 'granite');
+    box(0, y, s + 0.03, 40, 0.015, 0.065, white, 'stone');
+  }
+  for (const x of [-19, -10, -4, 4, 10, 19]) {
+    for (let i = 0; i < 4; i++) {
+      const s = 495 + i * 7, y = 2 * i;
+      beam(V(x, y + 1, s), V(x, y + 3, s + 4.8), 0.085, metal, 'metal');
+      box(x, y + 0.5, s, 0.09, 1, 0.09, metal, 'metal');
+      box(x, y + 2.5, s + 4.8, 0.09, 1, 0.09, metal, 'metal');
+      walls.push([x - 0.38, x + 0.38, s - 0.32, s + 5.12]);
+    }
+  }
+  slabs.add('concrete', 8, 4, 536, 56, 8, 26);
+  box(8, 8.55, 549, 56, 1.1, 0.4, metal, 'metal');
+  box(28, 8.55, 523, 16, 1.1, 0.4, metal, 'metal');
+  for (let i = 0; i < 58; i++) {
+    const y = 8 - i * 8 / 58, x = 36 + i * 1.6;
+    box(x + 0.8, y / 2, 536, 1.6, y, 14, 0xd0d2d0, 'granite');
+    for (const k of [-1, 1]) {
+      box(x + 0.8, y / 2 + 0.24, 536 + k * 9, 1.6, y + 0.48, 4, 0x5d7a45, 'planting');
+      box(x + 0.8, y + 0.5, 536 + k * 6.8, 0.08, 1, 0.08, metal, 'metal');
+      box(x + 0.8, y + 1, 536 + k * 6.8, 1.6, 0.08, 0.08, metal, 'metal');
+    }
+  }
+  // Leave the boulevard open beside the foot of the Spanish Steps.
+  slabs.add('render', 163, 9, 507, 20, 18, 42);
+
+  // Stadium curtain wall, roof truss and 315 m lattice span.
+  slabs.add('concrete', 0, 25, 640, 304, 50, 154);
+  for (let x = -152; x <= 152; x += 2) box(x, 25, 562.8, 0.16, 50, 0.5, 0xbecfdb, 'metal-bright');
+  for (let y = 4; y < 50; y += 3) box(0, y, 562.6, 304, 0.18, 0.4, 0xaac0cb, 'metal-bright');
+  box(0, 19, 562, 304, 6, 1, 0x164078, 'metal-dark');
+  sign(0, 19, 561.4, 42, 6, 'W E M B L E Y');
+  for (const y of [48, 55]) box(0, y, 565, 310, 1, 19, white, 'metal-bright');
+  for (let x = -150; x < 150; x += 6) beam(V(x, 48, 556), V(x + 6, 55, 556), 0.55, white, 'metal-bright');
+  function arch(i, j) {
+    const a = Math.PI * i / 96, b = Math.PI * j / 2;
+    return V(157.5 * Math.cos(a), 8 + 133 * Math.sin(a) + 3.5 * Math.cos(b), 635 - 54 * Math.sin(a) + 3.5 * Math.sin(b));
+  }
+  for (let i = 0; i < 96; i++) {
+    for (let j = 0; j < 4; j++) {
+      beam(arch(i, j), arch(i + 1, j), 0.95, white, 'metal-bright');
+      beam(arch(i, j), arch(i + 1, j + 1), 0.51, white, 'metal-bright');
+    }
+    if (i % 3 === 0) beam(arch(i, 2), V(145 * Math.cos(i * Math.PI / 96), 55, 558), 0.22, white, 'metal-bright');
+  }
+
+  // Street furniture: lamps and banners, planting, benches, bins, bollards,
+  // wayfinders and the Fulton Road signals, split into blocks that shed detail
+  // with distance.
+  const furniture = buildFurniture(scene, surfaces);
+  walls.push(...furniture.walls);
+
+  // Everything flat-shaded batches into one InstancedMesh per surface, so the
+  // whole estate's mouldings, reveals and posts stay a handful of draw calls.
+  const grouped = new Map();
+  for (const entry of blocks) {
+    let list = grouped.get(entry[2]);
+    if (!list) grouped.set(entry[2], list = []);
+    list.push(entry);
+  }
+  for (const [key, entries] of grouped) {
+    const material = S[key] || S.paint;
+    const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), material, entries.length);
+    entries.forEach(([matrix, color], i) => {
+      mesh.setMatrixAt(i, matrix);
+      mesh.setColorAt(i, color);
+    });
+    mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+    if (mesh.instanceColor) mesh.instanceColor.setUsage(THREE.StaticDrawUsage);
+    mesh.computeBoundingSphere();
+    scene.add(mesh);
+  }
+
+  slabs.flush();
+  return { walls, furniture, surfaces };
 }

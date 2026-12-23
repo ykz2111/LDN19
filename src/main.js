@@ -17,6 +17,11 @@ const renderer = new THREE.WebGLRenderer({
 // pixels for a difference nobody can see and a frame rate everybody can.
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setClearColor(themeColor('--bg'));
+// Photographic daylight needs a filmic curve: without it the sky clips to a
+// flat white and the sunlit stone loses every highlight. ACES keeps the
+// highlights and puts the shadows where the eye expects them.
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
 stage.appendChild(renderer.domElement);
 
 const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 500);
