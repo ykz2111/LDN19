@@ -3,6 +3,8 @@ import {addText,addButton,clearHUD} from '../hud.js';
 import {registerIcons} from '../icons.js';
 import {Tube} from '../tube.js';
 import {build} from '../way.js';
+import {streetAt} from '../streets.js';
+import {residenceAt,blocked} from '../residences.js';
 const time=t=>`${String(Math.floor(t/60)).padStart(2,'0')}:${(t%60).toFixed(1).padStart(4,'0')}`;
 export class BootScene extends Scene {
  create(){
@@ -32,7 +34,9 @@ export class BootScene extends Scene {
   if(!free){this.x=this.s=this.y=this.v=this.yaw=this.t=this.cp=0;this.pitch=.055}
  }
  resize(w,h){let c=this.game.camera;c.fov=w<h?74:61;c.updateProjectionMatrix()}
- allowed(x,s){if(s< -2||s>548.4)return false;if(s<489&&Math.abs(x)>10.4)return false;if(x< -19.5||x>149||x>19.5&&s<524||x>35.5&&Math.abs(s-536)>6.35)return false;
+ allowed(x,s){
+  const main=s>=-2&&s<=548.4&&x>=-19.5&&x<=149&&(s>=489||Math.abs(x)<=10.4)&&(x<=19.5||s>=524)&&(x<=35.5||Math.abs(s-536)<=6.35);
+  if(!main&&(!streetAt(x,s)||blocked(x,s)))return false;
   return !this.walls.some(([a,b,c,d])=>x>a&&x<b&&s>c&&s<d)
  }
  update(dt){if(this.done)return;
@@ -43,17 +47,22 @@ export class BootScene extends Scene {
   let nx=this.x+(a*v+b*u)*speed;if(this.allowed(nx,this.s))this.x=nx;
   let ns=this.s+(b*v-a*u)*speed;if(this.allowed(this.x,ns))this.s=ns;
   const {x,s}=this,q=Math.max(0,s-495),steps=Math.floor(q/7)*12+Math.min(12,1+Math.floor(q%7/.4));
-  let ground=x>=36?Math.max(0,8-Math.floor((x-36)/1.6)*8/58):s<495?0:Math.min(8,steps/6);
+  const spanish=x>=36&&x<=129.5&&Math.abs(s-536)<=6.35;
+  const ground=spanish?Math.max(0,8-Math.floor((x-36)/1.6)*8/58):s>=495&&x<36?Math.min(8,steps/6):0;
   this.v-=18*dt;this.y+=this.v*dt;if(this.y<=ground){this.y=ground;this.v=0}
   let cam=this.game.camera;cam.position.set(x,this.y+1.68,-s);cam.rotation.set(this.pitch,-this.yaw,0,'YXZ');
-  if(!this.free){if(!this.cp&&s>=230)this.cp=1;if(this.cp===1&&s>=532)this.cp=2;
-   if(this.cp===2&&x>=129){this.cp=3;this.done=true;this.release();this.best=Math.min(this.best,this.t);this.result.hidden=false;this.result.innerHTML=`<small>3 / 3 · SPANISH STEPS</small><h2>Walk complete</h2>${time(this.t)} · Best ${time(this.best)}<p>Replay (R)　　　　 Explore (E)</p>`;this.buttons.forEach(b=>b.hidden=false);if(this.pad)this.pad.hidden=true}
+  if(!this.free){if(!this.cp&&Math.abs(x)<=10.4&&s>=230&&s<240)this.cp=1;if(this.cp===1&&Math.abs(x)<20&&s>=532)this.cp=2;
+   if(this.cp===2&&spanish&&x>=129){this.cp=3;this.done=true;this.release();this.best=Math.min(this.best,this.t);this.result.hidden=false;this.result.innerHTML=`<small>3 / 3 · SPANISH STEPS</small><h2>Walk complete</h2>${time(this.t)} · Best ${time(this.best)}<p>Replay (R)　　　　 Explore (E)</p>`;this.buttons.forEach(b=>b.hidden=false);if(this.pad)this.pad.hidden=true}
   }
   this.tip.hidden=this.free||this.t>4;
   const bar=this.bar;bar.querySelector('b').textContent=this.free?'Free walk':time(this.t);
-  bar.querySelector('small').textContent=s<20?'WEMBLEY PARK':x>36?'SPANISH STEPS':s>494?'STADIUM':'WEMBLEY PARK';
-  bar.querySelector('strong').textContent=x>36?'Spanish Steps':s>494?'Olympic Steps':'Olympic Way';
-  let section=bar.querySelector('section');section.hidden=!!this.free||this.done;
+  const street=Math.abs(x)>10.4&&!spanish?streetAt(x,s):'';
+  const hall=street?residenceAt(x,s):'';
+  bar.querySelector('small').textContent=hall?street.toUpperCase():street?'WEMBLEY PARK':spanish?'SPANISH STEPS':s>494?'STADIUM':'WEMBLEY PARK';
+  const location=hall||street||(spanish?'Spanish Steps':s>494?'Olympic Steps':'Olympic Way');
+  const title=bar.querySelector('strong');title.textContent=location;
+  title.style.fontSize=location.length>15?'clamp(14px,4.7vw,20px)':'';
+  let section=bar.querySelector('section');section.hidden=!!this.free||this.done||!!street;
   let turn=this.cp===2&&s>=530&&s<=542,dx=turn?129-x:0,ds=this.cp===0?230-s:this.cp===1?532-s:turn?0:536-s;
   section.firstChild.style.transform=`rotate(${Math.atan2(dx,ds)-this.yaw}rad)`;
   section.lastChild.textContent=`${this.cp+1}/3   ${['Fulton Road','Olympic Steps','Spanish Steps'][this.cp]} · ${Math.ceil(Math.hypot(dx,ds))} m`;
