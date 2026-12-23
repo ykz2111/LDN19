@@ -946,7 +946,8 @@ export function createSurfaces(renderer) {
   // size. Instanced boxes carry 0..1 UVs whatever their dimensions, so their
   // materials ask for a repeat that brings the tile close to that size across a
   // typical 10 m face; the merged slabs and the promenade floor, whose UVs are
-  // already in metres, keep a repeat of 1.  const pavingData = pavingTexture();
+  // already in metres, keep a repeat of 1.
+  const pavingData = pavingTexture();
   const paving = pair(pavingData, { repeat: 4, normal: 2.6 });
   register('paving', {
     ...paving, color: 0xffffff, roughness: 0.86, metalness: 0.02, envMapIntensity: 0.55,
