@@ -60,13 +60,14 @@ export class Tube{
  const dest=this.back?0:this.met?6:1;
  this.info.textContent=(this.met?'Metropolitan':'Jubilee')+' line · '+(m==='ride'?'Next: '+names[dest]:names[this.stop])+'\n'+(platform?`${home?'Platform '+(this.back?(this.met?2:3):(this.met?5:4)):this.back?'Northbound':'Southbound'} · ${home&&this.back||!home&&!this.back?'Change for return':names[dest]}\nT Board   C Change${home?'   X Exit':''}`:m==='arrived'?'T · Step onto platform':'Drag to look around');
  }
+ exitToStreet(){const p=this.p;if(this.world)this.world.visible=false;this.street.forEach(o=>o.visible=true);this.mode='street';p.release();p.yaw=0;p.pitch=.055;this.show()}
  stand(){this.mode='platform';this.p.release();this.p.pitch=-.1;this.p.yaw=this.side*1.38;this.x=0;this.z=3;this.show()}
  get side(){return (this.met?1:-1)*(this.back?-1:1)}
  act(i){if(this.actions[i].hidden||this.p.done)return;const p=this.p;
  if(this.mode==='street'){
   if(!this.world)Object.assign(this,railway(p.root));this.street.forEach(o=>o.visible=false);this.world.visible=true;p.tip.hidden=true;this.met=this.back=false;this.stop=0;this.stand();return;
  }
- if(i===2){this.world.visible=false;this.street.forEach(o=>o.visible=true);this.mode='street';p.release();p.yaw=0;p.pitch=.055;this.show();return}
+ if(i===2){this.exitToStreet();return}
  if(i===1){if(!this.stop&&!this.back)this.met=!this.met;else this.back=!this.back;this.stand();return}
  if(this.mode==='platform'&&this.back!==!!this.stop){this.back=!!this.stop;this.stand();return}
  this.mode=this.mode==='arrived'?'leave':'board';this.elapsed=0;p.release();p.pitch=-.12;p.yaw=this.side*(this.mode==='leave'?-1.57:1.57);this.show();
