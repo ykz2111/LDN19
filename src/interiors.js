@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ROOM_TOURS, buildStudentRoom } from './studentRooms.js';
+import { buildCourtyard, COURTYARD_PROFILES } from './courtyards.js';
 
 // Interiors for the five buildings on the walk, each built from the entrance
 // inward in its own local frame: x across the frontage, s into the building.
@@ -31,26 +32,30 @@ const SPECS = {
   felda: {
     name: 'Felda House', tag: 'RECEPTION',
     width: 16, depth: 11, height: 3.5, rot: -Math.PI / 2,
-    floor: 'stone', floorTint: 0xd6cfc2, wall: 0xf1ece2, accent: 0x834727,
-    lit: 16
+    floor: 'stone', floorTint: 0xd6cfc2, wall: 0xf1ece2, accent: 0x75695d,
+    deskX: -2.4, deskS: 5.72, deskLength: 4.4,
+    courtyard: COURTYARD_PROFILES.felda, lit: 16
   },
   scape: {
     name: 'Scape Wembley', tag: 'RECEPTION',
     width: 19, depth: 12, height: 4.2, rot: 0,
-    floor: 'wood-floor', floorTint: 0xc3a77f, wall: 0xf3f1ec, accent: 0x26282a,
-    lit: 20
+    floor: 'wood-floor', floorTint: 0xc3a77f, wall: 0xf3f1ec, accent: 0x343b3d,
+    deskX: 5.5, deskS: 4.55, deskLength: 4.2,
+    courtyard: COURTYARD_PROFILES.scape, lit: 20
   },
   grand: {
     name: 'Grand Felda House', tag: 'RECEPTION',
     width: 21, depth: 15, height: 6.4, rot: 0.9626,
-    floor: 'granite', floorTint: 0xb0aca4, wall: 0xe9e2d7, accent: 0x9d3420,
-    lit: 24
+    floor: 'granite', floorTint: 0xb0aca4, wall: 0xe9e2d7, accent: 0xc96427,
+    deskX: 4.5, deskS: 7.5, deskLength: 5.4,
+    courtyard: COURTYARD_PROFILES.grand, lit: 24
   },
   raffles: {
     name: 'Raffles House', tag: 'RECEPTION',
     width: 19, depth: 11, height: 3.8, rot: 0,
-    floor: 'stone', floorTint: 0xc9c6be, wall: 0xefefe9, accent: 0xa1c823,
-    lit: 18
+    floor: 'stone', floorTint: 0xc9c6be, wall: 0xefefe9, accent: 0x626851,
+    deskX: -2.8, deskS: 5.39, deskLength: 4.2,
+    courtyard: COURTYARD_PROFILES.raffles, lit: 18
   }
 };
 
@@ -191,7 +196,9 @@ function buildRoom(id, surfaces) {
   // Shell: floor, ceiling, three walls, and a glazed frontage around the door.
   batch.box(floor, 0, -0.05, d / 2, w, 0.1, d);
   batch.box(ceiling, 0, h + 0.05, d / 2, w, 0.1, d);
-  batch.box(wall, 0, h / 2, d + 0.1, w + 0.4, h, 0.2);
+  // Residence rear walls are replaced by a framed, walk-through glass threshold
+  // in the courtyard module; the station keeps its original solid back wall.
+  if (!spec.courtyard) batch.box(wall, 0, h / 2, d + 0.1, w + 0.4, h, 0.2);
   batch.box(wall, -(w / 2 + 0.1), h / 2, d / 2, 0.2, h, d);
   batch.box(wall, w / 2 + 0.1, h / 2, d / 2, 0.2, h, d);
   const doorHalf = 1.75;
@@ -215,12 +222,13 @@ function buildRoom(id, surfaces) {
 
   // A shared vocabulary of fittings, then the room's own character.
   function desk(s, offset = 0, length = 4.4) {
-    batch.box(oak, offset, 0.52, s, length, 1.04, 0.85);
-    batch.box(new THREE.MeshStandardMaterial({ color: 0xf7f4ee, roughness: 0.35, metalness: 0.05 }),
-      offset, 1.08, s, length + 0.12, 0.07, 0.95);
-    batch.box(dark, offset + length * 0.22, 1.24, s + 0.1, 0.55, 0.32, 0.12);
-    batch.box(accent, offset - length * 0.28, 0.55, s - 0.44, 1.3, 0.5, 0.03);
-    solid(offset, s + 0.1, length / 2 + 0.1, 0.7);
+    const top = new THREE.MeshStandardMaterial({ color: 0xf4f1e9, roughness: 0.38, metalness: 0.04 });
+    batch.box(oak, offset, 0.47, s, length, 0.86, 0.82);
+    batch.box(top, offset, 0.93, s, length + 0.14, 0.08, 0.96);
+    batch.box(accent, offset, 0.48, s - 0.43, length * 0.84, 0.53, 0.055);
+    batch.box(dark, offset + length * 0.24, 1.2, s + 0.1, 0.55, 0.32, 0.12);
+    batch.box(S['metal-bright'], offset - length * 0.39, 0.48, s - 0.47, 0.045, 0.42, 0.04);
+    solid(offset, s + 0.08, length / 2 + 0.12, 0.52);
   }
   function sofa(x, s, facing) {
     batch.box(fabric, x, 0.22, s, 1.9, 0.44, 0.82);
@@ -369,107 +377,37 @@ function buildRoom(id, surfaces) {
       solid(w / 2 - 0.75, s, 0.35, 0.7);
     }
   } else {
-    // Every residence opens on a staffed reception with a branded back wall.
-    const nameplate = id === 'scape'
-      ? textTexture(768, 256, (g, cw, ch) => {
-        g.fillStyle = '#f3f1ec';
-        g.fillRect(0, 0, cw, ch);
-        g.fillStyle = '#202532';
-        g.font = 'bold 150px Arial';
-        g.textAlign = 'center';
-        g.fillText('scape', cw / 2, ch - 80);
-      })
-      : id === 'grand'
-        ? textTexture(768, 256, (g, cw, ch) => {
-          g.fillStyle = '#2b2622';
-          g.fillRect(0, 0, cw, ch);
-          g.fillStyle = '#f4ece1';
-          g.font = 'bold 62px Arial';
-          g.textAlign = 'center';
-          g.fillText('GRAND FELDA HOUSE', cw / 2, ch / 2 + 22);
-        })
-        : id === 'raffles'
-          ? textTexture(512, 256, (g, cw, ch) => {
-            g.fillStyle = '#a1c823';
-            g.fillRect(0, 0, cw, ch);
-            g.fillStyle = '#1d2b1a';
-            g.font = 'bold 150px Arial';
-            g.textAlign = 'center';
-            g.fillText('iQ', cw / 2, ch - 78);
-          })
-          : textTexture(768, 256, (g, cw, ch) => {
-            g.fillStyle = '#20272c';
-            g.fillRect(0, 0, cw, ch);
-            g.fillStyle = '#f0e9de';
-            g.font = 'bold 66px Arial';
-            g.textAlign = 'center';
-            g.fillText('FELDA HOUSE', cw / 2, 128);
-            g.fillStyle = '#c0b4a5';
-            g.font = '34px Arial';
-            g.fillText('575 NORTH END ROAD · WEMBLEY', cw / 2, 190);
-          });
-    signFace(group, nameplate, 0, h - 1.15, d - 0.02, Math.min(6.4, w * 0.45), 1.9);
+    // Reception walls and furnishings use the dated property identity where
+    // available; exact 2019 interior plans and finish schedules were not found.
+    const nameplate = textTexture(768, 256, (g, cw, ch) => {
+      const backgrounds = { felda: '#302a25', scape: '#f1eee8', grand: '#292725', raffles: '#565b4f' };
+      const inks = { felda: '#efe7dc', scape: '#252b2d', grand: '#eee7dc', raffles: '#e9e5d9' };
+      const names = { felda: 'FELDA HOUSE', scape: 'scape', grand: 'GRAND FELDA HOUSE', raffles: 'iQ  ·  RAFFLES HOUSE' };
+      g.fillStyle = backgrounds[id];
+      g.fillRect(0, 0, cw, ch);
+      g.fillStyle = inks[id];
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.font = id === 'scape' ? 'bold 142px Arial' : id === 'raffles' ? 'bold 54px Arial' : 'bold 58px Arial';
+      g.fillText(names[id], cw / 2, ch / 2);
+      if (id === 'felda') {
+        g.font = '28px Arial';
+        g.fillStyle = '#c6b9a8';
+        g.fillText('575 NORTH END ROAD', cw / 2, ch * 0.79);
+      }
+    });
+    const portalX = spec.courtyard.portalX;
+    const brandX = -Math.sign(portalX || 1) * Math.min(4.3, w * 0.29);
+    signFace(group, nameplate, brandX, h - 1.15, d - 0.02, Math.min(6.4, w * 0.45), 1.65);
 
-    // Furniture is attached to the property whose tour or official gallery shows it;
-    // no one-size-fits-all student-hall lobby dressing.
+    desk(spec.deskS, spec.deskX, spec.deskLength);
     if (id === 'felda') {
-      desk(d * 0.55, 0, Math.min(5.2, w * 0.34));
+      // A side-offset desk, locker bank and separate lift-side waiting pocket.
       lifts(w / 2 - 1.4, d * 0.72, 2);
-      sofa(-w * 0.28, d * 0.26, 1);
+      sofa(-w * 0.28, d * 0.24, 1);
       coffeeTable(-w * 0.28, d * 0.38);
-      planter(-w * 0.45, d * 0.14, 0.4);
-    }
-    if (id === 'grand' || id === 'raffles') {
-      desk(d * 0.55, 0, Math.min(5.2, w * 0.34));
-    }
-    if (id === 'raffles') {
-      sofa(-w * 0.28, d * 0.26, 1);
-      coffeeTable(-w * 0.28, d * 0.38);
-    }
-    if (id === 'scape') {
-      // Official Scape lounge imagery: teal banquette, green pool table,
-      // paper-globe pendants, a red cone pendant and study-room glazing.
-      sofa(-w * 0.34, d * 0.28, 1);
-      coffeeTable(-w * 0.34, d * 0.4);
-      const poolCloth = new THREE.MeshStandardMaterial({ color: 0x267b50, roughness: 0.82 });
-      batch.box(dark, 0, 0.45, 3.6, 2.55, 0.72, 1.42);
-      batch.box(poolCloth, 0, 0.84, 3.6, 2.34, 0.07, 1.2);
-      for (const x of [-1.04, 1.04]) for (const s of [3.08, 4.12]) {
-        batch.box(dark, x, 0.22, s, 0.12, 0.44, 0.12);
-      }
-      solid(0, 3.6, 1.32, 0.78);
-      const globe = new THREE.SphereGeometry(0.42, 14, 10);
-      const globeMaterial = new THREE.MeshStandardMaterial({ color: 0xffe8bf, emissive: 0xffdca4, emissiveIntensity: 0.42, roughness: 0.88 });
-      for (let i = 0; i < 8; i++) {
-        const x = -w * 0.38 + (i % 4) * 2.35;
-        const s = 5.1 + Math.floor(i / 4) * 2.4;
-        batch.box(dark, x, h - 0.3, s, 0.025, 0.58, 0.025);
-        const lamp = new THREE.Mesh(globe, globeMaterial);
-        lamp.position.set(x, h - 0.72, -s);
-        group.add(lamp);
-      }
-      const cone = new THREE.Mesh(
-        new THREE.ConeGeometry(0.38, 0.62, 16),
-        new THREE.MeshStandardMaterial({ color: 0xa92824, roughness: 0.72 })
-      );
-      cone.position.set(-w * 0.42, h - 0.9, -d * 0.48);
-      cone.rotation.x = Math.PI;
-      group.add(cone);
-      batch.box(dark, -w * 0.42, h - 0.36, d * 0.48, 0.025, 0.64, 0.025);
-      batch.box(S.glass, 0, 1.45, d * 0.84, w * 0.58, 2.9, 0.06);
-      signFace(group, textTexture(384, 96, (g, cw, ch) => {
-        g.fillStyle = '#f5f3ee';
-        g.fillRect(0, 0, cw, ch);
-        g.fillStyle = '#263039';
-        g.font = 'bold 48px Arial';
-        g.textAlign = 'center';
-        g.fillText('STUDY', cw / 2, ch - 28);
-      }), 0, 2.15, d * 0.8, 2.6, 0.55);
-    }
-
-    if (id === 'felda') {
-      // Parcel lockers in a bank beside reception, as every student hall has.
-      lockers(-w / 2 + 1.1, d * 0.28, 4, 4, new THREE.MeshStandardMaterial({ color: 0x39424a, roughness: 0.6, metalness: 0.35 }));
+      lockers(-w / 2 + 1.1, d * 0.28, 4, 4,
+        new THREE.MeshStandardMaterial({ color: 0x39424a, roughness: 0.6, metalness: 0.35 }));
       signFace(group, textTexture(256, 96, (g, cw, ch) => {
         g.fillStyle = '#1f262c';
         g.fillRect(0, 0, cw, ch);
@@ -478,21 +416,17 @@ function buildRoom(id, surfaces) {
         g.textAlign = 'center';
         g.fillText('PARCELS', cw / 2, ch - 34);
       }), -w / 2 + 1.1, 2.05, d * 0.28 - 0.24, 1.6, 0.42);
-      signFace(group, textTexture(512, 96, (g, cw, ch) => {
-        g.fillStyle = '#efece4';
-        g.fillRect(0, 0, cw, ch);
-        g.fillStyle = '#3d474d';
-        g.font = 'bold 30px Arial';
-        g.textAlign = 'center';
-        g.fillText('GYM · LAUNDRY · STUDY ROOM  →', cw / 2, ch - 34);
-      }), w * 0.3, 2.35, d - 0.3, 3.4, 0.5);
     }
 
     if (id === 'scape') {
-      // Co-working tables and stools in the window bay.
-      for (const [x, s] of [[-w * 0.3, d * 0.62], [w * 0.28, d * 0.6]]) {
+      // Shared-space context rather than a claim about the exact 2019 fit-out.
+      sofa(-w * 0.34, d * 0.28, 1);
+      coffeeTable(-w * 0.34, d * 0.4);
+      for (const [x, s] of [[-w * 0.3, d * 0.63], [w * 0.28, d * 0.63]]) {
         batch.box(oak, x, 0.74, s, 2.4, 0.06, 1.1);
-        for (const dx of [-1, 1]) for (const ds of [-0.42, 0.42]) batch.box(dark, x + dx, 0.37, s + ds, 0.07, 0.74, 0.07);
+        for (const dx of [-1, 1]) for (const ds of [-0.42, 0.42]) {
+          batch.box(dark, x + dx, 0.37, s + ds, 0.07, 0.74, 0.07);
+        }
         for (let i = 0; i < 3; i++) {
           for (const ds of [-0.85, 0.85]) {
             batch.box(fabric, x - 0.75 + i * 0.75, 0.44, s + ds, 0.4, 0.06, 0.4);
@@ -504,11 +438,15 @@ function buildRoom(id, surfaces) {
     }
 
     if (id === 'grand') {
-      // Double height: a mezzanine slab and its glass balustrade across the back.
+      // The documented podium context is carried into a tall, uncluttered arrival.
+      sofa(-w * 0.32, d * 0.25, 1);
+      coffeeTable(-w * 0.32, d * 0.37);
+      batch.box(accent, -w / 2 + 0.18, 2.1, d * 0.42, 0.12, 2.45, 5.1);
+      batch.box(S['metal-bright'], -w / 2 + 0.29, 2.1, d * 0.42, 0.04, 2.45, 5.1);
+      // Double-height lobby, mezzanine edge and the leisure-centre-side screen.
       batch.box(wall, 0, 3.5, d - 2.4, w - 1.2, 0.34, 4.4);
       batch.box(S.glass, 0, 4.0, d - 4.55, w - 1.2, 0.9, 0.06);
       batch.box(S['metal-bright'], 0, 4.5, d - 4.55, w - 1.2, 0.08, 0.14);
-      // The leisure centre's glass screen sits on the east side.
       batch.box(S.glass, w / 2 - 0.15, 2.2, d * 0.62, 0.08, 4.4, 5);
       signFace(group, textTexture(640, 128, (g, cw, ch) => {
         g.fillStyle = '#34494d';
@@ -521,21 +459,13 @@ function buildRoom(id, surfaces) {
     }
 
     if (id === 'raffles') {
-      // The courtyard beyond the reception glazing.
-      signFace(group, textTexture(512, 128, (g, cw, ch) => {
-        g.fillStyle = '#eef0e6';
-        g.fillRect(0, 0, cw, ch);
-        g.fillStyle = '#5c6b4a';
-        g.font = 'bold 38px Arial';
-        g.textAlign = 'center';
-        g.fillText('COMMON ROOM  ↖', cw / 2, ch - 44);
-      }), -w * 0.1, 2.6, d - 0.3, 3.6, 0.6);
-      // The courtyard glazing, with planting behind it.
-      batch.box(new THREE.MeshStandardMaterial({ map: S.leaf.map, color: 0x9fb489, roughness: 0.95 }),
-        w / 2 - 0.05, 1.4, d * 0.45, 0.06, 2.8, 3.6);
-      planter(w / 2 - 0.9, d * 0.45, 0.4);
+      // Restrained timber, stone and olive cues keep this distinct from the
+      // later Sterling Court refit; their exact 2019 placement is unverified.
+      sofa(-w * 0.28, d * 0.25, 1);
+      coffeeTable(-w * 0.28, d * 0.38);
+      batch.box(accent, -w / 2 + 0.16, 1.55, d * 0.54, 0.1, 2.3, 4.2);
+      batch.box(S['metal-bright'], -w / 2 + 0.25, 1.55, d * 0.54, 0.035, 2.3, 4.2);
     }
-
   }
 
   batch.flush(group);
