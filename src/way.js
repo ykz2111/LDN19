@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import {buildResidences} from './residences.js';
+import {buildOutlet} from './outlet.js';
+import {buildOlympic2019} from './olympic2019.js';
 import {buildFurniture} from './furniture.js';
 import {createSurfaces} from './textures.js';
 import {isMetricSurface,metricBoxes,groundContacts} from './surfaceBoxes.js';
@@ -229,6 +231,10 @@ export function build(scene, renderer) {
   }
 
   buildResidences(scene, paint, S);
+  // The London Designer Outlet's late-2019 first row on the Lakeside Way
+  // approach from Wembley Park Boulevard (evidence record: OUTLET.md).
+  const outlet = buildOutlet(scene, paint, S);
+  walls.push(...outlet.walls);
 
   // Novotel London Wembley. The outline is the OSM relation 12937134, converted
   // with the same local projection documented in RESIDENCES.md. OSM lists 36 m
@@ -273,6 +279,11 @@ export function build(scene, renderer) {
   box(-24.79, 1.85, 195.5, 0.34, 3.3, 4.2, 0x1e3544, 'glass-dark');
   box(-24.7, 3.65, 195.5, 1.15, 0.22, 7.2, 0x243d50, 'metal-dark');
   sideSign(-24.86, 4.55, 195.5, 5.8, 0.86, 'NOVOTEL');
+
+  // The late-2019 Olympic Way markets and shops: BOXPARK Wembley, Wembley Park
+  // Market, the Novotel door and Butlers at 9 Olympic Way, Sainsbury's Local in
+  // Brent Civic Centre, and Tesco Express off Lakeside Way (MARKETS.md).
+  buildOlympic2019(scene, surfaces, walls);
 
   // The promenade floor. A 3.6 m tile of six-by-four flags keeps the joints
   // about 600 mm apart at any distance, and anisotropy keeps them from smearing
@@ -360,6 +371,8 @@ export function build(scene, renderer) {
     box(k * 7, 0.009, 244, 0.36, 0.016, 495, 0x5c6165, 'granite');
     for (let i = 0; i < 10; i++) {
       if (k < 0 && i === 0) continue;
+      // BOXPARK Wembley's shed occupies the west-side plot at s 236–303.
+      if (k > 0 && (i === 5 || i === 6)) continue;
       const reduced = i === 4 || i === 5 || (k < 0 && i === 1);
       const s = 22 + i * 46 + (reduced ? (i === 4 ? -5 : 5) : 0);
       const h = 18 + ((i * 7 + k + 4) % 6) * 4;
@@ -386,7 +399,11 @@ export function build(scene, renderer) {
       }
     }
     // The rail line down the promenade, with its posts and panel infill.
-    const rails = k < 0 ? [[-3, 12], [36, 220], [240, 487]] : [[-3, 220], [240, 464], [484, 487]];
+    // Openings: Novotel/Butlers approach (east, 186–240), Wembley Park Market
+    // (east, 337–365) and BOXPARK's forecourt (west, 261–279).
+    const rails = k < 0
+      ? [[-3, 12], [36, 186], [240, 337], [365, 487]]
+      : [[-3, 220], [240, 261], [279, 464], [484, 487]];
     for (const [a, b] of rails) {
       box(k * 11, 0.52, (a + b) / 2, 0.5, 1.04, b - a, 0xadb4bd, 'metal-bright', true);
       for (let s = a + 2; s < b; s += 2.4) box(k * 11, 0.78, s, 0.56, 0.06, 0.12, 0x7f878f, 'metal');

@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { ROOM_TOURS, buildStudentRoom } from './studentRooms.js';
 import { buildCourtyard, COURTYARD_PROFILES } from './courtyards.js';
+import { MARKET_SPECS, buildMarketRoom } from './marketRooms.js';
+import { OUTLET_UNITS, OUTLET_FRONT } from './outletPlan.js';
+import { furnishOutlet } from './outletInteriors.js';
 
 // Interiors for the five buildings on the walk, each built from the entrance
 // inward in its own local frame: x across the frontage, s into the building.
@@ -17,7 +20,20 @@ export const DOORS = [
   { id: 'felda', x: -139.7, s: 155, radius: 3.0, label: 'Felda House', address: '575 North End Road' },
   { id: 'scape', x: -113.3, s: 225, radius: 3.0, label: 'Scape Wembley' },
   { id: 'grand', x: 253.8, s: 264.1, radius: 3.2, label: 'Grand Felda House', address: '2 Empire Way' },
-  { id: 'raffles', x: 293, s: 581.6, radius: 3.0, label: 'Raffles House' }
+  { id: 'raffles', x: 293, s: 581.6, radius: 3.0, label: 'Raffles House' },
+  // Late-2019 Olympic Way markets, hotel and convenience shops (MARKETS.md).
+  { id: 'boxpark', x: 15.9, s: 269.7, radius: 3.4, label: 'BOXPARK Wembley', address: '18 Olympic Way', shop: true },
+  { id: 'market', x: -15.9, s: 356, radius: 3.0, label: 'Wembley Park Market', address: '27–29 Olympic Way', shop: true },
+  { id: 'novotel', x: -24.4, s: 195.5, radius: 3.0, label: 'Novotel London Wembley', address: '5 Olympic Way', shop: true },
+  { id: 'butlers', x: -24.4, s: 214.6, radius: 2.8, label: 'Butlers Fine Foods', address: '9 Olympic Way', shop: true },
+  { id: 'sainsburys', x: 101, s: 467.3, radius: 3.4, label: "Sainsbury's Local", address: 'Engineers Way', shop: true },
+  { id: 'tesco', x: 166.6, s: 615, radius: 3.0, label: 'Tesco Express', address: '20 Wembley Park Blvd', shop: true },
+  // London Designer Outlet's late-2019 first row. Each door stands on the
+  // forecourt just in front of its own modelled shopfront (see OUTLET.md).
+  ...OUTLET_UNITS.map(unit => ({
+    id: unit.id, x: unit.doorX, s: OUTLET_FRONT - 0.85, radius: 2.7,
+    label: unit.brand, address: `Unit ${unit.unit}`, outlet: true
+  }))
 ];
 
 // θ turns the room's local -z into the direction of travel at the door, so a
@@ -59,7 +75,22 @@ const SPECS = {
   }
 };
 
-const ORIGINS = [[2400, 0], [2600, 0], [2800, 0], [3000, 0], [3200, 0]];
+// Outlet units are walkable rooms too, but single-level and explicitly
+// representative: no dimensioned 2019 unit plan was found (see OUTLET.md).
+for (const unit of OUTLET_UNITS) {
+  SPECS[unit.id] = {
+    name: unit.brand, tag: 'LONDON DESIGNER OUTLET · EST.', unitNumber: unit.unit,
+    width: unit.interior.width, depth: unit.interior.depth, height: unit.interior.height,
+    rot: 0, floor: unit.interior.floor, floorTint: unit.interior.floorTint,
+    wall: unit.interior.wall, accent: unit.accent, lit: unit.interior.lit,
+    doorHalf: unit.doorWidth / 2, outlet: true, representative: true, note: unit.note
+  };
+}
+
+const ORIGINS = [
+  [2400, 0], [2600, 0], [2800, 0], [3000, 0], [3200, 0],
+  ...OUTLET_UNITS.map((_, i) => [3400 + i * 200, 0])
+];
 
 // ---------------------------------------------------------------- helpers
 
@@ -201,7 +232,7 @@ function buildRoom(id, surfaces) {
   if (!spec.courtyard) batch.box(wall, 0, h / 2, d + 0.1, w + 0.4, h, 0.2);
   batch.box(wall, -(w / 2 + 0.1), h / 2, d / 2, 0.2, h, d);
   batch.box(wall, w / 2 + 0.1, h / 2, d / 2, 0.2, h, d);
-  const doorHalf = 1.75;
+  const doorHalf = spec.doorHalf ?? 1.75;
   for (const side of [-1, 1]) {
     const segW = w / 2 - doorHalf;
     const cx = side * (doorHalf + segW / 2);
@@ -287,7 +318,11 @@ function buildRoom(id, surfaces) {
     solid(x, s, cols * 0.22, 0.3);
   }
 
-  if (id === 'station') {
+  if (spec.outlet) {
+    // Outlet unit fit-outs live with the outlet feature; every dimension is an
+    // estimate and is labelled as such in the HUD and in OUTLET.md.
+    furnishOutlet(id, { batch, solid, signFace, textTexture, group, S, spec, w, d, h });
+  } else if (id === 'station') {
     // TfL roundel and the station name over the gateline.
     const roundel = textTexture(512, 256, (g, cw, ch) => {
       g.fillStyle = '#1c3f94';
@@ -508,7 +543,7 @@ export class Interiors {
 
   room(id) {
     if (!this.rooms.has(id)) {
-      const built = buildRoom(id, this.surfaces);
+      const built = MARKET_SPECS[id] ? buildMarketRoom(id, this.surfaces) : buildRoom(id, this.surfaces);
       built.group.visible = false;
       this.root.add(built.group);
       this.rooms.set(id, built);
@@ -598,7 +633,7 @@ export class Interiors {
     this.rot = room.spec.rot;
     this.origin.copy(room.group.position);
     // Local forward is +s, so stand just inside the door and face in.
-    this.x = 0;
+    this.x = room.spec.entryX ?? 0;
     this.s = 1.1;
     this.atTrain = false;
     for (const object of this.street) object.visible = false;

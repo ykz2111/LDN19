@@ -2,7 +2,8 @@ import {Scene} from '../scene.js';
 import {addText,addButton,clearHUD} from '../hud.js';
 import {registerIcons} from '../icons.js';
 import {Tube} from '../tube.js';
-import {Interiors} from '../interiors.js';
+import {Interiors,DOORS} from '../interiors.js';
+import {COURTYARD_PROFILES} from '../courtyards.js';
 import {tourMenu} from '../tourMenu.js';
 import {build,stationGround} from '../way.js';
 import {streetAt} from '../streets.js';
@@ -10,6 +11,8 @@ import {residenceAt,blocked} from '../residences.js';
 import {Bicycle} from '../bicycle.js';
 import {ScooterFleet} from '../scooter.js';
 import {LocalMap} from '../navigation.js';
+import {TeleportMenu} from '../teleport.js';
+import {marketWalk} from '../olympic2019.js';
 const time=t=>`${String(Math.floor(t/60)).padStart(2,'0')}:${(t%60).toFixed(1).padStart(4,'0')}`;
 const BIKE_CORNERS=[[-1,-1],[1,-1],[-1,1],[1,1],[0,0]];
 export class BootScene extends Scene {
@@ -34,11 +37,20 @@ export class BootScene extends Scene {
   this.buttons=['rotate-ccw','footprints'].map((icon,i)=>addButton({icon,label:i?'Explore freely':'Replay',onPress:()=>this.choose(i),style:{position:'absolute',top:'55%',left:`calc(50% + ${i?27:-91}px)`,backgroundColor:i?'#315373':'#dc214f'}}));
   this.keys=new Set();this.ctrl=new AbortController();const on=(el,n,f)=>el.addEventListener(n,f,{signal:this.ctrl.signal});
   on(window,'keydown',e=>{
-   if(this.localMap?.isOpen){
-    if(e.code==='KeyM'||e.code==='Escape'){e.preventDefault();if(!e.repeat)this.setMapOpen(false);return}
-    if(/^Digit[1-6]$/.test(e.code)){e.preventDefault();if(!e.repeat)this.localMap.selectIndex(Number(e.code.slice(-1))-1);return}
+   if(this.teleport?.isOpen){
+    if(e.code==='KeyG'||e.code==='Escape'){e.preventDefault();if(!e.repeat)this.setTeleportOpen(false);return}
+    if(e.code==='ArrowDown'||e.code==='ArrowRight'){e.preventDefault();if(!e.repeat)this.teleport.step(1);return}
+    if(e.code==='ArrowUp'||e.code==='ArrowLeft'){e.preventDefault();if(!e.repeat)this.teleport.step(-1);return}
+    if(e.code==='Enter'||e.code==='Space'){e.preventDefault();if(!e.repeat)this.teleport.confirm();return}
     return;
    }
+   if(this.localMap?.isOpen){
+    if(e.code==='KeyG'){e.preventDefault();if(!e.repeat)this.setTeleportOpen(true);return}
+    if(e.code==='KeyM'||e.code==='Escape'){e.preventDefault();if(!e.repeat)this.setMapOpen(false);return}
+    if(/^Digit[0-9]$/.test(e.code)){e.preventDefault();if(!e.repeat)this.localMap.selectIndex(e.code==='Digit0'?9:Number(e.code.slice(-1))-1);return}
+    return;
+   }
+   if(e.code==='KeyG'){e.preventDefault();if(!e.repeat)this.setTeleportOpen(true);return}
    if(e.code==='KeyQ'&&this.interiors?.roomTours?.[1]){
     e.preventDefault();if(!e.repeat)this.enterAccommodationRoom(this.interiors.roomTours[1].id);return;
    }
@@ -76,11 +88,58 @@ export class BootScene extends Scene {
   }
   this.evening=false;
   this.timeButton=addButton({icon:'moon',label:'Switch to evening',className:'hud-button time-toggle',onPress:()=>this.toggleEvening()});
-  this.best=Infinity;this.bob=0;this.choose(0);this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,this.bicycle.bike,...this.scooters.items.map(item=>item.group));this.interiors=new Interiors(this.root,this.surfaces,this.tube);this.localMap=new LocalMap(this.bicycle,open=>this.setMapOpen(open));
+  this.best=Infinity;this.bob=0;this.choose(0);this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,this.bicycle.bike,...this.scooters.items.map(item=>item.group));this.interiors=new Interiors(this.root,this.surfaces,this.tube);this.localMap=new LocalMap(this.bicycle,open=>this.setMapOpen(open));this.teleport=new TeleportMenu(this.teleportDestinations(),touch,open=>this.setTeleportOpen(open),(id,destination)=>this.teleportTo(id,destination));
  }
  center(){this.ax=this.az=0;this.id=null;if(this.pad)this.pad.firstChild.style.transform='none'}
  release(){this.center();this.keys.clear();this.look=null;this.padSprint=false}
   setMapOpen(open){if(!this.localMap||open===this.localMap.isOpen)return;if(open)this.release();this.localMap.setOpen(open)}
+  setTeleportOpen(open){if(!this.teleport||open===this.teleport.isOpen)return;if(open){if(this.localMap?.isOpen)this.setMapOpen(false);this.release()}this.teleport.setOpen(open)}
+  teleportDestinations(){
+   const door=id=>DOORS.find(item=>item.id===id);
+   const list=[
+    {id:'street-station',group:'STREET & LANDMARKS',kind:'Station',name:'Wembley Park station',type:'street',x:0,s:0,yaw:0},
+    {id:'street-olympic',group:'STREET & LANDMARKS',kind:'Street',name:'Olympic Way',type:'street',x:0,s:230,yaw:0},
+    {id:'street-steps',group:'STREET & LANDMARKS',kind:'Landmark',name:'Spanish Steps',type:'street',x:100,s:536,yaw:Math.PI/2}
+   ];
+   for(const [id,label] of [['felda','Felda House'],['scape','Scape Wembley'],['grand','Grand Felda House'],['raffles','Raffles House']]){
+    list.push({id:`${id}-reception`,group:'RESIDENCES & COURTYARDS',kind:'Reception',name:`${label} reception`,type:'reception',building:id,door:door(id)});
+    const profile=COURTYARD_PROFILES[id];
+    list.push({id:`${id}-court`,group:'RESIDENCES & COURTYARDS',kind:profile.space==='roof terrace'?'Terrace':'Courtyard',name:`${label} ${profile.space}`,type:'courtyard',building:id,court:id,door:door(id),turn:id==='felda'?-0.78:id==='raffles'?-0.82:0});
+   }
+   return list;
+  }
+  /// Teleport to a street point, a reception or one of the open courtyards. Any
+  /// current mode (building, tour, ride, train or finished walk) is unwound first
+  /// so the destination always starts from a clean walking state.
+  teleportTo(id,destination=this.teleport?.destination(id)){
+   if(!destination)return false;
+   this.release();
+   if(this.teleport?.isOpen)this.teleport.setOpen(false);
+   if(this.localMap?.isOpen)this.setMapOpen(false);
+   if(this.done){this.done=false;this.result.hidden=true;this.buttons.forEach(b=>b.hidden=true);if(this.pad)this.pad.hidden=false;this.tip.hidden=!!this.free}
+   if(this.bicycle?.mounted)this.toggleBicycle();
+   if(this.scooters?.mounted)this.toggleScooter();
+   if(this.tube?.mode!=='street')this.tube.exitToStreet();
+   if(this.interiors?.active)this.leaveBuilding();
+   if(destination.type==='street'){
+    this.x=destination.x;this.s=destination.s;this.y=this.groundAt(this.x,this.s);this.v=0;
+    this.yaw=destination.yaw||0;this.pitch=0.02;this.bob=0;this.release();
+    return true;
+   }
+   if(!destination.door)return false;
+   this.x=destination.door.x;this.s=destination.door.s;this.y=0;this.v=0;this.yaw=0;this.pitch=0.02;
+   this.enterBuilding(destination.building);
+   if(this.interiors.streetPose)this.interiors.streetPose.yaw=Math.PI-this.interiors.rot;
+   if(destination.type==='courtyard'){
+    const I=this.interiors,spec=I.active.spec;
+    I.x=spec.courtyard.portalX;I.s=spec.depth+1.15;
+    this.yaw=-I.rot+(destination.turn||0);this.pitch=-0.04;
+    if(this.tourMenu)this.tourMenu.hidden=true;
+    if(this.roomButton)this.roomButton.hidden=true;
+   }
+   this.release();
+   return true;
+  }
   /// Day and evening on the street and in the open residence courtyards. N or the
   /// moon button turns the sky over; enclosed interiors and the Underground keep
   /// their own lighting, so the switch is only live outdoors.
@@ -251,8 +310,10 @@ export class BootScene extends Scene {
   // Keep a level approach along the hotel's promenade-facing side; its far edge
    // stops just outside the conservative Novotel massing collider.
    const novotelWalk=s>=153&&s<=229&&x>=-24.9&&x< -10.4;
+   // Forecourts and the Tesco lane added for the 2019 markets and shops.
+   const market=marketWalk(x,s);
    const forecourt=Math.hypot(x-253.8,s-264.1)<3.4&&!blocked(x,s);
-  if(!main&&!novotelWalk&&!forecourt&&(!streetAt(x,s)||blocked(x,s)))return false;
+  if(!main&&!novotelWalk&&!market&&!forecourt&&(!streetAt(x,s)||blocked(x,s)))return false;
   if(this.bicycle?.blocks(x,s)||this.scooters?.blocks(x,s))return false;
    for(const [a,b,c,d] of this.walls)if(x>a&&x<b&&s>c&&s<d)return false;
    return true
@@ -282,7 +343,7 @@ export class BootScene extends Scene {
    const courtView=!!room&&!room.spec.suite&&this.interiors.inCourtyard;
    const lightContext=room?(room.spec.suite?'suite':courtView?'courtyard':'lobby'):this.tube?.mode==='street'?'street':this.tube?.mode==='platform'?'platform':'train';
    this.world.updateLighting(dt,lightContext,room?.spec.rot||0);
-   if(this.localMap?.isOpen){this.localMap.update(this.x,this.s,this.yaw);return}if(this.done){this.syncNavigation();return}
+   if(this.teleport?.isOpen)return;if(this.localMap?.isOpen){this.localMap.update(this.x,this.s,this.yaw);return}if(this.done){this.syncNavigation();return}
   const key=(a,b)=>+(this.keys.has(a)||this.keys.has(b));let a=this.ax+key('KeyD','ArrowRight')-key('KeyA','ArrowLeft'),b=this.az+key('KeyW','ArrowUp')-key('KeyS','ArrowDown');
   const running=this.keys.has('ShiftLeft')||this.keys.has('ShiftRight')||this.padSprint;
   const inside=!!this.interiors.active;
@@ -310,8 +371,8 @@ export class BootScene extends Scene {
    if(this.tourMenu&&!spec.suite)this.tourMenu.hidden=inCourt;
    if(inCourt){
     const court=spec.courtyard;
-    this.bar.querySelector('small').textContent='RESIDENT COURTYARD · ESTIMATE';
-    title.textContent=`${spec.name} courtyard`;
+    this.bar.querySelector('small').textContent=court.space==='roof terrace'?'PODIUM ROOF TERRACE · ESTIMATE':'RESIDENT COURTYARD · ESTIMATE';
+    title.textContent=`${spec.name} ${court.space||'courtyard'}`;
     title.style.fontSize='clamp(14px,4.5vw,19px)';
     this.bar.querySelector('b').textContent=`Est. ${court.width.toFixed(1)} × ${court.depth.toFixed(1)} m`;
     this.tip.textContent=this.touch?'':'F · Return to the street';
@@ -415,8 +476,9 @@ export class BootScene extends Scene {
    if(this.scooterReadout){this.scooterReadout.hidden=!this.scooters.mounted;if(this.scooters.mounted)this.scooterReadout.innerHTML=`<small>SHARED E-SCOOTER</small><strong>${(this.scooters.speed*3.6).toFixed(0)}</strong><span>km/h</span>`;}
    const bar=this.bar;bar.querySelector('b').textContent=this.free?'Free walk':time(this.t);
   const street=Math.abs(x)>10.4&&!spanish?streetAt(x,s):'';
-  const hall=street?residenceAt(x,s):'';
-  bar.querySelector('small').textContent=hall?street.toUpperCase():street?'WEMBLEY PARK':spanish?'SPANISH STEPS':s>494?'STADIUM':'WEMBLEY PARK';
+  const outlet=street==='London Designer Outlet';
+  const hall=street&&!outlet?residenceAt(x,s):'';
+  bar.querySelector('small').textContent=outlet?'LONDON DESIGNER OUTLET · 2019':hall?street.toUpperCase():street?'WEMBLEY PARK':spanish?'SPANISH STEPS':s>494?'STADIUM':'WEMBLEY PARK';
   const location=hall||street||(spanish?'Spanish Steps':s>494?'Olympic Steps':'Olympic Way');
   const title=bar.querySelector('strong');title.textContent=location;
   title.style.fontSize=location.length>15?'clamp(14px,4.7vw,20px)':'';
@@ -429,5 +491,5 @@ export class BootScene extends Scene {
     bar.querySelector('small').textContent=hall==='Felda House'?'575 NORTH END ROAD':'2 EMPIRE WAY';
    }
  }
- dispose(){this.ctrl.abort();this.localMap?.dispose();this.bicycle?.dispose();this.scooters?.dispose();clearHUD();if(this.surfaces)this.surfaces.dispose()}
+ dispose(){this.ctrl.abort();this.teleport?.dispose();this.localMap?.dispose();this.bicycle?.dispose();this.scooters?.dispose();clearHUD();if(this.surfaces)this.surfaces.dispose()}
 }

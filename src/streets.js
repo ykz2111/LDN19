@@ -1,6 +1,7 @@
 // Local coordinates are metres west and south. See RESIDENCES.md for sources.
 // © OpenStreetMap contributors, ODbL. Street centre lines are simplified;
 // the same lines drive the surfaces, the walking limits and the location text.
+import { OUTLET_PATH, OUTLET_FRONT, OUTLET_X0, OUTLET_X1 } from './outletPlan.js';
 const roads=[
  ['North End Road',7,[[-7,21],[-42,45],[-92,77],[-117,109],[-137,138],[-144,149],[-149,156],[-151,171],[-174,179]]],
  ['Albion Way',6,[[-151,171],[-149,190],[-149,234]]],
@@ -15,7 +16,10 @@ const roads=[
  ['Empire Way',0,[[245,246],[279,293]]],
  ['Empire Way',0,[[218,324],[290,275]]],
  ['Lakeside Way',0,[[263,574],[263,620]]],
- ['Lakeside Way',0,[[329,575],[329,620]]]
+ ['Lakeside Way',0,[[329,575],[329,620]]],
+ // The outlet's forecourt path leaves Lakeside Way at the Wembley Park
+ // Boulevard junction and runs along the London Designer Outlet frontage.
+ ['London Designer Outlet',0,OUTLET_PATH]
 ];
 
 // Shared with the on-screen street map and its pedestrian route planner.
@@ -59,6 +63,10 @@ export function streets({face,flush}){
  }
  // Frame the connecting streets with simple, non-landmark frontage walls.
  facades.length=0;
+ // The London Designer Outlet row (x 182–252, s 588–600) is not drawn by the
+ // generic frontage loop; it is built in src/outlet.js and its solid footprint
+ // is marked here so the walking limit never crosses the shopfronts.
+ facades.push(segment([OUTLET_X0,OUTLET_FRONT],[OUTLET_X1,OUTLET_FRONT]));
  function frontage(a,b,h,tone){
   facades.push(segment(a,b));
   const f=face(a,b),L=f.len;
@@ -89,12 +97,15 @@ export function streets({face,flush}){
  frontage([198,313],[220,351],22,0xd3c0ae);
  frontage([307,300],[205,164],15,0xc59e81);
  frontage([250,328],[297,297],21,0xb2a69e);
- frontage([138,460],[49,460],29,0xb3947a);
+ // Brent Civic Centre (x 84–170, s 399–467) replaces the east part of this
+ // frontage; only the stretch west of it stays a generic terrace.
+ frontage([84,460],[49,460],29,0xb3947a);
  frontage([40,514],[93,514],13,0x9c5e50);
  frontage([243,562],[180,562],14,0xd6cdb9);
  frontage([350,562],[244,562],17,0xb8afa6);
- frontage([182,588],[253,588],25,0xa2a3a0);
- frontage([253,588],[253,638],25,0xa2a3a0);
+ // The outlet row (x 182–252, s 588–600) is built in src/outlet.js and marks
+ // its own footprint; this return starts behind it.
+ frontage([253,600],[253,638],25,0xa2a3a0);
  frontage([339,638],[339,589],20,0xad8573);
  flush();
  // The first three openings are visible on the walk from the station. These

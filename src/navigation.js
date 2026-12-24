@@ -191,7 +191,7 @@ const STREET_LABELS = [
   ['NORTH END ROAD', -126, 119], ['FULTON ROAD', -57, 239],
   ['EMPIRE WAY', 242, 258], ['OLYMPIC WAY', 0, 395],
   ['ENGINEERS WAY', 45, 468], ['WEMBLEY PARK BLVD', 114, 510],
-  ['LAKESIDE WAY', 270, 569]
+  ['LAKESIDE WAY', 270, 569], ['LONDON DESIGNER OUTLET', 216, 606]
 ];
 
 export class LocalMap {
@@ -204,11 +204,17 @@ export class LocalMap {
     this.routeOrigin = null;
 
     const station = DOORS.find(door => door.id === 'station');
-    const residences = DOORS.filter(door => door.id !== 'station');
+    const residences = DOORS.filter(door => door.id !== 'station' && !door.outlet && !door.shop);
+    const outlets = DOORS.filter(door => door.outlet);
+    const shops = DOORS.filter(door => door.shop);
     this.destinations = [
       { id: 'station', name: 'Wembley Park station', type: 'station', x: station.x, s: station.s },
       { id: 'bike-rack', name: 'Olympic Way bike rack', type: 'bike', x: bicycle.rackX, s: bicycle.rackS },
-      ...residences.map(door => ({ id: door.id, name: door.label, type: 'residence', x: door.x, s: door.s }))
+      ...residences.map(door => ({ id: door.id, name: door.label, type: 'residence', x: door.x, s: door.s })),
+      // London Designer Outlet's late-2019 first row: one destination per unit.
+      ...outlets.map(door => ({ id: door.id, name: door.label, type: 'outlet', x: door.x, s: door.s })),
+      // Late-2019 Olympic Way markets, hotel and convenience shops.
+      ...shops.map(door => ({ id: door.id, name: door.label, type: 'shop', x: door.x, s: door.s }))
     ];
 
     registerIcons(['map', 'x']);
@@ -233,14 +239,16 @@ export class LocalMap {
             <path class="map-route" id="local-map-route" d=""/>
             <g class="local-map-markers" aria-hidden="true">${this.destinations.map((destination, index) => {
               const p = mapPoint(destination.x, destination.s);
-              return `<g class="map-marker map-marker--${destination.type}" data-destination="${destination.id}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})"><circle class="map-marker-halo" r="10"/><circle class="map-marker-dot" r="8"/><text class="map-marker-index" y=".5">${index + 1}</text></g>`;
+              const small = destination.type === 'outlet' || destination.type === 'shop';
+              const key = index < 9 ? index + 1 : index === 9 ? 0 : index + 1;
+              return `<g class="map-marker map-marker--${destination.type}" data-destination="${destination.id}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})"><circle class="map-marker-halo" r="${small ? 6.4 : 10}"/><circle class="map-marker-dot" r="${small ? 5 : 8}"/><text class="map-marker-index" y=".5">${key}</text></g>`;
             }).join('')}</g>
             <g id="local-map-player" transform="translate(0 0) rotate(180)"><circle class="map-user-ring" r="9"/><path class="map-user-arrow" d="M0 -7 L4.8 5.5 L0 3.3 L-4.8 5.5 Z"/></g>
           </svg>
-          <div class="local-map-legend" aria-hidden="true"><span><i></i>Station</span><span><i class="legend-bike"></i>Bike rack</span><span><i class="legend-home"></i>Residence</span></div>
+          <div class="local-map-legend" aria-hidden="true"><span><i></i>Station</span><span><i class="legend-bike"></i>Bike rack</span><span><i class="legend-home"></i>Residence</span><span><i class="legend-outlet"></i>Outlet</span><span><i class="legend-shop"></i>Shop &amp; market</span></div>
         </div>
         <aside class="local-map-destinations">
-          <div class="local-map-list-title"><span>DESTINATIONS</span><span>TAP · OR PRESS 1–6</span></div>
+          <div class="local-map-list-title"><span>DESTINATIONS</span><span>TAP · OR PRESS 1–9, 0</span></div>
           <div class="local-map-list"></div>
           <div class="local-map-route-summary"><span class="local-map-route-label">Choose a destination to plot a route</span><strong class="local-map-distance">—</strong></div>
         </aside>
@@ -263,7 +271,7 @@ export class LocalMap {
         style: { position: 'relative', width: '100%', height: '48px' },
         onPress: () => this.selectDestination(destination.id)
       });
-      button.innerHTML = `<span class="map-destination-number">${index + 1}</span><span class="map-destination-name">${destination.name}</span>`;
+      button.innerHTML = `<span class="map-destination-number">${index < 9 ? index + 1 : index === 9 ? 0 : index + 1}</span><span class="map-destination-name">${destination.name}</span>`;
       button.setAttribute('aria-pressed', 'false');
       list.appendChild(button);
       return button;
