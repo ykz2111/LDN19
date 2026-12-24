@@ -134,7 +134,9 @@ function normalMap(element, strength = 2) {
       const dy = ((bl + 2 * bc + br) - (tl + 2 * tc + tr)) * 0.25 * scale;
       const length = Math.hypot(dx, dy, 1);
       const i = mid + x4;
-      data[i] = ((dx / length) * 0.5 + 0.5) * 255;
+      // Canvas x points right and y points down; UV v points up. Only the
+      // horizontal derivative is negated for an OpenGL tangent-space normal.
+      data[i] = ((-dx / length) * 0.5 + 0.5) * 255;
       data[i + 1] = ((dy / length) * 0.5 + 0.5) * 255;
       data[i + 2] = ((1 / length) * 0.5 + 0.5) * 255;
       data[i + 3] = 255;
@@ -144,10 +146,9 @@ function normalMap(element, strength = 2) {
   return texture(out, 1, false);
 }
 
-/// Roughness derived from the height field, not the colour: a recessed joint
-/// holds grime and grips the sole, while a flag worn smooth by foot traffic
-/// takes a faint sheen. The map multiplies the material's roughness, so it is
-/// drawn across the top of its range and only dips where the stone is polished.
+/// Pack cavity occlusion in red and roughness in green. Three samples those
+/// channels independently, so recesses gain depth without an extra bitmap or
+/// screen-space AO pass. This is surface relief, not inter-object occlusion.
 function roughnessFrom(relief, albedo) {
   const size = tile(256);
   const source = canvas(size);
@@ -165,15 +166,20 @@ function roughnessFrom(relief, albedo) {
   const target = out.getContext('2d');
   const image = target.createImageData(size, size);
   const random = rng(211);
-  for (let i = 0; i < height.length; i += 4) {
-    const up = height[i] / 255;
+  const at = (x, y) => height[(((y + size) % size) * size + (x + size) % size) * 4];
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const i = (y * size + x) * 4, up = height[i] / 255;
     const grime = 1 - up;
-    const dirt = tone ? 1 - tone[i] / 255 : 0.35;
-    const value = 202 + grime * 34 + dirt * 12 + (random() - 0.5) * 9;
-    image.data[i] = image.data[i + 1] = image.data[i + 2] = Math.max(0, Math.min(255, value));
+    const dirt = tone ? 1 - tone[i] / 255 : .35;
+    const nearby = (at(x - 2, y) + at(x + 2, y) + at(x, y - 2) + at(x, y + 2)) / 1020;
+    const cavity = Math.max(0, nearby - up);
+    image.data[i] = 255 * (1 - Math.min(.38, cavity * 1.45));
+    image.data[i + 1] = Math.max(0, Math.min(255, 202 + grime * 34 + dirt * 12 + (random() - .5) * 9));
+    image.data[i + 2] = 255;
     image.data[i + 3] = 255;
   }
   target.putImageData(image, 0, 0);
+  // r185 supports aoMap on channel 0: no missing uv1/uv2 attribute on the batches.
   return texture(out, 1, false);
 }
 
@@ -207,58 +213,51 @@ function grain(ctx, size, count, alpha, seed, light = false) {
 
 /// Granite flag paving as laid along Olympic Way: 600 × 900 mm slabs in running
 /// bond, sawn finish, dark joint, per-slab tone drift from the quarry.
-function pavingTexture(columns = 3, rows = 4) {
+function pavingTexture(columns = 6, rows = 4) {
   const size = tile(1024), { albedo, height, a, h } = surface(size);
-  const random = rng(11);
   const cw = size / columns, ch = size / rows;
-  // 3 mm joint at 900 mm, and a lip of shadow where the sawn edge meets it.
-  const joint = Math.max(2, size * 0.0034);
-  const lip = Math.max(1, size * 0.0035);
-  a.fillStyle = '#55585d';
+  // Three millimetres over a 3.6 m tile; wide black outlines made the flags
+  // look miniature. Antialiased subpixel joints survive through the mip chain.
+  const joint = Math.max(.18, size * .003 / 3.6 / 2);
+  const lip = Math.max(.25, size * .0005);
+  a.fillStyle = '#68696a';
   a.fillRect(0, 0, size, size);
   h.fillStyle = '#383838';
   h.fillRect(0, 0, size, size);
   for (let row = 0; row < rows; row++) {
-    const offset = (row % 2) * cw * 0.5;
-    for (let col = -1; col <= columns; col++) {
+    const offset = (row % 2) * cw * .5;
+    for (let col = -1; col < columns; col++) {
+      const random = rng(11 + row * 179 + ((col + columns) % columns) * 43);
       const x = col * cw + offset, y = row * ch;
-      const tone = 148 + Math.round(random() * 38);
-      const warm = random() * 9;
+      const tone = 148 + Math.round(random() * 38), warm = random() * 7;
       a.fillStyle = `rgb(${tone + warm},${tone + 1},${tone - 2})`;
       a.fillRect(x + joint, y + joint, cw - joint * 2, ch - joint * 2);
       const face = 188 - Math.round(random() * 24);
       h.fillStyle = `rgb(${face},${face},${face})`;
       h.fillRect(x + joint, y + joint, cw - joint * 2, ch - joint * 2);
-
-      // The flag is very slightly domed: shadow inside its edge, a soft light
-      // along the top-left arris. This one detail is what stops a tiled floor
-      // reading as printed wallpaper.
-      a.strokeStyle = 'rgba(26,28,31,.34)';
+      a.strokeStyle = 'rgba(26,28,31,.24)';
       a.lineWidth = lip;
       a.strokeRect(x + joint + lip, y + joint + lip, cw - joint * 2 - lip * 2, ch - joint * 2 - lip * 2);
-      a.strokeStyle = 'rgba(255,255,250,.13)';
-      a.lineWidth = Math.max(1, lip * 0.6);
+      a.strokeStyle = 'rgba(255,255,250,.11)';
+      a.lineWidth = Math.max(.25, lip * .6);
       a.beginPath();
       a.moveTo(x + joint + lip * 2, y + ch - joint - lip * 2);
       a.lineTo(x + joint + lip * 2, y + joint + lip * 2);
       a.lineTo(x + cw - joint - lip * 2, y + joint + lip * 2);
       a.stroke();
-
-      // Flamed grain, darker mineral flecks and the odd pale quartz.
       for (let i = 0; i < 46; i++) {
         const px = x + joint + random() * (cw - joint * 2), py = y + joint + random() * (ch - joint * 2);
-        a.fillStyle = random() < 0.5 ? 'rgba(66,68,74,.26)' : 'rgba(245,245,240,.22)';
+        a.fillStyle = random() < .5 ? 'rgba(66,68,74,.26)' : 'rgba(245,245,240,.22)';
         a.fillRect(px, py, 1 + random() * 2, 1 + random() * 2);
-        h.fillStyle = random() < 0.5 ? 'rgba(255,255,255,.20)' : 'rgba(0,0,0,.20)';
+        h.fillStyle = random() < .5 ? 'rgba(255,255,255,.20)' : 'rgba(0,0,0,.20)';
         h.fillRect(px, py, 1 + random() * 2, 1 + random() * 2);
       }
     }
   }
-  // Quarry tone drift and the damp, trodden patina that settles on a pavement.
-  blotch(a, size, 46, 4, { dark: 0.13, light: 0.08, min: 0.05, max: 0.2 });
-  grain(a, size, 26000, 0.045, 4);
-  grain(a, size, 9000, 0.03, 9, true);
-  return { albedo, height };
+  blotch(a, size, 46, 4, { dark: .13, light: .08, min: .05, max: .2 });
+  grain(a, size, 26000, .045, 4);
+  grain(a, size, 9000, .03, 9, true);
+  return { albedo, height, metres: 3.6 };
 }
 
 /// The lighter 300 mm banding that runs across the promenade every few metres.
@@ -299,51 +298,46 @@ function asphaltTexture() {
   // Patched repairs and the darker line where tyres have polished the grain.
   blotch(a, size, 18, 33, { dark: 0.14, light: 0.05, min: 0.08, max: 0.24 });
   grain(a, size, 16000, 0.05, 37, true);
-  return { albedo, height };
+  return { albedo, height, metres: 1 };
 }
 
 // ---------------------------------------------------------------- masonry
 
-/// London stock brickwork: 215 × 65 mm bricks with a 10 mm recessed mortar
-/// joint, drawn as a 1 m² tile so ExtrudeGeometry's metre-scaled UVs line up
-/// without any per-face work.
-function brickTexture({ base, variance, mortar, soot = 0.06, seed = 5 }) {
+/// London stock brickwork: a 225 × 75 mm module, including 10 mm mortar.
+/// Four bricks by twelve courses fill 900 mm without a fractional course at
+/// the texture boundary. Nominal material dimensions, not a building survey.
+function brickTexture({ base, variance, mortar, soot = 0.06, seed = 5, mix = null }) {
   const size = tile(1024), { albedo, height, a, h } = surface(size);
-  const random = rng(seed);
-  // 1 texture unit = 1 m, so 1024 px = 1 m: a brick is 230 × 67 px, a course 77 px.
-  const brickW = size * 0.225, brickH = size * 0.075, joint = size * 0.011;
+  const brickW = size / 4, brickH = size / 12, joint = size * .005 / .9;
   a.fillStyle = mortar;
   a.fillRect(0, 0, size, size);
   h.fillStyle = '#545454';
   h.fillRect(0, 0, size, size);
-  for (let row = 0; row * brickH < size; row++) {
-    const y = row * brickH;
-    const offset = (row % 2) * brickW * 0.5;
-    for (let col = -1; col * brickW + offset < size; col++) {
+  for (let row = 0; row < 12; row++) {
+    const y = row * brickH, offset = (row % 2) * brickW * .5;
+    for (let col = -1; col < 4; col++) {
       const x = col * brickW + offset;
-      const shade = 1 + (random() - 0.5) * variance;
-      a.fillStyle = `rgb(${Math.round(base[0] * shade)},${Math.round(base[1] * shade)},${Math.round(base[2] * shade)})`;
+      // Both halves of a brick crossing the wrap share a colour and relief.
+      const random = rng(seed + row * 977 + ((col + 4) % 4) * 131);
+      const shade = 1 + (random() - .5) * variance;
+      const tone = mix && random() < mix.chance ? mix.base : base;
+      a.fillStyle = `rgb(${Math.round(tone[0] * shade)},${Math.round(tone[1] * shade)},${Math.round(tone[2] * shade)})`;
       a.fillRect(x + joint, y + joint, brickW - joint * 2, brickH - joint * 2);
       const face = 198 - Math.round(random() * 20);
       h.fillStyle = `rgb(${face},${face},${face})`;
       h.fillRect(x + joint, y + joint, brickW - joint * 2, brickH - joint * 2);
-
-      // Each brick is a pressed clay box a few millimetres proud of its mortar,
-      // so it carries a shadow under its lower arris and a lit edge above.
-      a.fillStyle = 'rgba(30,26,22,.20)';
-      a.fillRect(x + joint, y + brickH - joint - 2, brickW - joint * 2, 2);
-      a.fillStyle = 'rgba(255,250,240,.10)';
-      a.fillRect(x + joint, y + joint, brickW - joint * 2, 1.4);
+      a.fillStyle = 'rgba(30,26,22,.16)';
+      a.fillRect(x + joint, y + brickH - joint - 1, brickW - joint * 2, 1);
+      a.fillStyle = 'rgba(255,250,240,.08)';
+      a.fillRect(x + joint, y + joint, brickW - joint * 2, 1);
     }
   }
-  // Brick faces are never flat: a soft mottle over the whole field, then grime
-  // washing down the wall from above.
-  blotch(a, size, 34, seed + 3, { dark: 0.13, light: 0.09, min: 0.02, max: 0.09 });
-  blotch(h, size, 26, seed + 4, { dark: 0.1, light: 0.08, min: 0.02, max: 0.08 });
+  blotch(a, size, 34, seed + 3, { dark: .13, light: .09, min: .02, max: .09 });
+  blotch(h, size, 26, seed + 4, { dark: .1, light: .08, min: .02, max: .08 });
   a.fillStyle = `rgba(38,34,30,${soot})`;
-  a.fillRect(0, 0, size, size * 0.06);
-  grain(a, size, 26000, 0.05, seed + 12);
-  return { albedo, height };
+  a.fillRect(0, 0, size, size * .06);
+  grain(a, size, 26000, .05, seed + 12);
+  return { albedo, height, metres: .9 };
 }
 
 /// Rendered and painted stucco, the finish on the interwar blocks beside the
@@ -409,49 +403,32 @@ function stoneTexture() {
 
 // ---------------------------------------------------------------- glass, metal, timber
 
-/// Window glazing: a sky reflection gradient and the interior blind behind it.
-/// Tinted per window by the instance colour, so a façade reads as dozens of
-/// separately furnished rooms rather than one repeated pane.
+/// Opaque distant glazing represents a dark interior behind a dielectric pane.
+/// Reflections come from the environment, not painted blue/white streaks that
+/// stay frozen when the player turns or the sky switches to evening.
 function glassTexture() {
-  const size = tile(512), element = canvas(size);
-  const g = element.getContext('2d');
-  const sky = g.createLinearGradient(0, 0, 0, size);
-  sky.addColorStop(0, '#b9d7ee');
-  sky.addColorStop(0.34, '#7fa5c4');
-  sky.addColorStop(0.62, '#41586d');
-  sky.addColorStop(1, '#26333f');
-  g.fillStyle = sky;
+  const size = tile(512), element = canvas(size), g = element.getContext('2d');
+  const room = g.createLinearGradient(0, 0, 0, size);
+  room.addColorStop(0, '#41454a');
+  room.addColorStop(.55, '#303338');
+  room.addColorStop(1, '#24272b');
+  g.fillStyle = room;
   g.fillRect(0, 0, size, size);
-  // The pale smear where a building opposite catches in the pane, and a second
-  // narrower one where the sky is reflected at a steeper angle.
-  const sheen = g.createLinearGradient(0, size, size, 0);
-  sheen.addColorStop(0, 'rgba(255,255,255,0)');
-  sheen.addColorStop(0.48, 'rgba(255,255,255,.30)');
-  sheen.addColorStop(0.6, 'rgba(255,255,255,.02)');
-  g.fillStyle = sheen;
-  g.fillRect(0, 0, size, size);
-  const second = g.createLinearGradient(size, 0, size * 0.4, 0);
-  second.addColorStop(0, 'rgba(214,230,244,.20)');
-  second.addColorStop(0.55, 'rgba(214,230,244,0)');
-  g.fillStyle = second;
-  g.fillRect(0, 0, size, size);
-  // Blinds at slightly different heights, as in the reference elevations.
-  const random = rng(23);
-  g.fillStyle = 'rgba(214,205,188,.5)';
-  g.fillRect(0, size * (0.12 + random() * 0.3), size, size * 0.16);
-  // The reveal: the frame casts a soft shadow onto the pane on three sides.
-  const reveal = g.createLinearGradient(0, 0, 0, size * 0.09);
-  reveal.addColorStop(0, 'rgba(18,28,36,.55)');
-  reveal.addColorStop(1, 'rgba(18,28,36,0)');
+  g.fillStyle = 'rgba(202,194,179,.20)';
+  g.fillRect(0, size * .29, size, size * .17);
+  for (let y = size * .3; y < size * .46; y += size * .009) {
+    g.fillStyle = 'rgba(30,28,26,.17)';
+    g.fillRect(0, y, size, 1);
+  }
+  const reveal = g.createLinearGradient(0, 0, 0, size * .09);
+  reveal.addColorStop(0, 'rgba(12,17,22,.55)');
+  reveal.addColorStop(1, 'rgba(12,17,22,0)');
   g.fillStyle = reveal;
-  g.fillRect(0, 0, size, size * 0.09);
-  const side = Math.max(2, size * 0.008);
-  g.fillStyle = 'rgba(30,44,54,.42)';
+  g.fillRect(0, 0, size, size * .09);
+  const side = Math.max(1, size * .005);
+  g.fillStyle = 'rgba(18,23,28,.32)';
   g.fillRect(0, 0, side, size);
   g.fillRect(size - side, 0, side, size);
-  g.fillRect(0, 0, size, side);
-  g.fillRect(0, size - side, size, side);
-  g.fillRect(size / 2 - side * 0.5, 0, side, size);
   return { albedo: element };
 }
 
@@ -472,6 +449,38 @@ function metalTexture(base, seed = 41) {
   }
   // A faint broad drift so a long panel is not one flat tone.
   blotch(a, size, 12, seed + 2, { dark: 0.05, light: 0.05, min: 0.1, max: 0.3 });
+  return { albedo, height };
+}
+
+/// Satin grey-metal rainscreen cassettes: one panel per tile, lightly brushed,
+/// with a shadowed joint and a lit arris. Felda House's March 2019 Street View
+/// shows this cladding in place of brick on the tower and the chamfered corner.
+function panelTexture() {
+  const size = tile(1024), { albedo, height, a, h } = surface(size);
+  const random = rng(59), joint = Math.max(3, Math.round(size * 0.012));
+  a.fillStyle = '#928d87';
+  a.fillRect(0, 0, size, size);
+  h.fillStyle = '#c4c4c4';
+  h.fillRect(0, 0, size, size);
+  for (let i = 0; i < 9000; i++) {
+    const x = random() * size, y = random() * size, len = size * (0.02 + random() * 0.1);
+    a.fillStyle = random() < 0.5 ? 'rgba(255,252,246,.05)' : 'rgba(34,32,30,.055)';
+    a.fillRect(x, y, 0.8, len);
+  }
+  blotch(a, size, 12, 61, { dark: 0.05, light: 0.06, min: 0.12, max: 0.38 });
+  grain(a, size, 12000, 0.035, 63);
+  a.fillStyle = 'rgba(42,40,38,.92)';
+  a.fillRect(0, 0, size, joint);
+  a.fillRect(0, 0, joint, size);
+  a.fillStyle = 'rgba(255,250,242,.22)';
+  a.fillRect(joint, joint, size - joint, 2);
+  a.fillRect(joint, joint, 2, size - joint);
+  h.fillStyle = '#2a2a2a';
+  h.fillRect(0, 0, size, joint);
+  h.fillRect(0, 0, joint, size);
+  h.fillStyle = '#f2f2f2';
+  h.fillRect(joint, joint, size - joint, 3);
+  h.fillRect(joint, joint, 3, size - joint);
   return { albedo, height };
 }
 
@@ -738,6 +747,23 @@ function blotTexture(inner = 0.62, outer = 1) {
   return element;
 }
 
+/// Scale the gradient with each cloud, not just its outline. Otherwise a
+/// flattened ellipse cuts off a still-opaque circular gradient at a hard rim.
+/// Copies across longitude keep a cloud bank continuous at the panorama seam.
+function skyCloud(g, x, y, radius, flatten, stops, width) {
+  for (const offset of [-width, 0, width]) {
+    if (x + offset + radius < 0 || x + offset - radius > width) continue;
+    g.save();
+    g.translate(x + offset, y);
+    g.scale(1, flatten);
+    const gradient = g.createRadialGradient(0, 0, 0, 0, 0, radius);
+    for (const [at, color] of stops) gradient.addColorStop(at, color);
+    g.fillStyle = gradient;
+    g.fillRect(-radius, -radius, radius * 2, radius * 2);
+    g.restore();
+  }
+}
+
 /// An equirectangular London sky: high blue, a bank of cumulus on the horizon,
 /// and a warm sun disc placed where the directional light sits.
 function skyTexture(sunAzimuth, sunElevation) {
@@ -776,25 +802,18 @@ function skyTexture(sunAzimuth, sunElevation) {
     const r = width * (0.012 + random() * 0.07);
     const flatten = 0.28 + random() * 0.3;
     const shade = 0.5 + random() * 0.5;
-    const cloud = g.createRadialGradient(x, y, 0, x, y, r);
-    cloud.addColorStop(0, `rgba(255,255,255,${(0.30 * shade).toFixed(3)})`);
-    cloud.addColorStop(0.55, `rgba(238,242,246,${(0.20 * shade).toFixed(3)})`);
-    cloud.addColorStop(1, 'rgba(226,232,238,0)');
-    g.fillStyle = cloud;
-    g.beginPath();
-    g.ellipse(x, y, r, r * flatten, 0, 0, 6.28);
-    g.fill();
+    skyCloud(g, x, y, r, flatten, [
+      [0, `rgba(255,255,255,${(.30 * shade).toFixed(3)})`],
+      [.55, `rgba(238,242,246,${(.20 * shade).toFixed(3)})`],
+      [1, 'rgba(226,232,238,0)']
+    ], width);
   }
   // Underlit cloud bases.
   for (let i = 0; i < 110; i++) {
     const x = random() * width, y = height * (0.34 + random() * 0.16), r = width * (0.02 + random() * 0.08);
-    const cloud = g.createRadialGradient(x, y, 0, x, y, r);
-    cloud.addColorStop(0, 'rgba(150,158,166,.20)');
-    cloud.addColorStop(1, 'rgba(150,158,166,0)');
-    g.fillStyle = cloud;
-    g.beginPath();
-    g.ellipse(x, y, r, r * 0.26, 0, 0, 6.28);
-    g.fill();
+    skyCloud(g, x, y, r, .26, [
+      [0, 'rgba(150,158,166,.20)'], [1, 'rgba(150,158,166,0)']
+    ], width);
   }
 
   // Haze: the horizon band that makes a city sit in its air rather than on a
@@ -806,24 +825,30 @@ function skyTexture(sunAzimuth, sunElevation) {
   g.fillStyle = haze;
   g.fillRect(0, height * 0.43, width, height * 0.14);
 
-  // Sun disc and its glow, at the light's azimuth and elevation.
-  const sunX = ((sunAzimuth / (Math.PI * 2)) % 1 + 1) % 1 * width;
-  const sunY = (0.5 - sunElevation / Math.PI) * height;
-  const glowRadius = width * 0.12;
+  // Inverse of r185's equirectUv(direction). The old azimuth fraction put the
+  // painted sun somewhere other than the actual light and its reflections.
+  const sunX = ((.75 - sunAzimuth / (Math.PI * 2)) % 1 + 1) % 1 * width;
+  const sunY = (.5 - sunElevation / Math.PI) * height;
+  const glowRadius = width * .025;
   const glow = g.createRadialGradient(sunX, sunY, 0, sunX, sunY, glowRadius);
-  glow.addColorStop(0, 'rgba(255,248,226,.95)');
-  glow.addColorStop(0.08, 'rgba(255,244,214,.55)');
-  glow.addColorStop(0.4, 'rgba(255,238,206,.16)');
+  glow.addColorStop(0, 'rgba(255,248,226,.85)');
+  glow.addColorStop(.12, 'rgba(255,244,222,.26)');
+  glow.addColorStop(.5, 'rgba(255,240,217,.07)');
   glow.addColorStop(1, 'rgba(255,238,206,0)');
   g.fillStyle = glow;
   g.fillRect(0, 0, width, height);
-  g.fillStyle = 'rgba(255,253,244,1)';
+  // Approximately 0.53 degrees across. Longitude stretches toward the poles,
+  // so compensate horizontally to keep the rendered disc circular.
+  const radius = .00465;
+  g.fillStyle = '#fffdf4';
   g.beginPath();
-  g.arc(sunX, sunY, width * 0.007, 0, 6.28);
+  g.ellipse(sunX, sunY, Math.max(.6, width * radius / (Math.PI * 2 * Math.cos(sunElevation))),
+    Math.max(.6, height * radius / Math.PI), 0, 0, Math.PI * 2);
   g.fill();
 
   const map = texture(element, 1);
   map.mapping = THREE.EquirectangularReflectionMapping;
+  map.wrapT = THREE.ClampToEdgeWrapping;
   return map;
 }
 
@@ -860,15 +885,12 @@ function nightSkyTexture(moonAzimuth, moonElevation) {
     const x = random() * width;
     const y = height * (0.24 + Math.pow(random(), 0.7) * 0.26);
     const r = width * (0.015 + random() * 0.075);
-    const cloud = g.createRadialGradient(x, y, 0, x, y, r);
-    const warm = 0.4 + (y / height - 0.24) * 2.2;
-    cloud.addColorStop(0, `rgba(96,84,72,${(0.10 + warm * 0.12).toFixed(3)})`);
-    cloud.addColorStop(0.6, `rgba(66,60,56,${(0.08 + warm * 0.06).toFixed(3)})`);
-    cloud.addColorStop(1, 'rgba(40,44,52,0)');
-    g.fillStyle = cloud;
-    g.beginPath();
-    g.ellipse(x, y, r, r * (0.24 + random() * 0.22), 0, 0, 6.28);
-    g.fill();
+    const warm = .4 + (y / height - .24) * 2.2;
+    skyCloud(g, x, y, r, .24 + random() * .22, [
+      [0, `rgba(96,84,72,${(.10 + warm * .12).toFixed(3)})`],
+      [.6, `rgba(66,60,56,${(.08 + warm * .06).toFixed(3)})`],
+      [1, 'rgba(40,44,52,0)']
+    ], width);
   }
 
   // The glow of the city along the horizon.
@@ -879,22 +901,26 @@ function nightSkyTexture(moonAzimuth, moonElevation) {
   g.fillStyle = haze;
   g.fillRect(0, height * 0.44, width, height * 0.09);
 
-  // The moon, low and cold, with its halo.
-  const moonX = ((moonAzimuth / (Math.PI * 2)) % 1 + 1) % 1 * width;
-  const moonY = (0.5 - moonElevation / Math.PI) * height;
-  const halo = g.createRadialGradient(moonX, moonY, 0, moonX, moonY, width * 0.07);
-  halo.addColorStop(0, 'rgba(226,236,255,.55)');
-  halo.addColorStop(0.18, 'rgba(200,216,244,.20)');
+  // Match the moonlight direction with a roughly half-degree moon, rather
+  // than the oversized disc and broad halo of the earlier sky card.
+  const moonX = ((.75 - moonAzimuth / (Math.PI * 2)) % 1 + 1) % 1 * width;
+  const moonY = (.5 - moonElevation / Math.PI) * height;
+  const halo = g.createRadialGradient(moonX, moonY, 0, moonX, moonY, width * .035);
+  halo.addColorStop(0, 'rgba(226,236,255,.38)');
+  halo.addColorStop(.18, 'rgba(200,216,244,.10)');
   halo.addColorStop(1, 'rgba(180,200,235,0)');
   g.fillStyle = halo;
   g.fillRect(0, 0, width, height);
-  g.fillStyle = 'rgba(240,245,255,1)';
+  const radius = .0045;
+  g.fillStyle = '#f0f5ff';
   g.beginPath();
-  g.arc(moonX, moonY, width * 0.0062, 0, 6.28);
+  g.ellipse(moonX, moonY, Math.max(.6, width * radius / (Math.PI * 2 * Math.cos(moonElevation))),
+    Math.max(.6, height * radius / Math.PI), 0, 0, Math.PI * 2);
   g.fill();
 
   const map = texture(element, 1);
   map.mapping = THREE.EquirectangularReflectionMapping;
+  map.wrapT = THREE.ClampToEdgeWrapping;
   return map;
 }
 
@@ -915,51 +941,48 @@ export function createSurfaces(renderer) {
   const textures = [];
 
   function pair(surfaceData, { repeat = 1, normal = 2.2, rough = true, anisotropyScale = 1 } = {}) {
-    const map = texture(surfaceData.albedo, repeat);
+    // A structural tile carries its authored physical size; only pane/fabric
+    // artwork uses the caller's UV repeat. All maps keep the same transform.
+    const map = texture(surfaceData.albedo, surfaceData.metres ? 1 / surfaceData.metres : repeat);
     map.anisotropy = Math.max(1, Math.round(anisotropy * anisotropyScale));
     textures.push(map);
     let normalMapTex = null, roughnessMap = null;
     if (surfaceData.height) {
-      // A normal map carries slope, not colour, so it survives being drawn at
-      // half the albedo's size: 142 px per metre still holds a 3 mm joint, and
-      // the map costs a quarter of the memory.
-      normalMapTex = normalMap(reduced(surfaceData.height, 512), normal);
-      normalMapTex.repeat.set(repeat, repeat);
+      // Data stays linear; trilinear filtering keeps distant relief from crawling.
+      normalMapTex = normalMap(reduced(surfaceData.height, tile(512)), normal);
+      normalMapTex.repeat.copy(map.repeat);
       normalMapTex.anisotropy = map.anisotropy;
       textures.push(normalMapTex);
     }
     if (rough && surfaceData.height) {
       roughnessMap = roughnessFrom(surfaceData.height, surfaceData.albedo);
-      roughnessMap.repeat.set(repeat, repeat);
+      roughnessMap.repeat.copy(map.repeat);
       roughnessMap.anisotropy = map.anisotropy;
       textures.push(roughnessMap);
     }
-    return { map, normalMap: normalMapTex, roughnessMap };
+    return { map, normalMap: normalMapTex, roughnessMap, aoMap: roughnessMap, aoMapIntensity: .65 };
   }
 
   function register(key, definition) {
-    materials[key] = new THREE.MeshStandardMaterial(definition);
+    materials[key] = new THREE.MeshStandardMaterial({ dithering: true, ...definition });
     return materials[key];
   }
 
-  // Every surface is authored as a 1 m or 2.4 m tile so its pattern has a real
-  // size. Instanced boxes carry 0..1 UVs whatever their dimensions, so their
-  // materials ask for a repeat that brings the tile close to that size across a
-  // typical 10 m face; the merged slabs and the promenade floor, whose UVs are
-  // already in metres, keep a repeat of 1.
+  // Structural batches carry metre UVs. Tiles declare their physical extent,
+  // so a 40 m wall has the same brick courses as a 4 m wall, and a long road
+  // no longer stretches a handful of aggregate samples over its whole length.
   const pavingData = pavingTexture();
-  const paving = pair(pavingData, { repeat: 4, normal: 2.6 });
+  const paving = pair(pavingData, { normal: 2.6 });
   register('paving', {
-    ...paving, color: 0xffffff, roughness: 0.86, metalness: 0.02, envMapIntensity: 0.55,
-    normalScale: new THREE.Vector2(0.5, 0.5)
+    ...paving, color: 0xffffff, roughness: .88, metalness: 0, envMapIntensity: .55,
+    normalScale: new THREE.Vector2(.45, .45)
   });
-  // The promenade itself: six flags across and four down at their true 600 ×
-  // 900 mm proportion, so the tile is 3.6 m square and the eye has forty-eight
-  // separately coloured slabs before the pattern comes round again.
-  const floorSurface = pair(pavingTexture(6, 4), { repeat: 1, normal: 2.8 });
+  // Six 600 mm flags across, four 900 mm flags down. The main floor assigns
+  // its plane-wide repeat in way.js; the other batches already have metre UVs.
+  const floorSurface = pair(pavingData, { normal: 2.8 });
   register('paving-floor', {
-    ...floorSurface, color: 0xffffff, roughness: 0.8, metalness: 0.02, envMapIntensity: 0.72,
-    normalScale: new THREE.Vector2(0.7, 0.7)
+    ...floorSurface, color: 0xffffff, roughness: .87, metalness: 0, envMapIntensity: .55,
+    normalScale: new THREE.Vector2(.55, .55)
   });
 
   const banding = pair(bandingTexture(), { repeat: 2, normal: 1.6 });
@@ -982,6 +1005,15 @@ export function createSurfaces(renderer) {
 
   const brickGrey = pair(brickTexture({ base: [136, 130, 122], variance: 0.2, mortar: '#a7a29a', seed: 14 }), { repeat: 1, normal: 2.6 });
   register('brick-grey', { ...brickGrey, roughness: 0.9, metalness: 0.0, envMapIntensity: 0.35 });
+
+  // Grand Felda House's tower as seen in March 2019: dark variegated brick laid
+  // with charcoal, blue-grey and clay-brown bricks, under a pale mortar.
+  const brickCharcoal = pair(brickTexture({ base: [84, 80, 82], variance: 0.48, mortar: '#8d8983', seed: 21, mix: { base: [122, 90, 78], chance: 0.3 } }), { repeat: 1, normal: 2.8 });
+  register('brick-charcoal', { ...brickCharcoal, roughness: 0.9, metalness: 0.0, envMapIntensity: 0.35 });
+
+  // Felda House's grey rainscreen panels, one cassette every 1.39 m.
+  const panel = pair(panelTexture(), { repeat: 0.72, normal: 1.3 });
+  register('panel-grey', { ...panel, roughness: 0.5, metalness: 0.32, envMapIntensity: 0.9 });
 
   const stucco = pair(renderTexture([204, 195, 178], 7), { repeat: 1, normal: 1.1 });
   register('render', { ...stucco, roughness: 0.88, metalness: 0.0, envMapIntensity: 0.4 });
@@ -1006,18 +1038,18 @@ export function createSurfaces(renderer) {
 
   const glass = pair(glassTexture(), { repeat: 1, normal: 0, rough: false });
   register('glass', {
-    ...glass, roughness: 0.045, metalness: 0.18, envMapIntensity: 1.85, color: 0xffffff
+    ...glass, roughness: .085, metalness: 0, envMapIntensity: 1.1, color: 0xffffff
   });
 
-  // Interior glazing, seen through the entrance doors and the shopfronts. A
-  // separate CanvasTexture from the same canvas, so its repeat is independent.
+  // Keep the shopfront's transform independent while sharing its source canvas.
+  // Glass is a dielectric, not chrome: view-dependent reflection stays subtle.
   const interior = new THREE.CanvasTexture(glass.map.image);
   interior.wrapS = interior.wrapT = THREE.RepeatWrapping;
   interior.colorSpace = THREE.SRGBColorSpace;
   interior.anisotropy = glass.map.anisotropy;
   textures.push(interior);
   register('glass-dark', {
-    map: interior, roughness: 0.12, metalness: 0.3, envMapIntensity: 1.0, color: 0x6d7c88
+    map: interior, roughness: .14, metalness: 0, envMapIntensity: .85, color: 0x73787c
   });
 
   const oak = pair(timberTexture(), { repeat: 1, normal: 1.0 });
@@ -1053,11 +1085,11 @@ export function createSurfaces(renderer) {
   // switched on by the evening setting, which is why it lives in the shared
   // material set beside the glass it sits in front of.
   register('window-warm', {
-    color: 0x241d15, emissive: 0xffc98a, emissiveIntensity: 0,
+    color: 0x241d15, emissive: 0xffc98a, emissiveIntensity: 0, visible: false,
     transparent: true, opacity: 0, depthWrite: false, roughness: 0.9
   });
   register('window-cool', {
-    color: 0x1b2027, emissive: 0xbcd6ff, emissiveIntensity: 0,
+    color: 0x1b2027, emissive: 0xbcd6ff, emissiveIntensity: 0, visible: false,
     transparent: true, opacity: 0, depthWrite: false, roughness: 0.9
   });
 
@@ -1083,10 +1115,14 @@ export function createSurfaces(renderer) {
   // The night environment is built the first time somebody asks for evening,
   // not at start-up: a second prefiltered sky is a real cost, and most visits to
   // the promenade happen in daylight.
-  let nightEnv = null;
+  let nightEnv = null, indoorTarget = null;
   function nightEnvironment() {
     if (!nightEnv) nightEnv = createEnvironment(renderer, true);
     return nightEnv;
+  }
+  function indoorEnvironment() {
+    if (!indoorTarget) indoorTarget = createIndoorEnvironment(renderer);
+    return indoorTarget.texture;
   }
 
   const glow = glowTexture();
@@ -1103,14 +1139,22 @@ export function createSurfaces(renderer) {
     sky: env.sky,
     sunDirection: env.sunDirection,
     nightEnvironment,
+    indoorEnvironment,
     /// Everything created outside the scene graph is released here. The manager
     /// disposes the scene graph's own materials and the canvases they hold; the
     /// prefiltered sky is a render target and has to be freed by hand.
     dispose() {
       for (const t of textures) t.dispose();
+      // Some source finishes are used only through the metric batch's shared
+      // vertex-colour clone, so they are not reachable by graph disposal.
+      for (const material of Object.values(materials)) material.dispose();
       env.sky.dispose();
       env.target.dispose();
       env.pmrem.dispose();
+      if (indoorTarget) {
+        indoorTarget.dispose();
+        indoorTarget = null;
+      }
       if (nightEnv) {
         nightEnv.sky.dispose();
         nightEnv.target.dispose();
@@ -1119,6 +1163,41 @@ export function createSurfaces(renderer) {
       }
     }
   };
+}
+
+/// A neutral, softly window-lit room probe. This is a lighting approximation,
+/// not a reconstruction of any property's windows. Baked once on first entry,
+/// so the active room gets local-looking reflections without six renders/frame.
+function createIndoorEnvironment(renderer) {
+  const room = new THREE.Scene();
+  room.background = new THREE.Color(0xaaa49a);
+  const shell = new THREE.Mesh(new THREE.BoxGeometry(12, 6, 16),
+    new THREE.MeshBasicMaterial({ color: 0xbeb9b0, side: THREE.BackSide }));
+  room.add(shell);
+  const windowCard = new THREE.Mesh(new THREE.PlaneGeometry(6, 3.4),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(3.2, 3.6, 4.1) }));
+  windowCard.position.set(0, .35, -7.9);
+  room.add(windowCard);
+  const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(8, 10),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(1.25, 1.18, 1.04) }));
+  ceiling.rotation.x = Math.PI / 2;
+  ceiling.position.y = 2.95;
+  room.add(ceiling);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 16),
+    new THREE.MeshBasicMaterial({ color: 0x80766b }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = -2.95;
+  room.add(floor);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const size = window.matchMedia?.('(any-pointer: coarse)').matches ? 128 : 256;
+  const target = pmrem.fromScene(room, .06, .1, 30, { size });
+  pmrem.dispose();
+  room.traverse(object => {
+    object.geometry?.dispose();
+    object.material?.dispose();
+  });
+  room.clear();
+  return target;
 }
 
 /// The scene's lighting environment: one equirectangular sky, prefiltered into

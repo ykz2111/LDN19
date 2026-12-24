@@ -206,6 +206,7 @@ export function buildFurniture(scene, surfaces) {
   const banners = bannerMaterials();
   const totem = totemMaterials();
   const decals = [];
+  const lamps = [];
 
   // Blocks of the promenade. Each holds its own instanced batches so the whole
   // block can be switched off behind the player or reduced to its main masses.
@@ -261,6 +262,7 @@ export function buildFurniture(scene, surfaces) {
       b.bodyBatch.add(PLANE, material, trs(bx, 4.62, -s - 0.055, 1.28, 2.3, 1, Math.PI));
     }
     castShadow(s, x, 9, 0.6);
+    lamps.push([x, s]);
     return [x - 0.28, x + 0.28, s - 0.28, s + 0.28];
   }
 
@@ -417,8 +419,9 @@ export function buildFurniture(scene, surfaces) {
 
   // One instanced decal mesh for every baked shadow, laid flat just above the
   // paving so it never z-fights with it.
+  let shadows = null;
   if (decals.length) {
-    const shadows = new THREE.InstancedMesh(PLANE, surfaces.contactMaterial, decals.length);
+    shadows = new THREE.InstancedMesh(PLANE, surfaces.contactMaterial, decals.length);
     decals.forEach((matrix, i) => shadows.setMatrixAt(i, matrix));
     shadows.instanceMatrix.setUsage(THREE.StaticDrawUsage);
     shadows.renderOrder = 1;
@@ -429,6 +432,9 @@ export function buildFurniture(scene, surfaces) {
   return {
     root,
     walls,
+    lamps,
+    /// The baked daylight shadows, hidden once the lamps take over.
+    shadows,
     /// Called once a frame from the scene's update. The small parts of each
     /// block drop out at middle distance, and a block well out of sight or far
     /// behind the player stops being submitted at all.

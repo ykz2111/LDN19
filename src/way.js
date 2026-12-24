@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {buildResidences} from './residences.js';
 import {buildFurniture} from './furniture.js';
 import {createSurfaces} from './textures.js';
+import {isMetricSurface,metricBoxes,groundContacts} from './surfaceBoxes.js';
 
 const STATION_TREAD = 0.46;
 const STATION_RISE = 5 / 36;
@@ -35,7 +36,7 @@ export function stationGround(s) {
 /// dimensions instead, so one texture unit is one metre whichever way the wall
 /// runs, and a merged mesh keeps a whole row of buildings at one draw call.
 function slabLibrary(scene, materials) {
-  const library = new Map();
+  const library = new Map(), footprints = [];
   const _v = new THREE.Vector3();
 
   function pushBox(target, cx, cy, cz, w, h, d) {
@@ -69,6 +70,10 @@ function slabLibrary(scene, materials) {
       let target = library.get(key);
       if (!target) library.set(key, target = { positions: [], normals: [], uvs: [], indices: [] });
       pushBox(target, x, y, -s, w, h, d);
+      if (Math.abs(y - h / 2) < .01 && h > 5 && w > 8 && d > 5) {
+        footprints.push([[x - w / 2, s - d / 2], [x + w / 2, s - d / 2],
+          [x + w / 2, s + d / 2], [x - w / 2, s + d / 2]]);
+      }
     },
     flush() {
       for (const [key, data] of library) {
@@ -81,6 +86,8 @@ function slabLibrary(scene, materials) {
         scene.add(new THREE.Mesh(geometry, materials[key] || materials.concrete));
       }
       library.clear();
+      if (footprints.length) scene.add(groundContacts(footprints));
+      footprints.length = 0;
     }
   };
 }
@@ -122,7 +129,7 @@ export function build(scene, renderer) {
   const glowMap = surfaces.glow;
   const bulbMaterial = new THREE.MeshBasicMaterial({ color: 0xfff0cd, toneMapped: false, fog: false });
   const poolMaterial = new THREE.MeshBasicMaterial({
-    map: glowMap, color: 0xffb877, transparent: true, opacity: 0.5, depthWrite: false,
+    map: glowMap, color: 0xffd5a5, transparent: true, opacity: 0.24, depthWrite: false,
     blending: THREE.AdditiveBlending, toneMapped: false, fog: false
   });
   const archMaterial = new THREE.MeshBasicMaterial({
@@ -130,6 +137,13 @@ export function build(scene, renderer) {
   });
   const haloMaterial = new THREE.MeshBasicMaterial({
     map: glowMap, color: 0xbcd4ff, transparent: true, opacity: 0.45, depthWrite: false,
+    blending: THREE.AdditiveBlending, toneMapped: false, fog: false, side: THREE.DoubleSide
+  });
+  // The warm bloom standing around a lit lantern. Crossed cards rather than a
+  // camera-facing sprite, so it costs nothing per frame and still holds from
+  // any side of the street.
+  const lampHaloMaterial = new THREE.MeshBasicMaterial({
+    map: glowMap, color: 0xffdfb5, transparent: true, opacity: 0.18, depthWrite: false,
     blending: THREE.AdditiveBlending, toneMapped: false, fog: false, side: THREE.DoubleSide
   });
 
@@ -143,13 +157,10 @@ export function build(scene, renderer) {
     return t;
   }
 
-  // The visible sky is the same equirectangular canvas the reflections were
-  // prefiltered from, so the environment and the horizon agree exactly.
-  const sky = new THREE.Mesh(
-    new THREE.SphereGeometry(1500, 72, 48),
-    new THREE.MeshBasicMaterial({ map: surfaces.sky, side: THREE.BackSide, fog: false, toneMapped: false })
-  );
-  scene.add(sky);
+  // An infinite equirectangular background uses the same sampling convention
+  // as the reflection map. A UV-mapped sphere mirrored the sun and moved its
+  // horizon as the player walked toward its edge.
+  scene.background = surfaces.sky;
 
   const blocks = [], walls = [], obj = new THREE.Object3D(), white = 0xfafcff, metal = 0x465368;
   const slabs = slabLibrary(scene, S);
@@ -177,7 +188,9 @@ export function build(scene, renderer) {
   function floodlit(a, b, r) {
     obj.position.lerpVectors(a, b, 0.5);
     obj.lookAt(b);
-    obj.scale.set(r, r, a.distanceTo(b) + r * 0.35);
+    // A shade proud of the steel it lights and a touch longer, so the glowing
+    // skin never z-fights the beam at a joint.
+    obj.scale.set(r * 1.08, r * 1.08, a.distanceTo(b) + r * 0.7);
     obj.updateMatrix();
     litBeams.push(obj.matrix.clone());
   }
@@ -200,8 +213,66 @@ export function build(scene, renderer) {
     if (back) halo.rotation.y = Math.PI;
     night.add(halo);
   }
+  function sideSign(x, y, s, w, h, text) {
+    const map = paint(512, 128, g => {
+      g.fillStyle = '#173c68';
+      g.fillRect(0, 0, 512, 128);
+      g.fillStyle = 'white';
+      g.font = '900 72px Arial';
+      g.textAlign = 'center';
+      g.fillText(text, 256, 90, 468);
+    });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide }));
+    mesh.position.set(x, y, -s);
+    mesh.rotation.y = Math.PI / 2;
+    scene.add(mesh);
+  }
 
   buildResidences(scene, paint, S);
+
+  // Novotel London Wembley. The outline is the OSM relation 12937134, converted
+  // with the same local projection documented in RESIDENCES.md. OSM lists 36 m
+  // height and 10 levels; the hotel node notes levels 0, M and 1–10. This is a
+  // solid massing pass: façade bays and the entrance sign are visual estimates.
+  const novotelOutline = [
+    [-43.21, 158.33], [-39.16, 158.45], [-25.00, 158.68], [-25.01, 189.51],
+    [-25.08, 223.47], [-42.61, 206.05], [-43.12, 172.65], [-43.26, 160.71]
+  ];
+  const hotelShape = new THREE.Shape();
+  novotelOutline.forEach(([x, s], i) => i ? hotelShape.lineTo(x, s) : hotelShape.moveTo(x, s));
+  hotelShape.closePath();
+  const hotelGeometry = new THREE.ExtrudeGeometry(hotelShape, { depth: 36, bevelEnabled: false });
+  hotelGeometry.rotateX(-Math.PI / 2);
+  const hotel = new THREE.Mesh(hotelGeometry, S['render-ivory']);
+  hotel.name = 'Novotel London Wembley massing';
+  scene.add(hotel);
+
+  // This world's collision list is axis-aligned. Keep the measured-outline
+  // bounds solid, with the same small clearance used by the other street walls.
+  const hotelXs = novotelOutline.map(point => point[0]);
+  const hotelSs = novotelOutline.map(point => point[1]);
+  walls.push([
+    Math.min(...hotelXs) - 0.32, Math.max(...hotelXs) + 0.32,
+    Math.min(...hotelSs) - 0.32, Math.max(...hotelSs) + 0.32
+  ]);
+
+  // Repeated glazing gives the 36 m hotel tower a readable scale from Olympic Way.
+  for (let floor = 0; floor < 10; floor++) {
+    const y = 5.1 + floor * 3.05;
+    for (let bay = 0; bay < 15; bay++) {
+      const s = 162.5 + bay * 4.05;
+      const tint = [0x5f7886, 0x8299a4, 0x485e6d][(floor * 7 + bay * 3) % 3];
+      box(-24.96, y, s, 0.06, 2.26, 2.55, 0x33414c, 'metal-dark');
+      box(-24.91, y, s, 0.04, 2.02, 2.28, tint, 'glass');
+    }
+  }
+  for (let bay = 0; bay < 14; bay++) {
+    const s = 163 + bay * 4.1;
+    box(-24.96, 1.9, s, 0.06, 2.55, 3.3, 0x304653, 'glass-dark');
+  }
+  box(-24.79, 1.85, 195.5, 0.34, 3.3, 4.2, 0x1e3544, 'glass-dark');
+  box(-24.7, 3.65, 195.5, 1.15, 0.22, 7.2, 0x243d50, 'metal-dark');
+  sideSign(-24.86, 4.55, 195.5, 5.8, 0.86, 'NOVOTEL');
 
   // The promenade floor. A 3.6 m tile of six-by-four flags keeps the joints
   // about 600 mm apart at any distance, and anisotropy keeps them from smearing
@@ -390,8 +461,20 @@ export function build(scene, renderer) {
     for (let j = 0; j < 4; j++) {
       beam(arch(i, j), arch(i + 1, j), 0.95, white, 'metal-bright');
       beam(arch(i, j), arch(i + 1, j + 1), 0.51, white, 'metal-bright');
+      floodlit(arch(i, j), arch(i + 1, j), 0.95);
+      floodlit(arch(i, j), arch(i + 1, j + 1), 0.51);
     }
     if (i % 3 === 0) beam(arch(i, 2), V(145 * Math.cos(i * Math.PI / 96), 55, 558), 0.22, white, 'metal-bright');
+  }
+  // The floodlit skin of the arch, instanced with the same matrices as the
+  // beams underneath it. One draw call, hidden with the rest of the night group
+  // through the day.
+  if (litBeams.length) {
+    const flood = new THREE.InstancedMesh(new THREE.BoxGeometry(), archMaterial, litBeams.length);
+    litBeams.forEach((matrix, i) => flood.setMatrixAt(i, matrix));
+    flood.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+    flood.computeBoundingSphere();
+    night.add(flood);
   }
 
   // Street furniture: lamps and banners, planting, benches, bins, bollards,
@@ -399,6 +482,121 @@ export function build(scene, renderer) {
   // with distance.
   const furniture = buildFurniture(scene, surfaces);
   walls.push(...furniture.walls);
+
+  // ------------------------------------------------------- lit street lamps
+  // Every lamp gets a bulb in its lantern, a warm pool on the paving beneath it
+  // and two crossed halo cards around the head. Instanced, three draw calls for
+  // the whole boulevard, and all of it lives in the night group.
+  if (furniture.lamps.length) {
+    const quad = new THREE.PlaneGeometry(1, 1);
+    const matrix = new THREE.Matrix4();
+    const flat = new THREE.Matrix4().makeRotationX(-Math.PI / 2);
+    const across = new THREE.Matrix4().makeRotationY(Math.PI / 2);
+    const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.155, 10, 8), bulbMaterial, furniture.lamps.length);
+    const pools = new THREE.InstancedMesh(quad, poolMaterial, furniture.lamps.length);
+    const halos = new THREE.InstancedMesh(quad, lampHaloMaterial, furniture.lamps.length * 2);
+    pools.renderOrder = 3;
+    halos.renderOrder = 4;
+    furniture.lamps.forEach(([x, s], i) => {
+      bulbs.setMatrixAt(i, matrix.makeTranslation(x, 8.66, -s));
+      pools.setMatrixAt(i, matrix.makeTranslation(x, 0.05, -s)
+        .multiply(flat).multiply(new THREE.Matrix4().makeScale(22, 22, 1)));
+      halos.setMatrixAt(i * 2, matrix.makeTranslation(x, 8.7, -s)
+        .multiply(new THREE.Matrix4().makeScale(2.2, 2.2, 1)));
+      halos.setMatrixAt(i * 2 + 1, matrix.makeTranslation(x, 8.7, -s)
+        .multiply(across).multiply(new THREE.Matrix4().makeScale(2.2, 2.2, 1)));
+    });
+    for (const mesh of [bulbs, pools, halos]) {
+      mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+      mesh.computeBoundingSphere();
+      night.add(mesh);
+    }
+  }
+
+  // ---------------------------------------------------------- light contexts
+  // Screen-space blur is not a substitute for daylight, local bounce and correct
+  // exposure. Keep a single render; only swap prefiltered light when entering a
+  // room or carriage. Fog must not obscure rooms staged kilometres off-street.
+  const streetFog = scene.fog;
+  const indoorBackdrop = new THREE.Color(0xb7c4cc);
+  let evening = false, lightContext = null, lightRotation = 0, targetExposure = 1;
+
+  function setNightVisible(visible) {
+    night.visible = !!visible;
+  }
+
+  function updateLighting(dt, place = 'street', rotation = 0) {
+    if (place !== lightContext || rotation !== lightRotation) {
+      lightContext = place;
+      lightRotation = rotation;
+      const inside = place === 'lobby' || place === 'suite' || place === 'train';
+      sun.visible = !inside;
+      scene.environmentRotation.y = inside ? rotation + (place === 'lobby' ? Math.PI : 0) : 0;
+      if (inside) {
+        scene.environment = surfaces.indoorEnvironment();
+        scene.environmentIntensity = place === 'suite' ? .85 : .95;
+        scene.background = indoorBackdrop;
+        scene.fog = null;
+        hemi.color.setHex(0xfff4e3);
+        hemi.groundColor.setHex(0x9e9589);
+        hemi.intensity = .22;
+        ambient.color.setHex(0xfff8ef);
+        ambient.intensity = .05;
+        targetExposure = place === 'suite' ? 1.18 : 1.12;
+        night.visible = false;
+      } else {
+        const nightEnv = evening ? surfaces.nightEnvironment() : null;
+        scene.background = evening ? nightEnv.sky : surfaces.sky;
+        scene.environment = evening ? nightEnv.target.texture : surfaces.environment;
+        scene.environmentIntensity = evening ? .85 : .9;
+        scene.fog = streetFog;
+        if (evening) {
+          sun.color.setHex(0xadc2e4);
+          sun.intensity = .32;
+          sun.position.copy(nightEnv.sunDirection).multiplyScalar(260);
+          hemi.color.setHex(0x566785);
+          hemi.groundColor.setHex(0x79614b);
+          hemi.intensity = .32;
+          ambient.color.setHex(0x9baccc);
+          ambient.intensity = .045;
+          streetFog.color.setHex(0x273342);
+          streetFog.density = .00095;
+          targetExposure = 1.32;
+        } else {
+          sun.color.setHex(0xfff2e3);
+          sun.intensity = place === 'platform' ? 2 : 2.8;
+          sun.position.copy(surfaces.sunDirection).multiplyScalar(260);
+          hemi.color.setHex(0xd9e6f0);
+          hemi.groundColor.setHex(0x999084);
+          hemi.intensity = .32;
+          ambient.color.setHex(0xffffff);
+          ambient.intensity = .045;
+          streetFog.color.setHex(0xcfdbe2);
+          streetFog.density = .0007;
+          targetExposure = 1;
+        }
+      }
+    }
+    // Context-based eye adaptation, not a histogram/readPixels stall. Bright
+    // recovery is faster; entering a dimmer space takes a little longer.
+    const exposure = renderer.toneMappingExposure;
+    const rate = targetExposure > exposure ? 1.8 : 4;
+    renderer.toneMappingExposure += (targetExposure - exposure) * (1 - Math.exp(-dt * rate));
+  }
+
+  function setEvening(on) {
+    evening = !!on;
+    night.visible = evening;
+    if (furniture.shadows) furniture.shadows.visible = !evening;
+    for (const [key, strength] of [['window-warm', 1.15], ['window-cool', .9]]) {
+      const pane = S[key];
+      pane.visible = evening;
+      pane.emissiveIntensity = evening ? strength : 0;
+      pane.opacity = evening ? 1 : 0;
+    }
+    lightContext = null;
+    updateLighting(0);
+  }
 
   // Everything flat-shaded batches into one InstancedMesh per surface, so the
   // whole estate's mouldings, reveals and posts stay a handful of draw calls.
@@ -410,6 +608,12 @@ export function build(scene, renderer) {
   }
   for (const [key, entries] of grouped) {
     const material = S[key] || S.paint;
+    if (isMetricSurface(key)) {
+      const unit = new THREE.BoxGeometry();
+      scene.add(metricBoxes(unit, material, entries));
+      unit.dispose();
+      continue;
+    }
     const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), material, entries.length);
     entries.forEach(([matrix, color], i) => {
       mesh.setMatrixAt(i, matrix);
@@ -422,5 +626,6 @@ export function build(scene, renderer) {
   }
 
   slabs.flush();
-  return { walls, furniture, surfaces };
+  updateLighting(0);
+  return { walls, furniture, surfaces, setEvening, setNightVisible, updateLighting };
 }

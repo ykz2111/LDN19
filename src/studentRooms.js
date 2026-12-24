@@ -1,256 +1,241 @@
-import * as THREE from 'three';
+import { roomKit } from './roomKit.js';
+import { fitBathroom } from './roomBathrooms.js';
+import { furnishBronze, furnishScape } from './roomFurniture.js';
+import { CLUSTER_TOURS, buildClusterRoom } from './clusterRooms.js';
 
-// Only room types backed by a full property tour are walkable. Dimensions below
-// are fitted to the tour proportions; neither operator publishes a measured plan.
+import { feldaEnsuite } from './feldaEnsuite.js';
+import { scapeStudio } from './scapeStudio.js';
+import { tourWindow } from './tourWindows.js';
+
+// The first option retains the original E shortcut. Dates are creation dates
+// of the reference views, not dates of construction or proof of 2019 finishes.
 export const ROOM_TOURS = {
-  felda: 'felda-bronze-studio',
-  scape: 'scape-standard-ensuite'
+  felda: [{
+    id: 'felda-bronze-studio', bronze: true, studio: true, detail: 'Private kitchen',
+    name: 'Felda House · Bronze Studio', tourTitle: 'Bronze Studio', tag: 'FELDA HOUSE · TOUR 25 JUL 2026',
+    width: 3.40, depth: 5.46, height: 2.50, origin: 3400,
+    entry: { x: .41, s: .58, yaw: -.054, pitch: -.092, eye: 1.35 },
+    door: .43, window: .30, windowWidth: 1.88,
+    bath: { partition: -.20, end: 2.37, opening: [.26, 1.25] }
+  }, feldaEnsuite],
+  scape: [{
+    id: 'scape-standard-ensuite', detail: 'Shared kitchen',
+    name: 'Scape Wembley · Standard En-suite', tourTitle: 'Standard En-suite', tag: 'SCAPE WEMBLEY · TOUR 4 SEP 2024',
+    width: 1.93, depth: 5.57, height: 2.42, origin: 3600,
+    entry: { x: -.64, s: .37, yaw: .09, pitch: -.076, eye: 1.34 },
+    door: -.506, window: .01, windowWidth: .89,
+    bath: { partition: -.025, end: 2.05, opening: [.075, 1.26] }
+  }, scapeStudio],
+  grand: [{ id: CLUSTER_TOURS.grand }],
+  raffles: [{ id: CLUSTER_TOURS.raffles }]
 };
 
-const SPECS = {
-  'felda-bronze-studio': {
-    name: 'Felda House · Bronze Studio', tag: 'BRONZE STUDIO', note: 'Layout follows the Matterport tour · dimensions estimated',
-    width: 5.6, depth: 6.8, height: 2.7, floor: 'carpet', floorTint: 0xc6c4bd,
-    wall: 0xf4f2ec, accent: 0x15979a, duvet: 'checked-bedding', bathFloor: 0xd7d4cc
-  },
-  'scape-standard-ensuite': {
-    name: 'Scape Wembley · Standard En-suite', tag: 'STANDARD EN-SUITE', note: 'Layout follows the official floor plan and room tour · dimensions estimated',
-    width: 3.7, depth: 6.7, height: 2.7, floor: 'wood-floor', floorTint: 0xcac7bf,
-    wall: 0xf1f0ec, accent: 0x245a78, duvet: 'blue-fabric', bathFloor: 0x2e886e
-  }
-};
-
-const ORIGINS = {
-  'felda-bronze-studio': [3400, 0],
-  'scape-standard-ensuite': [3600, 0]
-};
-
-function batcher() {
-  const groups = new Map();
-  function push(target, cx, cy, cz, w, h, d) {
-    const hx = w / 2, hy = h / 2, hz = d / 2;
-    const faces = [
-      [[1, 0, 0], [0, 0, -1], [0, 1, 0], d, h, [hx, 0, 0]],
-      [[-1, 0, 0], [0, 0, 1], [0, 1, 0], d, h, [-hx, 0, 0]],
-      [[0, 1, 0], [1, 0, 0], [0, 0, -1], w, d, [0, hy, 0]],
-      [[0, -1, 0], [1, 0, 0], [0, 0, 1], w, d, [0, -hy, 0]],
-      [[0, 0, 1], [1, 0, 0], [0, 1, 0], w, h, [0, 0, hz]],
-      [[0, 0, -1], [-1, 0, 0], [0, 1, 0], w, h, [0, 0, -hz]]
-    ];
-    for (const [n, ua, va, us, vs, off] of faces) {
-      const base = target.positions.length / 3;
-      for (const [su, sv] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-        target.positions.push(
-          cx + off[0] + ua[0] * su * us / 2 + va[0] * sv * vs / 2,
-          cy + off[1] + ua[1] * su * us / 2 + va[1] * sv * vs / 2,
-          cz + off[2] + ua[2] * su * us / 2 + va[2] * sv * vs / 2
-        );
-        target.normals.push(n[0], n[1], n[2]);
-        target.uvs.push((su + 1) / 2 * us, (sv + 1) / 2 * vs);
-      }
-      target.indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
-    }
-  }
-  return {
-    box(material, x, y, s, w, h, d) {
-      let target = groups.get(material.uuid);
-      if (!target) groups.set(material.uuid, target = { material, positions: [], normals: [], uvs: [], indices: [] });
-      push(target, x, y, -s, w, h, d);
-    },
-    flush(parent) {
-      for (const data of groups.values()) {
-        const geometry = new THREE.BufferGeometry();
-        geometry.setAttribute('position', new THREE.Float32BufferAttribute(data.positions, 3));
-        geometry.setAttribute('normal', new THREE.Float32BufferAttribute(data.normals, 3));
-        geometry.setAttribute('uv', new THREE.Float32BufferAttribute(data.uvs, 2));
-        geometry.setIndex(data.indices);
-        geometry.computeBoundingSphere();
-        parent.add(new THREE.Mesh(geometry, data.material));
-      }
-      groups.clear();
-    }
-  };
-}
-
-function makeMaterial(surface, color, roughness = 0.78, metalness = 0) {
-  return new THREE.MeshStandardMaterial({
-    map: surface?.map,
-    normalMap: surface?.normalMap,
-    roughnessMap: surface?.roughnessMap,
-    normalScale: new THREE.Vector2(0.4, 0.4),
-    color,
-    roughness,
-    metalness,
-    envMapIntensity: 0.6
-  });
-}
-
-function addShape(parent, geometry, material, x, y, s, rotation = null) {
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.position.set(x, y, -s);
-  if (rotation) mesh.rotation.set(rotation.x || 0, rotation.y || 0, rotation.z || 0);
-  parent.add(mesh);
-  return mesh;
-}
+const specs = new Map(Object.values(ROOM_TOURS).flat().map(tour => [tour.id, tour]));
 
 export function buildStudentRoom(id, surfaces) {
-  const spec = SPECS[id];
-  if (!spec) return null;
-  const S = surfaces.materials;
-  const { width: w, depth: d, height: h } = spec;
-  const origin = ORIGINS[id];
-  const group = new THREE.Group();
-  group.name = id;
-  group.position.set(origin[0], 0, origin[1]);
-  const batch = batcher();
-  const obstacles = [];
-
-  const floor = makeMaterial(S[spec.floor], spec.floorTint, 0.9);
-  const wall = new THREE.MeshStandardMaterial({
-    map: S.render.map, normalMap: S.render.normalMap,
-    normalScale: new THREE.Vector2(0.25, 0.25),
-    color: spec.wall, roughness: 0.92, envMapIntensity: 0.35
-  });
-  const ceiling = new THREE.MeshStandardMaterial({ color: 0xf1f0eb, roughness: 0.96, envMapIntensity: 0.25 });
-  const white = new THREE.MeshStandardMaterial({ color: 0xf2f3f1, roughness: 0.55 });
-  const laminate = new THREE.MeshStandardMaterial({ color: 0xe9e9e4, roughness: 0.36 });
-  const wood = makeMaterial(S['wood-floor'], 0xc8ad88, 0.62);
-  const carpet = makeMaterial(S.carpet, 0xb7b5ae, 0.96);
-  const duvet = makeMaterial(S[spec.duvet], 0xffffff, 0.96);
-  const paleTile = makeMaterial(S['bathroom-tile'], 0xf1f0eb, 0.48);
-  const bathFloor = makeMaterial(S['bathroom-tile'], spec.bathFloor, 0.42);
-  const teal = new THREE.MeshStandardMaterial({ color: spec.accent, roughness: 0.3, metalness: 0.03 });
-  const chrome = new THREE.MeshStandardMaterial({ color: 0xb7c0c4, roughness: 0.24, metalness: 0.82 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x2a3034, roughness: 0.62, metalness: 0.12 });
-  const glass = S.glass;
-
-  function box(material, x, y, s, bw, bh, bd, solid = false) {
-    batch.box(material, x, y, s, bw, bh, bd);
-    if (solid) obstacles.push([x - bw / 2, x + bw / 2, s - bd / 2, s + bd / 2]);
-  }
-
-  // Private-room shell. The measured scans inform the arrangement; unprovided
-  // dimensions are deliberately treated as scene-scale estimates.
-  box(floor, 0, -0.05, d / 2, w, 0.1, d);
-  box(ceiling, 0, h + 0.05, d / 2, w, 0.1, d);
-  box(wall, -(w / 2 + 0.05), h / 2, d / 2, 0.1, h, d);
-  box(wall, w / 2 + 0.05, h / 2, d / 2, 0.1, h, d);
-
-  const doorWidth = 0.92;
-  const sideWidth = (w - doorWidth) / 2;
-  for (const side of [-1, 1]) {
-    box(wall, side * (doorWidth / 2 + sideWidth / 2), h / 2, 0.04, sideWidth, h, 0.12);
-  }
-  box(wall, 0, h - 0.25, 0.04, doorWidth, 0.5, 0.12);
-
-  const windowWidth = Math.min(2.15, w * 0.62);
-  const windowHeight = 1.28;
-  const windowY = 1.9;
-  const windowBottom = windowY - windowHeight / 2;
-  const windowTop = windowY + windowHeight / 2;
-  const backSide = (w - windowWidth) / 2;
-  for (const side of [-1, 1]) {
-    box(wall, side * (windowWidth / 2 + backSide / 2), h / 2, d - 0.04, backSide, h, 0.12);
-  }
-  box(wall, 0, windowBottom / 2, d - 0.04, windowWidth, windowBottom, 0.12);
-  box(wall, 0, (h + windowTop) / 2, d - 0.04, windowWidth, h - windowTop, 0.12);
-  box(glass, 0, windowY, d - 0.12, windowWidth - 0.08, windowHeight - 0.08, 0.055);
-  box(dark, 0, windowY, d - 0.08, 0.055, windowHeight, 0.08);
-  box(dark, 0, windowY, d - 0.08, windowWidth, 0.055, 0.08);
-  box(white, 0, windowBottom - 0.06, d - 0.13, windowWidth + 0.12, 0.12, 0.18);
-
-  // En-suite position follows the source plan/tour. Its exact partition and
-  // fixture dimensions are model estimates, not a published survey.
-  const bathWidth = Math.min(1.42, w * 0.4);
-  const bathDepth = 2.3;
-  const bathLeft = w / 2 - bathWidth;
-  const bathCentre = w / 2 - bathWidth / 2;
-  const bathStart = 0.22;
-  const bathEnd = bathStart + bathDepth;
-  box(bathFloor, bathCentre, 0.018, bathStart + bathDepth / 2, bathWidth, 0.035, bathDepth);
-  box(paleTile, bathCentre, 1.32, bathEnd, bathWidth, 2.64, 0.08);
-  box(paleTile, w / 2 - 0.07, 1.32, bathStart + bathDepth / 2, 0.08, 2.64, bathDepth);
-  const doorGap = 0.72;
-  const partSpan = bathDepth - doorGap;
-  box(wall, bathLeft, h / 2, bathStart + partSpan / 2, 0.08, h, partSpan);
-  box(wall, bathLeft, h / 2, bathEnd - 0.08, 0.08, h, 0.16);
-  box(paleTile, bathLeft + 0.05, 1.18, bathStart + bathDepth - 0.38, 0.06, 2.36, 0.66);
-
-  // Walk-in shower, basin, WC and chrome fittings visible in the ensuite tours.
-  const showerS = bathEnd - 0.52;
-  box(white, bathCentre, 0.065, showerS, bathWidth - 0.1, 0.09, 0.92);
-  box(glass, bathLeft + 0.48, 1.02, showerS - 0.02, 0.045, 1.95, 0.98);
-  box(chrome, bathLeft + 0.18, 1.28, showerS + 0.29, 0.045, 1.65, 0.045);
-  box(chrome, bathLeft + 0.18, 2.08, showerS + 0.29, 0.36, 0.045, 0.045);
-  box(chrome, bathLeft + 0.18, 2.13, showerS + 0.29, 0.08, 0.08, 0.08);
-  box(white, bathCentre, 0.84, bathStart + 0.43, 0.72, 0.14, 0.42);
-  box(white, bathCentre, 1.06, bathStart + 0.43, 0.66, 0.35, 0.32);
-  box(chrome, bathCentre, 1.22, bathStart + 0.43, 0.08, 0.23, 0.08);
-  box(white, bathLeft + 0.42, 0.38, bathStart + 1.22, 0.48, 0.48, 0.55);
-  box(white, bathLeft + 0.42, 0.7, bathStart + 1.22, 0.48, 0.52, 0.18);
-  box(chrome, bathLeft + 0.42, 1.45, bathStart + 0.53, 0.72, 0.82, 0.035);
-  box(chrome, bathLeft + 0.34, 0.98, bathStart + 0.43, 0.18, 0.06, 0.14);
-  box(dark, bathLeft + 0.5, 1.62, bathStart + 0.43, 0.05, 0.05, 0.05);
-  for (let i = 0; i < 3; i++) {
-    box(chrome, w / 2 - 0.16, 1.45 + i * 0.22, bathStart + 0.48, 0.08, 0.045, 0.58);
-  }
-  obstacles.push(
-    [bathCentre - 0.48, bathCentre + 0.48, showerS - 0.5, showerS + 0.5],
-    [bathLeft + 0.06, bathLeft + 0.8, bathStart + 0.28, bathStart + 1.62]
-  );
-
-  if (id === 'felda-bronze-studio') {
-    // The scan shows white kitchenette cabinetry, a teal splashback, checked
-    // bedding, desk space, carpet, timber-look entry flooring and tiled ensuite.
-    box(wood, -w / 2 + 0.85, 0.012, 1.06, 1.7, 0.035, 2.05);
-    box(white, -w / 2 + 0.42, 0.42, 2.02, 0.72, 0.84, 2.18, true);
-    box(laminate, -w / 2 + 0.42, 0.88, 2.02, 0.82, 0.08, 2.25);
-    box(teal, -w / 2 + 0.085, 1.28, 2.02, 0.035, 0.66, 2.14);
-    box(white, -w / 2 + 0.42, 1.95, 2.02, 0.72, 0.58, 2.05);
-    box(chrome, -w / 2 + 0.42, 0.98, 1.5, 0.38, 0.035, 0.34);
-    box(dark, -w / 2 + 0.42, 0.99, 2.5, 0.28, 0.025, 0.28);
-
-    // Desk beside the window and a single bed with the checked cover seen in the scan.
-    box(laminate, -0.88, 0.76, d - 0.74, 1.85, 0.08, 0.58, true);
-    for (const x of [-1.62, -0.14]) box(white, x, 0.38, d - 0.74, 0.06, 0.76, 0.5);
-    box(dark, -0.88, 0.47, d - 1.3, 0.48, 0.46, 0.42, true);
-    box(white, -0.88, 0.72, d - 1.3, 0.48, 0.08, 0.42);
-    box(wood, 1.1, 0.2, 4.45, 1.48, 0.34, 2.18, true);
-    box(white, 1.1, 0.42, 4.45, 1.42, 0.14, 2.1);
-    box(duvet, 1.1, 0.53, 4.28, 1.34, 0.12, 1.58);
-    box(white, 1.1, 0.62, 5.48, 0.94, 0.16, 0.45);
-    box(wood, 1.1, 0.95, 5.6, 1.5, 0.98, 0.1);
-    box(carpet, 0, 0.006, 4.78, 1.95, 0.012, 0.12);
-    obstacles.push([0.28, 1.92, 3.25, 5.62]);
-
-    const lampGeometry = new THREE.SphereGeometry(0.13, 12, 8);
-    const lampMaterial = new THREE.MeshBasicMaterial({ color: 0xffedcf, toneMapped: false });
-    addShape(group, lampGeometry, lampMaterial, 0, h - 0.36, 3.45);
+  if (id === CLUSTER_TOURS.grand || id === CLUSTER_TOURS.raffles) return buildClusterRoom(id, surfaces);
+  if (!specs.has(id)) return null;
+  const spec = { ...specs.get(id), suite: true };
+  spec.note ??= `Est. ${spec.width.toFixed(2)} × ${spec.depth.toFixed(2)} m`;
+  const kit = roomKit(spec, surfaces);
+  if (spec.fit) {
+    // Build the joinery before the shell so the floor can bake contact shade
+    // against the same footprints the visitor walks around.
+    tourWindow(kit, spec);
+    spec.fit(kit, spec);
+    shell(kit, spec);
+    entrance(kit, spec);
   } else {
-    // Scape's official plan places the entrance at the near-left, ensuite near-right,
-    // desk on the right wall and bed at the far window wall.
-    box(floor, -w / 2 + 0.48, 0.012, 1.0, 0.96, 0.035, 1.75);
-    box(white, -w / 2 + 0.48, 0.99, 1.02, 0.88, 1.98, 0.56, true);
-    box(laminate, 0.92, 0.76, 4.68, 1.42, 0.08, 0.58, true);
-    for (const x of [0.36, 1.48]) box(white, x, 0.38, 4.68, 0.055, 0.76, 0.52);
-    box(dark, 0.88, 0.46, 4.14, 0.46, 0.46, 0.42, true);
-    box(white, 0.88, 0.72, 4.14, 0.46, 0.08, 0.42);
-    box(wood, -0.42, 0.18, 5.32, 1.28, 0.3, 2.08, true);
-    box(white, -0.42, 0.4, 5.32, 1.24, 0.14, 2.0);
-    box(duvet, -0.42, 0.51, 5.12, 1.18, 0.12, 1.46);
-    box(white, -0.42, 0.6, 6.18, 0.88, 0.16, 0.42);
-    box(wood, -0.42, 0.92, 6.23, 1.32, 0.96, 0.1);
-    obstacles.push([-1.08, 0.24, 4.25, 6.4]);
+    shell(kit, spec);
+    entrance(kit, spec);
+    glazing(kit, spec);
+    fitBathroom(kit, spec);
+    if (spec.bronze) furnishBronze(kit, spec);
+    else furnishScape(kit, spec);
   }
+  return kit.flush();
+}
 
-  const ceilingLamp = new THREE.MeshStandardMaterial({
-    color: 0xfff5df, emissive: 0xffebc8, emissiveIntensity: 0.85, roughness: 0.92
+function shell(k, spec) {
+  const { box, patch, disc, lamp, m } = k;
+  const { width: w, depth: d, height: h, bronze, bath } = spec;
+  const right = w / 2;
+  const fade = distance => 1 - .34 * Math.exp(-Math.max(distance, 0) * 9);
+  function floor(start, end, material) {
+    patch(material, spec.fit ? 52 : 32, spec.fit ? 104 : 40, (u, t) => {
+      const x = (u - .5) * w, s = start + t * (end - start);
+      const edge = Math.min(right - Math.abs(x), s, d - s);
+      const ambient = fade(edge) * (.79 + .34 * s / d) * (spec.fit ? k.floorShade(x, s) : 1);
+      return [x, 0, s, ambient, x + right, s * .55];
+    });
+  }
+  floor(0, bronze ? bath.end : d, spec.carpet ? m.carpet : m.oak);
+  if (bronze) {
+    floor(bath.end, d, m.carpet);
+    box(m.steel, 0, .002, bath.end, w, .005, .026);
+  }
+  // Subtle warming toward the skirting, corner falloff and a wash of window light.
+  for (const side of [-1, 1]) {
+    patch(0xf5f3ee, 26, 16, (u, t) => {
+      const s = d * (side > 0 ? 1 - u : u), y = t * h;
+      const shade = fade(Math.min(y, h - y, s, d - s)) * (.80 + .24 * s / d);
+      return [side * right, y, s, shade];
+    });
+    box(0xe4e1d9, side * (right - .009), .053, d / 2, .018, .106, d);
+    box(0xbbb5ac, side * (right - .01), .012, d / 2, .02, .012, d);
+  }
+  patch(0xfdfbf7, 18, 30, (u, t) => {
+    const x = (u - .5) * w, s = (1 - t) * d;
+    return [x, h, s, fade(Math.min(s, d - s, right - Math.abs(x))) * (.92 + .16 * s / d)];
   });
-  box(ceilingLamp, 0, h - 0.04, d * 0.52, 0.88, 0.06, 0.52);
-  const light = new THREE.PointLight(0xffedda, 7.5, Math.max(w, d) * 1.5, 2);
-  light.position.set(0, h - 0.55, -d * 0.52);
-  group.add(light);
+  box(m.white, 0, h / 2, -.06, w, h, .12);
+  const x = spec.fit ? spec.door : bronze ? .37 : -.43;
+  if (spec.fit) {
+    // Cool window bounce and a warmer interior fixture. The pod has its own
+    // practical, so all four reference suites use three point lights apiece.
+    const cx = spec.studio ? .18 : -.36;
+    if (!spec.studio) for (const [px, z] of [[x, 1.27], [cx, 3.97]]) {
+      disc(0xd7d6d3, px, h - .018, z, .175, .035);
+      disc(m.light, px, h - .04, z, .165, .023, .16);
+    }
+    disc(m.white, cx, h - .022, 2.48, .07, .044);
+    disc(0xc9c6c1, cx, h - .049, 2.48, .056, .013);
+    disc(m.white, cx, h - .061, 2.48, .054, .014);
+    lamp(cx, h - .51, spec.studio ? 2.89 : 2.31, 4.1, 0xfff0da, 5.2);
+    lamp(spec.window, h - .69, d - .54, 4.45, 0xe9f4ff, 5.4);
+    return;
+  }
+  if (bronze) for (const s of [1.32, 3.99]) {
+    disc(0xd2cfc8, x, h - .016, s, .187, .032);
+    disc(m.light, x, h - .041, s, .18, .028, .17);
+  }
+  disc(0xe1dfd7, x, h - .023, 2.77, .063, .045);
+  disc(0xfaf9f4, x, h - .049, 2.77, .049, .008);
+  lamp(x, h - .38, 1.74, bronze ? 2.65 : 1.7, 0xfff0de, 4.4);
+  lamp(spec.window, h - .60, d - .51, bronze ? 3.85 : 2.6, 0xe7f4ff, 4.9);
+}
 
-  batch.flush(group);
-  return { group, obstacles, spec: { ...spec, id, suite: true, width: w, depth: d } };
+function entrance(k, spec) {
+  const { box, rod, oval, panel, print, m } = k;
+  const { bronze, door: x } = spec;
+  const w = bronze ? .90 : .827;
+  box(0xb7b2aa, x, 1.043, .014, w + .02, 2.086, .028);
+  box(0xf0eee8, x, 1.036, .032, w, 2.063, .025);
+  for (const side of [-1, 1]) {
+    box(m.white, x + side * (w / 2 + .031), 1.071, .039, .05, 2.142, .078);
+  }
+  box(m.white, x, 2.112, .039, w, .06, .078);
+  for (const y of [.26, 1, 1.86]) rod(m.chrome, x - w / 2, y, .056, x - w / 2, y + .086, .056, .009);
+  box(m.steel, x - .24, 1.995, .088, .24, .067, .075);
+  rod(m.chrome, x - .27, 2.035, .095, x - .05, 2.045, .18, .012);
+  rod(m.chrome, x - .05, 2.045, .18, x + .08, 2.09, .09, .012);
+  rod(m.chrome, x, 1.46, .04, x, 1.46, .054, .014);
+  oval(m.dark, x, 1.46, .055, .013, .013, .008);
+  const metal = bronze || spec.fit && spec.studio ? 0xb2996a : m.chrome;
+  const handle = x + w / 2 - .09;
+  box(metal, handle, 1.01, .052, .043, .177, .017);
+  rod(metal, handle, 1.035, .05, handle, 1.035, .113, .017);
+  rod(metal, handle, 1.035, .111, handle - .127, 1.035, .111, .012);
+  if (bronze || spec.carpet) {
+    rod(0x2264a9, x, 1.67, .044, x, 1.67, .048, .042, .042, 24);
+    for (const y of [1.655, 1.666, 1.677]) box(m.white, x, y, .049, .042, .004, .002);
+    if (spec.carpet) return;
+    box(0xdfded9, 1.21, 2.08, .066, .40, .224, .13);
+    box(m.white, 1.21, 2.09, .14, .35, .151, .023);
+    box(m.white, 1.21, 2.336, .035, .132, .33, .07);
+  } else {
+    const notice = print(128, 192, ctx => {
+      ctx.fillStyle = '#fffefa'; ctx.fillRect(0, 0, 128, 192);
+      for (let i = 0; i < 5; i++) {
+        ctx.fillStyle = ['#255584', '#227c57', '#227c57', '#b33428', '#4e4f51'][i];
+        ctx.fillRect(8, 8 + i * 36, 112, 7);
+        ctx.fillRect(8, 18 + i * 36, 16, 15);
+        for (let j = 0; j < 4; j++) ctx.fillRect(30, 18 + i * 36 + j * 4, 83 - j * 8, 1.4);
+      }
+    });
+    panel(notice, x, 1.65, .046, .213, .31, Math.PI);
+    const switchX = spec.studio ? .032 : -.951;
+    box(m.dark, switchX, 1.28, .34, .028, .153, .08);
+    rod(m.white, switchX - .009, 1.48, .34, switchX + .029, 1.48, .34, .044);
+  }
+}
+
+function glazing(k, spec) {
+  const { m, box, rod, panel, print } = k;
+  const { window: x, windowWidth: w, width, height, depth: d, bronze } = spec;
+  const top = height - (bronze ? .115 : .34), bottom = bronze ? .045 : .30;
+  const y = (top + bottom) / 2, h = top - bottom;
+  const frame = bronze ? 0x52463d : 0x383735;
+  for (const side of [-1, 1]) {
+    const bw = (width - w) / 2 - side * x;
+    box(m.white, x + side * (w + bw) / 2, height / 2, d + .115, bw, height, .23);
+    box(frame, x + side * (w / 2 - .032), y, d + .045, .064, h, .12);
+  }
+  box(m.white, x, (height + top) / 2, d + .115, w, height - top, .23);
+  box(m.white, x, bottom / 2, d + .115, w, bottom, .23);
+  for (const edge of [top - .035, bottom + .035]) box(frame, x, edge, d + .045, w, .07, .12);
+  // A local, original street elevation beyond the reveal, not the opaque blue
+  // glass used on distant buildings. Offset gives parallax even at the sill.
+  panel(print(1024, 512, (ctx, W, H) => outlook(ctx, W, H, bronze), true), x, 1.42, d + .80, 10, 7.3);
+  panel(m.glass, x, y, d + .081, w - .10, h - .12);
+  const split = bronze ? x - .21 : x + w / 2 - .04;
+  const vent = split - (x - w / 2);
+  box(frame, split, y, d + .02, .068, h, .107);
+  box(frame, split - vent / 2, .89, d + .025, vent, .061, .12);
+  const handle = bronze ? split - .068 : x - w / 2 + .095;
+  rod(m.steel, handle, 1.27, d, handle, 1.27, d - .048, .011);
+  rod(m.chrome, handle, 1.27, d - .048, handle, 1.15, d - .048, .01);
+  box(0xf1efe9, x, top + .026, d - .038, w + .095, .081, .085);
+  rod(0xb0a79d, x + w / 2 + .03, top, d - .028, x + w / 2 + .03, 1.26, d - .028, .003);
+  if (bronze) {
+    const screen = print(256, 512, ctx => {
+      ctx.fillStyle = '#443934';
+      for (let i = 0; i < 512; i += 4) {
+        ctx.fillRect(0, i, 256, 1);
+        if (i < 256) ctx.fillRect(i, 0, 1, 512);
+      }
+    }, true);
+    screen.transparent = true;
+    screen.depthWrite = false;
+    screen.opacity = .54;
+    panel(screen, split - vent / 2, y, d + .006, vent - .073, h - .14);
+  } else {
+    box(0xabc7d4, x, .604, d + .064, w - .104, .544, .013);
+    box(m.white, x, top - .052, d - .046, w + .046, .108, .018);
+    rod(0xc51718, x - w / 2 - .035, top + .053, d - .085, x + w / 2 + .035, top + .053, d - .085, .027);
+  }
+}
+
+// Small, deliberately soft shapes: foliage, overcast light and the blocks
+// seen through the glazing. The room geometry is the limit of the walk.
+function outlook(ctx, w, h, bronze) {
+  let seed = 813;
+  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const sky = ctx.createLinearGradient(0, 160, 0, 337);
+  sky.addColorStop(0, '#d7e7f2'); sky.addColorStop(.55, '#fcffff');
+  sky.addColorStop(.56, '#b8c2bb'); sky.addColorStop(1, '#a3a29c');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
+  for (let i = 0; i < 16; i++) {
+    const x = i * 70, windows = bronze ? 7 : 6;
+    const y = bronze && i === 8 ? 169 : 216 + random() * 48;
+    ctx.fillStyle = ['#e7e5df', '#c4bbac', '#d2dde6', '#e3e1d8'][i % 4];
+    ctx.fillRect(x, y, 70, 316 - y);
+    ctx.fillStyle = bronze ? '#7b8faf' : '#829496';
+    ctx.fillRect(x, y, 19, 316 - y);
+    for (let row = y + 4; row < 310; row += 10) for (let col = 0; col < windows; col++) {
+      ctx.fillStyle = random() > .5 ? '#879298' : '#aebbc4';
+      ctx.fillRect(x + 2 + col * 10, row, 5, 6);
+    }
+  }
+  for (let i = 0; i < 29; i++) {
+    const x = random() * w, y = 256 + random() * 51;
+    ctx.fillStyle = '#7d796e'; ctx.fillRect(x, y, 3, 340 - y);
+    const radius = 14 + random() * 35;
+    for (let j = 0; j < 580; j++) {
+      const angle = j * 6.28 / 90, r = radius * Math.sqrt(random());
+      ctx.fillStyle = ['#748461', '#9caa78', '#abb88d', '#859669'][j % 4];
+      ctx.fillRect(x + Math.sin(angle) * r, y + Math.cos(angle) * r, 2 + random() * 5, 2 + random() * 5);
+    }
+  }
+  ctx.fillStyle = 'rgba(248,252,255,.32)'; ctx.fillRect(0, 0, w, h);
 }

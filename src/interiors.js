@@ -13,9 +13,9 @@ import { ROOM_TOURS, buildStudentRoom } from './studentRooms.js';
 
 export const DOORS = [
   { id: 'station', x: 0, s: -1.3, radius: 3.2, label: 'Wembley Park station' },
-  { id: 'felda', x: -139.7, s: 155, radius: 3.0, label: 'Felda House' },
+  { id: 'felda', x: -139.7, s: 155, radius: 3.0, label: 'Felda House', address: '575 North End Road' },
   { id: 'scape', x: -113.3, s: 225, radius: 3.0, label: 'Scape Wembley' },
-  { id: 'grand', x: 253.8, s: 264.1, radius: 3.2, label: 'Grand Felda House' },
+  { id: 'grand', x: 253.8, s: 264.1, radius: 3.2, label: 'Grand Felda House', address: '2 Empire Way' },
   { id: 'raffles', x: 293, s: 581.6, radius: 3.0, label: 'Raffles House' }
 ];
 
@@ -165,11 +165,13 @@ function buildRoom(id, surfaces) {
   const floorSource = S[spec.floor];
   const floor = new THREE.MeshStandardMaterial({
     map: floorSource.map, normalMap: floorSource.normalMap, roughnessMap: floorSource.roughnessMap,
-    color: spec.floorTint, roughness: 0.55, metalness: 0.04, envMapIntensity: 0.7,
+    aoMap: floorSource.aoMap, aoMapIntensity: .65, dithering: true,
+    color: spec.floorTint, roughness: 0.68, metalness: 0, envMapIntensity: 0.7,
     normalScale: new THREE.Vector2(0.45, 0.45)
   });
   const wall = new THREE.MeshStandardMaterial({
     map: S.render.map, normalMap: S.render.normalMap,
+    aoMap: S.render.aoMap, aoMapIntensity: .65, dithering: true,
     color: spec.wall, roughness: 0.92, metalness: 0, envMapIntensity: 0.35,
     normalScale: new THREE.Vector2(0.3, 0.3)
   });
@@ -208,7 +210,7 @@ function buildRoom(id, surfaces) {
   // A warm room light provides visibility without inventing a generic ceiling
   // fixture layout that the available property references do not establish.
   const lamp = new THREE.PointLight(0xfff2dd, spec.lit, Math.max(w, d) * 1.7, 2);
-  lamp.position.set(0, h - 0.9, d * 0.5);
+  lamp.position.set(0, h - 0.9, -d * 0.5);
   group.add(lamp);
 
   // A shared vocabulary of fittings, then the room's own character.
@@ -548,8 +550,8 @@ export class Interiors {
     this.root = root;
     this.surfaces = surfaces;
     this.tube = tube || null;
-    // Everything that is street: hidden while a room is open, and restored on
-    // the way out. The sky and the lights stay where they are.
+    // Street geometry is hidden while a room is open and restored on exit.
+    // The world's lighting context supplies the indoor background and bounce.
     this.street = root.children.filter(o => !o.isLight && o.geometry?.type !== 'SphereGeometry');
     this.rooms = new Map();
     this.suites = new Map();
@@ -587,12 +589,16 @@ export class Interiors {
     return this.suites.get(id);
   }
 
-  get roomTour() {
+  get roomTours() {
     return ROOM_TOURS[this.activeId] || null;
   }
 
+  get roomTour() {
+    return this.roomTours?.[0].id ?? null;
+  }
+
   enterSuite(id) {
-    if (!this.active || this.active.spec.suite) return null;
+    if (!this.active || this.active.spec.suite || !this.roomTours?.some(tour => tour.id === id)) return null;
     const suite = this.suite(id);
     if (!suite) return null;
     this.parentLobby = this.active;
@@ -603,11 +609,12 @@ export class Interiors {
     this.activeId = id;
     this.rot = suite.spec.rot || 0;
     this.origin.copy(suite.group.position);
-    this.x = 0;
-    this.s = 1.05;
+    const entry = suite.spec.entry;
+    this.x = entry.x;
+    this.s = entry.s;
     this.atTrain = false;
     suite.group.visible = true;
-    return -this.rot;
+    return entry.yaw - this.rot;
   }
 
   leaveSuite() {
@@ -687,14 +694,49 @@ export class Interiors {
     const fx = Math.sin(heading), fz = Math.cos(heading);
     const length = Math.hypot(a, b);
     const step = speed * dt / Math.max(1, length);
-    const nx = this.x + (a * fz + b * fx) * step;
-    const ns = this.s + (b * fz - a * fx) * step;
+    const dx = (a * fz + b * fx) * step;
+    const ds = (b * fz - a * fx) * step;
+    if (spec.suite) {
+      if (length) this.walkSuite(dx, ds);
+      return this.cameraPosition();
+    }
+    const nx = this.x + dx;
+    const ns = this.s + ds;
     const limitX = spec.width / 2 - 0.5;
     const clampX = Math.max(-limitX, Math.min(limitX, nx));
     if (!this.blocked(clampX, this.s)) this.x = clampX;
     if (ns > 0.6 && ns < spec.depth - 0.4 && !this.blocked(this.x, ns)) this.s = ns;
     this.atTrain = !!spec.train && Math.abs(this.x) < 3.1 && this.s > spec.depth - 1.6;
     return this.cameraPosition();
+  }
+
+  // Unlike the concourses, these rooms have angled doors and tight returns.
+  // Substep even a sprint so thin jambs and shower glass cannot be skipped.
+  walkSuite(dx, ds) {
+    const { width, depth } = this.active.spec;
+    const radius = .165, limit = width / 2 - radius;
+    const count = Math.max(1, Math.ceil(Math.hypot(dx, ds) / .055));
+    for (let i = 0; i < count; i++) {
+      let x = this.x + dx / count, s = this.s + ds / count;
+      for (let pass = 0; pass < 3; pass++) {
+        x = Math.max(-limit, Math.min(limit, x));
+        s = Math.max(.07 + radius, Math.min(depth - radius, s));
+        for (const b of this.active.obstacles) {
+          // Circle to closest point on an oriented footprint, in its own axes.
+          const u = (x - b.x) * b.cos + (s - b.s) * b.sin;
+          const v = (s - b.s) * b.cos - (x - b.x) * b.sin;
+          const a = u - Math.max(-b.halfX, Math.min(b.halfX, u));
+          const c = v - Math.max(-b.halfS, Math.min(b.halfS, v));
+          const distance2 = a * a + c * c;
+          if (distance2 >= radius * radius || !distance2) continue;
+          const push = radius / Math.sqrt(distance2) - 1;
+          x += (a * b.cos - c * b.sin) * push;
+          s += (a * b.sin + c * b.cos) * push;
+        }
+      }
+      this.x = Math.max(-limit, Math.min(limit, x));
+      this.s = Math.max(.07 + radius, Math.min(depth - radius, s));
+    }
   }
 
   blocked(x, s) {
