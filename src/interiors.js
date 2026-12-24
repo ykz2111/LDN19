@@ -468,6 +468,14 @@ function buildRoom(id, surfaces) {
     }
   }
 
+  if (spec.courtyard) {
+    const courtyard = buildCourtyard(id, S, { width: w, depth: d, height: h });
+    if (courtyard) {
+      group.add(courtyard.group);
+      obstacles.push(...courtyard.obstacles);
+    }
+  }
+
   batch.flush(group);
   return { group, obstacles, spec };
 }
@@ -527,8 +535,15 @@ export class Interiors {
     return this.roomTours?.[0].id ?? null;
   }
 
+  /// True once the visitor has crossed the glazed rear threshold of a
+  /// residence reception into that property's courtyard.
+  get inCourtyard() {
+    const spec = this.active?.spec;
+    return !!(spec && !spec.suite && spec.courtyard && this.s > spec.depth + 0.1);
+  }
+
   enterSuite(id) {
-    if (!this.active || this.active.spec.suite || !this.roomTours?.some(tour => tour.id === id)) return null;
+    if (this.inCourtyard || !this.active || this.active.spec.suite || !this.roomTours?.some(tour => tour.id === id)) return null;
     const suite = this.suite(id);
     if (!suite) return null;
     this.parentLobby = this.active;
@@ -630,14 +645,37 @@ export class Interiors {
       if (length) this.walkSuite(dx, ds);
       return this.cameraPosition();
     }
-    const nx = this.x + dx;
-    const ns = this.s + ds;
-    const limitX = spec.width / 2 - 0.5;
-    const clampX = Math.max(-limitX, Math.min(limitX, nx));
-    if (!this.blocked(clampX, this.s)) this.x = clampX;
-    if (ns > 0.6 && ns < spec.depth - 0.4 && !this.blocked(this.x, ns)) this.s = ns;
+    this.walkRoom(dx, ds);
     this.atTrain = !!spec.train && Math.abs(this.x) < 3.1 && this.s > spec.depth - 1.6;
     return this.cameraPosition();
+  }
+
+  /// Lobby rooms and courtyards use axis-separated sliding over small steps so
+  /// a fast walk cannot skip the glazing mullions or the narrow rear threshold.
+  walkRoom(dx, ds) {
+    const count = Math.max(1, Math.ceil(Math.hypot(dx, ds) / 0.06));
+    for (let i = 0; i < count; i++) {
+      const nx = this.x + dx / count;
+      if (this.walkable(nx, this.s)) this.x = nx;
+      const ns = this.s + ds / count;
+      if (this.walkable(this.x, ns)) this.s = ns;
+    }
+  }
+
+  /// The lobby footprint stays as built; a residence court extends it through
+  /// the portal and narrows the lateral limit to its own boundary.
+  walkable(x, s) {
+    const spec = this.active.spec, court = spec.courtyard;
+    const margin = 0.5;
+    if (!court) {
+      const limitX = spec.width / 2 - margin;
+      if (Math.abs(x) > limitX || s <= 0.6 || s >= spec.depth - 0.4) return false;
+      return !this.blocked(x, s);
+    }
+    if (s <= 0.6 || s >= spec.depth + court.depth - 0.35) return false;
+    const limitX = s <= spec.depth + 0.02 ? spec.width / 2 - margin : court.width / 2 - margin;
+    if (Math.abs(x) > limitX) return false;
+    return !this.blocked(x, s);
   }
 
   // Unlike the concourses, these rooms have angled doors and tight returns.

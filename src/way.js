@@ -516,7 +516,8 @@ export function build(scene, renderer) {
   // ---------------------------------------------------------- light contexts
   // Screen-space blur is not a substitute for daylight, local bounce and correct
   // exposure. Keep a single render; only swap prefiltered light when entering a
-  // room or carriage. Fog must not obscure rooms staged kilometres off-street.
+  // room, an open residence courtyard or a carriage. Fog must not obscure rooms
+  // staged kilometres off-street, but returns for an open courtyard.
   const streetFog = scene.fog;
   const indoorBackdrop = new THREE.Color(0xb7c4cc);
   let evening = false, lightContext = null, lightRotation = 0, targetExposure = 1;
@@ -530,6 +531,7 @@ export function build(scene, renderer) {
       lightContext = place;
       lightRotation = rotation;
       const inside = place === 'lobby' || place === 'suite' || place === 'train';
+      const courtyard = place === 'courtyard';
       sun.visible = !inside;
       scene.environmentRotation.y = inside ? rotation + (place === 'lobby' ? Math.PI : 0) : 0;
       if (inside) {
@@ -546,6 +548,10 @@ export function build(scene, renderer) {
         night.visible = false;
       } else {
         const nightEnv = evening ? surfaces.nightEnvironment() : null;
+        // A residence courtyard is open to the sky, so it shares the street's
+        // daylight or evening environment and fog. The street-lamp group stays
+        // hidden because it belongs to the distant Wembley street layout.
+        if (courtyard) night.visible = false;
         scene.background = evening ? nightEnv.sky : surfaces.sky;
         scene.environment = evening ? nightEnv.target.texture : surfaces.environment;
         scene.environmentIntensity = evening ? .85 : .9;
@@ -561,7 +567,7 @@ export function build(scene, renderer) {
           ambient.intensity = .045;
           streetFog.color.setHex(0x273342);
           streetFog.density = .00095;
-          targetExposure = 1.32;
+          targetExposure = courtyard ? 1.4 : 1.32;
         } else {
           sun.color.setHex(0xfff2e3);
           sun.intensity = place === 'platform' ? 2 : 2.8;
@@ -573,7 +579,7 @@ export function build(scene, renderer) {
           ambient.intensity = .045;
           streetFog.color.setHex(0xcfdbe2);
           streetFog.density = .0007;
-          targetExposure = 1;
+          targetExposure = courtyard ? 1.02 : 1;
         }
       }
     }

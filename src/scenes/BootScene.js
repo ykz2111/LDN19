@@ -81,10 +81,10 @@ export class BootScene extends Scene {
  center(){this.ax=this.az=0;this.id=null;if(this.pad)this.pad.firstChild.style.transform='none'}
  release(){this.center();this.keys.clear();this.look=null;this.padSprint=false}
   setMapOpen(open){if(!this.localMap||open===this.localMap.isOpen)return;if(open)this.release();this.localMap.setOpen(open)}
-  /// Day and evening on the street. N or the moon button turns the sky over;
-  /// the interiors and the Underground keep their own lighting, so the switch
-  /// is only live on the surface.
-  toggleEvening(){if(this.interiors?.active||this.tube?.mode!=='street')return false;this.setEvening(!this.evening);return true}
+  /// Day and evening on the street and in the open residence courtyards. N or the
+  /// moon button turns the sky over; enclosed interiors and the Underground keep
+  /// their own lighting, so the switch is only live outdoors.
+  toggleEvening(){if(this.tube?.mode!=='street')return false;if(this.interiors?.active&&!this.interiors.inCourtyard)return false;this.setEvening(!this.evening);return true}
   setEvening(on){
    this.evening=!!on;this.world?.setEvening(this.evening);
    if(this.timeButton){
@@ -96,8 +96,11 @@ export class BootScene extends Scene {
   syncNight(){
    if(!this.world)return;
    const street=!this.interiors?.active&&this.tube?.mode==='street';
+   const court=!!this.interiors?.inCourtyard&&this.tube?.mode==='street';
+   // The instanced street lamps sit on the Wembley street layout, not at the
+   // distant staged interior origins; the court gets the sky/moon lighting only.
    this.world.setNightVisible(this.evening&&street);
-   if(this.timeButton)this.timeButton.hidden=!street;
+   if(this.timeButton)this.timeButton.hidden=!(street||court);
   }
   syncNavigation(){
    if(!this.localMap||!this.bar)return;
@@ -143,7 +146,7 @@ export class BootScene extends Scene {
    return true;
   }
   enterAccommodationRoom(id=this.interiors?.roomTour){
-   if(this.done||this.bicycle.mounted||this.scooters.mounted||this.localMap?.isOpen||!id)return false;
+   if(this.done||this.bicycle.mounted||this.scooters.mounted||this.localMap?.isOpen||!id||this.interiors?.inCourtyard)return false;
    const yaw=this.interiors.enterSuite(id);if(yaw==null)return false;
    this.lobbyView={yaw:this.yaw,pitch:this.pitch};
    if(this.tourMenu)this.tourMenu.hidden=true;
@@ -276,7 +279,8 @@ export class BootScene extends Scene {
   update(dt){
    this.syncNight();
    const room=this.interiors?.active;
-   const lightContext=room?(room.spec.suite?'suite':'lobby'):this.tube?.mode==='street'?'street':this.tube?.mode==='platform'?'platform':'train';
+   const courtView=!!room&&!room.spec.suite&&this.interiors.inCourtyard;
+   const lightContext=room?(room.spec.suite?'suite':courtView?'courtyard':'lobby'):this.tube?.mode==='street'?'street':this.tube?.mode==='platform'?'platform':'train';
    this.world.updateLighting(dt,lightContext,room?.spec.rot||0);
    if(this.localMap?.isOpen){this.localMap.update(this.x,this.s,this.yaw);return}if(this.done){this.syncNavigation();return}
   const key=(a,b)=>+(this.keys.has(a)||this.keys.has(b));let a=this.ax+key('KeyD','ArrowRight')-key('KeyA','ArrowLeft'),b=this.az+key('KeyW','ArrowUp')-key('KeyS','ArrowDown');
@@ -300,20 +304,37 @@ export class BootScene extends Scene {
    this.bar.querySelector('b').textContent=this.free?'Free walk':time(this.t);
    this.bar.querySelector('section').hidden=true;
    const atEscalator=!!spec.train&&Math.abs(this.interiors.x)<3.1&&this.interiors.s>spec.depth-2.6;
+   const inCourt=!spec.suite&&this.interiors.inCourtyard;
    this.prompt.hidden=!atEscalator;
    this.prompt.textContent=atEscalator?'Walk on down to the platforms':'';
-   if(!spec.suite){
-    if(this.tourMenu)this.tip.textContent=this.touch?'':'F · Leave building';
-    else if(this.interiors.roomTour)this.tip.textContent=this.touch?'Room button tours the suite · exit button leaves':'E tours the suite · F leaves';
-    else this.tip.textContent=this.touch?'Walk around · exit button steps outside':'Walk around · F steps outside';
+   if(this.tourMenu&&!spec.suite)this.tourMenu.hidden=inCourt;
+   if(inCourt){
+    const court=spec.courtyard;
+    this.bar.querySelector('small').textContent='RESIDENT COURTYARD · ESTIMATE';
+    title.textContent=`${spec.name} courtyard`;
+    title.style.fontSize='clamp(14px,4.5vw,19px)';
+    this.bar.querySelector('b').textContent=`Est. ${court.width.toFixed(1)} × ${court.depth.toFixed(1)} m`;
+    this.tip.textContent=this.touch?'':'F · Return to the street';
+    this.tip.hidden=this.touch;
+   }else{
+    if(!spec.suite){
+     if(this.tourMenu)this.tip.textContent=this.touch?'':'F · Leave building';
+     else if(this.interiors.roomTour)this.tip.textContent=this.touch?'Room button tours the suite · exit button leaves':'E tours the suite · F leaves';
+     else this.tip.textContent=this.touch?'Walk around · exit button steps outside':'Walk around · F steps outside';
+    }
+    this.tip.hidden=!!this.tourMenu&&!spec.suite&&this.touch;
    }
-   this.tip.hidden=!!this.tourMenu&&!spec.suite&&this.touch;
    if(this.pad)this.pad.hidden=false;
-   if(this.roomButton)this.roomButton.hidden=!!this.tourMenu||!this.interiors.roomTour;
+   if(this.roomButton)this.roomButton.hidden=!!this.tourMenu||!this.interiors.roomTour||inCourt;
    if(this.scooterButton)this.scooterButton.hidden=true;
    if(this.scooterReadout)this.scooterReadout.hidden=true;
-   if(this.doorButton)this.doorButton.hidden=false;
-   // A selected street route must not replace the room's layout disclosure.
+   if(this.doorButton){
+    this.doorButton.hidden=false;
+    this.doorButton.style.backgroundImage='var(--icon-log-out)';
+    this.doorButton.setAttribute('aria-label',spec.suite?'Return to reception':inCourt?'Return to the street':'Leave building');
+   }
+   // A selected street route must not replace the room or courtyard disclosure.
+   if(inCourt)return;
    if(spec.tourTitle||spec.representative)this.bar.querySelector('b').textContent=spec.note;
    else this.syncNavigation();
    return;

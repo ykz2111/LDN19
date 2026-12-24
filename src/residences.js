@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {streets,dist2} from './streets.js';
 import {isMetricSurface,metricBoxes,groundContacts} from './surfaceBoxes.js';
+import {COURTYARD_PROFILES} from './courtyards.js';
 
 // Clockwise in (west, south), so the outside of an edge is (ds, -dx).
 // OSM outlines, rounded and simplified. Heights/door assignments: RESIDENCES.md.
@@ -181,8 +182,9 @@ export function buildResidences(scene,paint,S){
   box(len/2,h-.27,.24,len,.54,.5,trim,'metal');
   box(len/2,.14,.19,len,.28,.32,dark,'metal-dark');
  }
- function door(f,t,name,width,color){
+ function door(f,t,name,width,profile){
   const {box,label}=f;
+  const color=profile.entryAccent;
   box(t,1.63,.24,3.54,3.26,.2,0x111921,'glass-dark');
   for(const k of [-1,1]){
    box(t+k*1.67,1.68,.37,.22,3.36,.41,color,'metal');
@@ -193,13 +195,18 @@ export function buildResidences(scene,paint,S){
   if(name==='Felda House'){
    box(t,3.94,.31,width,1.48,.52,0x796e62,'paint');
    for(const side of [-1,1])box(t+side*1.87,1.61,.33,.52,3.22,.62,0x978679,'paint');
-   return;
+  }else{
+   box(t,3.21,.69,width+.32,.16,1.56,color,'metal');
+   box(t,3.11,1.32,width*.72,.055,.085,0xffebb2,'paint-matte');
+   box(t,3.69,.36,width,.82,.22,color,'metal');
+   label(t,3.69,.49,width,.8,name);
   }
-  box(t,3.21,.69,width+.32,.16,1.56,color,'metal');
-  box(t,3.11,1.32,width*.72,.055,.085,0xffebb2,'paint-matte');
-  box(t,.035,.94,3.25,.06,1.6,0x5b6266,'stone');
-  box(t,3.69,.36,width,.82,.22,color,'metal');
-  label(t,3.69,.49,width,.8,name);
+  // Estimated entry landing in the property's courtyard stone palette, with a
+  // narrow threshold inlay. The 2019 frontage evidence does not establish a
+  // paving design, so this is a game connection rather than a measured detail.
+  const landing=Math.max(3.25,width*.62);
+  box(t,.035,.91,landing,.07,1.55,profile.stone,'stone');
+  box(t,.078,1.61,landing-.42,.025,.12,profile.entryAccent,'metal');
  }
  // Felda House's 2019 podium: bronze-taupe cladding, wide piers and deep-set
  // glazing under the shadow reveal where the grey panels begin. `gap` keeps the
@@ -261,7 +268,7 @@ export function buildResidences(scene,paint,S){
   feldaGround(f,doorway);
   elevation(f,'panel',4.78,56,17,Math.max(1,Math.round(f.len/2.95)));
   if(i===3){
-   door(f,f.len/2,'Felda House',3.65,0x6f5c4c);
+   door(f,f.len/2,'Felda House',3.65,COURTYARD_PROFILES.felda);
    f.label(f.len/2,2.96,.52,2.72,.24,'575  NORTH END ROAD','#463c34','#f2ede4');
    // The stacked dark plaque on the flank pier beside the corner entrance.
    f.poster(6.38,2.74,.155,.92,1.52,['FELDA','HOUSE'],'#3c3731','#f4f0e7');
@@ -274,7 +281,7 @@ export function buildResidences(scene,paint,S){
  const wings=[[scape[2],scape[3],scape[4],scape[5]], [scape[6],scape[7],scape[8],scape[9]]];
  mass(scape,0,4.3,'metal-dark',(f,i)=>{
   shop(f,4.3,0x46474c);
-  if(i===8)door(f,f.len*.64,'Scape Wembley',5.9,0x26282a);
+  if(i===8)door(f,f.len*.64,'Scape Wembley',5.9,COURTYARD_PROFILES.scape);
   if(i===11)f.label(f.len/2,3.53,.55,4.4,1.15,'scape','#202532');
  });
  mass(tower,4.3,82,'render-ivory',(f,i)=>elevation(f,'white',4.3,82,28,Math.max(1,Math.round(f.len/(i===6?2.45:2.7)))));
@@ -284,7 +291,7 @@ export function buildResidences(scene,paint,S){
   grandGround(f,i===0?[20,4.35]:null);
   elevation(f,'slits',4.58,7.8,1,Math.max(1,Math.round(f.len/2.7)));
   if(i===0){
-   door(f,20,'GRAND FELDA HOUSE',7.9,0x1b1c1e);
+   door(f,20,'GRAND FELDA HOUSE',7.9,COURTYARD_PROFILES.grand);
    f.poster(26.55,2.05,.19,2.45,1.12,['BETTER','WEMBLEY LEISURE CENTRE'],'#f2f0e8','#1c2b31');
    f.label(26.55,4.14,.66,2.35,.26,'2  EMPIRE WAY','#141517','#ece7dc');
   }
@@ -310,7 +317,7 @@ export function buildResidences(scene,paint,S){
    for(let j=0;j<=4;j++)f.box(26.5+j*1.25,7,.62,.08,6,.08,dark,'metal-dark');
    f.box(29,2.06,.32,3.85,4,.34,0xa1c823,'paint-matte');
    f.label(29,2.28,.51,3.76,2.6,'iQ','#a1c823');
-   door(f,23.7,'Sterling Court',5.7,dark);
+   door(f,23.7,'Sterling Court',5.7,COURTYARD_PROFILES.raffles);
    f.label(23.7,2.98,.49,2.85,.29,'6   LAKESIDE WAY');
    f.box(11,1.86,.42,5.45,3.72,.2,0x18202b,'glass-dark');
    f.box(13.71,1.83,.56,.27,3.66,.25,0xf3b332,'metal');

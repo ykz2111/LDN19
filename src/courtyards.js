@@ -13,7 +13,7 @@ export const COURTYARD_PROFILES = {
     foliage: 0x71835f, soil: 0x69724e,
     beds: [[-5.35, 3.9, 2.0, 3.9], [5.65, 7.6, 1.65, 2.6]],
     benches: [{ x: 5.15, t: 2.0, length: 2.5, axis: 's' }],
-    trees: [{ x: -5.15, t: 8.0, height: 2.8 }]
+    trees: [{ x: -5.2, t: 3.8, height: 2.8 }]
   },
   scape: {
     width: 17.4, depth: 12.0, portalX: 0, portalWidth: 3.2,
@@ -24,7 +24,7 @@ export const COURTYARD_PROFILES = {
     foliage: 0x6f8860, soil: 0x69744e,
     beds: [[-6.45, 5.1, 2.15, 4.2], [6.45, 5.1, 2.15, 4.2]],
     benches: [
-      { x: -6.3, t: 2.25, length: 2.8, axis: 's' },
+      { x: -6.3, t: 1.55, length: 2.2, axis: 's' },
       { x: 6.3, t: 9.6, length: 2.7, axis: 's' }
     ],
     trees: [{ x: 6.25, t: 3.5, height: 3.0 }]
@@ -41,7 +41,7 @@ export const COURTYARD_PROFILES = {
       { x: 7.1, t: 8.0, length: 3.0, axis: 's', accent: true },
       { x: -6.1, t: 2.1, length: 2.6, axis: 's' }
     ],
-    trees: [{ x: 7.2, t: 3.1, height: 3.2 }, { x: -7.0, t: 11.0, height: 2.7 }]
+    trees: [{ x: 7.2, t: 3.1, height: 3.2 }, { x: -7.45, t: 8.2, height: 2.7 }]
   },
   raffles: {
     width: 16.4, depth: 11.5, portalX: 4.7, portalWidth: 2.8,
@@ -52,7 +52,7 @@ export const COURTYARD_PROFILES = {
     foliage: 0x718064, soil: 0x666d52,
     beds: [[-5.85, 3.2, 2.05, 3.3], [5.85, 8.0, 1.8, 2.5]],
     benches: [{ x: -5.9, t: 8.6, length: 2.8, axis: 's' }],
-    trees: [{ x: -5.65, t: 7.2, height: 2.6 }]
+    trees: [{ x: -5.65, t: 3.1, height: 2.6 }]
   }
 };
 
@@ -174,6 +174,7 @@ export function buildCourtyard(id, surfaces, lobby) {
   const batch = boxBatcher();
   const { width, depth, portalX, portalWidth } = profile;
   const start = lobby.depth, end = start + depth, halfW = width / 2;
+  const groundWidth = Math.max(width, lobby.width);
   const radius = 0.19;
   const stone = tint(surfaces.stone, profile.stone);
   const masonry = tint(surfaces.concrete, profile.wall);
@@ -184,11 +185,11 @@ export function buildCourtyard(id, surfaces, lobby) {
   const orange = new THREE.MeshStandardMaterial({ color: 0xc96427, roughness: 0.78 });
   const pathMaterial = new THREE.MeshStandardMaterial({ color: profile.path, roughness: 0.82, metalness: 0.02 });
   const paving = new THREE.MeshStandardMaterial({
-    map: paverTexture(profile, width, depth), color: 0xffffff,
+    map: paverTexture(profile, groundWidth, depth), color: 0xffffff,
     roughness: 0.82, metalness: 0.01, envMapIntensity: 0.38
   });
 
-  const floorGeometry = new THREE.PlaneGeometry(width, depth);
+  const floorGeometry = new THREE.PlaneGeometry(groundWidth, depth);
   floorGeometry.rotateX(-Math.PI / 2);
   const floor = new THREE.Mesh(floorGeometry, paving);
   floor.position.set(0, 0.004, -(start + depth / 2));
@@ -196,6 +197,7 @@ export function buildCourtyard(id, surfaces, lobby) {
   const walkway = new THREE.Mesh(flatPath(profile, lobby.depth), pathMaterial);
   walkway.position.y = 0.022;
   group.add(walkway);
+  batch.box(stone, portalX, 0.028, lobby.depth + 0.06, portalWidth + 0.42, 0.056, 0.62);
 
   // Open glazed lobby-to-garden threshold: fixed side lights and transom frame,
   // with the two sliding leaves parked clear of the generous walking opening.
@@ -212,16 +214,20 @@ export function buildCourtyard(id, surfaces, lobby) {
   for (const [edge, widthPart] of [[-lobby.width / 2, leftWidth], [openingR, rightWidth]]) {
     if (widthPart < 0.08) continue;
     const centerX = edge + widthPart / 2;
-    const pane = new THREE.Mesh(new THREE.PlaneGeometry(widthPart, 2.15), clearGlass);
-    pane.position.set(centerX, 1.39, wallZ);
+    const pane = new THREE.Mesh(new THREE.PlaneGeometry(widthPart, 2.20), clearGlass);
+    pane.position.set(centerX, 1.40, wallZ);
     group.add(pane);
     batch.box(masonry, centerX, 0.15, lobby.depth + 0.13, widthPart, 0.3, 0.22);
     batch.box(frame, centerX, 2.54, lobby.depth + 0.13, widthPart, 0.08, 0.22);
     obstacles.push([edge, edge + widthPart, lobby.depth - 0.28, lobby.depth + 0.28]);
   }
-  batch.box(masonry, 0, lobby.height - 0.4, lobby.depth + 0.13, lobby.width, 0.8, 0.24);
-  batch.box(frame, 0, 0.31, lobby.depth + 0.13, portalWidth, 0.055, 0.35);
-  batch.box(frame, 0, 2.48, lobby.depth + 0.13, portalWidth, 0.08, 0.24);
+  const headBase = 2.56;
+  if (lobby.height > headBase + 0.05) {
+    batch.box(masonry, 0, (headBase + lobby.height) / 2, lobby.depth + 0.13,
+      lobby.width, lobby.height - headBase, 0.24);
+  }
+  batch.box(frame, portalX, 0.31, lobby.depth + 0.13, portalWidth, 0.055, 0.35);
+  batch.box(frame, portalX, 2.48, lobby.depth + 0.13, portalWidth, 0.08, 0.24);
   for (const side of [-1, 1]) {
     const parkedX = portalX + side * (portalWidth / 2 + 0.34);
     const leaf = new THREE.Mesh(new THREE.PlaneGeometry(0.64, 2.12), clearGlass);
@@ -246,10 +252,10 @@ export function buildCourtyard(id, surfaces, lobby) {
   for (let x = -halfW + 0.35; x < halfW - 0.2; x += 0.62) {
     batch.box(frame, x, 1.36, end - 0.12, 0.095, 1.0, 0.095);
   }
-  batch.box(frame, 0, 1.94, start + depth / 2, 0.09, 0.09, depth);
+  for (const x of [-sideX, sideX]) batch.box(frame, x, 1.94, start + depth / 2, 0.09, 0.09, depth);
   batch.box(frame, 0, 1.94, end - 0.12, width, 0.09, 0.09);
-  obstacles.push([-halfW - 0.1, -halfW + 0.04, start - 0.12, end + 0.06]);
-  obstacles.push([halfW - 0.04, halfW + 0.1, start - 0.12, end + 0.06]);
+  obstacles.push([-halfW, -halfW + 0.47, start - 0.12, end + 0.06]);
+  obstacles.push([halfW - 0.47, halfW, start - 0.12, end + 0.06]);
   obstacles.push([-halfW, halfW, end - 0.3, end + 0.12]);
 
   // A restrained Scape-only pergola: the 2017 architect record confirms a
