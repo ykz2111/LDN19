@@ -1,3 +1,5 @@
+import { cloth, duvet, pillow } from './tourDetails.js';
+
 // Positions are in room coordinates (x across, s from fire door to window).
 // See INTERIORS.md for the corresponding sweeps and the estimated dimensions.
 const halfPi = Math.PI / 2;
@@ -7,19 +9,20 @@ export function furnishBronze(k, spec) {
   kitchenette(k);
   // The head is against the back of the bathroom, not against the window.
   const x = -1.047, s = spec.bath.end + 1.046;
-  solid(x, s, 1.282, 2.037);
+  k.bed(x, s, 1.282, 2.037);
   shadow(x, s, 1.94, 2.91);
   box(0xc9bca9, x, .152, s, 1.208, .304, 1.958);
   box(0xebe4da, x, .274, s, 1.245, .219, 1.993);
   rounded(0xf6ebdc, x, .438, s, 1.242, .209, 1.983, .063);
-  rounded(0xdac6b6, x, .544, s + .071, 1.266, .119, 1.866, .057);
-  for (const [px, ps, y, color, size] of [[-.27, -.768, .679, 0xf3eddc, .58], [.28, -.773, .67, 0xf3eddc, .57],
-    [-.257, -.535, .709, 0x343238, .56], [.255, -.586, .724, 0x353439, .51]]) {
-    rounded(color, x + px, y, s + ps, size, .174, .388, .081, px * .14, 0, -.26);
+  const linen = cloth(k, '#f3e5d7'), charcoal = cloth(k, '#39353d');
+  duvet(k, linen, x, .604, s + .071, 1.266, 1.866);
+  for (const side of [-1, 1]) {
+    pillow(k, linen, x + side * .28, .759, s - .825, .58, .365, .205, side * .042, .42, .022);
+    pillow(k, charcoal, x + side * .256, .73, s - .582, .524, .321, .183, side * .071, .54, .032);
   }
   // Checked throw on the bias over the foot only. Folds continue over the
   // exposed long side of the mattress and turn down at the foot.
-  k.patch(m.check, 38, 22, (u, t) => {
+  k.patch(m.check, 66, 42, (u, t) => {
     const across = u * 1.58, along = t * .755;
     const fall = Math.max(0, across - 1.19), end = Math.max(0, along - .55);
     const ripple = Math.sin(u * 39 + t * 1.7) + .47 * Math.cos(t * 14 - u * 8);
@@ -280,12 +283,12 @@ export function furnishScape(k, spec) {
   }
   // Bed is crossways between the two side walls, with pillows on the right.
   const bedFront = d - 1.386;
-  solid(0, d - .693, width, 1.386);
+  k.bed(0, d - .693, width, 1.386);
   shadow(0, bedFront + .206, 3.35, 1.01);
   box(0xedece5, 0, .193, d - .694, width - .036, .386, 1.364);
   rounded(m.blue, 0, .465, d - .702, width - .047, .281, 1.342, .107);
-  for (const s of [d - 1.03, d - .406]) rounded(m.blue, .704, .685, s, .417, .227, .587, .109, .032, .316);
-  patch(m.blue, 50, 38, (u, t) => {
+  for (const s of [d - 1.03, d - .406]) pillow(k, m.blue, .749, .746, s, .588, .324, .194, halfPi, .68, .018);
+  patch(m.blue, 92, 72, (u, t) => {
     const fall = Math.max(0, .215 - t);
     const wave = .009 * Math.sin(u * 19 + t * 6) + .006 * Math.cos(t * 45 + u * 9);
     const sag = Math.sin(u * 23 + t * 4) * .016;

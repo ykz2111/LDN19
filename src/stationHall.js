@@ -285,7 +285,7 @@ export function buildStationHall(ctx) {
       P('matte', 0x13171b, lx, 2.48, -0.12, 0.66, 0.18, 0.06);
       P('glow', 0xffbf46, lx, 2.48, -0.16, 0.42, 0.09, 0.02);
     }
-    P('metal', 1.99, 1.2, -0.13, 0.14, 0.36, 0.05);
+    P('metal', 0x92979c, 1.99, 1.2, -0.13, 0.14, 0.36, 0.05);
     P('glow', 0x4ec97a, 1.99, 1.28, -0.17, 0.06, 0.06, 0.02);
     solid(-8.62, 14.6, 2.18, 0.34);
     // The right bank is a second pair of doors.
@@ -300,7 +300,7 @@ export function buildStationHall(ctx) {
       P2('matte', 0x13171b, lx, 2.48, -0.12, 0.66, 0.18, 0.06);
       P2('glow', 0xffbf46, lx, 2.48, -0.16, 0.42, 0.09, 0.02);
     }
-    P2('metal', 1.33, 1.2, -0.13, 0.14, 0.36, 0.05);
+    P2('metal', 0x92979c, 1.33, 1.2, -0.13, 0.14, 0.36, 0.05);
     P2('glow', 0x4ec97a, 1.33, 1.28, -0.17, 0.06, 0.06, 0.02);
     solid(8.82, 14.6, 1.5, 0.34);
     bankA.flush(group);

@@ -1,4 +1,7 @@
+import { groceryDoors, pavement } from './groceryPlan.js';
 import * as THREE from 'three';
+import { hotelFront } from './hospitality.js';
+import { InteriorKit } from './interiorKit.js';
 import { ROOM_TOURS, buildStudentRoom } from './studentRooms.js';
 import { buildCourtyard, COURTYARD_PROFILES } from './courtyards.js';
 import { MARKET_SPECS, buildMarketRoom } from './marketRooms.js';
@@ -7,29 +10,21 @@ import { buildOutletRoom } from './outletInteriors.js';
 import { buildStationHall } from './stationHall.js';
 import { buildReception } from './receptionRooms.js';
 
-// Interiors for the five buildings on the walk, each built from the entrance
-// inward in its own local frame: x across the frontage, s into the building.
-//
-// The rooms follow what the operators and TfL publish about these buildings —
-// Wembley Park's ticket hall and gateline, Felda House's reception with its
-// parcel lockers, Scape's co-working lounge, Grand Felda's double-height lobby
-// beside the leisure centre, and Raffles House's reception under its iQ
-// branding — with every dimension an estimate from photographs rather than a
-// survey. See RESIDENCES.md for how the exteriors were sourced.
+export const TOURS = { ...ROOM_TOURS };
+
+// Each property uses local metres from the entrance, x across and s inward.
 
 export const DOORS = [
   { id: 'station', x: 0, s: -1.3, radius: 3.2, label: 'Wembley Park station' },
   { id: 'felda', x: -139.7, s: 155, radius: 3.0, label: 'Felda House', address: '575 North End Road' },
   { id: 'scape', x: -113.3, s: 225, radius: 3.0, label: 'Scape Wembley' },
-  { id: 'grand', x: 253.8, s: 264.1, radius: 3.2, label: 'Grand Felda House', address: '2 Empire Way' },
   { id: 'raffles', x: 293, s: 581.6, radius: 3.0, label: 'Raffles House' },
   // Late-2019 Olympic Way markets, hotel and convenience shops (MARKETS.md).
   { id: 'boxpark', x: 15.9, s: 269.7, radius: 3.4, label: 'BOXPARK Wembley', address: '18 Olympic Way', shop: true },
   { id: 'market', x: -15.9, s: 356, radius: 3.0, label: 'Wembley Park Market', address: '27–29 Olympic Way', shop: true },
-  { id: 'novotel', x: -24.4, s: 195.5, radius: 3.0, label: 'Novotel London Wembley', address: '5 Olympic Way', shop: true },
-  { id: 'butlers', x: -24.4, s: 214.6, radius: 2.8, label: 'Butlers Fine Foods', address: '9 Olympic Way', shop: true },
-  { id: 'sainsburys', x: 101, s: 467.3, radius: 3.4, label: "Sainsbury's Local", address: 'Engineers Way', shop: true },
-  { id: 'tesco', x: 166.6, s: 615, radius: 3.0, label: 'Tesco Express', address: '20 Wembley Park Blvd', shop: true },
+  { id: 'novotel', x: -23.35, s: hotelFront.hotel, radius: 3.0, label: 'Novotel London Wembley', address: '5 Olympic Way', shop: true },
+  { id: 'butlers', x: -24.4, s: hotelFront.grocery, radius: 2.8, label: 'Butlers Fine Foods', address: '9 Olympic Way', shop: true },
+  ...groceryDoors,
   // London Designer Outlet's late-2019 first row. Each door stands on the
   // forecourt just in front of its own modelled shopfront (see OUTLET.md).
   ...OUTLET_UNITS.map(unit => ({
@@ -43,37 +38,30 @@ export const DOORS = [
 const SPECS = {
   station: {
     name: 'Wembley Park', tag: 'TICKET HALL',
-    width: 25, depth: 15, height: 5.4, rot: Math.PI,
+    origin: [2400, 0], width: 25, depth: 15, height: 5.4, rot: Math.PI,
     floor: 'granite', floorTint: 0x9fa1a0, wall: 0xe4e2dc, accent: 0x123c91,
     lit: 26, train: true
   },
   felda: {
     name: 'Felda House', tag: 'RECEPTION',
-    width: 16, depth: 11, height: 3.5, rot: -Math.PI / 2,
+    origin: [2600, 0], width: 16, depth: 11, height: 3.5, rot: -Math.PI / 2,
     floor: 'stone', floorTint: 0xd6cfc2, wall: 0xf1ece2, accent: 0x75695d,
     deskX: -2.4, deskS: 5.72, deskLength: 4.4,
     courtyard: COURTYARD_PROFILES.felda, lit: 18
   },
   scape: {
     name: 'Scape Wembley', tag: 'RECEPTION',
-    width: 19, depth: 12, height: 4.8, rot: 0,
+    origin: [2800, 0], width: 19, depth: 12, height: 4.8, rot: 0,
     floor: 'wood-floor', floorTint: 0xd8bd91, wall: 0xf0ede7, accent: 0x343b3d,
     deskX: 5.5, deskS: 4.55, deskLength: 4.2,
     courtyard: COURTYARD_PROFILES.scape, lit: 24
   },
-  grand: {
-    name: 'Grand Felda House', tag: 'RECEPTION',
-    width: 21, depth: 15, height: 6.4, rot: 0.9626,
-    floor: 'granite', floorTint: 0xb0aca4, wall: 0xe9e2d7, accent: 0xc96427,
-    deskX: 4.5, deskS: 7.5, deskLength: 5.4,
-    courtyard: COURTYARD_PROFILES.grand, lit: 26
-  },
   raffles: {
-    name: 'Raffles House', tag: 'RECEPTION',
-    width: 19, depth: 11, height: 3.8, rot: 0,
-    floor: 'stone', floorTint: 0xc9c6be, wall: 0xefefe9, accent: 0x4a7a2e,
-    deskX: -2.8, deskS: 5.39, deskLength: 4.2,
-    courtyard: COURTYARD_PROFILES.raffles, lit: 20
+    name: 'Raffles House', tag: 'RECEPTION · ESTIMATE',
+    origin: [3200, 0], width: 11, depth: 6.3, height: 2.85, rot: 0,
+    floor: 'stone', floorTint: 0x696963, wall: 0xa5b9b3, accent: 0x4a7a2e,
+    entryX: .25, entryS: .86, entryYaw: -.34, entryPitch: -.066, pace: 2.32,
+    courtyard: COURTYARD_PROFILES.raffles, lit: 8
   }
 };
 
@@ -89,95 +77,6 @@ for (const [index, unit] of OUTLET_UNITS.entries()) {
   };
 }
 
-const ORIGINS = [
-  [2400, 0], [2600, 0], [2800, 0], [3000, 0], [3200, 0],
-  ...OUTLET_UNITS.map((_, i) => [3400 + i * 200, 0])
-];
-
-// ---------------------------------------------------------------- helpers
-
-function canvasTexture(width, height, draw) {
-  const element = document.createElement('canvas');
-  element.width = width;
-  element.height = height;
-  draw(element.getContext('2d'), width, height);
-  const map = new THREE.CanvasTexture(element);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 4;
-  return map;
-}
-
-/// Merged boxes carrying UVs in metres, one mesh per material.
-function batcher() {
-  const groups = new Map();
-  function push(target, cx, cy, cz, w, h, d) {
-    const hx = w / 2, hy = h / 2, hz = d / 2;
-    const faces = [
-      [[1, 0, 0], [0, 0, -1], [0, 1, 0], d, h, [hx, 0, 0]],
-      [[-1, 0, 0], [0, 0, 1], [0, 1, 0], d, h, [-hx, 0, 0]],
-      [[0, 1, 0], [1, 0, 0], [0, 0, -1], w, d, [0, hy, 0]],
-      [[0, -1, 0], [1, 0, 0], [0, 0, 1], w, d, [0, -hy, 0]],
-      [[0, 0, 1], [1, 0, 0], [0, 1, 0], w, h, [0, 0, hz]],
-      [[0, 0, -1], [-1, 0, 0], [0, 1, 0], w, h, [0, 0, -hz]]
-    ];
-    for (const [n, ua, va, us, vs, off] of faces) {
-      const base = target.positions.length / 3;
-      for (const [su, sv] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-        target.positions.push(
-          cx + off[0] + ua[0] * su * us / 2 + va[0] * sv * vs / 2,
-          cy + off[1] + ua[1] * su * us / 2 + va[1] * sv * vs / 2,
-          cz + off[2] + ua[2] * su * us / 2 + va[2] * sv * vs / 2
-        );
-        target.normals.push(n[0], n[1], n[2]);
-        target.uvs.push((su + 1) / 2 * us, (sv + 1) / 2 * vs);
-      }
-      target.indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
-    }
-  }
-  return {
-    /// x across the frontage, y up, s into the room.
-    box(material, x, y, s, w, h, d) {
-      let target = groups.get(material.uuid);
-      if (!target) groups.set(material.uuid, target = { material, positions: [], normals: [], uvs: [], indices: [] });
-      push(target, x, y, -s, w, h, d);
-    },
-    cylinder(material, x, y, s, radius, height) {
-      this.box(material, x, y, s, radius * 1.6, height, radius * 1.6);
-    },
-    flush(parent) {
-      for (const data of groups.values()) {
-        const geometry = new THREE.BufferGeometry();
-        geometry.setAttribute('position', new THREE.Float32BufferAttribute(data.positions, 3));
-        geometry.setAttribute('normal', new THREE.Float32BufferAttribute(data.normals, 3));
-        geometry.setAttribute('uv', new THREE.Float32BufferAttribute(data.uvs, 2));
-        geometry.setIndex(data.indices);
-        geometry.computeBoundingSphere();
-        parent.add(new THREE.Mesh(geometry, data.material));
-      }
-      groups.clear();
-    }
-  };
-}
-
-/// A sign face as an unlit plane, so lettering stays legible whatever the room's
-/// lighting does.
-function signFace(parent, texture, x, y, s, w, h, facing = 0) {
-  const mesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(w, h),
-    new THREE.MeshBasicMaterial({ map: texture, toneMapped: false })
-  );
-  mesh.position.set(x, y, -s);
-  mesh.rotation.y = facing;
-  parent.add(mesh);
-  return mesh;
-}
-
-function textTexture(width, height, draw) {
-  return canvasTexture(width, height, (g, w, h) => draw(g, w, h));
-}
-
-// ---------------------------------------------------------------- rooms
-
 /// Builds one room into its group and returns the obstacles it contains,
 /// expressed as [x0, x1, s0, s1] in the room's local frame.
 function buildRoom(id, surfaces) {
@@ -185,10 +84,9 @@ function buildRoom(id, surfaces) {
   const S = surfaces.materials;
   const { width: w, depth: d, height: h } = spec;
   const group = new THREE.Group();
-  const batch = batcher();
+  const batch = new InteriorKit(surfaces);
   const obstacles = [];
-  const index = Object.keys(SPECS).indexOf(id);
-  group.position.set(ORIGINS[index][0], 0, ORIGINS[index][1]);
+  group.position.set(spec.origin[0], 0, spec.origin[1]);
   group.rotation.y = spec.rot;
 
   function solid(x, s, halfX, halfS) {
@@ -213,17 +111,8 @@ function buildRoom(id, surfaces) {
     color: spec.wall, roughness: 0.92, metalness: 0, envMapIntensity: 0.35,
     normalScale: new THREE.Vector2(0.3, 0.3)
   });
-  const accent = new THREE.MeshStandardMaterial({ color: spec.accent, roughness: 0.55, metalness: 0.1 });
   const ceiling = new THREE.MeshStandardMaterial({ color: 0xf2efe8, roughness: 0.95, envMapIntensity: 0.25 });
   const dark = new THREE.MeshStandardMaterial({ color: 0x24282c, roughness: 0.55, metalness: 0.3 });
-  const oak = new THREE.MeshStandardMaterial({
-    map: S.timber.map, normalMap: S.timber.normalMap, color: 0xbfa480,
-    roughness: 0.55, metalness: 0.02, envMapIntensity: 0.4
-  });
-  const fabric = new THREE.MeshStandardMaterial({
-    color: id === 'scape' ? 0x087f7a : id === 'felda' ? 0x596d62 : 0x68716a,
-    roughness: 0.95
-  });
   const glass = S.glass;
 
   // Shell: floor, ceiling, three walls, and a glazed frontage around the door.
@@ -253,260 +142,8 @@ function buildRoom(id, surfaces) {
   lamp.position.set(0, h - 0.9, -d * 0.5);
   group.add(lamp);
 
-  // A shared vocabulary of fittings, then the room's own character.
-  function desk(s, offset = 0, length = 4.4) {
-    const top = new THREE.MeshStandardMaterial({ color: 0xf4f1e9, roughness: 0.38, metalness: 0.04 });
-    batch.box(oak, offset, 0.47, s, length, 0.86, 0.82);
-    batch.box(top, offset, 0.93, s, length + 0.14, 0.08, 0.96);
-    batch.box(accent, offset, 0.48, s - 0.43, length * 0.84, 0.53, 0.055);
-    batch.box(dark, offset + length * 0.24, 1.2, s + 0.1, 0.55, 0.32, 0.12);
-    batch.box(S['metal-bright'], offset - length * 0.39, 0.48, s - 0.47, 0.045, 0.42, 0.04);
-    solid(offset, s + 0.08, length / 2 + 0.12, 0.52);
-  }
-  function sofa(x, s, facing) {
-    batch.box(fabric, x, 0.22, s, 1.9, 0.44, 0.82);
-    batch.box(fabric, x, 0.62, s + facing * 0.3, 1.9, 0.5, 0.22);
-    for (const side of [-1, 1]) batch.box(fabric, x + side * 0.88, 0.42, s, 0.16, 0.5, 0.82);
-    solid(x, s, 1.0, 0.5);
-  }
-  function coffeeTable(x, s) {
-    batch.box(oak, x, 0.38, s, 1.1, 0.06, 0.6);
-    for (const dx of [-0.45, 0.45]) for (const ds of [-0.22, 0.22]) {
-      batch.box(dark, x + dx, 0.18, s + ds, 0.05, 0.36, 0.05);
-    }
-    solid(x, s, 0.6, 0.35);
-  }
-  function planter(x, s, radius = 0.34) {
-    batch.box(dark, x, 0.28, s, radius * 2, 0.56, radius * 2);
-    batch.box(new THREE.MeshStandardMaterial({ map: S.leaf.map, color: 0xa8bb90, roughness: 0.9 }),
-      x, 0.86, s, radius * 2.3, 1.2, radius * 2.3);
-    solid(x, s, radius + 0.1, radius + 0.1);
-  }
-  function lifts(x, s, count = 2) {
-    for (let i = 0; i < count; i++) {
-      const cx = x + (i - (count - 1) / 2) * 1.5;
-      batch.box(S['metal-bright'], cx, 1.15, s, 1.24, 2.3, 0.12);
-      batch.box(dark, cx, 1.15, s - 0.08, 1.36, 2.42, 0.08);
-      batch.box(dark, cx + 0.72, 1.15, s - 0.12, 0.12, 0.24, 0.06);
-    }
-    // The call plate and its two buttons.
-    batch.box(S['metal'], x + 0.95, 1.2, s - 0.14, 0.14, 0.3, 0.05);
-    signFace(group, textTexture(128, 96, (g, cw, ch) => {
-      g.fillStyle = '#1d2329';
-      g.fillRect(0, 0, cw, ch);
-      g.fillStyle = '#dfe6ea';
-      g.beginPath();
-      g.moveTo(cw / 2, 12);
-      g.lineTo(cw - 26, 40);
-      g.lineTo(26, 40);
-      g.closePath();
-      g.fill();
-      g.beginPath();
-      g.moveTo(cw / 2, ch - 12);
-      g.lineTo(cw - 26, ch - 40);
-      g.lineTo(26, ch - 40);
-      g.closePath();
-      g.fill();
-    }), x + 0.95, 1.72, s - 0.16, 0.16, 0.12);
-    solid(x, s + 0.1, count * 0.85, 0.22);
-  }
-  function lockers(x, s, cols, rows, material) {
-    for (let i = 0; i < cols; i++) {
-      for (let j = 0; j < rows; j++) {
-        batch.box(material, x + (i - (cols - 1) / 2) * 0.42, 0.35 + j * 0.42, s, 0.4, 0.4, 0.42);
-        batch.box(dark, x + (i - (cols - 1) / 2) * 0.42, 0.55 + j * 0.42, s - 0.22, 0.2, 0.05, 0.03);
-      }
-    }
-    solid(x, s, cols * 0.22, 0.3);
-  }
-
-  if (spec.outlet) {
-    // Outlet units are built whole by buildOutletRoom() and never reach here.
-  } else if (id === 'station' || id === 'felda' || id === 'scape' || id === 'grand' || id === 'raffles') {
-    // The station hall and residence receptions live in their own detailed
-    // building modules; they add their obstacles through solid().
-    if (id === 'station') buildStationHall({ group, spec, S, solid });
-    else buildReception(id, { group, spec, S, solid });
-  } else if (false) {
-    // TfL roundel and the station name over the gateline.
-    const roundel = textTexture(512, 256, (g, cw, ch) => {
-      g.fillStyle = '#1c3f94';
-      g.fillRect(0, 0, cw, ch);
-      g.strokeStyle = '#e1251b';
-      g.lineWidth = 20;
-      g.beginPath();
-      g.arc(cw / 2, ch / 2, 88, 0, 6.28);
-      g.stroke();
-      g.fillStyle = '#1c3f94';
-      g.fillRect(60, ch / 2 - 26, cw - 120, 52);
-      g.fillStyle = '#ffffff';
-      g.font = 'bold 44px Arial';
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.fillText('WEMBLEY PARK', cw / 2, ch / 2 + 2);
-    });
-    signFace(group, roundel, 0, 3.5, d - 0.05, 6, 3);
-    // Two ticket machines against the left wall.
-    for (const s of [3.4, 4.9]) {
-      batch.box(accent, -w / 2 + 0.55, 0.95, s, 0.7, 1.9, 1.1);
-      batch.box(dark, -w / 2 + 0.9, 1.35, s, 0.06, 0.5, 0.62);
-      batch.box(S['metal-bright'], -w / 2 + 0.55, 0.55, s - 0.62, 0.5, 0.16, 0.1);
-      solid(-w / 2 + 0.55, s, 0.45, 0.65);
-    }
-    // Gateline: five units with a reader on each, and a wide aisle.
-    for (let i = -2; i <= 2; i++) {
-      const x = i * 2.6;
-      batch.box(S['metal'], x, 0.55, 6.4, 0.34, 1.1, 1.5);
-      batch.box(dark, x, 1.12, 6.4, 0.4, 0.06, 1.55);
-      batch.box(accent, x, 1.18, 5.85, 0.3, 0.06, 0.22);
-      batch.box(new THREE.MeshStandardMaterial({ color: 0x3ecf72, emissive: 0x2fbf63, emissiveIntensity: 1.6, roughness: 0.5 }),
-        x, 1.18, 6.05, 0.24, 0.05, 0.14);
-      solid(x, 6.4, 0.3, 0.85);
-    }
-    // Departure boards hanging over the concourse.
-    const board = textTexture(768, 256, (g, cw, ch) => {
-      g.fillStyle = '#0a1016';
-      g.fillRect(0, 0, cw, ch);
-      g.fillStyle = '#ffb53c';
-      g.font = 'bold 30px Arial';
-      g.fillText('JUBILEE', 24, 52);
-      g.fillText('METROPOLITAN', 24, 100);
-      g.fillStyle = '#ffd27a';
-      g.font = '28px Arial';
-      g.fillText('Northbound   2 min', 300, 52);
-      g.fillText('Northbound   4 min', 300, 100);
-      g.fillStyle = '#c9d6de';
-      g.font = '22px Arial';
-      g.fillText('Platform 4 · Change for the Metropolitan', 24, 150);
-      g.fillText('WEMBLEY PARK', 24, 208);
-      g.fillStyle = '#e1251b';
-      g.fillRect(cw - 190, 176, 150, 8);
-    });
-    for (const side of [-1, 1]) {
-      batch.box(dark, side * 5.4, 3.28, 3.4, 3.6, 1.1, 0.16);
-      signFace(group, board, side * 5.4, 3.28, 3.3, 3.4, 1.0);
-      batch.box(dark, side * 5.4, 3.9, 3.4, 0.06, 0.5, 0.06);
-    }
-    // Way out over the door, and the descent to the platforms at the back.
-    signFace(group, textTexture(512, 128, (g, cw, ch) => {
-      g.fillStyle = '#f5c518';
-      g.fillRect(0, 0, cw, ch);
-      g.fillStyle = '#101418';
-      g.font = 'bold 58px Arial';
-      g.textAlign = 'center';
-      g.fillText('WAY OUT  ↗', cw / 2, ch - 38);
-    }), 0, 2.98, 0.26, 3.2, 0.8, Math.PI);
-
-    // Escalator throat: a dark opening with a balustrade and the platform sign.
-    batch.box(dark, 0, 1.9, d - 0.02, 7.2, 3.8, 0.3);
-    batch.box(S['metal-bright'], -3.7, 0.55, d - 1.6, 0.16, 1.1, 3.2);
-    batch.box(S['metal-bright'], 3.7, 0.55, d - 1.6, 0.16, 1.1, 3.2);
-    signFace(group, textTexture(512, 128, (g, cw, ch) => {
-      g.fillStyle = '#123c91';
-      g.fillRect(0, 0, cw, ch);
-      g.fillStyle = '#ffffff';
-      g.font = 'bold 52px Arial';
-      g.textAlign = 'center';
-      g.fillText('PLATFORMS  ↓', cw / 2, ch - 40);
-    }), 0, 3.55, d - 0.2, 3.4, 0.85);
-    // Seats along the right wall.
-    for (let i = 0; i < 3; i++) {
-      const s = 3 + i * 1.4;
-      batch.box(S['metal-bright'], w / 2 - 0.75, 0.42, s, 0.55, 0.06, 1.2);
-      batch.box(S['metal'], w / 2 - 0.62, 0.21, s, 0.08, 0.42, 0.9);
-      solid(w / 2 - 0.75, s, 0.35, 0.7);
-    }
-  } else {
-    // Reception walls and furnishings use the dated property identity where
-    // available; exact 2019 interior plans and finish schedules were not found.
-    const nameplate = textTexture(768, 256, (g, cw, ch) => {
-      const backgrounds = { felda: '#302a25', scape: '#f1eee8', grand: '#292725', raffles: '#565b4f' };
-      const inks = { felda: '#efe7dc', scape: '#252b2d', grand: '#eee7dc', raffles: '#e9e5d9' };
-      const names = { felda: 'FELDA HOUSE', scape: 'scape', grand: 'GRAND FELDA HOUSE', raffles: 'iQ  ·  RAFFLES HOUSE' };
-      g.fillStyle = backgrounds[id];
-      g.fillRect(0, 0, cw, ch);
-      g.fillStyle = inks[id];
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.font = id === 'scape' ? 'bold 142px Arial' : id === 'raffles' ? 'bold 54px Arial' : 'bold 58px Arial';
-      g.fillText(names[id], cw / 2, ch / 2);
-      if (id === 'felda') {
-        g.font = '28px Arial';
-        g.fillStyle = '#c6b9a8';
-        g.fillText('575 NORTH END ROAD', cw / 2, ch * 0.79);
-      }
-    });
-    const portalX = spec.courtyard.portalX;
-    const brandX = -Math.sign(portalX || 1) * Math.min(4.3, w * 0.29);
-    signFace(group, nameplate, brandX, h - 1.15, d - 0.02, Math.min(6.4, w * 0.45), 1.65);
-
-    desk(spec.deskS, spec.deskX, spec.deskLength);
-    if (id === 'felda') {
-      // A side-offset desk, locker bank and separate lift-side waiting pocket.
-      lifts(w / 2 - 1.4, d * 0.72, 2);
-      sofa(-w * 0.28, d * 0.24, 1);
-      coffeeTable(-w * 0.28, d * 0.38);
-      lockers(-w / 2 + 1.1, d * 0.28, 4, 4,
-        new THREE.MeshStandardMaterial({ color: 0x39424a, roughness: 0.6, metalness: 0.35 }));
-      signFace(group, textTexture(256, 96, (g, cw, ch) => {
-        g.fillStyle = '#1f262c';
-        g.fillRect(0, 0, cw, ch);
-        g.fillStyle = '#e8e4da';
-        g.font = 'bold 34px Arial';
-        g.textAlign = 'center';
-        g.fillText('PARCELS', cw / 2, ch - 34);
-      }), -w / 2 + 1.1, 2.05, d * 0.28 - 0.24, 1.6, 0.42);
-    }
-
-    if (id === 'scape') {
-      // Shared-space context rather than a claim about the exact 2019 fit-out.
-      sofa(-w * 0.34, d * 0.28, 1);
-      coffeeTable(-w * 0.34, d * 0.4);
-      for (const [x, s] of [[-w * 0.3, d * 0.63], [w * 0.28, d * 0.63]]) {
-        batch.box(oak, x, 0.74, s, 2.4, 0.06, 1.1);
-        for (const dx of [-1, 1]) for (const ds of [-0.42, 0.42]) {
-          batch.box(dark, x + dx, 0.37, s + ds, 0.07, 0.74, 0.07);
-        }
-        for (let i = 0; i < 3; i++) {
-          for (const ds of [-0.85, 0.85]) {
-            batch.box(fabric, x - 0.75 + i * 0.75, 0.44, s + ds, 0.4, 0.06, 0.4);
-            batch.box(S['metal'], x - 0.75 + i * 0.75, 0.22, s + ds, 0.34, 0.44, 0.05);
-          }
-        }
-        solid(x, s, 1.3, 0.75);
-      }
-    }
-
-    if (id === 'grand') {
-      // The documented podium context is carried into a tall, uncluttered arrival.
-      sofa(-w * 0.32, d * 0.25, 1);
-      coffeeTable(-w * 0.32, d * 0.37);
-      batch.box(accent, -w / 2 + 0.18, 2.1, d * 0.42, 0.12, 2.45, 5.1);
-      batch.box(S['metal-bright'], -w / 2 + 0.29, 2.1, d * 0.42, 0.04, 2.45, 5.1);
-      // Double-height lobby, mezzanine edge and the leisure-centre-side screen.
-      batch.box(wall, 0, 3.5, d - 2.4, w - 1.2, 0.34, 4.4);
-      batch.box(S.glass, 0, 4.0, d - 4.55, w - 1.2, 0.9, 0.06);
-      batch.box(S['metal-bright'], 0, 4.5, d - 4.55, w - 1.2, 0.08, 0.14);
-      batch.box(S.glass, w / 2 - 0.15, 2.2, d * 0.62, 0.08, 4.4, 5);
-      signFace(group, textTexture(640, 128, (g, cw, ch) => {
-        g.fillStyle = '#34494d';
-        g.fillRect(0, 0, cw, ch);
-        g.fillStyle = '#ffffff';
-        g.font = 'bold 40px Arial';
-        g.textAlign = 'center';
-        g.fillText('WEMBLEY LEISURE CENTRE', cw / 2, ch - 44);
-      }), w / 2 - 0.22, 3.4, d * 0.62, 3.6, 0.72, -Math.PI / 2);
-    }
-
-    if (id === 'raffles') {
-      // Restrained timber, stone and olive cues keep this distinct from the
-      // later Sterling Court refit; their exact 2019 placement is unverified.
-      sofa(-w * 0.28, d * 0.25, 1);
-      coffeeTable(-w * 0.28, d * 0.38);
-      batch.box(accent, -w / 2 + 0.16, 1.55, d * 0.54, 0.1, 2.3, 4.2);
-      batch.box(S['metal-bright'], -w / 2 + 0.25, 1.55, d * 0.54, 0.035, 2.3, 4.2);
-    }
-  }
+  if (id === 'station') buildStationHall({ group, spec, S, solid });
+  else buildReception(id, { group, spec, S, solid });
 
   if (spec.courtyard) {
     const courtyard = buildCourtyard(id, S, { width: w, depth: d, height: h });
@@ -522,7 +159,7 @@ function buildRoom(id, surfaces) {
 
 // ---------------------------------------------------------------- manager
 
-/// Owns the five rooms and the player's position inside one.
+/// Owns the rooms and the player's position inside one.
 export class Interiors {
   constructor(root, surfaces, tube) {
     this.root = root;
@@ -533,6 +170,12 @@ export class Interiors {
     this.street = root.children.filter(o => !o.isLight && o.geometry?.type !== 'SphereGeometry');
     this.rooms = new Map();
     this.suites = new Map();
+    const light = this.daylight = new THREE.DirectionalLight(0xfff0d7, 1.8);
+    light.castShadow = true;
+    light.shadow.mapSize.set(1536, 1024);
+    light.shadow.autoUpdate = false;
+    light.shadow.bias = -.00012;
+    light.shadow.radius = 3;
     this.active = null;
     this.activeId = null;
     this.parentLobby = null;
@@ -544,6 +187,34 @@ export class Interiors {
     this.origin = new THREE.Vector3();
     this.streetPose = null;
     this.atTrain = false;
+  }
+
+  // The furniture and window geometry are static. Only the displayed room
+  // needs a shadow map. Re-parent and refit the same light on each room cut.
+  showRoom({ group, spec }) {
+    group.visible = true;
+    if (!group.userData.daylight) return;
+    this.courtLight = false;
+    const sun = this.daylight;
+    group.add(sun, sun.target);
+    const { width, height, depth, suite } = spec;
+    sun.target.position.set(0, height * .37, -depth * .5);
+    sun.position.copy(sun.target.position);
+    sun.position.x += suite ? 1.63 : -3.4;
+    sun.position.y += suite ? 5.9 : 6.7;
+    sun.position.z += suite ? -10 : 14;
+    sun.intensity = suite ? 2 : 2.45;
+    const halfW = width * .54 + depth * .13;
+    const halfH = height * .61 + depth * .29;
+    const { camera } = sun.shadow;
+    Object.assign(camera, { left: -halfW, right: halfW, bottom: -halfH, top: halfH, near: .1, far: 32 });
+    camera.updateProjectionMatrix();
+    sun.shadow.normalBias = suite ? .008 : .019;
+    sun.shadow.needsUpdate = true;
+  }
+
+  dispose() {
+    this.daylight.dispose();
   }
 
   room(id) {
@@ -568,8 +239,65 @@ export class Interiors {
     return this.suites.get(id);
   }
 
+  // Refit once at the podium threshold. The courtyard is static, so
+  // changing cloud cover only varies intensity, never rebuilds the map.
+  localLighting(evening, mode) {
+    const { spec, group } = this.active;
+    const { userData } = group;
+    if (userData.views && userData.evening !== evening) {
+      userData.evening = evening;
+      for (const mat of userData.views) mat.color.setHex(evening ? 0x384e78 : 0xffffff);
+    }
+    if (!userData.daylight) return;
+    const sun = this.daylight;
+    if (spec.suite) {
+      sun.intensity = evening ? .08 : 2 * (mode.sun ?? 1);
+      return;
+    }
+    if (!this.inCourtyard) {
+      if (this.courtLight) this.showRoom(this.active);
+      sun.intensity = evening ? .32 : 2.45 * (mode.sun ?? 1);
+      return;
+    }
+    if (!this.courtLight) {
+      this.courtLight = true;
+      sun.target.position.set(0, 2, -spec.depth - spec.courtyard.depth / 2);
+      sun.position.copy(sun.target.position);
+      sun.position.x += 14;
+      sun.position.y += 42;
+      sun.position.z += 8;
+      const { camera } = sun.shadow;
+      Object.assign(camera, { left: -26, right: 26, bottom: -25, top: 25, near: .1, far: 80 });
+      camera.updateProjectionMatrix();
+      sun.shadow.normalBias = .046;
+      sun.shadow.needsUpdate = true;
+      group.updateMatrixWorld(true);
+    }
+    sun.intensity = evening ? .32 : 3.18 * (mode.sun ?? 1);
+  }
+
+  get nearBed() {
+    const b = this.active?.spec.bed;
+    if (!b) return false;
+    // A partition can be closer than the interaction radius. Reject a
+    // bedside prompt if a solid wall separates the player and mattress.
+    const x = Math.max(b.x - b.halfX, Math.min(this.x, b.x + b.halfX));
+    const s = Math.max(b.s - b.halfS, Math.min(this.s, b.s + b.halfS));
+    if (Math.hypot(x - this.x, s - this.s) >= .78) return false;
+    for (const other of this.active.obstacles) {
+      if (other === b) continue;
+      for (let step = 1; step <= 20; step++) {
+        const a = this.x + (x - this.x) * step / 20 - other.x;
+        const c = this.s + (s - this.s) * step / 20 - other.s;
+        if (Math.abs(a * other.cos + c * other.sin) < other.halfX &&
+            Math.abs(c * other.cos - a * other.sin) < other.halfS) return false;
+      }
+    }
+    return true;
+  }
+
   get roomTours() {
-    return ROOM_TOURS[this.activeId] || null;
+    return TOURS[this.activeId] || null;
   }
 
   get roomTour() {
@@ -599,7 +327,7 @@ export class Interiors {
     this.x = entry.x;
     this.s = entry.s;
     this.atTrain = false;
-    suite.group.visible = true;
+    this.showRoom(suite);
     return entry.yaw - this.rot;
   }
 
@@ -608,7 +336,7 @@ export class Interiors {
     this.active.group.visible = false;
     this.active = this.parentLobby;
     this.activeId = this.parentId;
-    this.active.group.visible = true;
+    this.showRoom(this.active);
     this.parentLobby = null;
     this.parentId = null;
     this.origin.copy(this.active.group.position);
@@ -640,11 +368,11 @@ export class Interiors {
     this.origin.copy(room.group.position);
     // Local forward is +s, so stand just inside the door and face in.
     this.x = room.spec.entryX ?? 0;
-    this.s = 1.1;
+    this.s = room.spec.entryS ?? 1.1;
     this.atTrain = false;
     for (const object of this.street) object.visible = false;
-    room.group.visible = true;
-    return -this.rot;
+    this.showRoom(room);
+    return (room.spec.entryYaw ?? 0) - this.rot;
   }
 
   /// Hides the room without returning to the street, for the descent to the
@@ -657,18 +385,18 @@ export class Interiors {
     this.parentId = null;
     this.parentPose = null;
     this.atTrain = false;
+    this.streetPose = null;
   }
 
   leave() {
-    if (this.active) this.active.group.visible = false;
-    this.active = null;
-    this.activeId = null;
-    this.parentLobby = null;
-    this.parentId = null;
-    this.parentPose = null;
-    this.atTrain = false;
+    const pose = this.streetPose, spec = this.active?.spec;
+    // The Local's exit-only doors are at the opposite end of the frontage.
+    if (pose && spec?.exitX != null) {
+      Object.assign(pose, pavement(spec, spec.exitX), { yaw: Math.PI - spec.rot });
+    }
+    this.cancel();
     for (const object of this.street) object.visible = true;
-    return this.streetPose;
+    return pose;
   }
 
   /// Moves inside the room. `a` strafes, `b` walks forward, `yaw` is the camera's

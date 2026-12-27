@@ -44,12 +44,12 @@ export function drawRoundel(g, cx, cy, r, name = '', bg = '#1c3f94') {
 }
 
 const FACE_LIST = [
-  [[1, 0, 0], [0, 0, -1], [0, 1, 0], 'd', 'h', 1],
-  [[-1, 0, 0], [0, 0, 1], [0, 1, 0], 'd', 'h', -1],
-  [[0, 1, 0], [1, 0, 0], [0, 0, -1], 'w', 'd', 1],
-  [[0, -1, 0], [1, 0, 0], [0, 0, 1], 'w', 'd', -1],
-  [[0, 0, 1], [1, 0, 0], [0, 1, 0], 'w', 'h', 1],
-  [[0, 0, -1], [-1, 0, 0], [0, 1, 0], 'w', 'h', -1]
+  [[1, 0, 0], [0, 0, -1], [0, 1, 0], 'd', 'h'],
+  [[-1, 0, 0], [0, 0, 1], [0, 1, 0], 'd', 'h'],
+  [[0, 1, 0], [1, 0, 0], [0, 0, -1], 'w', 'd'],
+  [[0, -1, 0], [1, 0, 0], [0, 0, 1], 'w', 'd'],
+  [[0, 0, 1], [1, 0, 0], [0, 1, 0], 'w', 'h'],
+  [[0, 0, -1], [-1, 0, 0], [0, 1, 0], 'w', 'h']
 ];
 
 const FINISH_DEF = {
@@ -109,10 +109,10 @@ export class InteriorKit {
     const cx = x, cy = y, cz = -s;
     const half = { w: w / 2, h: h / 2, d: d / 2 };
     const rot = (v) => [v[0] * cos + v[2] * sin, v[1], -v[0] * sin + v[2] * cos];
-    for (const [n, ua, va, usKey, vsKey, sign] of FACE_LIST) {
+    for (const [n, ua, va, usKey, vsKey] of FACE_LIST) {
       const us = half[usKey] * 2, vs = half[vsKey] * 2;
       const nr = rot(n), uar = rot(ua), vr = rot(va);
-      const off = [n[0] * half.w * sign, n[1] * half.h * sign, n[2] * half.d * sign];
+      const off = rot([n[0] * half.w, n[1] * half.h, n[2] * half.d]);
       const base = target.positions.length / 3;
       for (const [su, sv] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
         const lx = off[0] + uar[0] * su * us / 2 + vr[0] * sv * vs / 2;

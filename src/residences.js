@@ -7,9 +7,8 @@ import {COURTYARD_PROFILES} from './courtyards.js';
 // OSM outlines, rounded and simplified. Heights/door assignments: RESIDENCES.md.
 const felda=[[-140,180.7],[-141.3,173.6],[-132.6,163.4],[-138.7,158.9],[-138.6,151.4],[-136.7,149],[-129.4,147.8],[-116.9,160.1],[-115,159.8],[-102.4,171],[-102.5,178.5],[-103.9,180.3],[-112.1,182],[-122.3,173],[-130.8,182.7],[-137.8,182.9]];
 const scape=[[-143.5,219.9],[-143.3,201.9],[-142.1,201.9],[-142,186.5],[-126.9,186.6],[-127,202.4],[-122.15,206.4],[-97.7,206.4],[-97.7,223.4],[-122.15,223.4],[-122.15,224.8],[-137.1,224.8]];
-const grand=[[241.4,248.5],[272.9,294.3],[231.7,322.7],[199.8,277.2]];
 const raffles=[[269.4,583.2],[322.4,583.4],[322.2,650.9],[269.2,650.7]];
-const halls=[['Felda House',felda],['Scape Wembley',scape],['Grand Felda House',grand],['Raffles House',raffles]].map(([name,ring])=>{
+const halls=[['Felda House',felda],['Scape Wembley',scape],['Raffles House',raffles]].map(([name,ring])=>{
  const edges=ring.map(([x,s],i)=>{const [a,b]=ring[(i+1)%ring.length],len=Math.hypot(a-x,b-s);return {x,s,len,u:(a-x)/len,v:(b-s)/len}});
  return {name,edges};
 });
@@ -115,34 +114,6 @@ export function buildResidences(scene,paint,S){
    }
    return;
   }
-  if(style==='slits'){
-   // Grand Felda House, March 2019: mottled dark brick pierced by tall paired
-   // slit windows in pale cream reveals, a pale vertical strip every third bay
-   // and vivid orange infill panels on scattered and upper edge bays.
-   for(let i=0;i<count;i++){
-    const t=(i+.5)*span,cream=i%3===1,orange=i%6===4;
-    if(cream)box(t-span*.06,(base+top)/2,.05,span*.34,top-base-.16,.09,0xe2dbcd,'paint');
-    for(let j=0;j<levels;j++){
-     const y=base+(j+.53)*dy,seed=i*37+j*17+i*j*5;
-     const glass=[0x6f8593,0x8ba0ad,0x5c707e,0x9db0ba,0x768b98][seed%5];
-     const accent=orange&&(j+i)%3!==0||((i===0||i===count-1)&&j>=levels-4);
-     if(accent){
-      box(t,y,.075,span*.44,dy*.7,.1,[0xf07b1c,0xe86a12,0xf58e2c][(i+j)%3],'paint');
-      continue;
-     }
-     const panes=cream?[span*.3]:[-span*.165,span*.165];
-     for(const off of panes){
-      const wt=t+off,ww=span*(cream?.24:.22),hh=dy*.66;
-      box(wt,y,.045,ww+.13,hh+.16,.08,0xe9e3d7,'paint');
-      box(wt,y,.085,ww,hh,.04,glass,'glass');
-      if(seed%7<4)box(wt,y,.102,ww*.86,hh*.86,.015,0xffffff,seed%3===0?'window-cool':'window-warm');
-      box(wt,y,.118,.05,hh,.04,0x20252a,'paint-matte');
-      box(wt,y,.12,ww,.05,.04,0x20252a,'paint-matte');
-     }
-    }
-   }
-   return;
-  }
   const tower=style==='white',amber=style==='amber',grey=style==='grey';
   for(let i=0;i<count;i++){
    const t=(i+.5)*span,w=span*(grey ? .5 : tower ? .73 : .68);
@@ -232,36 +203,6 @@ export function buildResidences(scene,paint,S){
   }
   box(len/2,H-.09,.19,len,.16,.26,0x3e3833,'metal-dark');
  }
- // Grand Felda House in March 2019: black posts and a deep black fascia over
- // cream-framed glazing, opaque pale bays, orange GRAND FELDA HOUSE banners in
- // the windows and the Better leisure centre frontage beside the student door.
- function grandGround(f,door){
-  const {box,len}=f,H=4.55,n=Math.max(1,Math.round(len/4.7)),w=len/n;
-  box(len/2,H/2-.4,.06,len,H-.8,.1,0x191a1c,'paint-matte');
-  for(let i=0;i<n;i++){
-   const t=(i+.5)*w,bayW=w-.78;
-   if(door&&Math.abs(t-door[0])<door[1])continue;
-   if(i%4===2){
-    box(t,2.03,.115,bayW,3.42,.07,0xe5e0d6,'paint');
-    for(const k of [-.25,0,.25])box(t+k*bayW,2.03,.155,.07,3.42,.05,0x9a9c99,'paint-matte');
-   }else{
-    box(t,2.03,.115,bayW,3.42,.06,0x2b3a47,'glass-dark');
-    for(const k of [-1,1])box(t+k*(bayW/2-.08),2.03,.16,.16,3.42,.08,0xe3ded4,'paint');
-    box(t,3.74,.16,bayW,.14,.08,0xe3ded4,'paint');
-    box(t,.33,.16,bayW,.12,.08,0xe3ded4,'paint');
-    if(i%3===1&&i%4!==2)f.poster(t,2.06,.18,1.18,1.78,['GRAND','FELDA','HOUSE'],'#d96219','#fdf6ea');
-   }
-  }
-  for(let i=0;i<=n;i++){
-   const t=Math.min(len-.32,Math.max(.32,i*w));
-   if(door&&Math.abs(t-door[0])<door[1]-.4)continue;
-   box(t,H/2-.12,.21,.46,H-.24,.34,0x17181a,'paint-matte');
-  }
-  // The fascia is broken either side of the entrance sign so the sign and door
-  // sit in the same black band instead of behind it.
-  const fascia=(a,b)=>{if(b-a>.3)box((a+b)/2,H-.4,.32,b-a,.86,.62,0x141517,'metal-dark')};
-  if(door){fascia(0,door[0]-door[1]);fascia(door[0]+door[1],len)}else fascia(0,len);
- }
  streets({face,flush});
  mass(felda,0,56,'panel-grey',(f,i)=>{
   const doorway=i===3?[f.len/2,2.05]:null;
@@ -287,21 +228,6 @@ export function buildResidences(scene,paint,S){
  mass(tower,4.3,82,'render-ivory',(f,i)=>elevation(f,'white',4.3,82,28,Math.max(1,Math.round(f.len/(i===6?2.45:2.7)))));
  for(const wing of wings)mass(wing,4.3,23,'brick-red',f=>elevation(f,'clay',4.3,23,6,Math.round(f.len/3.1)));
  flush();
- mass(grand,0,7.8,'brick-charcoal',(f,i)=>{
-  grandGround(f,i===0?[20,4.35]:null);
-  elevation(f,'slits',4.58,7.8,1,Math.max(1,Math.round(f.len/2.7)));
-  if(i===0){
-   door(f,20,'GRAND FELDA HOUSE',7.9,COURTYARD_PROFILES.grand);
-   f.poster(26.55,2.05,.19,2.45,1.12,['BETTER','WEMBLEY LEISURE CENTRE'],'#f2f0e8','#1c2b31');
-   f.label(26.55,4.14,.66,2.35,.26,'2  EMPIRE WAY','#141517','#ece7dc');
-  }
-  if(i===3)f.label(f.len*.6,4.14,.66,7.6,.72,'Wembley Leisure Centre','#141517','#e7e2d8');
- });
- const innerA=[227,258.3],innerB=[258.5,304.1];
- for(const [outline,h,n] of [[[grand[0],grand[1],innerB,innerA],54,15],[[[211.9,268.8],[243.8,314.3],grand[2],grand[3]],26,6]]){
-  mass(outline,7.8,h,'brick-charcoal',f=>elevation(f,'slits',7.8,h,n,Math.max(1,Math.round(f.len/2.7))));
- }
- flush();
  const court=[[282,597],[309,597],[309,637],[282,637]];
  mass(raffles,0,10.2,'brick-grey',(f,i)=>{
   shop(f,4.2,dark);
@@ -317,7 +243,7 @@ export function buildResidences(scene,paint,S){
    for(let j=0;j<=4;j++)f.box(26.5+j*1.25,7,.62,.08,6,.08,dark,'metal-dark');
    f.box(29,2.06,.32,3.85,4,.34,0xa1c823,'paint-matte');
    f.label(29,2.28,.51,3.76,2.6,'iQ','#a1c823');
-   door(f,23.7,'Sterling Court',5.7,COURTYARD_PROFILES.raffles);
+   door(f,23.7,'Raffles House',5.7,COURTYARD_PROFILES.raffles);
    f.label(23.7,2.98,.49,2.85,.29,'6   LAKESIDE WAY');
    f.box(11,1.86,.42,5.45,3.72,.2,0x18202b,'glass-dark');
    f.box(13.71,1.83,.56,.27,3.66,.25,0xf3b332,'metal');
@@ -326,5 +252,5 @@ export function buildResidences(scene,paint,S){
  mass(raffles,10.2,28.8,'render-ivory',(f,i)=>elevation(f,'grey',10.2,28.8,6,[18,26,18,26][i]),court);
  mass([[272,586],[319,586],[319,648],[272,648]],28.8,32,'concrete',f=>elevation(f,'grey',28.8,32,1,Math.round(f.len/4.7)),court);
  flush();
- scene.add(groundContacts([felda,scape,grand,raffles]));
+ scene.add(groundContacts([felda,scape,raffles]));
 }

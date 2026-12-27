@@ -1,3 +1,4 @@
+import { rafflesGarden } from './raffles.js';
 import * as THREE from 'three';
 
 // Dimensions and placement are playable estimates. Layouts and visible
@@ -19,15 +20,9 @@ export const COURTYARD_PROFILES = {
     navy: 0x2f4a5b, white: 0xece8de, bench: 0xf0e1c9, soil: 0x504c40,
     yellow: 0xe9bf27, magenta: 0xd12a6d
   },
-  grand: {
-    width: 18.8, depth: 13.0, portalX: -5.25, portalWidth: 3.0,
-    space: 'roof terrace', treatment: 'podium-roof-terrace',
-    entryAccent: 0x302b28, stone: 0xa39a8d, mortar: 0x7e7468,
-    pavers: [0x735340, 0x7e5c47, 0x684a39], header: 0xc9b3a5, trim: 0x1e2328,
-    planter: 0x3d4b54, bench: 0xf1e3cb, soil: 0x51493c, orange: 0xc96427
-  },
   raffles: {
-    width: 16.4, depth: 11.5, portalX: 4.7, portalWidth: 2.8,
+    width: 25, depth: 40, portalX: 3.8, portalWidth: 1.9,
+    shelter: [3200 - 2.36, -(6.3 + 7.96), .94, 2.08],
     space: 'courtyard', treatment: 'lawn-and-table-tennis',
     entryAccent: 0x55574f, stone: 0xc6c4bc, mortar: 0xaaa8a0,
     pavers: [0xc9c8c2, 0xd2d1cb, 0xbebdb7], header: 0xe0dbd0, trim: 0x474d50,
@@ -88,38 +83,19 @@ function paverTexture(profile, width, depth) {
   }, width / 2.4, depth / 2.4);
 }
 
-function deckTexture(profile, width, depth) {
-  const colors = [0x735340, 0x7f5d47, 0x684a39, 0x88654e];
-  return canvasTexture(512, 512, (g, w, h) => {
-    const planks = 8, ph = h / planks;
-    for (let i = 0; i < planks; i++) {
-      g.fillStyle = hex(colors[(i * 3 + 1) % colors.length]);
-      g.fillRect(0, i * ph, w, ph);
-      g.fillStyle = 'rgba(28,20,15,.45)';
-      g.fillRect(0, i * ph, w, 2);
-      for (let j = 0; j < 18; j++) {
-        const y = i * ph + 8 + ((j * 17 + i * 11) % Math.max(1, ph - 14));
-        g.fillStyle = j % 2 ? 'rgba(255,220,190,.055)' : 'rgba(30,18,12,.07)';
-        g.fillRect(0, y, w, 1);
-      }
-      const joint = ((i * 173 + 71) % w);
-      g.fillStyle = 'rgba(24,16,12,.5)';
-      g.fillRect(joint, i * ph, 2, ph);
-    }
-  }, width / 2.4, depth / 1.6);
-}
-
 function lawnTexture(width, depth) {
-  return canvasTexture(256, 256, (g, w, h) => {
-    g.fillStyle = '#6ea348';
+  return canvasTexture(512, 512, (g, w, h) => {
+    g.fillStyle = '#76ac31';
     g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 5200; i++) {
-      const x = (i * 67 + 13) % w, y = (i * 43 + 29) % h;
+    let seed = 261;
+    const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    for (let i = 0; i < 82000; i++) {
+      const x = rand()*w, y = rand()*h;
       g.fillStyle = i % 3 === 0 ? 'rgba(205,232,170,.28)'
         : i % 3 === 1 ? 'rgba(55,105,36,.25)' : 'rgba(122,167,76,.25)';
-      g.fillRect(x, y, 2, 1);
+      g.fillRect(x, y, 1 + rand(), 2 + rand()*3);
     }
-  }, width / 0.9, depth / 0.9);
+  }, width / 2.4, depth / 2.4);
 }
 
 // Merge all courtyard blocks by material so dozens of window bays, chairs and
@@ -411,7 +387,7 @@ function buildThreshold(group, batch, obstacles, lobby, profile, masonry, stone,
       lobby.width, lobby.height - headBase, 0.24);
   }
   batch.box(stone, portalX, 0.028, d + 0.06, portalWidth + 0.42, 0.056, 0.62);
-  batch.box(frame, portalX, 0.31, d + 0.13, portalWidth, 0.055, 0.35);
+  batch.box(frame, portalX, 0.034, d + 0.13, portalWidth, 0.012, 0.35);
   batch.box(frame, portalX, 2.48, d + 0.13, portalWidth, 0.08, 0.24);
   for (const side of [-1, 1]) {
     const parkedX = portalX + side * (portalWidth / 2 + 0.34);
@@ -602,118 +578,6 @@ function buildScapeCourt(group, batch, obstacles, surfaces, profile, lobby, star
   obstacles.push([5.95, 6.75, start + 4.5, start + 7.3]);
 }
 
-function buildGrandCourt(group, batch, obstacles, surfaces, profile, lobby, start, end, halfW, depth, planting) {
-  const groundWidth = Math.max(profile.width, lobby.width);
-  const floorMaterial = new THREE.MeshStandardMaterial({
-    map: deckTexture(profile, groundWidth, depth), color: 0xffffff,
-    roughness: 0.84, metalness: 0.01, envMapIntensity: 0.35
-  });
-  addFloor(group, floorMaterial, groundWidth, depth, start);
-  const width = profile.width;
-
-  const wingMat = tint(surfaces['brick-charcoal'], 0xd9c8bc);
-  const orangeMat = new THREE.MeshStandardMaterial({ color: profile.orange, roughness: 0.62, metalness: 0.04 });
-  const frameMat = new THREE.MeshStandardMaterial({ color: 0x1f252b, roughness: 0.4, metalness: 0.55, envMapIntensity: 0.8 });
-  const glassMat = new THREE.MeshStandardMaterial({ color: 0x2b3c48, roughness: 0.15, metalness: 0.24, envMapIntensity: 1.0 });
-  const trimMat = tint(surfaces['metal-dark'], 0x1b2024);
-  const planterMat = tint(surfaces.concrete, profile.planter);
-  const soilMat = new THREE.MeshStandardMaterial({ color: profile.soil, roughness: 0.95 });
-  const benchMat = tint(surfaces.timber, profile.bench);
-  const balustradeGlass = new THREE.MeshStandardMaterial({
-    color: 0xcbdde4, transparent: true, opacity: 0.22, roughness: 0.06,
-    metalness: 0.04, envMapIntensity: 0.8, side: THREE.DoubleSide, depthWrite: false
-  });
-
-  // Tall brick/orange wing on the left, open glass balustrade to the views.
-  const wingHeight = 10.6;
-  addSideWall(batch, wingMat, -1, halfW, start, depth, wingHeight);
-  batch.box(trimMat, -(halfW - 0.01), 3.15, start + depth / 2, 0.04, 0.16, depth - 0.2);
-  for (const y of [4.45, 7.25, 9.35]) {
-    for (let s = start + 1.5; s <= end - 1.2; s += 2.45) {
-      const bay = Math.round((s - start) / 2.45);
-      if (bay % 4 === 2) {
-        batch.box(orangeMat, -(halfW - 0.055), y, s, 0.05, 1.72, 1.35);
-      } else {
-        sideWindow(batch, halfW, -1, frameMat, glassMat, s, y, 1.35, y > 9 ? 1.35 : 1.8);
-      }
-    }
-  }
-  for (const s of [start + 2.1, start + 6.8, start + 11.2]) {
-    sideWindow(batch, halfW, -1, frameMat, glassMat, s, 1.65, 1.75, 2.2);
-  }
-
-  // Glass balustrade on the right and far edges.
-  const railX = halfW - 0.06, railEnd = end - 0.06;
-  const sideGlass = new THREE.Mesh(new THREE.BoxGeometry(0.035, 1.1, depth - 0.16), balustradeGlass);
-  sideGlass.position.set(railX, 0.66, -(start + depth / 2));
-  group.add(sideGlass);
-  const endGlass = new THREE.Mesh(new THREE.BoxGeometry(width - 0.14, 1.1, 0.035), balustradeGlass);
-  endGlass.position.set(0, 0.66, -railEnd);
-  group.add(endGlass);
-  for (const y of [0.11, 1.23]) {
-    batch.box(trimMat, railX, y, start + depth / 2, 0.06, 0.055, depth);
-    batch.box(trimMat, 0, y, railEnd, width - 0.05, 0.055, 0.06);
-  }
-  for (let s = start + 0.15; s <= end - 0.1; s += 1.85) {
-    batch.box(trimMat, railX, 0.68, s, 0.06, 1.22, 0.06);
-  }
-  for (let x = -halfW + 0.12; x <= halfW - 0.08; x += 1.85) {
-    batch.box(trimMat, x, 0.68, railEnd, 0.06, 1.22, 0.06);
-  }
-
-  // Planter modules and timber slat benches seen on the podium roof garden.
-  function planter(x, t, w, d, h = 0.72) {
-    const s = start + t;
-    addRectPlanter(batch, planterMat, soilMat, x, s, w, h, d);
-    obstacles.push([x - w / 2 - 0.12, x + w / 2 + 0.12, s - d / 2 - 0.12, s + d / 2 + 0.12]);
-    return s;
-  }
-  planter(-8.05, 6.5, 1.55, 5.2);
-  planter(8.0, 5.6, 1.55, 4.6);
-  planter(1.8, 12.0, 5.2, 1.25);
-  planter(-1.8, 2.4, 2.4, 1.1);
-
-  addBenchAlongS(batch, benchMat, trimMat, -6.95, start + 6.5, 3.8, 0);
-  addBenchAlongS(batch, benchMat, trimMat, 6.95, start + 5.6, 3.2, 0);
-  obstacles.push([-7.35, -6.55, start + 4.5, start + 8.5]);
-  obstacles.push([6.55, 7.35, start + 3.9, start + 7.3]);
-
-  planting.tree(-8.05, start + 5.1, 2.8, false, OLIVE);
-  planting.tree(8.0, start + 4.4, 2.55, false, OLIVE);
-  planting.tree(0.45, start + 12.0, 2.85, false, OLIVE);
-  planting.tree(3.15, start + 12.0, 2.45, false, OLIVE);
-  planting.tree(-1.8, start + 2.4, 2.25, false, OLIVE);
-  planting.scatterRect(-8.05, start + 7.6, 1.25, 2.5, 8, 0.74, OLIVE, 0.22, 0.42);
-  planting.scatterRect(8.0, start + 6.6, 1.25, 2.2, 8, 0.74, OLIVE, 0.22, 0.42);
-  planting.scatterRect(1.8, start + 12.0, 4.9, 0.95, 12, 0.74, OLIVE, 0.22, 0.42);
-  planting.scatterRect(1.8, start + 12.0, 4.9, 0.95, 12, 0.84, OLIVE, 0.18, 0.28);
-  planting.scatterRect(-1.8, start + 2.4, 2.1, 0.82, 7, 0.74, OLIVE, 0.22, 0.4);
-
-  // A parapet-edge bench on the open right/far corner.
-  addBenchAlongS(batch, benchMat, trimMat, 7.7, start + 10.9, 1.9, 0);
-  obstacles.push([7.3, 8.1, start + 9.85, start + 11.95]);
-
-  // Procedural Wembley skyline and stadium arch beyond the glass, reinforcing
-  // the elevated podium setting without claiming a surveyed horizon.
-  const farMat = new THREE.MeshStandardMaterial({ color: 0x7c8a94, roughness: 0.9, metalness: 0.02 });
-  const farLight = new THREE.MeshStandardMaterial({ color: 0x9ba6ad, roughness: 0.88, metalness: 0.02 });
-  const skyline = [
-    [-42, 82, 16, 11, 12, 0], [-26, 98, 12, 8, 12, 1], [-13, 78, 10, 14, 10, 0],
-    [34, 86, 14, 15, 12, 0], [48, 105, 18, 10, 14, 1], [2, 68, 9, 7, 8, 1],
-    [24, 72, 9, 10, 8, 0], [-34, 68, 10, 8, 8, 1], [62, 92, 15, 12, 12, 0]
-  ];
-  for (const [x, dist, w, h, dpt, light] of skyline) {
-    batch.box(light ? farLight : farMat, x, h / 2, end + dist, w, h, dpt);
-  }
-  batch.box(farMat, 10, 3, end + 120, 58, 6, 22);
-  const arch = new THREE.Mesh(
-    new THREE.TorusGeometry(20, 0.38, 16, 96, Math.PI),
-    new THREE.MeshStandardMaterial({ color: 0xe7edf2, roughness: 0.58, metalness: 0.08 })
-  );
-  arch.position.set(10, 2.8, -(end + 120));
-  group.add(arch);
-}
-
 function buildRafflesCourt(group, batch, obstacles, surfaces, profile, lobby, start, end, halfW, depth, planting) {
   const groundWidth = Math.max(profile.width, lobby.width);
   const floorMaterial = new THREE.MeshStandardMaterial({
@@ -722,109 +586,65 @@ function buildRafflesCourt(group, batch, obstacles, surfaces, profile, lobby, st
   });
   addFloor(group, floorMaterial, groundWidth, depth, start);
 
-  const wallMat = tint(surfaces['render-ivory'], 0xddd9ce);
-  const bandMat = tint(surfaces['panel-grey'], 0xa6a8a8);
-  const frameMat = new THREE.MeshStandardMaterial({ color: 0x272f35, roughness: 0.35, metalness: 0.5, envMapIntensity: 0.8 });
-  const glassMat = new THREE.MeshStandardMaterial({ color: 0x263944, roughness: 0.14, metalness: 0.25, envMapIntensity: 1.0 });
-  const height = 9.5;
-  addSideWall(batch, wallMat, -1, halfW, start, depth, height);
-  addSideWall(batch, wallMat, 1, halfW, start, depth, height);
-  addBackWall(batch, wallMat, halfW, end, height);
-  addWallCaps(batch, tint(surfaces['metal-dark'], 0x22282c), halfW, start, end, height);
-
-  for (const side of [-1, 1]) {
-    for (const y of [4.25, 7.15]) {
-      for (let s = start + 1.45; s <= end - 1.2; s += 2.35) {
-        sideWindow(batch, halfW, side, frameMat, glassMat, s, y, 1.45, 1.9);
+  const wall = tint(surfaces['render-ivory'], 0xfff9f0);
+  const frame = tint(surfaces['metal-dark'], 0x36383e);
+  const spandrel = tint(surfaces['panel-grey'], 0x254476);
+  const glass = [0x506075,0x354763,0x778490,0x687381].map(color =>
+    new THREE.MeshStandardMaterial({ color, roughness: .19, metalness: .31 }));
+  const cill = tint(surfaces['metal-bright'],0x9ca4ad);
+  const curtain = tint(surfaces.render,0xb7c0c7);
+  const height = 22.8;
+  addSideWall(batch,wall,-1,halfW,start,depth,height);
+  addSideWall(batch,wall,1,halfW,start,depth,height);
+  addBackWall(batch,wall,halfW,end,height);
+  addWallCaps(batch,frame,halfW,start,end,height);
+  // Close the two wings either side of the narrower reception and the
+  // residential floors above it. Keep the occupied doorway unobstructed.
+  for (const side of [-1,1]) {
+    const x = side*(halfW+lobby.width/2)/2, w=halfW-lobby.width/2;
+    batch.box(wall,x,height/2,start-.19,w,height,.38);
+    obstacles.push([x-w/2,x+w/2,start-.2,start+.22]);
+  }
+  batch.box(wall,0,(height+lobby.height)/2,start-.19,lobby.width,height-lobby.height,.38);
+  for (const side of [-1,1]) for(const across of [true,false]){
+    const span=across?profile.width:depth, count=across?9:14;
+    const part=(material,u,y,z,w,h,d)=>{
+      if(across)batch.box(material,u,y,(side>0?end:start)-side*z,w,h,d);
+      else batch.box(material,side*(halfW-z),y,start+depth/2+u,d,h,w);
+    };
+    for(let i=0;i<count;i++){
+      const centre=span*((i+.5)/count-.5);
+      const w=i%4<2?1.06:2.08;
+      for(let j=0;j<8;j++){
+        if(across && side<0 && j===0 && Math.abs(centre)<6.2)continue;
+        const y=1.51+j*2.83;
+        part(frame,centre,y,.028,w+.11,2.24,.065);
+        part(glass[(i+3*j+i*j)%4],centre,y,.07,w,2.12,.032);
+        part(spandrel,centre,y-.839,.096,w,.437,.035);
+        part(frame,centre,y-.608,.11,w,.052,.045);
+        part(cill,centre,y-1.11,.081,w+.139,.04,.203);
+        if(w>2)part(frame,centre,y,.117,.052,2.16,.045);
+        if((i+j)%3===1)part(curtain,centre+w*.33,y+.21,.097,w*.176,1.56,.014);
+        for(let l=0;l<4;l++)part(frame,centre,y+1.013-.041*l,.108,w,.028,.052);
       }
     }
-    for (const s of [start + 2.15, start + 4.9, start + 7.65, start + 10.25]) {
-      sideWindow(batch, halfW, side, frameMat, glassMat, s, 1.65, 1.65, 2.2);
-    }
-    batch.box(bandMat, side * (halfW - 0.015), 3.12, start + depth / 2, 0.035, 0.14, depth - 0.2);
   }
-  for (const y of [4.25, 7.15]) {
-    for (let x = -halfW + 1.5; x <= halfW - 1.2; x += 2.2) {
-      backWindow(batch, end, frameMat, glassMat, x, y, 1.4, 1.9);
-    }
-  }
-  for (const x of [-5.5, -3.7, -1.9, 0, 1.9, 3.7, 5.5]) {
-    backWindow(batch, end, frameMat, glassMat, x, 1.58, 1.6, 2.2);
-  }
-
-  // Central artificial lawn with dark edging.
-  const lawnMat = new THREE.MeshStandardMaterial({
-    map: lawnTexture(8.2, 5.6), color: 0xffffff, roughness: 0.95, metalness: 0.01, envMapIntensity: 0.25
-  });
-  const lawnGeo = new THREE.PlaneGeometry(8.2, 5.6);
-  lawnGeo.rotateX(-Math.PI / 2);
-  const lawn = new THREE.Mesh(lawnGeo, lawnMat);
-  const lawnX = -0.5, lawnT = 5.6, lawnS = start + lawnT;
-  lawn.position.set(lawnX, 0.02, -lawnS);
+  const lawn = new THREE.Mesh(new THREE.PlaneGeometry(7.5,9.28),
+    new THREE.MeshStandardMaterial({map:lawnTexture(7.5,9.28),roughness:.96}));
+  lawn.rotation.x=-Math.PI/2;
+  lawn.position.set(1.95,.022,-start-7.82);
   group.add(lawn);
-  const edgeMat = tint(surfaces['metal-dark'], 0x343d3f);
-  for (const ds of [-2.84, 2.84]) batch.box(edgeMat, lawnX, 0.024, lawnS + ds, 8.32, 0.024, 0.06);
-  for (const dx of [-4.14, 4.14]) batch.box(edgeMat, lawnX + dx, 0.024, lawnS, 0.06, 0.024, 5.72);
-
-  // White outdoor table-tennis table on the lawn.
-  const tableX = -0.8, tableS = start + 5.55;
-  const tableTopMat = new THREE.MeshStandardMaterial({ color: 0x3d6b82, roughness: 0.46, metalness: 0.12, envMapIntensity: 0.7 });
-  const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf0f0e8, roughness: 0.52, metalness: 0.12, envMapIntensity: 0.5 });
-  const netMat = new THREE.MeshStandardMaterial({ color: 0xdce1e0, roughness: 0.82, metalness: 0.02 });
-  batch.box(tableTopMat, tableX - 0.69, 0.78, tableS, 1.34, 0.04, 1.5);
-  batch.box(tableTopMat, tableX + 0.69, 0.78, tableS, 1.34, 0.04, 1.5);
-  for (const ds of [-0.74, 0.74]) batch.box(whiteMat, tableX, 0.67, tableS + ds, 2.74, 0.14, 0.05);
-  for (const dx of [-1.36, 1.36]) batch.box(whiteMat, tableX + dx, 0.67, tableS, 0.05, 0.14, 1.5);
-  for (const dx of [-1.02, 1.02]) for (const ds of [-0.55, 0.55]) {
-    batch.box(whiteMat, tableX + dx, 0.36, tableS + ds, 0.08, 0.72, 0.08);
+  const soil = new THREE.MeshStandardMaterial({color:profile.soil});
+  for(const side of [-1,1])for(let i=0;i<4;i++){
+    const x=side*11.62, s=start+5+i*10;
+    addRectPlanter(batch,frame,soil,x,s,1.31,.418,9.96);
+    batch.box(cill,x,.419,s,1.392,.041,9.971);
+    batch.box(soil,x,.444,s,1.18,.029,9.82);
+    obstacles.push([x-.84,x+.84,s-5,s+5]);
+    planting.scatterRect(x,s,1.22,9.81,31,.527,GREENS,.122,.354);
+    planting.flowersInRect(x,s,1.24,9.83,39,.648);
   }
-  batch.box(whiteMat, tableX, 0.18, tableS, 2.1, 0.07, 1.1);
-  batch.box(whiteMat, tableX, 0.802, tableS, 2.68, 0.007, 0.028);
-  for (const ds of [-0.72, 0.72]) batch.box(whiteMat, tableX, 0.802, tableS + ds, 2.68, 0.007, 0.026);
-  for (const dx of [-1.34, 1.34]) batch.box(whiteMat, tableX + dx, 0.802, tableS, 0.026, 0.007, 1.48);
-  for (const ds of [-0.82, 0.82]) batch.box(whiteMat, tableX, 0.9, tableS + ds, 0.04, 0.22, 0.04);
-  batch.box(netMat, tableX, 0.9, tableS, 0.022, 0.17, 1.62);
-  batch.box(frameMat, tableX, 0.99, tableS, 0.035, 0.025, 1.64);
-  obstacles.push([tableX - 1.54, tableX + 1.54, tableS - 0.94, tableS + 0.94]);
-
-  // Dark steel shade canopy with pale fabric panels and a bench beneath.
-  const canopyX = -6.15, canopyS = start + 6.0;
-  const darkFrame = tint(surfaces['metal-dark'], 0x20272b);
-  const fabricMat = new THREE.MeshStandardMaterial({ color: 0xefede6, roughness: 0.9, metalness: 0, side: THREE.DoubleSide });
-  for (const x of [-7.18, -5.12]) for (const ds of [-2.2, 2.2]) {
-    batch.box(darkFrame, x, 1.36, canopyS + ds, 0.1, 2.72, 0.1);
-    obstacles.push([x - 0.14, x + 0.14, canopyS + ds - 0.14, canopyS + ds + 0.14]);
-  }
-  for (const ds of [-2.2, 2.2]) batch.box(darkFrame, canopyX, 2.72, canopyS + ds, 2.16, 0.12, 0.12);
-  for (const x of [-7.18, -5.12]) batch.box(darkFrame, x, 2.72, canopyS, 0.1, 0.12, 4.5);
-  for (const dt of [-1.42, 0, 1.42]) {
-    batch.box(fabricMat, canopyX, 2.84, canopyS + dt, 2.05, 0.035, 1.3);
-  }
-  for (const dt of [-0.72, 0.72]) {
-    batch.box(darkFrame, canopyX, 2.8, canopyS + dt, 2.18, 0.06, 0.06);
-  }
-  const benchMat = tint(surfaces.timber, profile.bench);
-  addBenchAlongS(batch, benchMat, darkFrame, -6.55, canopyS, 3.05, -1);
-  obstacles.push([-7.0, -6.05, canopyS - 1.65, canopyS + 1.65]);
-
-  // Planters with silvery shrubs, small trees and pink flowers.
-  const planterMat = tint(surfaces.concrete, profile.planter);
-  const soilMat = new THREE.MeshStandardMaterial({ color: profile.soil, roughness: 0.95 });
-  const planters = [
-    [-3.9, 10.7, 3.0, 1.15], [4.1, 10.7, 3.0, 1.15],
-    [-4.5, 1.5, 2.2, 1.0], [6.9, 7.8, 1.4, 3.2]
-  ];
-  for (const [x, t, w, d] of planters) {
-    const s = start + t;
-    addRectPlanter(batch, planterMat, soilMat, x, s, w, 0.62, d);
-    obstacles.push([x - w / 2 - 0.14, x + w / 2 + 0.14, s - d / 2 - 0.14, s + d / 2 + 0.14]);
-    planting.scatterRect(x, s, w - 0.15, d - 0.15, Math.max(5, Math.round(w * d * 2.2)), 0.65, SILVER, 0.2, 0.36);
-    planting.flowersInRect(x, s, w - 0.15, d - 0.15, Math.max(4, Math.round(w * d * 1.5)), 0.65);
-  }
-  planting.tree(-4.55, start + 10.7, 2.7, false, SILVER);
-  planting.tree(4.65, start + 10.7, 2.45, false, SILVER);
-  planting.tree(6.9, start + 7.5, 2.55, false, SILVER);
-  planting.tree(-4.5, start + 1.5, 2.25, true, GREENS);
+  rafflesGarden(group,surfaces,obstacles,start);
 }
 
 export function buildCourtyard(id, surfaces, lobby) {
@@ -838,9 +658,7 @@ export function buildCourtyard(id, surfaces, lobby) {
   const { width, depth, portalX, portalWidth } = profile;
   const start = lobby.depth, end = start + depth, halfW = width / 2;
 
-  const masonry = id === 'grand'
-    ? tint(surfaces['brick-charcoal'], profile.header)
-    : tint(surfaces.concrete, profile.header);
+  const masonry = tint(surfaces.concrete, profile.header);
   const stone = tint(surfaces.stone, profile.stone);
   const frame = tint(surfaces['metal-bright'], profile.trim);
   const clearGlass = new THREE.MeshStandardMaterial({
@@ -852,10 +670,14 @@ export function buildCourtyard(id, surfaces, lobby) {
   const planting = createPlanting(surfaces);
   if (id === 'felda') buildFeldaCourt(group, batch, obstacles, surfaces, profile, lobby, start, end, halfW, depth, planting);
   else if (id === 'scape') buildScapeCourt(group, batch, obstacles, surfaces, profile, lobby, start, end, halfW, depth, planting);
-  else if (id === 'grand') buildGrandCourt(group, batch, obstacles, surfaces, profile, lobby, start, end, halfW, depth, planting);
   else if (id === 'raffles') buildRafflesCourt(group, batch, obstacles, surfaces, profile, lobby, start, end, halfW, depth, planting);
 
   planting.flush(group);
   batch.flush(group);
+  if (id === 'raffles') group.traverse(mesh => {
+    if (!mesh.isMesh || mesh.material.transparent) return;
+    mesh.receiveShadow = true;
+    mesh.castShadow = mesh.geometry.type !== 'PlaneGeometry' || mesh.isInstancedMesh;
+  });
   return { group, obstacles, width, depth, portalX, portalWidth };
 }

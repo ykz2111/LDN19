@@ -18,10 +18,12 @@ const renderer = new THREE.WebGLRenderer({
 // scene manager lowers this further if the frame budget is missed and restores
 // it when there is headroom, so this is a ceiling rather than a fixed size.
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+// The active furnished room shares one static daylight shadow map.
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.setClearColor(themeColor('--bg'));
 // AgX rolls bright daylight into the display range without ACES's stronger
-// colour shifts. Apply this transform once, in the renderer; no post chain or
-// second sRGB conversion. The world eases exposure at indoor/night transitions.
+// colour shifts. Apply this transform once in the output pass. The world eases exposure at indoor/night transitions.
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.AgXToneMapping;
 renderer.toneMappingExposure = 1;

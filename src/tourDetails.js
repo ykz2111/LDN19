@@ -24,17 +24,57 @@ export function cloth(k, colour, pattern) {
 // of a cushion to suggest a thumb crease rather than using a rigid bevel.
 export function pillow(k, fabric, x, y, s, w, h, depth, yaw, lean, crease = 0) {
   const co = Math.cos(yaw), si = Math.sin(yaw);
-  for (const side of [-1, 1]) k.patch(fabric, 28, 20, (u, t) => {
+  function skin(u, t, side) {
     const a = 2 * u - 1, b = 2 * t - 1;
     const fill = Math.pow(Math.max(0, (1 - a * a) * (1 - b * b)), .48);
     const pinch = crease * Math.exp(-a * a * 16) * t ** 5;
     const horizontal = a * (w * .5 - .018 * (1 - b * b));
     const vertical = b * (h * .5 - .016 * (1 - a * a)) - pinch;
     const ripple = Math.sin(22 * a + b * 4) * .013 * b ** 4 + .004 * Math.cos(15 * b + a);
-    const out = side * fill * depth / 2 - lean * vertical - pinch * .55 + ripple;
+    const gathers = .008 * fill * (Math.cos(a * 43 - 3 * b) * b ** 4 + Math.sin(b * 28 + a * 8) * a ** 4);
+    const out = side * (fill * depth / 2 + gathers) - lean * vertical - pinch * .55 + ripple;
     return [x + co * horizontal - si * out, y + vertical, s + si * horizontal + co * out,
       .76 + .25 * fill + .1 * b - 2 * pinch, u, t];
-  });
+  }
+  for (const side of [-1, 1]) k.patch(fabric, 46, 32, (u, t) => skin(side > 0 ? 1 - u : u, t, side));
+  const piping = [];
+  for (let edge = 0; edge < 4; edge++) for (let i = 0; i < 16; i++) {
+    const f = i / 16;
+    const [u, t] = [[f, 0], [1, f], [1 - f, 1], [0, 1 - f]][edge];
+    piping.push(skin(u, t, 0).slice(0, 3));
+  }
+  k.tube(fabric, piping, .0028, 96, 6, true);
+}
+
+// Densely sample the rolled corners and overhang. Texture coordinates include
+// the vertical return so the weave continues over the edge of the mattress.
+export function duvet(k, fabric, x, y, s, w, length, yaw = 0, drop = .185) {
+  const co = Math.cos(yaw), si = Math.sin(yaw);
+  const turn = (a, half) => {
+    const t = Math.abs(a), side = Math.sign(a), r = .083;
+    if (t <= .78) return [(half - r) * a / .78, 0];
+    const arc = Math.min(1, (t - .78) / .163) * Math.PI / 2;
+    const fall = Math.max(0, t - .943) / .057;
+    return [side * (half - r + r * Math.sin(arc) - .009 * fall), r * (1 - Math.cos(arc)) + fall * (drop - r)];
+  };
+  const at = (u, v) => {
+    const a = 2 * u - 1, b = 2 * v - 1;
+    const [across, side] = turn(a, w / 2), [long, end] = turn(b, length / 2);
+    const corner = Math.abs(a * b) ** 9;
+    const gather = Math.sin(a * 52 + b * 14) * b ** 6 + Math.cos(b * 51 - a * 3) * a ** 6;
+    const crease = .0028 * (Math.sin(a * 13 + b * 6) + Math.cos(a * 8 - b * 5)) + .008 * gather;
+    const fall = Math.max(side, end) + Math.min(side, end) * .28;
+    const dx = across - .05 * Math.sign(a) * corner + .007 * gather * a ** 4;
+    const dz = long - .05 * Math.sign(b) * corner + .007 * gather * b ** 4;
+    const height = y - fall + crease - .007 * Math.exp(-(((b + .43) * 32) ** 2));
+    return [x + dx * co - dz * si, height, s + dz * co + dx * si,
+      1 - .24 * fall / drop + crease * 2.8, across + side * Math.sign(a), long + end * Math.sign(b)];
+  };
+  k.patch(fabric, 96, 108, at);
+  for (const v of [.279, .284]) {
+    const ridge = Array.from({ length: 49 }, (_, i) => at(i / 48, v).slice(0, 3));
+    k.tube(fabric, ridge, .0028, 68, 6);
+  }
 }
 
 // Original miniature prints, used both on the felt boards and on the open

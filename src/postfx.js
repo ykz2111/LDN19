@@ -361,6 +361,11 @@ export function createPostFX(renderer) {
     u.uPrevCameraPosition.value.copy(prevCameraPosition);
     u.uJitter.value.set(ox, oy);
     u.uTexel.value.set(1 / state.rtW, 1 / state.rtH);
+    // Metre-scale rooms already carry baked contact falloff. A shorter,
+    // weaker kernel keeps fine weave and cabinet grain clear of AO speckle.
+    const interior = scene.userData.closeInterior;
+    u.uAORadius.value = interior ? .36 : .8;
+    u.uAOStrength.value = interior ? .42 : 1.15;
     u.uFar.value = camera.far;
     u.uHasHistory.value = state.hasHistory ? 1 : 0;
 
@@ -378,7 +383,7 @@ export function createPostFX(renderer) {
 
     out.tColor.value = state.historyWrite.texture;
     out.uResolution.value.set(state.outW, state.outH);
-    out.uSharpen.value = 0.45 + (1 - state.scale) * 0.55;
+    out.uSharpen.value = interior ? .18 + (1 - state.scale) * .32 : .45 + (1 - state.scale) * .55;
     out.toneMappingExposure.value = renderer.toneMappingExposure;
 
     quadMesh.material = outputMaterial;

@@ -249,3 +249,39 @@ html, body {
  #hud .teleport-destination{min-height:40px;padding:6px 10px}
  .teleport-foot{font-size:7px}
 }
+
+#hud .weather-toggle, #hud .sleep-toggle {
+  position: absolute;
+  z-index: 12;
+  color: #fff;
+  background-color: #173654;
+  background-size: 21px;
+  background-position: 13px center;
+  border: 1px solid #ffffff2b;
+  border-radius: 24px;
+  box-shadow: 0 5px 18px #081c2e55;
+  padding: 0 16px 0 43px;
+  width: auto;
+  height: 45px;
+  font: 650 13px system-ui, sans-serif;
+}
+#hud .weather-toggle {left: max(18px,env(safe-area-inset-left)); top: calc(111px + env(safe-area-inset-top))}
+#hud .sleep-toggle {right: max(18px,env(safe-area-inset-right)); bottom: calc(105px + env(safe-area-inset-bottom))}
+#hud .rest-screen {
+  inset: 0;
+  z-index: 50;
+  pointer-events: auto;
+  background: #070f20;
+  color: #f9f4ed;
+  display: grid;
+  place-items: center;
+  letter-spacing: .03em;
+  font: 550 19px system-ui, sans-serif;
+}
+#hud .rest-screen[hidden], #hud .sleep-toggle[hidden], #hud .weather-toggle[hidden] {display: none}
+@media (max-height: 430px) {
+  #hud .weather-toggle {top: 12px}
+  #hud .teleport-toggle {top: 68px}
+  #hud .local-map-toggle {top: 12px}
+  #hud .time-toggle {top: 74px}
+}

@@ -2,7 +2,7 @@ import { shower, toilet, mirror } from './roomBathrooms.js';
 import { socket } from './roomFurniture.js';
 import { cloth, pillow, postcards, run } from './tourDetails.js';
 
-// Yugo Felda House, level '5 bed upper floor', NOT Grand Felda on Empire Way.
+// Yugo Felda House, level '5 bed upper floor'.
 // The scan's 3.35 m bedroom span starts beyond the entrance and bathroom.
 export const feldaEnsuite = {
   id: 'felda-ensuite', name: 'Felda House · Upper Floor En-suite', tourTitle: 'Upper Floor En-suite',
@@ -136,7 +136,7 @@ function bathroom(k, spec) {
 function bed(k, spec) {
   const { box, rounded, rod, disc, oval, shadow, solid, patch, m } = k;
   const head = spec.bath.end + .061, x = .614, s = head + .95;
-  solid(x, s, 1.249, 1.953);
+  k.bed(x, s, 1.249, 1.953);
   shadow(x, s, 1.88, 2.65);
   box(0xbcb5aa, x, .065, s, 1.142, .13, 1.827);
   box(m.white, x, .218, s, 1.195, .298, 1.9);

@@ -9,7 +9,10 @@ const roads=[
  ['Empire Way',11,[[176,155],[211,194],[231,217],[249,240],[286,293],[307,328],[328,366]]],
  ['Harbutt Road',6,[[169,229],[176,253],[200,290],[219,317],[236,348],[236,366]]],
  ['Engineers Way',8,[[0,474],[73,474],[140,475]]],
- ['Wembley Park Blvd',0,[[73,474],[74,486],[104,500],[140,514],[140,536],[164,553],[174,574]]],
+ ['Exhibition Way',0,[[73,474],[74.7,469],[74.7,402.6],[74.5,392.6]]],
+ ['Wembley Park Blvd',0,[[73,474],[74,486],[104,500],[140,514],[140,536],[142.7,576.3]]],
+ ['Wembley Park Blvd',0,[[142.7,576.3],[179.8,623.2]],13.65],
+ ['Lakeside Way',0,[[142.7,576.3],[174,574]]],
  ['Lakeside Way',7,[[174,574],[259,574],[345,575]]],
  ['North End Road',0,[[-145,150],[-144,162]]],
  ['Empire Way',0,[[190,272],[250,231]]],
@@ -29,8 +32,8 @@ function segment([x,s],[endX,endS]){
  const dx=endX-x,ds=endS-s,len=Math.hypot(dx,ds);
  return {x,s,len,u:dx/len,v:ds/len};
 }
-for(const [name,width,points] of roads){
- for(let i=1;i<points.length;i++)segments.push({...segment(points[i-1],points[i]),name,width,r:width?width/2+5.4:6.4});
+for(const [name,width,points,radius] of roads){
+ for(let i=1;i<points.length;i++)segments.push({...segment(points[i-1],points[i]),name,width,r:radius??(width?width/2+5.4:6.4)});
 }
 export function dist2(e,x,s){
  const dx=x-e.x,ds=s-e.s,t=Math.max(0,Math.min(e.len,dx*e.u+ds*e.v));
@@ -52,7 +55,7 @@ export function streets({face,flush}){
  for(const e of segments){
   const f=face([e.x,e.s],[e.x+e.len*e.u,e.s+e.len*e.v]);
   const L=e.len,w=e.width;
-  if(!w){f.box(L/2,.006,0,L+2,.012,10,0xffffff,'paving');continue}
+  if(!w){f.box(L/2,.006,0,L+2,.012,e.r*2-.8,0xffffff,'paving');continue}
   f.box(L/2,.012,0,L+2.6,.02,w,0x6b7075,'asphalt');
   for(const k of [-1,1]){
    // Kerb, then the double yellow line along the carriageway edge.
@@ -97,9 +100,9 @@ export function streets({face,flush}){
  frontage([198,313],[220,351],22,0xd3c0ae);
  frontage([307,300],[205,164],15,0xc59e81);
  frontage([250,328],[297,297],21,0xb2a69e);
- // Brent Civic Centre (x 84–170, s 399–467) replaces the east part of this
+ // Brent Civic Centre (x 78–173, s 399–467) replaces the east part of this
  // frontage; only the stretch west of it stays a generic terrace.
- frontage([84,460],[49,460],29,0xb3947a);
+ frontage([66,460],[49,460],29,0xb3947a);
  frontage([40,514],[93,514],13,0x9c5e50);
  frontage([243,562],[180,562],14,0xd6cdb9);
  frontage([350,562],[244,562],17,0xb8afa6);
@@ -119,9 +122,8 @@ export function streets({face,flush}){
  }
  blade(-12.9,37,'NORTH END ROAD','‹   Felda House');
  blade(-13,241,'FULTON ROAD','‹   Scape Wembley');
- blade(13,241,'FULTON ROAD','Grand Felda House   ›');
  blade(13,485,'ENGINEERS WAY','Raffles House   ›');
- blade(75,463,'WEMBLEY PARK BLVD','Raffles House   ›',true);
+ blade(68,463,'EXHIBITION WAY',"Sainsbury’s Local",true);
  blade(153,542,'LAKESIDE WAY','Raffles House   ›');
  for(const [x,s,text] of [[-156,223,'ALBION WAY'],[-158,158,'NORTH END ROAD'],[219,219,'EMPIRE WAY'],[179,236,'HARBUTT ROAD'],[184,565,'LAKESIDE WAY']]){
   const f=face([x,s+1.4],[x,s-1.4]);

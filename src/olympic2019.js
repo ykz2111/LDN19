@@ -1,19 +1,18 @@
+import { buildGrocerFronts } from './grocerFronts.js';
 import * as THREE from 'three';
 
 // Late-2019 Olympic Way frontages added alongside the existing walk:
 // BOXPARK Wembley (18 Olympic Way), Wembley Park Market (27–29 Olympic Way),
-// the Novotel entrance and Butlers at 9 Olympic Way, Sainsbury's Local in
-// Brent Civic Centre, and Tesco Express off Lakeside Way. Sources, dates and
+// Butlers at 9 Olympic Way, Sainsbury's Local in
+// Brent Civic Centre, and Tesco Express on Wembley Park Boulevard. Sources, dates and
 // confidence are recorded in MARKETS.md. Every position is a playable estimate
 // from OSM outlines and published areas rather than a measured survey.
 
 /// Extra pavement zones that the street grid does not cover: the BOXPARK
-/// forecourt through the promenade rail, the market forecourt, and the
-/// pedestrian lane to Tesco Express.
+/// forecourt through the promenade rail, and the market forecourt.
 export function marketWalk(x, s) {
   if (x > 10.3 && x < 16.02 && s > 261.8 && s < 278.2) return true;
   if (x > -16.28 && x < -10.3 && s > 347.8 && s < 364.2) return true;
-  if (x > 166.4 && x < 177.7 && s > 573 && s < 634) return true;
   return false;
 }
 
@@ -224,11 +223,7 @@ export function buildOlympic2019(root, surfaces, walls) {
   }), mkt.x + 0.2, 2.92, 360.3, 2.9, 0.4, Math.PI / 2);
   walls.push([-44, -16.55, 348.4, 363.6]);
 
-  // --------------------------------------- Novotel entrance and Butlers
-  // Existing massing sits at x≈-25; the entrance bay is at s=195.5 and the
-  // ground-floor shop unit (9 Olympic Way) occupies s 210–219.
-  plane(root, glazedDoor('#2a2018', '#d8a45f', '#16242e', 'NOVOTEL'), -24.6, 1.6, 195.5, 3.5, 3.0, Math.PI / 2);
-  box('paint-matte', 0x16242e, -24.68, 3.2, 195.5, 0.16, 0.14, 4.1);
+  // Butlers on the southern end of the hotel block (see hotelFront.js).
   const but = { s: 214.9, x: -24.72 };
   box('paint-matte', 0x1d3029, -24.86, 3.15, but.s, 0.24, 0.74, 9.2);
   plane(root, canvasTexture(1024, 128, (g, w, h) => {
@@ -245,82 +240,6 @@ export function buildOlympic2019(root, surfaces, walls) {
   for (const s of [213.55, 215.85]) box('metal-dark', 0x1c2a26, -24.71, 1.55, s, 0.16, 2.85, 0.18);
   box('metal-dark', 0x1c2a26, -24.71, 2.98, 214.7, 0.16, 0.16, 2.4);
 
-  // -------------------------------- Brent Civic Centre and Sainsbury's
-  // OSM way 225931239: x 84–170, s 399–467, five levels on Engineers Way.
-  const civic = { x0: 84, x1: 170, s0: 399, s1: 466.6, h: 22 };
-  box('render-ivory', 0xc7b79f, (civic.x0 + civic.x1) / 2, civic.h / 2, (civic.s0 + civic.s1) / 2, civic.x1 - civic.x0, civic.h, civic.s1 - civic.s0);
-  for (let floor = 0; floor < 4; floor++) {
-    const y = 6.9 + floor * 4.15;
-    box('glass-dark', 0x4f606b, 127, y, civic.s1 + 0.08, 84.6, 2.2, 0.12);
-    for (let x = 86.4; x < 169; x += 4.1) {
-      box('timber', 0xa8865d, x, y + 0.6, civic.s1 + 0.2, 0.2, 16.4, 0.26);
-    }
-  }
-  box('stone', 0xbdb3a2, 127, 2.35, civic.s1 + 0.05, 84.4, 4.7, 0.14);
-  // Sainsbury's Local unit at the south-east corner, facing Engineers Way.
-  box('paint-matte', 0x272b2f, 101, 1.95, civic.s1 + 0.26, 20.2, 3.95, 0.2);
-  box('paint', 0xf2efe6, 101, 3.3, civic.s1 + 0.4, 20.2, 0.9, 0.12);
-  const shopFace = civic.s1 + 0.5;
-  plane(root, canvasTexture(768, 96, (g, w, h) => {
-    g.fillStyle = '#f2efe6';
-    g.fillRect(0, 0, w, h);
-    fitText(g, "Sainsbury's", w * 0.42, h * 0.52, w * 0.62, 66, '#f06c00', 800);
-    fitText(g, 'Local', w * 0.83, h * 0.56, w * 0.24, 40, '#2b2f33', 700);
-  }), 101, 3.3, shopFace + 0.08, 10.6, 0.66, Math.PI);
-  const supermarket = shopWindow('#3c3524', '#e2c179', 4, ['#e07b1f', '#6d9b4b', '#c9432f', '#e8d9b4', '#3f7ea8'], '', 20);
-  plane(root, supermarket, 95.4, 1.62, shopFace, 6.8, 2.25, Math.PI);
-  plane(root, supermarket, 106.6, 1.62, shopFace, 6.8, 2.25, Math.PI);
-  plane(root, glazedDoor('#40382a', '#dcb56f', '#20252a', "SAINSBURY'S LOCAL"), 101, 1.5, shopFace + 0.02, 2.9, 2.7, Math.PI);
-  for (const x of [98.4, 103.6]) box('metal-dark', 0x22272b, x, 1.5, shopFace + 0.1, 0.2, 2.9, 0.2);
-  box('metal-dark', 0x22272b, 101, 2.98, shopFace + 0.1, 5.5, 0.18, 0.2);
-  walls.push([civic.x0, civic.x1, civic.s0, civic.s1]);
-  walls.push([88, 114, 466.0, shopFace + 0.15]);
-
-  // ------------------------------------ Tesco Express off Lakeside Way
-  // OSM node 8529268156 places the store at x≈156, s≈617; the unit is set
-  // back from Lakeside Way behind a short pedestrian lane.
-  const tesco = { x0: 138, x1: 166, s0: 600, s1: 630, h: 9.5 };
-  box('render', 0xc8b9a6, (tesco.x0 + tesco.x1) / 2, tesco.h / 2, (tesco.s0 + tesco.s1) / 2, tesco.x1 - tesco.x0, tesco.h, tesco.s1 - tesco.s0);
-  box('paint-matte', 0x1c2530, 166.08, 1.95, 615, 0.16, 3.9, 28);
-  box('paint', 0x00539f, 166.18, 3.32, 615, 0.14, 0.95, 27.2);
-  plane(root, canvasTexture(768, 96, (g, w, h) => {
-    g.fillStyle = '#00539f';
-    g.fillRect(0, 0, w, h);
-    fitText(g, 'Tesco Express', w / 2, h * 0.5, w - 70, 64, '#ffffff', 800);
-    g.fillStyle = '#e2231a';
-    g.fillRect(w * 0.32, h - 12, w * 0.36, 5);
-  }), 166.27, 3.32, 615, 10.8, 0.66, Math.PI / 2);
-  const tescoWindow = shopWindow('#33392c', '#e0cf9c', 3, ['#2a7fc1', '#d33c34', '#5d9d4d', '#e6dcbd', '#e0a13c'], '', 20);
-  plane(root, tescoWindow, 166.2, 1.55, 606.8, 6.6, 2.15, Math.PI / 2);
-  plane(root, tescoWindow, 166.2, 1.55, 622.5, 6.6, 2.15, Math.PI / 2);
-  plane(root, glazedDoor('#38392c', '#decd9b', '#18232e', 'TESCO EXPRESS'), 166.2, 1.48, 615, 2.7, 2.6, Math.PI / 2);
-  for (const s of [610.5, 613.35, 616.65, 619.5]) box('metal-dark', 0x1d2732, 166.29, 1.5, s, 0.16, 2.8, 0.16);
-  // East side of the lane and the lane's end wall (clear of the outlet row
-  // at x 182–252, s 588–600).
-  box('render-ivory', 0xbdb1a2, 191.5, 6, 618.8, 25, 12, 34.4);
-  box('paint-matte', 0x2a2f34, 178.94, 1.9, 618.8, 0.14, 3.8, 33.8);
-  for (const s of [606, 614, 622, 630]) {
-    box('metal', 0x565c63, 178.86, 1.75, s, 0.1, 2.9, 6.4);
-    box('paint-matte', 0x1d2227, 178.84, 3.42, s, 0.12, 0.34, 6.6);
-  }
-  box('render', 0xa89a89, 170, 4.5, 637, 20, 9, 4);
-  // Wayfinding blade at the mouth of the lane.
-  box('metal-dark', 0x273440, 170.1, 1.55, 578.6, 0.12, 3.1, 0.12);
-  box('metal-dark', 0x182e43, 171.6, 3.25, 578.6, 3.1, 0.5, 0.1);
-  plane(root, canvasTexture(512, 80, (g, w, h) => {
-    g.fillStyle = '#182e43';
-    g.fillRect(0, 0, w, h);
-    fitText(g, 'WEMBLEY PARK BLVD', w / 2, h / 2 + 1, w - 44, 34, '#f2ede0', 700);
-  }), 171.6, 3.25, 578.68, 3.0, 0.44, Math.PI);
-  plane(root, canvasTexture(512, 80, (g, w, h) => {
-    g.fillStyle = '#182e43';
-    g.fillRect(0, 0, w, h);
-    fitText(g, 'TESCO EXPRESS  ›', w / 2, h / 2 + 1, w - 44, 34, '#f2ede0', 700);
-  }), 171.6, 2.78, 578.54, 3.0, 0.44, 0);
-  walls.push([tesco.x0, 165.8, tesco.s0, tesco.s1]);
-  walls.push([179, 206, 601, 636]);
-  walls.push([160, 180, 635, 640]);
-  walls.push([169.8, 170.4, 578.3, 578.9]);
-
+  buildGrocerFronts(root, surfaces, walls);
   flush();
 }

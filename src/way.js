@@ -1,7 +1,9 @@
+import { createWeather, forecasts } from './weather.js';
 import * as THREE from 'three';
 import {buildResidences} from './residences.js';
 import {buildOutlet} from './outlet.js';
 import {buildOlympic2019} from './olympic2019.js';
+import {buildHotelFront} from './hotelFront.js';
 import {buildFurniture} from './furniture.js';
 import {createSurfaces} from './textures.js';
 import {isMetricSurface,metricBoxes,groundContacts} from './surfaceBoxes.js';
@@ -217,74 +219,14 @@ export function build(scene, renderer) {
     if (back) halo.rotation.y = Math.PI;
     night.add(halo);
   }
-  function sideSign(x, y, s, w, h, text) {
-    const map = paint(512, 128, g => {
-      g.fillStyle = '#173c68';
-      g.fillRect(0, 0, 512, 128);
-      g.fillStyle = 'white';
-      g.font = '900 72px Arial';
-      g.textAlign = 'center';
-      g.fillText(text, 256, 90, 468);
-    });
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide }));
-    mesh.position.set(x, y, -s);
-    mesh.rotation.y = Math.PI / 2;
-    scene.add(mesh);
-  }
-
   buildResidences(scene, paint, S);
   // The London Designer Outlet's late-2019 first row on the Lakeside Way
   // approach from Wembley Park Boulevard (evidence record: OUTLET.md).
   const outlet = buildOutlet(scene, paint, S);
   walls.push(...outlet.walls);
 
-  // Novotel London Wembley. The outline is the OSM relation 12937134, converted
-  // with the same local projection documented in RESIDENCES.md. OSM lists 36 m
-  // height and 10 levels; the hotel node notes levels 0, M and 1–10. This is a
-  // solid massing pass: façade bays and the entrance sign are visual estimates.
-  const novotelOutline = [
-    [-43.21, 158.33], [-39.16, 158.45], [-25.00, 158.68], [-25.01, 189.51],
-    [-25.08, 223.47], [-42.61, 206.05], [-43.12, 172.65], [-43.26, 160.71]
-  ];
-  const hotelShape = new THREE.Shape();
-  novotelOutline.forEach(([x, s], i) => i ? hotelShape.lineTo(x, s) : hotelShape.moveTo(x, s));
-  hotelShape.closePath();
-  const hotelGeometry = new THREE.ExtrudeGeometry(hotelShape, { depth: 36, bevelEnabled: false, curveSegments: 32 });
-  hotelGeometry.rotateX(-Math.PI / 2);
-  const hotel = new THREE.Mesh(hotelGeometry, S['render-ivory']);
-  hotel.name = 'Novotel London Wembley massing';
-  scene.add(hotel);
-
-  // This world's collision list is axis-aligned. Keep the measured-outline
-  // bounds solid, with the same small clearance used by the other street walls.
-  const hotelXs = novotelOutline.map(point => point[0]);
-  const hotelSs = novotelOutline.map(point => point[1]);
-  walls.push([
-    Math.min(...hotelXs) - 0.32, Math.max(...hotelXs) + 0.32,
-    Math.min(...hotelSs) - 0.32, Math.max(...hotelSs) + 0.32
-  ]);
-
-  // Repeated glazing gives the 36 m hotel tower a readable scale from Olympic Way.
-  for (let floor = 0; floor < 10; floor++) {
-    const y = 5.1 + floor * 3.05;
-    for (let bay = 0; bay < 15; bay++) {
-      const s = 162.5 + bay * 4.05;
-      const tint = [0x5f7886, 0x8299a4, 0x485e6d][(floor * 7 + bay * 3) % 3];
-      box(-24.96, y, s, 0.06, 2.26, 2.55, 0x33414c, 'metal-dark');
-      box(-24.91, y, s, 0.04, 2.02, 2.28, tint, 'glass');
-    }
-  }
-  for (let bay = 0; bay < 14; bay++) {
-    const s = 163 + bay * 4.1;
-    box(-24.96, 1.9, s, 0.06, 2.55, 3.3, 0x304653, 'glass-dark');
-  }
-  box(-24.79, 1.85, 195.5, 0.34, 3.3, 4.2, 0x1e3544, 'glass-dark');
-  box(-24.7, 3.65, 195.5, 1.15, 0.22, 7.2, 0x243d50, 'metal-dark');
-  sideSign(-24.86, 4.55, 195.5, 5.8, 0.86, 'NOVOTEL');
-
-  // The late-2019 Olympic Way markets and shops: BOXPARK Wembley, Wembley Park
-  // Market, the Novotel door and Butlers at 9 Olympic Way, Sainsbury's Local in
-  // Brent Civic Centre, and Tesco Express off Lakeside Way (MARKETS.md).
+  buildHotelFront(scene, surfaces, walls);
+  // Other late-2019 Olympic Way markets and shops (MARKETS.md).
   buildOlympic2019(scene, surfaces, walls);
 
   // The promenade floor. A 3.6 m tile of six-by-four flags keeps the joints
@@ -410,10 +352,10 @@ export function build(scene, renderer) {
       }
     }
     // The rail line down the promenade, with its posts and panel infill.
-    // Openings: Novotel/Butlers approach (east, 186–240), Wembley Park Market
+    // Openings: Novotel, Costa and Butlers (east, 166–240), Wembley Park Market
     // (east, 337–365) and BOXPARK's forecourt (west, 261–279).
     const rails = k < 0
-      ? [[-3, 12], [36, 186], [240, 337], [365, 487]]
+      ? [[-3, 12], [36, 166], [240, 337], [365, 487]]
       : [[-3, 220], [240, 261], [279, 464], [484, 487]];
     for (const [a, b] of rails) {
       box(k * 11, 0.52, (a + b) / 2, 0.5, 1.04, b - a, 0xadb4bd, 'metal-bright', true);
@@ -487,17 +429,28 @@ export function build(scene, renderer) {
   // Leave the boulevard open beside the foot of the Spanish Steps.
   slabs.add('render', 163, 9, 507, 20, 18, 42);
 
-  // Stadium curtain wall, roof truss and 315 m lattice span.
-  slabs.add('concrete', 0, 25, 640, 304, 50, 154);
-  for (let x = -152; x <= 152; x += 2) box(x, 25, 562.8, 0.16, 50, 0.5, 0xbecfdb, 'metal-bright');
-  for (let y = 4; y < 50; y += 3) box(0, y, 562.6, 304, 0.18, 0.4, 0xaac0cb, 'metal-bright');
-  box(0, 19, 562, 304, 6, 1, 0x164078, 'metal-dark');
-  sign(0, 19, 561.4, 42, 6, 'W E M B L E Y');
-  for (const y of [48, 55]) box(0, y, 565, 310, 1, 19, white, 'metal-bright');
-  for (let x = -150; x < 150; x += 6) beam(V(x, 48, 556), V(x + 6, 55, 556), 0.55, white, 'metal-bright');
+  // The former rectangular stadium occupied Béton's plot. Approximate
+  // the curved edge of OSM relation 912489, with the north face at s=615.
+  // An ellipse keeps the full boulevard and the back of Unit 3 clear.
+  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(1,1,52,112), S['glass-dark']);
+  bowl.scale.set(147,1,142);
+  bowl.position.set(-1,26,-757);
+  scene.add(bowl);
+  const rim = (angle,y,out=0) => V(-1+(147+out)*Math.sin(angle),y,757-(142+out)*Math.cos(angle));
+  for (let i=-32;i<32;i++) {
+    const a=i*Math.PI/64, b=(i+1)*Math.PI/64;
+    for(const y of [5,10,15,22,28,34,40,46,51])beam(rim(a,y,.32),rim(b,y,.32),.39,0xaac0cb,'metal-bright');
+    for(const u of [a,(a+b)*.5])beam(rim(u,0,.4),rim(u,52,.4),.26,0xcdced0,'metal-bright');
+    beam(rim(a,48,2),rim(b,55,4),.64,white,'metal-bright');
+    beam(rim(a,55,4),rim(b,55,4),1.2,white,'metal-bright');
+  }
+  box(-1,19,614,54,6,1,0x164078,'metal-dark');
+  sign(-1,19,613.4,42,6,'W E M B L E Y');
+  // Raised concourse behind the walk's existing finish rail.
+  slabs.add('concrete',0,3.98,584,58,7.96,70);
   function arch(i, j) {
     const a = Math.PI * i / 96, b = Math.PI * j / 2;
-    return V(157.5 * Math.cos(a), 8 + 133 * Math.sin(a) + 3.5 * Math.cos(b), 635 - 54 * Math.sin(a) + 3.5 * Math.sin(b));
+    return V(157.5 * Math.cos(a), 8 + 133 * Math.sin(a) + 3.5 * Math.cos(b), 718 - 53 * Math.sin(a) + 3.5 * Math.sin(b));
   }
   for (let i = 0; i < 96; i++) {
     for (let j = 0; j < 4; j++) {
@@ -506,7 +459,7 @@ export function build(scene, renderer) {
       floodlit(arch(i, j), arch(i + 1, j), 0.95);
       floodlit(arch(i, j), arch(i + 1, j + 1), 0.51);
     }
-    if (i % 3 === 0) beam(arch(i, 2), V(145 * Math.cos(i * Math.PI / 96), 55, 558), 0.22, white, 'metal-bright');
+    if (i % 3 === 0) beam(arch(i, 2), rim(Math.PI / 2 - i * Math.PI / 96, 55, 4), 0.22, white, 'metal-bright');
   }
   // The floodlit skin of the arch, instanced with the same matrices as the
   // beams underneath it. One draw call, hidden with the rest of the night group
@@ -568,17 +521,26 @@ export function build(scene, renderer) {
     night.visible = !!visible;
   }
 
-  function updateLighting(dt, place = 'street', rotation = 0) {
-    if (place !== lightContext || rotation !== lightRotation) {
+  const weather = createWeather(scene, surfaces, furniture.shadows);
+  let mode = forecasts[0];
+  function setWeather(next) {
+    mode = next;
+    lightContext = null;
+  }
+  let windowLight = false;
+  function updateLighting(dt, place = 'street', rotation = 0, daylight = false, ground = 0, shelter) {
+    if (place !== lightContext || rotation !== lightRotation || windowLight !== daylight) {
+      windowLight = daylight;
       lightContext = place;
       lightRotation = rotation;
-      const inside = place === 'lobby' || place === 'suite' || place === 'train';
+      const inside = place === 'lobby' || place === 'suite' || place === 'train' || place === 'platform';
       const courtyard = place === 'courtyard';
-      sun.visible = !inside;
+      scene.userData.closeInterior = place === 'suite' || place === 'lobby';
+      sun.visible = !inside && !(courtyard && daylight);
       scene.environmentRotation.y = inside ? rotation + (place === 'lobby' ? Math.PI : 0) : 0;
       if (inside) {
         scene.environment = surfaces.indoorEnvironment();
-        scene.environmentIntensity = place === 'suite' ? .85 : .95;
+        scene.environmentIntensity = daylight ? .5 : .95;
         scene.background = indoorBackdrop;
         scene.fog = null;
         hemi.color.setHex(0xfff4e3);
@@ -612,7 +574,7 @@ export function build(scene, renderer) {
           targetExposure = courtyard ? 1.4 : 1.32;
         } else {
           sun.color.setHex(0xfff2e3);
-          sun.intensity = place === 'platform' ? 2 : 2.8;
+          sun.intensity = 2.8;
           sun.position.copy(surfaces.sunDirection).multiplyScalar(260);
           hemi.color.setHex(0xd9e6f0);
           hemi.groundColor.setHex(0x999084);
@@ -623,8 +585,10 @@ export function build(scene, renderer) {
           streetFog.density = .00125;
           targetExposure = courtyard ? 1.02 : 1;
         }
+        weather.light(mode, evening, streetFog, sun, hemi);
       }
     }
+    weather.update(dt, mode, place, evening, ground, shelter);
     // Context-based eye adaptation, not a histogram/readPixels stall. Bright
     // recovery is faster; entering a dimmer space takes a little longer.
     const exposure = renderer.toneMappingExposure;
@@ -675,5 +639,5 @@ export function build(scene, renderer) {
 
   slabs.flush();
   updateLighting(0);
-  return { walls, furniture, surfaces, setEvening, setNightVisible, updateLighting };
+  return { walls, furniture, surfaces, setEvening, setWeather, setNightVisible, updateLighting };
 }

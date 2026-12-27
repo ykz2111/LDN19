@@ -1,7 +1,8 @@
+import { superiorQueen } from './novotelRoom.js';
 import { roomKit } from './roomKit.js';
 import { fitBathroom } from './roomBathrooms.js';
 import { furnishBronze, furnishScape } from './roomFurniture.js';
-import { CLUSTER_TOURS, buildClusterRoom } from './clusterRooms.js';
+import { rafflesRoom, buildRafflesRoom } from './clusterRooms.js';
 
 import { feldaEnsuite } from './feldaEnsuite.js';
 import { scapeStudio } from './scapeStudio.js';
@@ -26,14 +27,14 @@ export const ROOM_TOURS = {
     door: -.506, window: .01, windowWidth: .89,
     bath: { partition: -.025, end: 2.05, opening: [.075, 1.26] }
   }, scapeStudio],
-  grand: [{ id: CLUSTER_TOURS.grand }],
-  raffles: [{ id: CLUSTER_TOURS.raffles }]
+  raffles: [rafflesRoom],
+  novotel: [superiorQueen]
 };
 
 const specs = new Map(Object.values(ROOM_TOURS).flat().map(tour => [tour.id, tour]));
 
 export function buildStudentRoom(id, surfaces) {
-  if (id === CLUSTER_TOURS.grand || id === CLUSTER_TOURS.raffles) return buildClusterRoom(id, surfaces);
+  if (id === rafflesRoom.id) return buildRafflesRoom(surfaces);
   if (!specs.has(id)) return null;
   const spec = { ...specs.get(id), suite: true };
   spec.note ??= `Est. ${spec.width.toFixed(2)} × ${spec.depth.toFixed(2)} m`;

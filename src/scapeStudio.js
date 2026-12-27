@@ -176,7 +176,7 @@ function sleepingBay(k) {
   const { m, box, rounded, patch, shadow, solid, rod, disc } = k;
   const lilac = cloth(k, '#dabfd4');
   const x = .209, s = 5.352;
-  solid(x, s, 1.99, 1.425);
+  k.bed(x, s, 1.99, 1.425);
   shadow(x, 4.729, 2.76, .827);
   box(m.white, x, .178, s, 1.985, .356, 1.403);
   rounded(lilac, x, .456, s, 1.982, .26, 1.395, .11);

@@ -1,14 +1,17 @@
+import { groceries } from './groceryPlan.js';
+import { buildGrocery } from './groceries.js';
 import * as THREE from 'three';
 import {
   canvasTexture, fitText, stool, plant
 } from './interiorKit.js';
 import { baseRoom, finishRoom, doormat, ceilingLight } from './roomBase.js';
+import { buildNovotel } from './novotelLobby.js';
 import { buildShopRoom } from './shopRooms.js';
 
 // Walkable interiors for the late-2019 Olympic Way frontages: BOXPARK Wembley,
 // Wembley Park Market at 27–29 Olympic Way, Novotel London Wembley, Butlers at
-// 9 Olympic Way, Sainsbury's Local in Brent Civic Centre and Tesco Express off
-// Lakeside Way. Plans are estimates from opening coverage, OSM outlines and
+// 9 Olympic Way, Sainsbury's Local in Brent Civic Centre and Tesco Express on
+// Wembley Park Boulevard. Plans are estimates from opening coverage, OSM outlines and
 // published areas; see MARKETS.md for sources, dated corrections and limits.
 
 export const MARKET_SPECS = {
@@ -23,25 +26,17 @@ export const MARKET_SPECS = {
     origin: [6200, 0], floor: 'wood-floor', floorTint: 0xd9c6a5, wall: 0xf1ece1, accent: 0x2c3a33
   },
   novotel: {
-    name: 'Novotel London Wembley', tag: 'HOTEL LOBBY · ESTIMATE',
-    width: 16, depth: 12, height: 4.4, rot: Math.PI / 2,
-    origin: [6400, 0], floor: 'granite', floorTint: 0xb5b1a7, wall: 0xe8e4dc, accent: 0x1e3a5c
+    id: 'novotel', name: 'Novotel London Wembley', tag: 'HOTEL LOBBY · ESTIMATE',
+    width: 22, depth: 9.2, height: 4.65, rot: Math.PI / 2, origin: [6400, 0],
+    entryX: -5.5, entryS: 1.47, entryYaw: .357, entryPitch: -.034, floorBreak: -1.65,
+    wall: 0xe9e5dd, pace: 2.45
   },
   butlers: {
     name: 'Butlers Fine Foods', tag: '9 OLYMPIC WAY · ESTIMATE',
     width: 9.6, depth: 8.5, height: 3.2, rot: Math.PI / 2,
     origin: [6600, 0], floor: 'granite', floorTint: 0xbdb8ad, wall: 0xece8de, accent: 0x274235
   },
-  sainsburys: {
-    name: "Sainsbury's Local", tag: 'CIVIC CENTRE · ESTIMATE',
-    width: 18, depth: 12, height: 3.5, rot: Math.PI,
-    origin: [6800, 0], floor: 'granite', floorTint: 0xd0cdc4, wall: 0xf3f0e8, accent: 0xf06c00
-  },
-  tesco: {
-    name: 'Tesco Express', tag: 'CONVENIENCE · ESTIMATE',
-    width: 12, depth: 9, height: 3.2, rot: Math.PI / 2,
-    origin: [7000, 0], floor: 'granite', floorTint: 0xd3d0c6, wall: 0xf2f0e9, accent: 0x00539f
-  }
+  ...groceries
 };
 
 const BOXPARK_TRADERS = [
@@ -85,6 +80,8 @@ function boxparkTraderSign(name, index) {
 }
 
 export function buildMarketRoom(id, surfaces) {
+  if (groceries[id]) return buildGrocery(groceries[id], surfaces);
+  if (id === 'novotel') return buildNovotel(MARKET_SPECS.novotel, surfaces);
   if (id === 'boxpark') return buildBoxpark(MARKET_SPECS.boxpark, surfaces);
   if (id === 'market') return buildMarket(MARKET_SPECS.market, surfaces);
   const spec = MARKET_SPECS[id];

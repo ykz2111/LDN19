@@ -37,6 +37,7 @@ export function baseRoom(spec, surfaces, options = {}) {
   kit.box(wall, w / 2 + 0.1, h / 2, d / 2, 0.2, h, d);
   kit.box(wall, 0, h / 2, d + 0.1, w + 0.4, h, 0.2);
 
+  if (options.customFront) return { kit, group: kit.group, S, w, d, h, spec, floor, wall, ceiling };
   // Frontage: glazed side lights or solid wall panels around the entrance.
   for (const side of [-1, 1]) {
     const span = w / 2 - openingHalf;

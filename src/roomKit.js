@@ -6,7 +6,10 @@ import * as THREE from 'three';
 export function roomKit(spec, surfaces) {
   const group = new THREE.Group();
   group.name = spec.id;
-  group.position.x = spec.origin;
+  group.userData.daylight = true;
+  const [x0, z0] = Array.isArray(spec.origin) ? spec.origin : [spec.origin, 0];
+  group.position.set(x0, 0, z0);
+  group.rotation.y = spec.rot || 0;
   const obstacles = [];
   const batches = new Map();
   const unit = new THREE.BoxGeometry();
@@ -83,7 +86,10 @@ export function roomKit(spec, surfaces) {
       }
       geo.setIndex(b.indices);
       geo.computeBoundingSphere();
-      group.add(new THREE.Mesh(geo, material));
+      const mesh = new THREE.Mesh(geo, material);
+      // Backdrops, contact decals, windows and lit signs pass the light.
+      mesh.castShadow = mesh.receiveShadow = !!material.isMeshStandardMaterial && !material.transparent;
+      group.add(mesh);
     }
     batches.clear();
     return { group, spec, obstacles };
@@ -125,6 +131,16 @@ export function roomKit(spec, surfaces) {
   function ring(mat, x, y, s, r, thickness, yaw = 0, pitch = 0) {
     put(mat, new THREE.TorusGeometry(r, thickness, 14, 48), x, y, s, 1, 1, 1, rotate(yaw, 0, pitch));
   }
+  // Profiles run up the outside and back down the inside of a vessel.
+  // Keep the vertex normals across the lip when the radius changes slowly.
+  function lathe(mat, x, y, s, profile, segments = 36) {
+    const points = profile.map(([radius, height]) => new THREE.Vector2(radius, height));
+    put(mat, new THREE.LatheGeometry(points, segments), x, y, s);
+  }
+  function tube(mat, points, radius, segments = 24, sides = 8, closed = false) {
+    const path = new THREE.CatmullRomCurve3(points.map(([x, y, s]) => new THREE.Vector3(x, y, -s)), closed);
+    put(mat, new THREE.TubeGeometry(path, segments, radius, sides, closed), 0, 0, 0);
+  }
   // A gridded surface with baked soft occlusion. Increasing u then v gives the
   // front face: +x then +s for the floor; +x then +y for the window wall.
   function patch(mat, cols, rows, sample) {
@@ -161,6 +177,7 @@ export function roomKit(spec, surfaces) {
     return material;
   }
   function panel(mat, x, y, s, w, h, yaw = 0, pitch = 0) {
+    if (((spec.suite && s > spec.depth) || s < -1) && mat.isMeshBasicMaterial && !mat.transparent) (group.userData.views ??= []).push(mat);
     put(mat, plane, x, y, s, w, h, 1, rotate(yaw, 0, pitch));
   }
   const contact = print(64, 64, ctx => {
@@ -178,6 +195,11 @@ export function roomKit(spec, surfaces) {
   }
   function solid(x, s, w, d, yaw = 0) {
     obstacles.push({ x, s, halfX: w / 2, halfS: d / 2, cos: Math.cos(yaw), sin: Math.sin(yaw) });
+  }
+  // The sleep interaction uses the exact mattress collision footprint.
+  function bed(x, s, w, d) {
+    solid(x, s, w, d);
+    spec.bed = obstacles[obstacles.length - 1];
   }
   function lamp(x, y, s, power, color, range) {
     const light = new THREE.PointLight(color, power, range, 2);
@@ -197,5 +219,5 @@ export function roomKit(spec, surfaces) {
     }
     return 1 - .24 * Math.exp(-distance * 24) - .29 * Math.exp(-distance * 430);
   }
-  return { m, box, rounded, rod, disc, ring, oval, patch, panel, print, shadow, solid, lamp, floorShade, flush };
+  return { m, box, rounded, rod, disc, ring, oval, lathe, tube, patch, panel, print, shadow, solid, bed, lamp, floorShade, flush };
 }

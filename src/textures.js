@@ -1006,10 +1006,6 @@ export function createSurfaces(renderer) {
   const brickGrey = pair(brickTexture({ base: [136, 130, 122], variance: 0.2, mortar: '#a7a29a', seed: 14 }), { repeat: 1, normal: 2.6 });
   register('brick-grey', { ...brickGrey, roughness: 0.9, metalness: 0.0, envMapIntensity: 0.35 });
 
-  // Grand Felda House's tower as seen in March 2019: dark variegated brick laid
-  // with charcoal, blue-grey and clay-brown bricks, under a pale mortar.
-  const brickCharcoal = pair(brickTexture({ base: [84, 80, 82], variance: 0.48, mortar: '#8d8983', seed: 21, mix: { base: [122, 90, 78], chance: 0.3 } }), { repeat: 1, normal: 2.8 });
-  register('brick-charcoal', { ...brickCharcoal, roughness: 0.9, metalness: 0.0, envMapIntensity: 0.35 });
 
   // Felda House's grey rainscreen panels, one cassette every 1.39 m.
   const panel = pair(panelTexture(), { repeat: 0.72, normal: 1.3 });
@@ -1190,7 +1186,7 @@ function createIndoorEnvironment(renderer) {
   room.add(floor);
   const pmrem = new THREE.PMREMGenerator(renderer);
   const size = window.matchMedia?.('(any-pointer: coarse)').matches ? 128 : 256;
-  const target = pmrem.fromScene(room, .06, .1, 30, { size });
+  const target = pmrem.fromScene(room, .035, .1, 30, { size });
   pmrem.dispose();
   room.traverse(object => {
     object.geometry?.dispose();

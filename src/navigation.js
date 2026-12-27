@@ -190,7 +190,7 @@ function streetSvg() {
 const STREET_LABELS = [
   ['NORTH END ROAD', -126, 119], ['FULTON ROAD', -57, 239],
   ['EMPIRE WAY', 242, 258], ['OLYMPIC WAY', 0, 395],
-  ['ENGINEERS WAY', 45, 468], ['WEMBLEY PARK BLVD', 114, 510],
+  ['EXHIBITION WAY', 112, 419], ['ENGINEERS WAY', 45, 468], ['WEMBLEY PARK BLVD', 114, 510],
   ['LAKESIDE WAY', 270, 569], ['LONDON DESIGNER OUTLET', 216, 606]
 ];
 
@@ -332,7 +332,7 @@ export class LocalMap {
     return {
       name: this.destination.name,
       distance: this.route.distance,
-      arrowRotation: -(bearing - this.player.yaw) * 180 / Math.PI
+      arrowRotation: (bearing - this.player.yaw) * 180 / Math.PI
     };
   }
 

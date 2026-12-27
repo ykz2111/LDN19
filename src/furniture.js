@@ -191,7 +191,7 @@ function totemMaterials() {
     g.fillText('WEMBLEY PARK STATION', 34, h - 84);
     g.fillStyle = '#6d8188';
     g.font = '16px Arial';
-    g.fillText('Felda House · Grand Felda House', 34, h - 58);
+    g.fillText('Felda House · Scape Wembley', 34, h - 58);
     g.fillText('Raffles House · Scape Wembley', 34, h - 34);
   });
   return new THREE.MeshStandardMaterial({ map, roughness: 0.55, metalness: 0.2 });
@@ -407,7 +407,6 @@ export function buildFurniture(scene, surfaces) {
     bin(s + 1.2, x + (x > 0 ? -1.1 : 1.1));
   }
   for (const s of [185, 250, 570]) wayfinder(s, s === 250 ? 12.6 : -12.6);
-  // Scape's forecourt and the Grand Felda podium get their own planting.
   for (const [s, x] of [[212, -15.4], [262, 12.2], [318, 12.2], [500, 14.5], [520, -14.2]]) {
     tree(s, x);
   }

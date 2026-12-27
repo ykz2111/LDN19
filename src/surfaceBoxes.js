@@ -5,7 +5,7 @@ import * as THREE from 'three';
 const TINTED = new WeakMap();
 const METRIC = new Set([
   'paving', 'banding', 'granite', 'asphalt', 'stone', 'concrete',
-  'brick-red', 'brick-buff', 'brick-grey', 'brick-charcoal',
+  'brick-red', 'brick-buff', 'brick-grey',
   'render', 'render-ivory', 'panel-grey', 'wood-floor'
 ]);
 
