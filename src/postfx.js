@@ -32,6 +32,7 @@ uniform vec2 uTexel;
 uniform float uFar;
 uniform float uAORadius;
 uniform float uAOStrength;
+uniform float uFrame;
 uniform float uHistoryWeight;
 uniform float uHasHistory;
 uniform vec3 uFogColor;
@@ -58,7 +59,7 @@ float occlusion(vec3 p0, vec3 n) {
   vec3 helper = abs(n.y) < 0.95 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
   vec3 tangent = normalize(cross(helper, n));
   vec3 bitangent = cross(n, tangent);
-  float offset = interleavedNoise(gl_FragCoord.xy) * 6.28318530718;
+  float offset = interleavedNoise(gl_FragCoord.xy + vec2(uFrame * 5.588238, uFrame * 4.712389)) * 6.28318530718;
   float occ = 0.0;
   for (int i = 0; i < 10; i++) {
     float f = (float(i) + 0.5) / 10.0;
@@ -73,7 +74,7 @@ float occlusion(vec3 p0, vec3 n) {
     vec2 suv = ndcToUv(clip.xy / clip.w);
     if (suv.x < 0.0 || suv.x > 1.0 || suv.y < 0.0 || suv.y > 1.0) continue;
     float sd = texture2D(tDepth, suv).x;
-    if (sd >= 0.9999) continue;
+    if (sd >= 0.999999) continue;
     vec3 scenePos = viewPosition(suv, sd);
     float diff = scenePos.z - samplePos.z;
     if (diff > 0.012 && diff < uAORadius * 2.4) {
@@ -86,19 +87,32 @@ float occlusion(vec3 p0, vec3 n) {
 
 void main() {
   vec2 uv = vUv;
-  float depth = texture2D(tDepth, uv).x;
-  vec3 p0 = viewPosition(uv, depth);
+  vec2 jitterUv = clamp(uv - uJitter * 0.5, vec2(0.0), vec2(1.0));
+  float depth = texture2D(tDepth, jitterUv).x;
+  vec3 p0 = viewPosition(jitterUv, depth);
   float viewDist = length(p0);
-  bool sky = depth >= 0.9999;
+  bool sky = depth >= 0.999999;
 
   float ao = 1.0;
   if (!sky) {
-    float depthR = texture2D(tDepth, uv + vec2(uTexel.x, 0.0)).x;
-    float depthU = texture2D(tDepth, uv + vec2(0.0, uTexel.y)).x;
-    if (depthR < 0.9999 && depthU < 0.9999) {
-      vec3 pR = viewPosition(uv + vec2(uTexel.x, 0.0), depthR);
-      vec3 pU = viewPosition(uv + vec2(0.0, uTexel.y), depthU);
-      vec3 n = cross(pR - p0, pU - p0);
+    vec2 uvR = clamp(jitterUv + vec2(uTexel.x, 0.0), vec2(0.0), vec2(1.0));
+    vec2 uvL = clamp(jitterUv - vec2(uTexel.x, 0.0), vec2(0.0), vec2(1.0));
+    vec2 uvU = clamp(jitterUv + vec2(0.0, uTexel.y), vec2(0.0), vec2(1.0));
+    vec2 uvD = clamp(jitterUv - vec2(0.0, uTexel.y), vec2(0.0), vec2(1.0));
+    float dR = texture2D(tDepth, uvR).x;
+    float dL = texture2D(tDepth, uvL).x;
+    float dU = texture2D(tDepth, uvU).x;
+    float dD = texture2D(tDepth, uvD).x;
+    bool useR = abs(dR - depth) < abs(dL - depth);
+    bool useU = abs(dU - depth) < abs(dD - depth);
+    float depthX = useR ? dR : dL;
+    float depthY = useU ? dU : dD;
+    if (depthX < 0.999999 && depthY < 0.999999) {
+      vec3 pX = viewPosition(useR ? uvR : uvL, depthX) - p0;
+      vec3 pY = viewPosition(useU ? uvU : uvD, depthY) - p0;
+      vec3 dx = useR ? pX : -pX;
+      vec3 dy = useU ? pY : -pY;
+      vec3 n = cross(dx, dy);
       float len = length(n);
       if (len > 0.0000001) {
         n /= len;
@@ -112,7 +126,7 @@ void main() {
     }
   }
 
-  vec3 color = texture2D(tColor, uv).rgb * ao;
+  vec3 color = texture2D(tColor, jitterUv).rgb * ao;
   vec3 world = (uCameraWorld * vec4(p0, 1.0)).xyz;
   if (!sky && uFogDensity > 0.0) {
     float ground = exp(-max(world.y, 0.0) / uMistHeight);
@@ -134,10 +148,10 @@ void main() {
         float motion = distance(prevUv, uv);
         float weight = uHistoryWeight * valid * (1.0 - smoothstep(0.012, 0.055, motion));
         if (weight > 0.002) {
-          vec3 raw1 = texture2D(tColor, uv + vec2(uTexel.x, 0.0)).rgb * ao;
-          vec3 raw2 = texture2D(tColor, uv - vec2(uTexel.x, 0.0)).rgb * ao;
-          vec3 raw3 = texture2D(tColor, uv + vec2(0.0, uTexel.y)).rgb * ao;
-          vec3 raw4 = texture2D(tColor, uv - vec2(0.0, uTexel.y)).rgb * ao;
+          vec3 raw1 = texture2D(tColor, clamp(jitterUv + vec2(uTexel.x, 0.0), vec2(0.0), vec2(1.0))).rgb * ao;
+          vec3 raw2 = texture2D(tColor, clamp(jitterUv - vec2(uTexel.x, 0.0), vec2(0.0), vec2(1.0))).rgb * ao;
+          vec3 raw3 = texture2D(tColor, clamp(jitterUv + vec2(0.0, uTexel.y), vec2(0.0), vec2(1.0))).rgb * ao;
+          vec3 raw4 = texture2D(tColor, clamp(jitterUv - vec2(0.0, uTexel.y), vec2(0.0), vec2(1.0))).rgb * ao;
           vec3 lo = min(color, min(min(raw1, raw2), min(raw3, raw4)));
           vec3 hi = max(color, max(max(raw1, raw2), max(raw3, raw4)));
           result = mix(color, clamp(history.rgb, lo, hi), weight);
@@ -159,14 +173,30 @@ uniform float uSharpen;
 varying vec2 vUv;
 void main() {
   vec2 texel = 1.0 / uResolution;
-  vec3 c = texture2D(tColor, vUv).rgb;
-  vec3 n = texture2D(tColor, vUv + vec2(0.0, texel.y)).rgb;
-  vec3 s = texture2D(tColor, vUv - vec2(0.0, texel.y)).rgb;
-  vec3 e = texture2D(tColor, vUv + vec2(texel.x, 0.0)).rgb;
-  vec3 w = texture2D(tColor, vUv - vec2(texel.x, 0.0)).rgb;
-  vec3 sharp = c + (c * 4.0 - n - s - e - w) * (uSharpen * 0.25);
-  gl_FragColor = vec4(max(sharp, vec3(0.0)), 1.0);
+  vec3 c = max(texture2D(tColor, vUv).rgb, vec3(0.0));
+  vec3 n = max(texture2D(tColor, vUv + vec2(0.0, texel.y)).rgb, vec3(0.0));
+  vec3 s = max(texture2D(tColor, vUv - vec2(0.0, texel.y)).rgb, vec3(0.0));
+  vec3 e = max(texture2D(tColor, vUv + vec2(texel.x, 0.0)).rgb, vec3(0.0));
+  vec3 w = max(texture2D(tColor, vUv - vec2(texel.x, 0.0)).rgb, vec3(0.0));
+  gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
+  vec3 tc = gl_FragColor.rgb;
+  gl_FragColor = vec4(n, 1.0);
+  #include <tonemapping_fragment>
+  vec3 tn = gl_FragColor.rgb;
+  gl_FragColor = vec4(s, 1.0);
+  #include <tonemapping_fragment>
+  vec3 ts = gl_FragColor.rgb;
+  gl_FragColor = vec4(e, 1.0);
+  #include <tonemapping_fragment>
+  vec3 te = gl_FragColor.rgb;
+  gl_FragColor = vec4(w, 1.0);
+  #include <tonemapping_fragment>
+  vec3 tw = gl_FragColor.rgb;
+  vec3 lo = min(tc, min(min(tn, ts), min(te, tw)));
+  vec3 hi = max(tc, max(max(tn, ts), max(te, tw)));
+  vec3 sharp = clamp(tc + (tc * 4.0 - tn - ts - te - tw) * (uSharpen * 0.2), lo, hi);
+  gl_FragColor = vec4(sharp, 1.0);
   #include <colorspace_fragment>
   float dither = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
   gl_FragColor.rgb += vec3(dither / 255.0);
@@ -189,6 +219,7 @@ function createSceneTarget(width, height) {
     magFilter: THREE.LinearFilter,
     depthBuffer: true,
     stencilBuffer: false,
+    samples: 4,
     generateMipmaps: false
   });
   const depth = new THREE.DepthTexture(width, height);
@@ -239,6 +270,7 @@ export function createPostFX(renderer) {
       uFar: { value: 3200 },
       uAORadius: { value: 0.8 },
       uAOStrength: { value: 1.15 },
+      uFrame: { value: 0 },
       uHistoryWeight: { value: 0.9 },
       uHasHistory: { value: 0 },
       uFogColor: { value: new THREE.Color(0.8, 0.86, 0.9) },
@@ -361,6 +393,7 @@ export function createPostFX(renderer) {
     u.uPrevCameraPosition.value.copy(prevCameraPosition);
     u.uJitter.value.set(ox, oy);
     u.uTexel.value.set(1 / state.rtW, 1 / state.rtH);
+    u.uFrame.value = state.frame % 16;
     // Metre-scale rooms already carry baked contact falloff. A shorter,
     // weaker kernel keeps fine weave and cabinet grain clear of AO speckle.
     const interior = scene.userData.closeInterior;

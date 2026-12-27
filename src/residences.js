@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {streets,dist2} from './streets.js';
 import {isMetricSurface,metricBoxes,groundContacts} from './surfaceBoxes.js';
 import {COURTYARD_PROFILES} from './courtyards.js';
+import {terrainY,minFootprintY} from './coords.js';
 
 // Clockwise in (west, south), so the outside of an edge is (ds, -dx).
 // OSM outlines, rounded and simplified. Heights/door assignments: RESIDENCES.md.
@@ -204,53 +205,66 @@ export function buildResidences(scene,paint,S){
   box(len/2,H-.09,.19,len,.16,.26,0x3e3833,'metal-dark');
  }
  streets({face,flush});
- mass(felda,0,56,'panel-grey',(f,i)=>{
+ const feldaFloor=terrainY(-120,165);
+ const feldaSub=minFootprintY(felda,0.85);
+ // Real Grand Felda House massing: 9-storey podium/south-west wings (0..29.5 m)
+ // stepped cleanly up to the 18-storey main NE tower (29.5..54 m).
+ const feldaTower=[[-138.7,151.4],[-129.4,147.8],[-116.9,160.1],[-126.2,171.2]];
+ mass(felda,feldaSub,feldaFloor+29.5,'panel-grey',(f,i)=>{
   const doorway=i===3?[f.len/2,2.05]:null;
-  feldaGround(f,doorway);
-  elevation(f,'panel',4.78,56,17,Math.max(1,Math.round(f.len/2.95)));
+  const gOff=terrainY(felda[i][0],felda[i][1]);
+  feldaGround({len:f.len,box:(t,y,z,w,h,d,c,k)=>f.box(t,gOff+y,z,w,h,d,c,k)},doorway);
+  elevation(f,'panel',feldaFloor+4.78,feldaFloor+29.5,8,Math.max(1,Math.round(f.len/2.95)));
   if(i===3){
-   door(f,f.len/2,'Felda House',3.65,COURTYARD_PROFILES.felda);
-   f.label(f.len/2,2.96,.52,2.72,.24,'575  NORTH END ROAD','#463c34','#f2ede4');
-   // The stacked dark plaque on the flank pier beside the corner entrance.
-   f.poster(6.38,2.74,.155,.92,1.52,['FELDA','HOUSE'],'#3c3731','#f4f0e7');
+   door({box:(t,y,z,w,h,d,c,k)=>f.box(t,gOff+y,z,w,h,d,c,k),label:(t,y,z,w,h,txt,bg,fg)=>f.label(t,gOff+y,z,w,h,txt,bg,fg)},f.len/2,'Felda House',3.65,COURTYARD_PROFILES.felda);
+   f.label(f.len/2,gOff+2.96,.52,2.72,.24,'575  NORTH END ROAD','#463c34','#f2ede4');
+   f.poster(6.38,gOff+2.74,.155,.92,1.52,['FELDA','HOUSE'],'#3c3731','#f4f0e7');
   }
  });
+ mass(feldaTower,feldaFloor+29.5,feldaFloor+54.0,'panel-grey',(f)=>{
+  elevation(f,'panel',feldaFloor+29.5,feldaFloor+54.0,9,Math.max(1,Math.round(f.len/2.95)));
+ });
  flush();
- // The white Apex tower turns the chamfer onto Albion Way; both red wings
- // stop below its white ribs. The south wing faces the Fulton pavement.
+ const scapeFloor=terrainY(-120,210);
+ const scapeSub=minFootprintY(scape,0.85);
  const tower=[scape[0],scape[1],[-127,201.9],scape[6],scape[9],scape[10],scape[11]];
  const wings=[[scape[2],scape[3],scape[4],scape[5]], [scape[6],scape[7],scape[8],scape[9]]];
- mass(scape,0,4.3,'metal-dark',(f,i)=>{
-  shop(f,4.3,0x46474c);
-  if(i===8)door(f,f.len*.64,'Scape Wembley',5.9,COURTYARD_PROFILES.scape);
-  if(i===11)f.label(f.len/2,3.53,.55,4.4,1.15,'scape','#202532');
+ mass(scape,scapeSub,scapeFloor+4.3,'metal-dark',(f,i)=>{
+  const gOff=terrainY(scape[i][0],scape[i][1]);
+  const fOff={len:f.len,box:(t,y,z,w,h,d,c,k)=>f.box(t,gOff+y,z,w,h,d,c,k),label:(t,y,z,w,h,txt,bg,fg)=>f.label(t,gOff+y,z,w,h,txt,bg,fg)};
+  shop(fOff,4.3,0x46474c);
+  if(i===8)door(fOff,f.len*.64,'Scape Wembley',5.9,COURTYARD_PROFILES.scape);
+  if(i===11)fOff.label(f.len/2,3.53,.55,4.4,1.15,'scape','#202532');
  });
- mass(tower,4.3,82,'render-ivory',(f,i)=>elevation(f,'white',4.3,82,28,Math.max(1,Math.round(f.len/(i===6?2.45:2.7)))));
- for(const wing of wings)mass(wing,4.3,23,'brick-red',f=>elevation(f,'clay',4.3,23,6,Math.round(f.len/3.1)));
+ mass(tower,scapeFloor+4.3,scapeFloor+82,'render-ivory',(f,i)=>elevation(f,'white',scapeFloor+4.3,scapeFloor+82,28,Math.max(1,Math.round(f.len/(i===6?2.45:2.7)))));
+ for(const wing of wings)mass(wing,scapeFloor+4.3,scapeFloor+23,'brick-red',f=>elevation(f,'clay',scapeFloor+4.3,scapeFloor+23,6,Math.round(f.len/3.1)));
  flush();
+ const raffFloor=terrainY(296,615);
+ const raffSub=minFootprintY(raffles,0.85);
  const court=[[282,597],[309,597],[309,637],[282,637]];
- mass(raffles,0,10.2,'brick-grey',(f,i)=>{
-  shop(f,4.2,dark);
+ mass(raffles,raffSub,raffFloor+10.2,'brick-grey',(f,i)=>{
+  const fOff={len:f.len,box:(t,y,z,w,h,d,c,k)=>f.box(t,raffFloor+y,z,w,h,d,c,k),label:(t,y,z,w,h,txt,bg,fg)=>f.label(t,raffFloor+y,z,w,h,txt,bg,fg)};
+  shop(fOff,4.2,dark);
   const w=f.len/Math.round(f.len/3.3);
   for(let j=0;j<Math.round(f.len/3.3);j++){
    const t=w*(j+.5);
-   f.box(t,7.1,.14,w-.1,5.7,.3,j%3?0xacc5c8:0x6e7c81,'glass');
-   f.box(t,7.12,.33,w,.12,.16,0x455664,'metal-bright');
-   if(j%4===0)f.box(t-w/2,7.12,.37,.23,6,.35,ivory,'render-ivory');
+   fOff.box(t,7.1,.14,w-.1,5.7,.3,j%3?0xacc5c8:0x6e7c81,'glass');
+   fOff.box(t,7.12,.33,w,.12,.16,0x455664,'metal-bright');
+   if(j%4===0)fOff.box(t-w/2,7.12,.37,.23,6,.35,ivory,'render-ivory');
   }
   if(i===0){
-   f.box(29,7,.42,5,6.1,.33,0x607f88,'glass');
-   for(let j=0;j<=4;j++)f.box(26.5+j*1.25,7,.62,.08,6,.08,dark,'metal-dark');
-   f.box(29,2.06,.32,3.85,4,.34,0xa1c823,'paint-matte');
-   f.label(29,2.28,.51,3.76,2.6,'iQ','#a1c823');
-   door(f,23.7,'Raffles House',5.7,COURTYARD_PROFILES.raffles);
-   f.label(23.7,2.98,.49,2.85,.29,'6   LAKESIDE WAY');
-   f.box(11,1.86,.42,5.45,3.72,.2,0x18202b,'glass-dark');
-   f.box(13.71,1.83,.56,.27,3.66,.25,0xf3b332,'metal');
+   fOff.box(29,7,.42,5,6.1,.33,0x607f88,'glass');
+   for(let j=0;j<=4;j++)fOff.box(26.5+j*1.25,7,.62,.08,6,.08,dark,'metal-dark');
+   fOff.box(29,2.06,.32,3.85,4,.34,0xa1c823,'paint-matte');
+   fOff.label(29,2.28,.51,3.76,2.6,'iQ','#a1c823');
+   door(fOff,23.7,'Raffles House',5.7,COURTYARD_PROFILES.raffles);
+   fOff.label(23.7,2.98,.49,2.85,.29,'6   LAKESIDE WAY');
+   fOff.box(11,1.86,.42,5.45,3.72,.2,0x18202b,'glass-dark');
+   fOff.box(13.71,1.83,.56,.27,3.66,.25,0xf3b332,'metal');
   }
  });
- mass(raffles,10.2,28.8,'render-ivory',(f,i)=>elevation(f,'grey',10.2,28.8,6,[18,26,18,26][i]),court);
- mass([[272,586],[319,586],[319,648],[272,648]],28.8,32,'concrete',f=>elevation(f,'grey',28.8,32,1,Math.round(f.len/4.7)),court);
+ mass(raffles,raffFloor+10.2,raffFloor+28.8,'render-ivory',(f,i)=>elevation(f,'grey',raffFloor+10.2,raffFloor+28.8,6,[18,26,18,26][i]),court);
+ mass([[272,586],[319,586],[319,648],[272,648]],raffFloor+28.8,raffFloor+32,'concrete',f=>elevation(f,'grey',raffFloor+28.8,raffFloor+32,1,Math.round(f.len/4.7)),court);
  flush();
- scene.add(groundContacts([felda,scape,raffles]));
+ scene.add(groundContacts([felda,scape,raffles],terrainY));
 }

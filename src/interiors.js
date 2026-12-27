@@ -9,6 +9,8 @@ import { OUTLET_UNITS, OUTLET_FRONT } from './outletPlan.js';
 import { buildOutletRoom } from './outletInteriors.js';
 import { buildStationHall } from './stationHall.js';
 import { buildReception } from './receptionRooms.js';
+import { buildWestminsterRoom } from './westminsterRoom.js';
+import { BAKER } from './bakerStreet.js';
 
 export const TOURS = { ...ROOM_TOURS };
 
@@ -16,6 +18,7 @@ export const TOURS = { ...ROOM_TOURS };
 
 export const DOORS = [
   { id: 'station', x: 0, s: -1.3, radius: 3.2, label: 'Wembley Park station' },
+  { id: 'westminster', x: BAKER.uniDoorX, s: BAKER.uniFront - 0.9, radius: 3.2, label: 'University of Westminster', address: '35 Marylebone Road', campus: true },
   { id: 'felda', x: -139.7, s: 155, radius: 3.0, label: 'Felda House', address: '575 North End Road' },
   { id: 'scape', x: -113.3, s: 225, radius: 3.0, label: 'Scape Wembley' },
   { id: 'raffles', x: 293, s: 581.6, radius: 3.0, label: 'Raffles House' },
@@ -41,6 +44,12 @@ const SPECS = {
     origin: [2400, 0], width: 25, depth: 15, height: 5.4, rot: Math.PI,
     floor: 'granite', floorTint: 0x9fa1a0, wall: 0xe4e2dc, accent: 0x123c91,
     lit: 26, train: true
+  },
+  westminster: {
+    name: 'University of Westminster', tag: 'MARYLEBONE CAMPUS · ARCHITECTURE STUDIO · EST.',
+    origin: [4400, 0], width: 24, depth: 18, height: 8.4, rot: 0,
+    entryX: 0, entryS: 1.1, entryYaw: 0, lit: 18, representative: true,
+    note: 'Representative architecture-studio section from published campus photographs; walkable lower floor and visual mezzanine are estimates, not a surveyed plan.'
   },
   felda: {
     name: 'Felda House', tag: 'RECEPTION',
@@ -219,7 +228,8 @@ export class Interiors {
 
   room(id) {
     if (!this.rooms.has(id)) {
-      const built = SPECS[id]?.outlet ? buildOutletRoom(id, this.surfaces, SPECS[id])
+      const built = id === 'westminster' ? buildWestminsterRoom(this.surfaces, SPECS[id])
+        : SPECS[id]?.outlet ? buildOutletRoom(id, this.surfaces, SPECS[id])
         : MARKET_SPECS[id] ? buildMarketRoom(id, this.surfaces) : buildRoom(id, this.surfaces);
       built.group.visible = false;
       this.root.add(built.group);

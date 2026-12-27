@@ -55,7 +55,7 @@ The ticket hall, platform level and train interior are reconstructed from TfL an
 
 ### Olympic Way hotel, shops and markets
 
-The Olympic Way hotel and markets (BOXPARK Wembley, Wembley Park Market, Novotel London Wembley, Butlers Fine Foods & Provisions), plus Sainsbury's Local in Brent Civic Centre and Tesco Express off Lakeside Way, have full fit-outs inferred from operator, press and listing evidence; see [MARKETS.md](MARKETS.md) for sources, including why Playbox is placed on BOXPARK's first-floor mezzanine and why the Novotel lobby follows its pine reception pods and blue-green lounge palette. Every unit layout, dimension, counter position and stock display is an estimate.
+The Olympic Way hotel and markets (BOXPARK Wembley, Wembley Park Market, Novotel London Wembley, Butlers Fine Foods & Provisions), plus Sainsbury's Local in Brent Civic Centre, have full fit-outs inferred from operator, press and listing evidence; see [MARKETS.md](MARKETS.md) for sources, including why Playbox is placed on BOXPARK's first-floor mezzanine and why the Novotel lobby follows its pine reception pods and blue-green lounge palette. Tesco Express opened in February 2026 and is not in this scene. Every unit layout, dimension, counter position and stock display is an estimate.
 
 ### London Designer Outlet units
 

@@ -1,0 +1,390 @@
+import * as THREE from 'three';
+import { createCharacter, createPet } from './characters.js';
+import { groundAt } from './coords.js';
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Waypoint loops & hangout zones across Wembley Park:
+// (x, s) in local world coordinates where groundAt(x, s) gives exact elevation.
+const ZONES = {
+  tube: {
+    center: [0, 12],
+    loops: [
+      [[-8, -4], [8, -4], [10, 22], [-10, 22]],
+      [[-5, 20], [5, 20], [5, 65], [-5, 65]]
+    ]
+  },
+  olympicWay: {
+    center: [0, 250],
+    loops: [
+      [[-11, 70], [-11, 380], [11, 380], [11, 70]],
+      [[-6, 120], [-6, 480], [6, 480], [6, 120]],
+      [[-14, 210], [14, 210], [14, 340], [-14, 340]]
+    ]
+  },
+  cafesAndMarkets: {
+    center: [0, 310],
+    spots: [
+      [14, 266], [17, 272], [12, 274], // BOXPARK Wembley
+      [-14, 352], [-17, 358], [-12, 360], // Wembley Park Market
+      [-21, 165], [-23, 180] // Novotel / Butlers
+    ]
+  },
+  studentAccom: {
+    center: [-38, 220],
+    loops: [
+      [[-46, 175], [-30, 175], [-30, 245], [-46, 245]],
+      [[32, 190], [48, 190], [48, 260], [32, 260]]
+    ],
+    spots: [
+      [-38, 195], [-34, 215], [38, 220], [42, 235]
+    ]
+  },
+  uniAndStadium: {
+    center: [0, 620],
+    loops: [
+      [[-24, 585], [24, 585], [24, 645], [-24, 645]],
+      [[-45, 610], [45, 610], [45, 635], [-45, 635]]
+    ],
+    spots: [
+      [-12, 625], [14, 622], [0, 638], [55, 604] // Concourse & Spanish Steps
+    ]
+  },
+  arenaAndLdo: {
+    center: [260, 600],
+    loops: [
+      [[205, 545], [245, 545], [245, 585], [205, 585]], // Arena Square
+      [[345, 645], [385, 645], [385, 680], [345, 680]]  // London Designer Outlet
+    ]
+  }
+};
+
+export class WorldPopulation {
+  constructor(root) {
+    this.root = root;
+    this.group = new THREE.Group();
+    this.group.name = 'WorldPopulation';
+    this.root.add(this.group);
+
+    this.agents = [];
+    this.pets = [];
+    this.rng = mulberry32(20191105);
+
+    this._populate();
+  }
+
+  _spawnWalker(role, loop, speed, opts = {}) {
+    const rng = this.rng;
+    const char = createCharacter(role, rng, opts);
+    const startIdx = Math.floor(rng() * loop.length);
+    const nextIdx = (startIdx + 1) % loop.length;
+    const t = rng();
+    const x = THREE.MathUtils.lerp(loop[startIdx][0], loop[nextIdx][0], t) + (rng() - 0.5) * 1.4;
+    const s = THREE.MathUtils.lerp(loop[startIdx][1], loop[nextIdx][1], t) + (rng() - 0.5) * 1.4;
+
+    char.group.position.set(x, groundAt(x, s), s);
+    this.group.add(char.group);
+
+    const agent = {
+      char,
+      role,
+      mode: 'walk',
+      loop,
+      targetIdx: nextIdx,
+      x,
+      s,
+      yaw: 0,
+      speed: speed * (0.88 + rng() * 0.24),
+      phase: rng() * Math.PI * 2,
+      idleTimer: 0
+    };
+    this.agents.push(agent);
+    return agent;
+  }
+
+  _spawnIdle(role, spot, yaw = null, opts = {}) {
+    const rng = this.rng;
+    const char = createCharacter(role, rng, opts);
+    const x = spot[0] + (rng() - 0.5) * 2.2;
+    const s = spot[1] + (rng() - 0.5) * 2.2;
+    const facing = yaw ?? rng() * Math.PI * 2;
+
+    char.group.position.set(x, groundAt(x, s), s);
+    char.group.rotation.y = facing;
+    this.group.add(char.group);
+
+    const agent = {
+      char,
+      role,
+      mode: 'idle',
+      x,
+      s,
+      yaw: facing,
+      speed: 0,
+      phase: rng() * Math.PI * 2,
+      idleTimer: rng() * 10
+    };
+    this.agents.push(agent);
+    return agent;
+  }
+
+  _spawnCouple(loop, speed) {
+    const a = this._spawnWalker('couple', loop, speed);
+    const b = createCharacter('couple', this.rng);
+    this.group.add(b.group);
+    // Partner walks 0.65m to the right of `a`
+    const partner = {
+      char: b,
+      role: 'couple',
+      mode: 'follow',
+      leader: a,
+      offsetRight: 0.65,
+      offsetBack: 0.05,
+      x: a.x + 0.65,
+      s: a.s,
+      yaw: a.yaw,
+      speed: a.speed,
+      phase: a.phase + 0.4
+    };
+    this.agents.push(partner);
+  }
+
+  _spawnParentWithChild(loop, speed) {
+    const parent = this._spawnWalker('parent', loop, speed);
+    const childChar = createCharacter('parent', this.rng, { child: true });
+    this.group.add(childChar.group);
+    const child = {
+      char: childChar,
+      role: 'child',
+      mode: 'follow',
+      leader: parent,
+      offsetRight: -0.58,
+      offsetBack: 0.12,
+      x: parent.x - 0.58,
+      s: parent.s,
+      yaw: parent.yaw,
+      speed: parent.speed,
+      phase: parent.phase + 1.1
+    };
+    this.agents.push(child);
+  }
+
+  _spawnPet(kind, owner = null, spot = null) {
+    const pet = createPet(kind, this.rng);
+    const x = owner ? owner.x + 0.6 : spot[0] + (this.rng() - 0.5) * 2.5;
+    const s = owner ? owner.s + 0.3 : spot[1] + (this.rng() - 0.5) * 2.5;
+    pet.group.position.set(x, groundAt(x, s), s);
+    this.group.add(pet.group);
+
+    this.pets.push({
+      pet,
+      owner,
+      x,
+      s,
+      yaw: this.rng() * Math.PI * 2,
+      phase: this.rng() * Math.PI * 2
+    });
+  }
+
+  _populate() {
+    // 1. Tube & Station commuters (employees & students)
+    for (let i = 0; i < 10; i++) {
+      this._spawnWalker('employee', ZONES.tube.loops[i % 2], 1.45);
+    }
+    for (let i = 0; i < 6; i++) {
+      this._spawnWalker('student', ZONES.tube.loops[1], 1.3);
+    }
+
+    // 2. Olympic Way (buzzing mix: students, employees, couples, parents, dog walkers)
+    for (let i = 0; i < 16; i++) {
+      this._spawnWalker('student', ZONES.olympicWay.loops[i % 3], 1.25);
+    }
+    for (let i = 0; i < 10; i++) {
+      this._spawnWalker('employee', ZONES.olympicWay.loops[i % 3], 1.4);
+    }
+    for (let i = 0; i < 5; i++) {
+      this._spawnCouple(ZONES.olympicWay.loops[i % 2], 1.05);
+    }
+    for (let i = 0; i < 4; i++) {
+      this._spawnParentWithChild(ZONES.olympicWay.loops[i % 2], 1.0);
+    }
+    for (let i = 0; i < 4; i++) {
+      const owner = this._spawnWalker('student', ZONES.olympicWay.loops[0], 1.15);
+      this._spawnPet('dog', owner);
+    }
+
+    // 3. Student Accommodation (Scape & residences)
+    for (let i = 0; i < 10; i++) {
+      this._spawnWalker('student', ZONES.studentAccom.loops[i % 2], 1.2);
+    }
+    for (const spot of ZONES.studentAccom.spots) {
+      this._spawnIdle('student', spot);
+      this._spawnIdle('student', spot);
+    }
+    this._spawnPet('cat', null, ZONES.studentAccom.spots[0]);
+    this._spawnPet('cat', null, ZONES.studentAccom.spots[2]);
+
+    // 4. Cafes & Markets (BOXPARK, Wembley Park Market, Novotel/Butlers)
+    for (const spot of ZONES.cafesAndMarkets.spots) {
+      this._spawnIdle('student', spot);
+      this._spawnIdle(this.rng() > 0.5 ? 'employee' : 'teacher', spot);
+    }
+    this._spawnPet('cat', null, ZONES.cafesAndMarkets.spots[1]);
+    this._spawnPet('dog', null, ZONES.cafesAndMarkets.spots[3]);
+
+    // 5. Uni & Stadium Concourse (students, teachers, couples)
+    for (let i = 0; i < 10; i++) {
+      this._spawnWalker('student', ZONES.uniAndStadium.loops[i % 2], 1.22);
+    }
+    for (let i = 0; i < 6; i++) {
+      this._spawnWalker('teacher', ZONES.uniAndStadium.loops[i % 2], 1.12);
+    }
+    for (const spot of ZONES.uniAndStadium.spots) {
+      this._spawnIdle('teacher', spot);
+      this._spawnIdle('student', spot);
+    }
+    this._spawnCouple(ZONES.uniAndStadium.loops[1], 1.0);
+
+    // 6. Arena Square & London Designer Outlet (families, couples, shoppers, dogs)
+    for (let i = 0; i < 4; i++) {
+      this._spawnParentWithChild(ZONES.arenaAndLdo.loops[i % 2], 1.02);
+    }
+    for (let i = 0; i < 4; i++) {
+      this._spawnCouple(ZONES.arenaAndLdo.loops[i % 2], 1.05);
+    }
+    for (let i = 0; i < 6; i++) {
+      this._spawnWalker('employee', ZONES.arenaAndLdo.loops[i % 2], 1.3);
+    }
+    const arenaDogOwner = this._spawnWalker('parent', ZONES.arenaAndLdo.loops[0], 1.1);
+    this._spawnPet('dog', arenaDogOwner);
+  }
+
+  _animateHuman(char, phase, isMoving, dt) {
+    const { torso, head, leftArm, rightArm, leftLeg, rightLeg } = char.parts;
+    if (isMoving) {
+      const swing = Math.sin(phase) * 0.58;
+      leftLeg.rotation.x = swing;
+      rightLeg.rotation.x = -swing;
+      leftArm.rotation.x = -swing * 0.75;
+      rightArm.rotation.x = swing * 0.75;
+      torso.position.y = 0.86 + Math.abs(Math.cos(phase)) * 0.032;
+      torso.rotation.z = Math.sin(phase) * 0.025;
+      head.rotation.y = Math.sin(phase * 0.25) * 0.12;
+    } else {
+      // Gentle idle breathing & weight shift
+      leftLeg.rotation.x = THREE.MathUtils.lerp(leftLeg.rotation.x, 0, Math.min(1, dt * 6));
+      rightLeg.rotation.x = THREE.MathUtils.lerp(rightLeg.rotation.x, 0, Math.min(1, dt * 6));
+      leftArm.rotation.x = Math.sin(phase * 0.5) * 0.04;
+      rightArm.rotation.x = -Math.sin(phase * 0.5) * 0.04;
+      torso.position.y = 0.86 + Math.sin(phase) * 0.008;
+      head.rotation.y = Math.sin(phase * 0.35) * 0.28;
+    }
+  }
+
+  update(dt, cameraPos = null) {
+    const stepDt = Math.min(dt, 0.05);
+
+    for (const a of this.agents) {
+      // Distance culling for animation detail
+      if (cameraPos) {
+        const dx = a.x - cameraPos.x;
+        const dz = a.s - cameraPos.z;
+        if (dx * dx + dz * dz > 260 * 260) {
+          a.char.group.visible = false;
+          continue;
+        }
+        a.char.group.visible = true;
+      }
+
+      if (a.mode === 'walk') {
+        const target = a.loop[a.targetIdx];
+        const dx = target[0] - a.x;
+        const ds = target[1] - a.s;
+        const dist = Math.hypot(dx, ds);
+
+        if (dist < 1.2) {
+          a.targetIdx = (a.targetIdx + 1) % a.loop.length;
+        } else {
+          const vx = (dx / dist) * a.speed;
+          const vs = (ds / dist) * a.speed;
+          a.x += vx * stepDt;
+          a.s += vs * stepDt;
+          const desiredYaw = Math.atan2(dx, ds);
+          let diff = desiredYaw - a.yaw;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          a.yaw += diff * Math.min(1, stepDt * 6);
+        }
+
+        a.phase += stepDt * a.speed * 5.2;
+        a.char.group.position.set(a.x, groundAt(a.x, a.s), a.s);
+        a.char.group.rotation.y = a.yaw;
+        this._animateHuman(a.char, a.phase, true, stepDt);
+      } else if (a.mode === 'follow' && a.leader) {
+        const L = a.leader;
+        const cos = Math.cos(L.yaw);
+        const sin = Math.sin(L.yaw);
+        const tx = L.x + cos * a.offsetRight - sin * a.offsetBack;
+        const ts = L.s - sin * a.offsetRight - cos * a.offsetBack;
+        a.x = THREE.MathUtils.lerp(a.x, tx, Math.min(1, stepDt * 5));
+        a.s = THREE.MathUtils.lerp(a.s, ts, Math.min(1, stepDt * 5));
+        a.yaw = L.yaw;
+        a.phase += stepDt * L.speed * 5.2;
+        a.char.group.position.set(a.x, groundAt(a.x, a.s), a.s);
+        a.char.group.rotation.y = a.yaw;
+        this._animateHuman(a.char, a.phase, L.mode === 'walk', stepDt);
+      } else {
+        a.phase += stepDt * 1.8;
+        this._animateHuman(a.char, a.phase, false, stepDt);
+      }
+    }
+
+    for (const p of this.pets) {
+      if (cameraPos) {
+        const dx = p.x - cameraPos.x;
+        const dz = p.s - cameraPos.z;
+        if (dx * dx + dz * dz > 180 * 180) {
+          p.pet.group.visible = false;
+          continue;
+        }
+        p.pet.group.visible = true;
+      }
+
+      const { tail, legs } = p.pet.parts;
+      if (p.owner) {
+        const o = p.owner;
+        const cos = Math.cos(o.yaw);
+        const sin = Math.sin(o.yaw);
+        const tx = o.x + cos * 0.65 + sin * 0.45;
+        const ts = o.s - sin * 0.65 + cos * 0.45;
+        p.x = THREE.MathUtils.lerp(p.x, tx, Math.min(1, stepDt * 5));
+        p.s = THREE.MathUtils.lerp(p.s, ts, Math.min(1, stepDt * 5));
+        p.yaw = o.yaw;
+        p.phase += stepDt * 9.5;
+
+        const trot = Math.sin(p.phase) * 0.55;
+        legs[0].rotation.x = trot;
+        legs[1].rotation.x = -trot;
+        legs[2].rotation.x = -trot;
+        legs[3].rotation.x = trot;
+        tail.rotation.y = Math.sin(p.phase * 1.6) * 0.45;
+
+        p.pet.group.position.set(p.x, groundAt(p.x, p.s), p.s);
+        p.pet.group.rotation.y = p.yaw;
+      } else {
+        // Idle pet (cat/dog) wagging tail
+        p.phase += stepDt * 2.5;
+        tail.rotation.y = Math.sin(p.phase) * 0.3;
+      }
+    }
+  }
+}

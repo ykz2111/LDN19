@@ -7,7 +7,7 @@ export const rafflesRoom = {
   id: 'raffles-bronze-ensuite', detail: 'Shared kitchen', representative: true,
   note: 'Representative layout · not measured',
   name: 'Raffles House · Bronze En-suite', tourTitle: 'Bronze En-suite',
-  tag: 'RAFFLES HOUSE · 6 LAKESIDE WAY', origin: 4000,
+  tag: 'RAFFLES HOUSE · 6 LAKESIDE WAY', origin: 5200,
   width: 2.56, depth: 4.69, height: 2.55, window: .09, deskStart: 2.91,
   entry: { x: -.49, s: .91, yaw: .078, pitch: -.148, eye: 1.45 },
   // iQ Bedrooms tour and Bronze gallery: wardrobe on the study side.

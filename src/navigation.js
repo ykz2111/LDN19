@@ -5,21 +5,23 @@ import { DOORS } from './interiors.js';
 
 const MAP_PATHS = [
   ...MAP_ROADS.map(([name, width, points]) => ({ name, width, points })),
-  // Olympic Way is the broad pedestrian spine from the station to the boulevard.
-  { name: 'Olympic Way', width: 18, points: [[0, -3], [0, 230], [0, 474], [73, 474]] }
+  // Olympic Way is the 33 m pedestrian spine from the station to the Stadium steps.
+  { name: 'Olympic Way', width: 28, points: [[0, -3], [0, 230], [0, 474], [0, 574]] },
+  { name: 'Olympic Steps', width: 32, points: [[0, 574], [0, 624]] },
+  { name: 'Spanish Steps', width: 14, points: [[0, 624], [48, 604], [78, 604]] }
 ];
 
 const MAP = {
-  left: 24,
-  top: 16,
-  scale: 0.94,
-  east: -180,
-  north: -12
+  left: 60,
+  top: 18,
+  scale: 0.65,
+  west: 455,
+  north: -20
 };
 
 function mapPoint(x, s) {
   return {
-    x: MAP.left + (350 - x) * MAP.scale,
+    x: MAP.left + (MAP.west - x) * MAP.scale,
     y: MAP.top + (s - MAP.north) * MAP.scale
   };
 }
@@ -188,10 +190,13 @@ function streetSvg() {
 }
 
 const STREET_LABELS = [
-  ['NORTH END ROAD', -126, 119], ['FULTON ROAD', -57, 239],
-  ['EMPIRE WAY', 242, 258], ['OLYMPIC WAY', 0, 395],
-  ['EXHIBITION WAY', 112, 419], ['ENGINEERS WAY', 45, 468], ['WEMBLEY PARK BLVD', 114, 510],
-  ['LAKESIDE WAY', 270, 569], ['LONDON DESIGNER OUTLET', 216, 606]
+  ['BRIDGE RD', -70, -14],
+  ['NORTH END ROAD', -132, 118], ['FULTON ROAD', -65, 224],
+  ['EMPIRE WAY', 258, 254], ['OLYMPIC WAY', 0, 395],
+  ['EXHIBITION WAY', 112, 420], ['ENGINEERS WAY', 45, 466],
+  ['ARENA SQUARE', 225, 558], ['LAKESIDE WAY', 278, 578],
+  ['WEMBLEY PARK BLVD', 350, 622], ['LONDON DESIGNER OUTLET', 380, 682],
+  ['WEMBLEY STADIUM', -1.4, 786.6]
 ];
 
 export class LocalMap {
@@ -231,6 +236,7 @@ export class LocalMap {
         <div class="local-map-stage">
           <svg class="local-map-svg" viewBox="0 0 548 650" role="img" aria-label="Local street map of Wembley Park with your heading and destination markers">
             <rect class="local-map-canvas" x="0" y="0" width="548" height="650" rx="12"/>
+            <ellipse cx="${mapPoint(-1.4, 786.6).x.toFixed(1)}" cy="${mapPoint(-1.4, 786.6).y.toFixed(1)}" rx="${(151 * MAP.scale).toFixed(1)}" ry="${(128 * MAP.scale).toFixed(1)}" fill="rgba(166,29,36,0.12)" stroke="rgba(230,234,239,0.42)" stroke-width="2" aria-hidden="true"/>
             <g aria-hidden="true">${streetSvg()}</g>
             <g class="map-street-names" aria-hidden="true">${STREET_LABELS.map(([name, x, s]) => {
               const p = mapPoint(x, s);

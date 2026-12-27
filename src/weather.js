@@ -3,7 +3,7 @@ import * as THREE from 'three';
 export const forecasts = [
   { label: 'Clear', icon: 'cloud-sun' },
   { label: 'Overcast', icon: 'cloudy', fog: .0029, horizon: 0xb3c2ca, sky: 0x8293a5, sun: .26 },
-  { label: 'Rain', icon: 'cloud-rain', fog: .0054, horizon: 0x91a3b2, sky: 0x536880, sun: .15, wet: true },
+  { label: 'Rain', icon: 'cloud-rain', fog: .0026, horizon: 0x8b9eae, sky: 0x4d6278, sun: .16, wet: true },
   { label: 'Fog', icon: 'cloud-fog', fog: .016, horizon: 0xc6cece, sky: 0xc0caca, sun: .1 },
   { label: 'Snow', icon: 'snowflake', fog: .0075, horizon: 0xd7dfe6, sky: 0x9aabba, sun: .22, snow: true }
 ];
@@ -118,10 +118,10 @@ function precipitation(clock, snow) {
 function groundMotion(clock) {
   const geo=new THREE.PlaneGeometry(1,1);
   const mat=new THREE.ShaderMaterial({
-    uniforms:{clock, rain:{value:false}, evening:{value:false}},
+    uniforms:{clock, rain:{value:false}, evening:{value:false}, groundY:{value:0}},
     side:THREE.DoubleSide, transparent:true, depthWrite:false,
     vertexShader:`
-      uniform float clock;
+      uniform float clock, groundY;
       uniform bool rain;
       varying vec2 coord;
       varying float fade, seed;
@@ -134,7 +134,7 @@ function groundMotion(clock) {
         if(!rain) p+=vec2(clock*.85*speed,clock*.27+sin(clock*speed));
         vec2 d=mod(p-cameraPosition.xz+9.,18.)-9.;
         float gust=max(0.,sin(clock*2.+p.y)) * max(0.,cos(p.x));
-        vec3 world=vec3(d.x,.032,d.y);
+        vec3 world=vec3(d.x,groundY+.032,d.y);
         world.xz+=cameraPosition.xz;
         fade=1.-smoothstep(5.,9.,length(d));
         if(rain){
@@ -187,7 +187,7 @@ export function createWeather(scene, surfaces, shadows) {
   const motion=groundMotion(clock);
   scene.add(deck,rain,snow,motion);
   deck.visible=rain.visible=snow.visible=motion.visible=false;
-  const paving=['paving-floor','asphalt','paving','banding'].map(key=>{
+  const paving=['ketley-paving','paving-floor','asphalt','paving','banding','granite'].map(key=>{
     const mat=surfaces.materials[key];
     return {mat,color:mat.color.clone(),rough:mat.roughness,env:mat.envMapIntensity};
   });
@@ -195,9 +195,13 @@ export function createWeather(scene, surfaces, shadows) {
     deck.visible=!!mode.fog;
     if (shadows) shadows.visible=!evening&&!mode.fog;
     for(const {mat,color,rough,env} of paving){
-      mat.color.copy(color).multiplyScalar(mode.wet?.63:mode.snow?1.18:1);
-      mat.roughness=mode.wet?.27:rough;
-      mat.envMapIntensity=mode.wet?1.22:env;
+      mat.color.copy(color).multiplyScalar(mode.wet?.78:mode.snow?1.12:1);
+      mat.roughness=mode.wet?.32:rough;
+      mat.envMapIntensity=mode.wet?1.35:env;
+      if (mat.normalScale) {
+        if (!mat.userData.dryNormal) mat.userData.dryNormal = mat.normalScale.clone();
+        mat.normalScale.copy(mat.userData.dryNormal).multiplyScalar(mode.wet ? .4 : 1);
+      }
     }
     if(!mode.fog)return;
     const u=deck.material.uniforms;
@@ -207,15 +211,17 @@ export function createWeather(scene, surfaces, shadows) {
     u.horizon.value.copy(fog.color);
     u.zenith.value.setHex(mode.sky).multiplyScalar(evening?.068:1);
     sun.intensity*=mode.sun;
-    hemi.intensity=evening?.47:.76;
-    scene.environmentIntensity=evening?.67:mode.wet?.64:.84;
+    if (mode.wet && !evening) sun.color.setHex(0xd7e2ec);
+    hemi.intensity=evening?.28:mode.wet?.4:.48;
+    scene.environmentIntensity=evening?.42:mode.wet?.82:.5;
   }
   function update(dt,mode,place,evening,ground,shelter){
     const outdoors=place==='street'||place==='courtyard';
-    motion.visible=place==='street'&&ground===0&&!mode.snow;
+    motion.visible=place==='street'&&!mode.snow&&Math.abs(ground)<6.5;
     motion.count=mode.wet?318:48;
     motion.material.uniforms.rain.value=!!mode.wet;
     motion.material.uniforms.evening.value=evening;
+    motion.material.uniforms.groundY.value=ground;
     clock.value+=dt;
     deck.visible=outdoors&&!!mode.fog;
     rain.visible=outdoors&&!!mode.wet;

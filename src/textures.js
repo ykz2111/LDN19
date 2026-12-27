@@ -1,12 +1,12 @@
 import * as THREE from 'three';
+import { attachRelief, configurePhotoAnisotropy, photoFinish } from './photoSurfaces.js';
 
-// Procedural physically based surfaces.
+// Surfaces for the city.
 //
-// No image files ship with the game, and nothing may be downloaded, so every
-// brick, slab, pane and brushed panel here is drawn into a canvas at start-up
-// and paired with a normal and roughness map derived from the same height
-// field. Canvas textures are original artwork; the reference photographs in
-// the scratchpad informed proportion and colour, not pixels.
+// Wembley mineral faces use CC0 Poly Haven scans (assets/textures/wembley)
+// when those files have loaded. Everything else is still drawn into a canvas
+// at start-up and paired with a normal and roughness map from the same height
+// field, so a missing download does not blank the street.
 
 /// Deterministic pseudo-random source. The world rebuilds identically on every
 /// tap of Replay, so the grain must not change between runs.
@@ -258,6 +258,62 @@ function pavingTexture(columns = 6, rows = 4) {
   grain(a, size, 26000, .045, 4);
   grain(a, size, 9000, .03, 9, true);
   return { albedo, height, metres: 3.6 };
+}
+
+/// Ketley Staffordshire blue clay pavers (200 x 100 mm in 45-deg herringbone)
+/// as laid along Olympic Way from the station ramp to Samovar Space.
+function ketleyPavingTexture() {
+  const size = tile(1024), { albedo, height, a, h } = surface(size);
+  const metres = 2.4;
+  // Orthogonal grid scaled to exact 200x100 mm bricks rotated 45 deg in periodic canvas
+  const step = size / 8; // 8 herringbone cycles across 2.4 m (~212 mm pitch)
+  const bw = step, bh = step * 0.5;
+  a.fillStyle = '#24272d';
+  a.fillRect(0, 0, size, size);
+  h.fillStyle = '#262626';
+  h.fillRect(0, 0, size, size);
+
+  a.save();
+  h.save();
+  const drawBrick = (ctxA, ctxH, x, y, w, d, seedIdx) => {
+    const r = rng(seedIdx);
+    const blue = 58 + Math.round(r() * 24);
+    const brindle = r() < 0.16 ? 12 : 0;
+    const red = blue - 4 + brindle;
+    const green = blue - 2 + Math.round(brindle * 0.4);
+    const bv = blue + 8;
+    const j = Math.max(1.1, size * 0.0022);
+    ctxA.fillStyle = `rgb(${red},${green},${bv})`;
+    ctxA.fillRect(x + j, y + j, w - j * 2, d - j * 2);
+    const hv = 172 + Math.round(r() * 34);
+    ctxH.fillStyle = `rgb(${hv},${hv},${hv})`;
+    ctxH.fillRect(x + j, y + j, w - j * 2, d - j * 2);
+    // Subtle kiln sheen & chamfer along top-left arris
+    ctxA.strokeStyle = 'rgba(175,186,204,0.12)';
+    ctxA.lineWidth = Math.max(0.5, j * 0.6);
+    ctxA.strokeRect(x + j * 1.4, y + j * 1.4, w - j * 2.8, d - j * 2.8);
+  };
+
+  // Running herringbone in axis-aligned space: alternating L-pairs tile cleanly across 2.4 m
+  for (let row = -16; row < 28; row++) {
+    for (let col = -16; col < 28; col++) {
+      const idx = ((row + 64) * 97 + (col + 64) * 31) >>> 0;
+      const x = col * bh;
+      const y = row * bh;
+      if (((row - col) & 1) === 0) {
+        if ((row & 1) === 0) {
+          drawBrick(a, h, x, y, bw, bh, idx * 2 + 1);
+        } else {
+          drawBrick(a, h, x, y, bh, bw, idx * 2 + 3);
+        }
+      }
+    }
+  }
+  a.restore();
+  h.restore();
+  blotch(a, size, 32, 19, { dark: 0.14, light: 0.08, min: 0.04, max: 0.18 });
+  grain(a, size, 24000, 0.06, 17);
+  return { albedo, height, metres };
 }
 
 /// The lighter 300 mm banding that runs across the promenade every few metres.
@@ -703,7 +759,7 @@ function dampTexture() {
       const n = noise(x / size * 64, y / size * 64);
       // Dry stone most of the way, a few darker patches where water sits: the
       // threshold keeps half the promenade reading as dry.
-      const alpha = Math.min(96, Math.max(0, (n - 0.44) * 260));
+      const alpha = Math.min(42, Math.max(0, (n - 0.5) * 180));
       const i = (y * size + x) * 4;
       image.data[i] = image.data[i + 1] = image.data[i + 2] = 20;
       image.data[i + 3] = alpha;
@@ -766,7 +822,7 @@ function skyCloud(g, x, y, radius, flatten, stops, width) {
 
 /// An equirectangular London sky: high blue, a bank of cumulus on the horizon,
 /// and a warm sun disc placed where the directional light sits.
-function skyTexture(sunAzimuth, sunElevation) {
+function skyTexture(sunAzimuth, sunElevation, includeSun = true) {
   const width = tile(2048), height = Math.round(width / 2), element = canvas(width, height);
   const g = element.getContext('2d');
   const sky = g.createLinearGradient(0, 0, 0, height);
@@ -825,26 +881,27 @@ function skyTexture(sunAzimuth, sunElevation) {
   g.fillStyle = haze;
   g.fillRect(0, height * 0.43, width, height * 0.14);
 
-  // Inverse of r185's equirectUv(direction). The old azimuth fraction put the
-  // painted sun somewhere other than the actual light and its reflections.
-  const sunX = ((.75 - sunAzimuth / (Math.PI * 2)) % 1 + 1) % 1 * width;
-  const sunY = (.5 - sunElevation / Math.PI) * height;
-  const glowRadius = width * .025;
-  const glow = g.createRadialGradient(sunX, sunY, 0, sunX, sunY, glowRadius);
-  glow.addColorStop(0, 'rgba(255,248,226,.85)');
-  glow.addColorStop(.12, 'rgba(255,244,222,.26)');
-  glow.addColorStop(.5, 'rgba(255,240,217,.07)');
-  glow.addColorStop(1, 'rgba(255,238,206,0)');
-  g.fillStyle = glow;
-  g.fillRect(0, 0, width, height);
-  // Approximately 0.53 degrees across. Longitude stretches toward the poles,
-  // so compensate horizontally to keep the rendered disc circular.
-  const radius = .00465;
-  g.fillStyle = '#fffdf4';
-  g.beginPath();
-  g.ellipse(sunX, sunY, Math.max(.6, width * radius / (Math.PI * 2 * Math.cos(sunElevation))),
-    Math.max(.6, height * radius / Math.PI), 0, 0, Math.PI * 2);
-  g.fill();
+  if (includeSun) {
+    // Inverse of r185's equirectUv(direction). The old azimuth fraction put the
+    // painted sun somewhere other than the actual light and its reflections.
+    const sunX = ((.75 - sunAzimuth / (Math.PI * 2)) % 1 + 1) % 1 * width;
+    const sunY = (.5 - sunElevation / Math.PI) * height;
+    const glowRadius = width * .012;
+    const glow = g.createRadialGradient(sunX, sunY, 0, sunX, sunY, glowRadius);
+    glow.addColorStop(0, 'rgba(255,248,226,.28)');
+    glow.addColorStop(.2, 'rgba(255,244,222,.08)');
+    glow.addColorStop(1, 'rgba(255,238,206,0)');
+    g.fillStyle = glow;
+    g.fillRect(0, 0, width, height);
+    // Approximately 0.53 degrees across. Longitude stretches toward the poles,
+    // so compensate horizontally to keep the rendered disc circular.
+    const radius = .00465;
+    g.fillStyle = '#fffdf4';
+    g.beginPath();
+    g.ellipse(sunX, sunY, Math.max(.6, width * radius / (Math.PI * 2 * Math.cos(sunElevation))),
+      Math.max(.6, height * radius / Math.PI), 0, 0, Math.PI * 2);
+    g.fill();
+  }
 
   const map = texture(element, 1);
   map.mapping = THREE.EquirectangularReflectionMapping;
@@ -856,7 +913,7 @@ function skyTexture(sunAzimuth, sunElevation) {
 /// the surrounding city lifts the horizon into a warm brown haze, the cloud deck
 /// is lit from beneath by it, and the zenith stays a deep blue with a scatter of
 /// stars between the weather.
-function nightSkyTexture(moonAzimuth, moonElevation) {
+function nightSkyTexture(moonAzimuth, moonElevation, includeMoon = true) {
   const width = tile(2048), height = Math.round(width / 2), element = canvas(width, height);
   const g = element.getContext('2d');
   const sky = g.createLinearGradient(0, 0, 0, height);
@@ -901,22 +958,24 @@ function nightSkyTexture(moonAzimuth, moonElevation) {
   g.fillStyle = haze;
   g.fillRect(0, height * 0.44, width, height * 0.09);
 
-  // Match the moonlight direction with a roughly half-degree moon, rather
-  // than the oversized disc and broad halo of the earlier sky card.
-  const moonX = ((.75 - moonAzimuth / (Math.PI * 2)) % 1 + 1) % 1 * width;
-  const moonY = (.5 - moonElevation / Math.PI) * height;
-  const halo = g.createRadialGradient(moonX, moonY, 0, moonX, moonY, width * .035);
-  halo.addColorStop(0, 'rgba(226,236,255,.38)');
-  halo.addColorStop(.18, 'rgba(200,216,244,.10)');
-  halo.addColorStop(1, 'rgba(180,200,235,0)');
-  g.fillStyle = halo;
-  g.fillRect(0, 0, width, height);
-  const radius = .0045;
-  g.fillStyle = '#f0f5ff';
-  g.beginPath();
-  g.ellipse(moonX, moonY, Math.max(.6, width * radius / (Math.PI * 2 * Math.cos(moonElevation))),
-    Math.max(.6, height * radius / Math.PI), 0, 0, Math.PI * 2);
-  g.fill();
+  if (includeMoon) {
+    // Match the moonlight direction with a roughly half-degree moon, rather
+    // than the oversized disc and broad halo of the earlier sky card.
+    const moonX = ((.75 - moonAzimuth / (Math.PI * 2)) % 1 + 1) % 1 * width;
+    const moonY = (.5 - moonElevation / Math.PI) * height;
+    const halo = g.createRadialGradient(moonX, moonY, 0, moonX, moonY, width * .035);
+    halo.addColorStop(0, 'rgba(226,236,255,.38)');
+    halo.addColorStop(.18, 'rgba(200,216,244,.10)');
+    halo.addColorStop(1, 'rgba(180,200,235,0)');
+    g.fillStyle = halo;
+    g.fillRect(0, 0, width, height);
+    const radius = .0045;
+    g.fillStyle = '#f0f5ff';
+    g.beginPath();
+    g.ellipse(moonX, moonY, Math.max(.6, width * radius / (Math.PI * 2 * Math.cos(moonElevation))),
+      Math.max(.6, height * radius / Math.PI), 0, 0, Math.PI * 2);
+    g.fill();
+  }
 
   const map = texture(element, 1);
   map.mapping = THREE.EquirectangularReflectionMapping;
@@ -931,6 +990,7 @@ function nightSkyTexture(moonAzimuth, moonElevation) {
 /// draw calls, and a restart disposes them exactly once through the scene graph.
 export function createSurfaces(renderer) {
   const anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy());
+  configurePhotoAnisotropy(anisotropy);
   // A phone pays for every texel twice: once in memory and once per sample. The
   // pattern survives half resolution at arm's length, so a touch device draws
   // every tile at half size — a quarter of the pixels to move, a quarter of the
@@ -968,60 +1028,81 @@ export function createSurfaces(renderer) {
     return materials[key];
   }
 
+  // A scanned finish replaces the canvas when the download loaded. The scan
+  // keeps its own colour; vertex tints in the metric batch are pulled toward
+  // white so they grade the photograph instead of burying it.
+  function scanned(key, fallback, options, definition) {
+    const photo = photoFinish(key);
+    const material = register(key, {
+      ...(photo ? photo.maps : pair(fallback, options)),
+      ...definition,
+      ...(photo ? { normalScale: new THREE.Vector2(1, 1), roughness: definition.roughness ?? 0.9 } : {})
+    });
+    if (photo) attachRelief(material, photo);
+    return material;
+  }
+
   // Structural batches carry metre UVs. Tiles declare their physical extent,
   // so a 40 m wall has the same brick courses as a 4 m wall, and a long road
   // no longer stretches a handful of aggregate samples over its whole length.
   const pavingData = pavingTexture();
-  const paving = pair(pavingData, { normal: 2.6 });
-  register('paving', {
-    ...paving, color: 0xffffff, roughness: .88, metalness: 0, envMapIntensity: .55,
-    normalScale: new THREE.Vector2(.45, .45)
+  // Six 600 mm flags across, four 900 mm flags down, unless a 1.8 m scan loaded.
+  // The main floor assigns its plane-wide repeat in way.js.
+  scanned('paving', pavingData, { normal: 2.6 }, {
+    color: 0xe4e7ea, roughness: .9, metalness: 0, envMapIntensity: .62
   });
-  // Six 600 mm flags across, four 900 mm flags down. The main floor assigns
-  // its plane-wide repeat in way.js; the other batches already have metre UVs.
-  const floorSurface = pair(pavingData, { normal: 2.8 });
-  register('paving-floor', {
-    ...floorSurface, color: 0xffffff, roughness: .87, metalness: 0, envMapIntensity: .55,
-    normalScale: new THREE.Vector2(.55, .55)
+  scanned('paving-floor', pavingData, { normal: 2.8 }, {
+    color: 0xe4e7ea, roughness: .9, metalness: 0, envMapIntensity: .62
+  });
+  register('ketley-paving', {
+    ...pair(ketleyPavingTexture(), { normal: 2.8, anisotropyScale: 1 }),
+    color: 0xffffff, roughness: 0.78, metalness: 0.04, envMapIntensity: 0.75
   });
 
   const banding = pair(bandingTexture(), { repeat: 2, normal: 1.6 });
   register('banding', { ...banding, roughness: 0.82, metalness: 0.02, envMapIntensity: 0.45 });
 
-  const asphalt = pair(asphaltTexture(), { repeat: 6, normal: 1.4 });
-  register('asphalt', { ...asphalt, roughness: 0.95, metalness: 0.0, envMapIntensity: 0.3 });
-
-  const granite = pair(pavingData, { repeat: 3, normal: 2.0 });
-  register('granite', {
-    ...granite, color: 0xd7d7d2, roughness: 0.72, metalness: 0.03, envMapIntensity: 0.62,
-    normalScale: new THREE.Vector2(0.45, 0.45)
+  const asphaltData = asphaltTexture();
+  scanned('asphalt', asphaltData, { repeat: 6, normal: 1.4 }, {
+    color: 0xffffff, roughness: 0.94, metalness: 0.0, envMapIntensity: 0.45
   });
 
-  const brickRed = pair(brickTexture({ base: [126, 74, 58], variance: 0.34, mortar: '#a9a49a', seed: 5 }), { repeat: 1, normal: 3.0 });
-  register('brick-red', { ...brickRed, roughness: 0.9, metalness: 0.0, envMapIntensity: 0.35 });
+  scanned('granite', pavingData, { repeat: 3, normal: 2.0 }, {
+    color: 0xd5d6d2, roughness: 0.72, metalness: 0.03, envMapIntensity: 0.62
+  });
 
-  const brickBuff = pair(brickTexture({ base: [178, 150, 110], variance: 0.26, mortar: '#bdb6a8', seed: 8 }), { repeat: 1, normal: 2.8 });
-  register('brick-buff', { ...brickBuff, roughness: 0.9, metalness: 0.0, envMapIntensity: 0.35 });
-
-  const brickGrey = pair(brickTexture({ base: [136, 130, 122], variance: 0.2, mortar: '#a7a29a', seed: 14 }), { repeat: 1, normal: 2.6 });
-  register('brick-grey', { ...brickGrey, roughness: 0.9, metalness: 0.0, envMapIntensity: 0.35 });
+  const brickRed = brickTexture({ base: [126, 74, 58], variance: 0.34, mortar: '#a9a49a', seed: 5 });
+  scanned('brick-red', brickRed, { repeat: 1, normal: 3.0 }, {
+    color: 0xffffff, roughness: 0.9, metalness: 0.0, envMapIntensity: 0.4
+  });
+  const brickBuff = brickTexture({ base: [178, 150, 110], variance: 0.26, mortar: '#bdb6a8', seed: 8 });
+  scanned('brick-buff', brickBuff, { repeat: 1, normal: 2.8 }, {
+    color: 0xffffff, roughness: 0.9, metalness: 0.0, envMapIntensity: 0.4
+  });
+  const brickGrey = brickTexture({ base: [136, 130, 122], variance: 0.2, mortar: '#a7a29a', seed: 14 });
+  scanned('brick-grey', brickGrey, { repeat: 1, normal: 2.6 }, {
+    color: 0xffffff, roughness: 0.9, metalness: 0.0, envMapIntensity: 0.4
+  });
 
 
   // Felda House's grey rainscreen panels, one cassette every 1.39 m.
-  const panel = pair(panelTexture(), { repeat: 0.72, normal: 1.3 });
-  register('panel-grey', { ...panel, roughness: 0.5, metalness: 0.32, envMapIntensity: 0.9 });
+  scanned('panel-grey', panelTexture(), { repeat: 0.72, normal: 1.3 }, {
+    color: 0xffffff, roughness: 0.62, metalness: 0.08, envMapIntensity: 0.7
+  });
 
-  const stucco = pair(renderTexture([204, 195, 178], 7), { repeat: 1, normal: 1.1 });
-  register('render', { ...stucco, roughness: 0.88, metalness: 0.0, envMapIntensity: 0.4 });
+  scanned('render', renderTexture([204, 195, 178], 7), { repeat: 1, normal: 1.1 }, {
+    color: 0xffffff, roughness: 0.88, metalness: 0.0, envMapIntensity: 0.42
+  });
+  scanned('render-ivory', renderTexture([226, 223, 214], 9), { repeat: 1, normal: 0.9 }, {
+    color: 0xf6f3ec, roughness: 0.78, metalness: 0.0, envMapIntensity: 0.5
+  });
 
-  const ivory = pair(renderTexture([226, 223, 214], 9), { repeat: 1, normal: 0.9 });
-  register('render-ivory', { ...ivory, roughness: 0.72, metalness: 0.02, envMapIntensity: 0.55 });
-
-  const concrete = pair(concreteTexture(13), { repeat: 1, normal: 1.2 });
-  register('concrete', { ...concrete, roughness: 0.88, metalness: 0.0, envMapIntensity: 0.4 });
-
-  const portland = pair(stoneTexture(), { repeat: 1, normal: 1.5 });
-  register('stone', { ...portland, roughness: 0.74, metalness: 0.02, envMapIntensity: 0.5 });
+  scanned('concrete', concreteTexture(13), { repeat: 1, normal: 1.2 }, {
+    color: 0xffffff, roughness: 0.86, metalness: 0.0, envMapIntensity: 0.42
+  });
+  scanned('stone', stoneTexture(), { repeat: 1, normal: 1.5 }, {
+    color: 0xffffff, roughness: 0.78, metalness: 0.02, envMapIntensity: 0.5
+  });
 
   const steel = pair(metalTexture('#4c525a', 41), { repeat: 1, normal: 0.6, anisotropyScale: 0.5 });
   register('metal', { ...steel, roughness: 0.42, metalness: 0.85, envMapIntensity: 1.1 });
@@ -1034,7 +1115,7 @@ export function createSurfaces(renderer) {
 
   const glass = pair(glassTexture(), { repeat: 1, normal: 0, rough: false });
   register('glass', {
-    ...glass, roughness: .085, metalness: 0, envMapIntensity: 1.1, color: 0xffffff
+    ...glass, roughness: .085, metalness: 0, envMapIntensity: 1.7, color: 0xffffff
   });
 
   // Keep the shopfront's transform independent while sharing its source canvas.
@@ -1092,7 +1173,7 @@ export function createSurfaces(renderer) {
   const contact = texture(blotTexture(), 1);
   textures.push(contact);
   const contactMaterial = new THREE.MeshBasicMaterial({
-    map: contact, transparent: true, depthWrite: false, opacity: 0.55,
+    map: contact, transparent: true, depthWrite: false, opacity: 0.28,
     color: 0x0a1018, blending: THREE.NormalBlending, polygonOffset: true, polygonOffsetFactor: -2
   });
 
@@ -1123,6 +1204,13 @@ export function createSurfaces(renderer) {
 
   const glow = glowTexture();
   textures.push(glow);
+  // The concrete scan is a shade darker than Olympic Way's pale flags.
+  for (const key of ['paving', 'paving-floor']) {
+    const color = materials[key].color;
+    color.r = 1.28;
+    color.g = 1.3;
+    color.b = 1.32;
+  }
 
   return {
     materials,
@@ -1201,14 +1289,19 @@ function createIndoorEnvironment(renderer) {
 /// a real ground instead of a flat colour, and every standard material picks up
 /// a physically plausible ambient term.
 function createEnvironment(renderer, night = false) {
-  // Daylight from the west-north-west; at night the moon stands high in the
-  // south-east and the city glow comes off the horizon instead.
-  const azimuth = night ? Math.PI * 1.28 : Math.PI * 0.62;
-  const elevation = night ? Math.PI * 0.4 : Math.PI * 0.19;
-  const sky = night ? nightSkyTexture(azimuth, elevation) : skyTexture(azimuth, elevation);
+  // Early-November afternoon daylight over Wembley (~13:45 GMT, 51.56° N):
+  // ~17.1° elevation from the south-south-west (+X west, -Z south). At night
+  // the moon stands high in the south-east and city glow lifts the horizon.
+  const azimuth = night ? Math.PI * 1.28 : Math.PI * 0.78;
+  const elevation = night ? Math.PI * 0.4 : Math.PI * 0.095;
+  const sky = night ? nightSkyTexture(azimuth, elevation, true) : skyTexture(azimuth, elevation, true);
+  // Strip the bright sun/moon disc before PMREM prefiltering so IBL provides
+  // sky-fill only and never acts as a shadowless second directional sun.
+  const envSky = night ? nightSkyTexture(azimuth, elevation, false) : skyTexture(azimuth, elevation, false);
   const pmrem = new THREE.PMREMGenerator(renderer);
   pmrem.compileEquirectangularShader();
-  const target = pmrem.fromEquirectangular(sky);
+  const target = pmrem.fromEquirectangular(envSky);
+  envSky.dispose();
   const sunDirection = new THREE.Vector3(
     Math.cos(elevation) * Math.sin(azimuth),
     Math.sin(elevation),

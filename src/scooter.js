@@ -1,4 +1,7 @@
+// Shared e-scooters arrived in Wembley in June 2021. They stay rideable in the
+// live world; the streetscape around them is still the early-November 2019 scene.
 import * as THREE from 'three';
+import { terrainY } from './coords.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -90,7 +93,7 @@ export class ScooterFleet {
     for (const [x, s, yaw] of [[-5.6, 32, 0], [6.8, 151, Math.PI], [-6.8, 302, 0.12]]) {
       const group = buildScooter(root, shared);
       const item = { group, x, s, yaw, speed: 0 };
-      group.position.set(x, 0, -s);
+      group.position.set(x, terrainY(x, s), -s);
       group.rotation.y = yaw;
       this.items.push(item);
     }

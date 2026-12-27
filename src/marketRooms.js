@@ -10,8 +10,8 @@ import { buildShopRoom } from './shopRooms.js';
 
 // Walkable interiors for the late-2019 Olympic Way frontages: BOXPARK Wembley,
 // Wembley Park Market at 27–29 Olympic Way, Novotel London Wembley, Butlers at
-// 9 Olympic Way, Sainsbury's Local in Brent Civic Centre and Tesco Express on
-// Wembley Park Boulevard. Plans are estimates from opening coverage, OSM outlines and
+// 9 Olympic Way and Sainsbury's Local in Brent Civic Centre. Tesco Express is
+// excluded: it opened in February 2026. Plans are estimates from opening coverage, OSM outlines and
 // published areas; see MARKETS.md for sources, dated corrections and limits.
 
 export const MARKET_SPECS = {

@@ -5,6 +5,9 @@ import * as THREE from 'three';
 import { SceneManager } from './scene.js';
 import { BootScene } from './scenes/BootScene.js';
 import { themeColor } from './theme.js';
+import { preloadWembleyTextures } from './photoSurfaces.js';
+
+await preloadWembleyTextures();
 
 const stage = document.getElementById('stage');
 

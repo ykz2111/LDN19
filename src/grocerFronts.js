@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { InteriorKit, canvasTexture, fitText } from './interiorKit.js';
 import { groceries } from './groceryPlan.js';
+import { terrainY } from './coords.js';
 
 function board(text, background, colour, sub='') {
   return canvasTexture(768,256,(g,w,h)=>{
@@ -61,10 +62,24 @@ function display(k,spec,glass) {
 }
 
 function civic(k,spec,walls) {
-  // Civic Centre eastern elevation on Exhibition Way. Leave room for the
-  // shop window to sit behind the fins and the bank machine to its left.
+  // Brent Civic Centre (Hopkins Architects): Exhibition Way east elevation
+  // hosting Sainsbury's Local + two stepped 12-storey flanking wings + iconic
+  // 9-storey circular timber-finned Council Chamber rotunda & tension-glass atrium.
   const S=k.S;
-  k.box(S['render-ivory'],-11.98,11,48.02,68.6,22,92.56);
+  k.box(S['render-ivory'],-11.98,10.2,48.02,68.6,23.6,92.56);
+  k.box(S['render-ivory'],-11.98,-0.8,48.02,69.0,1.6,93.0);
+  // 12-storey northern & southern architectural studio wings framing central atrium
+  k.box(S['brick-buff'],-22.0,29.0,16.0,46.0,15.5,27.0);
+  k.box(S['brick-buff'],-22.0,29.0,78.0,46.0,15.5,27.0);
+  // Translucent sky-lit central atrium roof spanning between the north & south wings (~30 m high)
+  k.box(S['glass-dark'],-24.0,28.8,47.0,40.0,1.8,35.0);
+  // Iconic 9-storey circular timber-finned Council Chamber drum (radius 18.2 m, height 34 m)
+  k.icyl('timber',0xa87d56,-34.0,17.0,47.5,18.2,34.0);
+  k.icyl('glass-dark',0x6c808e,-34.0,19.5,47.5,18.45,14.5);
+  for(let a=0;a<24;a++){
+    const th=(a/24)*Math.PI*2;
+    k.ibox('timber',0xb4865c,-34.0+Math.cos(th)*18.55,17.5,47.5+Math.sin(th)*18.55,0.22,31.0,0.48,-th);
+  }
   k.box(S['glass-dark'],-11.98,13.19,1,68.6,17.6,1.98);
   for(let t=-45.7;t<22;t+=1.46)k.ibox('satin',0xac825b,t,13.18,-.173,.138,17.55,.47);
   for(let i=0;i<5;i++)k.ibox('satin',0x858985,-11.98,4.52+i*4.25,-.06,68.6,.14,.68);
@@ -86,10 +101,11 @@ function civic(k,spec,walls) {
   walls.push([77.99,172.6,399.1,468]);
 }
 
+// February 2026 Béton / Tesco Express frontage. Not called: the live street is early November 2019.
 function beton(k,spec) {
   const S=k.S;
-  // 45 m street wall from the north corner to the end of unit 3.
-  k.box(S['brick-grey'],-15.27,19,17.4,45.05,38,31.3);
+  // 45 m street wall from the north corner to the end of unit 3, with foundation skirt into Samovar slope.
+  k.box(S['brick-grey'],-15.27,18.2,17.4,45.05,39.6,31.3);
   k.box(S['brick-grey'],-15.27,21.36,.881,45.05,33.32,1.756);
   k.box(S['glass-dark'],-22.55,2.337,.892,30.591,4.67,1.772);
   for(let j=0;j<11;j++)for(let i=0;i<15;i++){
@@ -114,12 +130,11 @@ export function buildGrocerFronts(root,surfaces,walls) {
     transparent:true,opacity:.32,depthWrite:false,envMapIntensity:1.35});
   for(const spec of Object.values(groceries)){
     const k=new InteriorKit(surfaces);
-    k.group.position.set(spec.face[0],0,-spec.face[1]);
+    k.group.position.set(spec.face[0],terrainY(spec.face[0],spec.face[1]),-spec.face[1]);
     k.group.rotation.y=spec.rot;
     k.group.name=spec.name;
     display(k,spec,glass);
-    if(spec.id==='tesco')beton(k,spec);
-    else civic(k,spec,walls);
+    civic(k,spec,walls);
     root.add(k.flush());
   }
 }

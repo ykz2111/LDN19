@@ -14,7 +14,7 @@ export const ROOM_TOURS = {
   felda: [{
     id: 'felda-bronze-studio', bronze: true, studio: true, detail: 'Private kitchen',
     name: 'Felda House · Bronze Studio', tourTitle: 'Bronze Studio', tag: 'FELDA HOUSE · TOUR 25 JUL 2026',
-    width: 3.40, depth: 5.46, height: 2.50, origin: 3400,
+    width: 3.40, depth: 5.46, height: 2.50, origin: 4800,
     entry: { x: .41, s: .58, yaw: -.054, pitch: -.092, eye: 1.35 },
     door: .43, window: .30, windowWidth: 1.88,
     bath: { partition: -.20, end: 2.37, opening: [.26, 1.25] }
@@ -22,7 +22,7 @@ export const ROOM_TOURS = {
   scape: [{
     id: 'scape-standard-ensuite', detail: 'Shared kitchen',
     name: 'Scape Wembley · Standard En-suite', tourTitle: 'Standard En-suite', tag: 'SCAPE WEMBLEY · TOUR 4 SEP 2024',
-    width: 1.93, depth: 5.57, height: 2.42, origin: 3600,
+    width: 1.93, depth: 5.57, height: 2.42, origin: 5000,
     entry: { x: -.64, s: .37, yaw: .09, pitch: -.076, eye: 1.34 },
     door: -.506, window: .01, windowWidth: .89,
     bath: { partition: -.025, end: 2.05, opening: [.075, 1.26] }

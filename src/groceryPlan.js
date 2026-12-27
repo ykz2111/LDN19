@@ -9,16 +9,12 @@ export const groceries = {
     face: [78.4,421.5], rot: -Math.PI/2, entryX: -11.25, exitX: 13.72,
     entryS: 1.15, entryYaw: .48, entryPitch: -.034, origin: [6800,0],
     floor: 'granite', floorTint: 0xd5d0c8, wall: 0xf6f2e8, pace: 2.4
-  },
-  tesco: {
-    id: 'tesco', name: 'Tesco Express', address: 'Unit 3, 20 Wembley Park Blvd',
-    tag: 'BÉTON · MODERN STORE', note: 'Estimated sales floor · Post-2019',
-    representative: true, width: 14.5, depth: 16, height: 3.66,
-    face: [155.5,614.41], rot: Math.atan2(35.3,27.9), entryX: 4.12,
-    entryS: 1.2, entryYaw: -.26, entryPitch: -.045, origin: [7000,0],
-    floor: 'granite', floorTint: 0xe7e6e1, wall: 0xf4f5f2, pace: 2.4
   }
 };
+
+// Tesco Express, Unit 3, 20 Wembley Park Boulevard, opened in February 2026.
+// It is not part of the early-November 2019 streetscape, so it has no door,
+// frontage, interior, map pin or collision volume.
 
 export function pavement(spec, localX) {
   const {face:[x,s],rot}=spec;
@@ -30,13 +26,3 @@ export const groceryDoors=Object.values(groceries).map(spec=>({
   id:spec.id, label:spec.name, address:spec.address, radius:2.55,
   ...pavement(spec,spec.entryX), shop:true
 }));
-
-// Prevent walking into the diagonal ground floor at the outer edge of
-// the wider pedestrian boulevard (OSM way 1007529390).
-export function insideBeton(x,s){
-  const {face,rot}=groceries.tesco;
-  const dx=x-face[0],ds=s-face[1];
-  const across=dx*Math.cos(rot)+ds*Math.sin(rot);
-  const inward=ds*Math.cos(rot)-dx*Math.sin(rot);
-  return across > -38.1 && across < 7.57 && inward > -.4 && inward < 31;
-}

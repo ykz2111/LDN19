@@ -1,4 +1,3 @@
-import {insideBeton} from '../groceryPlan.js';
 import {forecasts} from '../weather.js';
 import {Scene} from '../scene.js';
 import {addText,addButton,clearHUD} from '../hud.js';
@@ -7,7 +6,11 @@ import {Tube} from '../tube.js';
 import {Interiors,DOORS,TOURS} from '../interiors.js';
 import {COURTYARD_PROFILES} from '../courtyards.js';
 import {tourMenu} from '../tourMenu.js';
-import {build,stationGround} from '../way.js';
+import {build} from '../way.js';
+import {
+ groundAt as surveyedGroundAt, inStadiumPodium, OLYMPIC_STEPS, SPANISH_STEPS,
+ STATION_STEPS_END, STADIUM_CX, STADIUM_CS, STADIUM_RX, STADIUM_RS
+} from '../coords.js';
 import {streetAt} from '../streets.js';
 import {residenceAt,blocked} from '../residences.js';
 import {Bicycle} from '../bicycle.js';
@@ -15,6 +18,9 @@ import {ScooterFleet} from '../scooter.js';
 import {LocalMap} from '../navigation.js';
 import {TeleportMenu} from '../teleport.js';
 import {marketWalk} from '../olympic2019.js';
+import {BAKER,bakerStreetAt,bakerPlace,bakerBlocked} from '../bakerStreet.js';
+import {sound, soundUnlock, soundAttachListener, soundTick, soundPosition, soundAmbient, soundStopAmbient} from '../sounds.js';
+import {WorldPopulation} from '../population.js';
 const time=t=>`${String(Math.floor(t/60)).padStart(2,'0')}:${(t%60).toFixed(1).padStart(4,'0')}`;
 const BIKE_CORNERS=[[-1,-1],[1,-1],[-1,1],[1,1],[0,0]];
 export class BootScene extends Scene {
@@ -22,9 +28,13 @@ export class BootScene extends Scene {
   const world=build(this.root,this.game.renderer);this.world=world;
   this.walls=world.walls.slice();this.furniture=world.furniture;this.surfaces=world.surfaces;
    
-  this.game.camera.far=3200;
+  this.game.camera.far=4200;
+  soundAttachListener(this.game.camera);
    this.bicycle=new Bicycle(this.root,this.game.camera);
+   // Shared e-scooters date from June 2021. They stay in the live world by decision;
+   // the street, buildings and shops around them remain the early-November 2019 scene.
    this.scooters=new ScooterFleet(this.root,this.game.camera);
+   this.population=new WorldPopulation(this.root);
    this.bicycleCanRide=(x,s,yaw)=>this.rideAllowed(x,s,yaw,.42,1.05);
     this.scooterCanRide=(x,s,yaw)=>this.rideAllowed(x,s,yaw,.25,.62);
    
@@ -39,6 +49,7 @@ export class BootScene extends Scene {
   this.buttons=['rotate-ccw','footprints'].map((icon,i)=>addButton({icon,label:i?'Explore freely':'Replay',onPress:()=>this.choose(i),style:{position:'absolute',top:'55%',left:`calc(50% + ${i?27:-91}px)`,backgroundColor:i?'#315373':'#dc214f'}}));
   this.keys=new Set();this.ctrl=new AbortController();const on=(el,n,f)=>el.addEventListener(n,f,{signal:this.ctrl.signal});
   on(window,'keydown',e=>{
+   soundUnlock();
    if(this.sleeping){e.preventDefault();return}
    if(this.teleport?.isOpen){
     if(e.code==='KeyG'||e.code==='Escape'){e.preventDefault();if(!e.repeat)this.setTeleportOpen(false);return}
@@ -73,7 +84,7 @@ export class BootScene extends Scene {
   on(window,'keyup',e=>this.keys.delete(e.code));on(window,'blur',()=>this.release());
    on(document,'visibilitychange',()=>{if(document.hidden)this.release()});
   const canvas=this.game.renderer.domElement;
-  on(canvas,'pointerdown',e=>{if(this.look!=null||this.done)return;canvas.setPointerCapture(e.pointerId);this.look=e.pointerId;this.lx=e.clientX;this.ly=e.clientY});
+  on(canvas,'pointerdown',e=>{soundUnlock();if(this.look!=null||this.done)return;canvas.setPointerCapture(e.pointerId);this.look=e.pointerId;this.lx=e.clientX;this.ly=e.clientY});
   on(canvas,'pointermove',e=>{if(e.pointerId!==this.look)return;this.yaw+=(e.clientX-this.lx)*.006;this.pitch=Math.max(-1.35,Math.min(1.35,this.pitch-(e.clientY-this.ly)*.005));this.lx=e.clientX;this.ly=e.clientY});
   on(canvas,'lostpointercapture',()=>this.look=null);
   if(touch){const pad=this.pad=addText('');pad.className='pad';pad.innerHTML='<div></div>';
@@ -101,7 +112,8 @@ export class BootScene extends Scene {
   this.weatherLabel();
   this.restScreen=addText('');this.restScreen.className='rest-screen';this.restScreen.hidden=true;
   this.restScreen.setAttribute('role','status');
-  this.best=Infinity;this.bob=0;this.choose(0);this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,this.bicycle.bike,...this.scooters.items.map(item=>item.group));this.interiors=new Interiors(this.root,this.surfaces,this.tube);this.localMap=new LocalMap(this.bicycle,open=>this.setMapOpen(open));this.teleport=new TeleportMenu(this.teleportDestinations(),touch,open=>this.setTeleportOpen(open),(id,destination)=>this.teleportTo(id,destination));
+  this.best=Infinity;this.bob=0;this.choose(0);this._lastAmbient=null;
+this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,this.bicycle.bike,...this.scooters.items.map(item=>item.group));this.interiors=new Interiors(this.root,this.surfaces,this.tube);this.localMap=new LocalMap(this.bicycle,open=>this.setMapOpen(open));this.teleport=new TeleportMenu(this.teleportDestinations(),touch,open=>this.setTeleportOpen(open),(id,destination)=>this.teleportTo(id,destination));
  }
  center(){this.ax=this.az=0;this.id=null;if(this.pad)this.pad.firstChild.style.transform='none'}
  release(){this.center();this.keys.clear();this.look=null;this.padSprint=false}
@@ -112,7 +124,12 @@ export class BootScene extends Scene {
    const list=[
     {id:'street-station',group:'STREET & LANDMARKS',kind:'Station',name:'Wembley Park station',type:'street',x:0,s:0,yaw:0},
     {id:'street-olympic',group:'STREET & LANDMARKS',kind:'Street',name:'Olympic Way',type:'street',x:0,s:230,yaw:0},
-    {id:'street-steps',group:'STREET & LANDMARKS',kind:'Landmark',name:'Spanish Steps',type:'street',x:100,s:536,yaw:Math.PI/2}
+    {id:'street-stadium',group:'STREET & LANDMARKS',kind:'Landmark',name:'Wembley Stadium podium',type:'street',x:0,s:626,yaw:0},
+    {id:'street-steps',group:'STREET & LANDMARKS',kind:'Landmark',name:'Spanish Steps',type:'street',x:58,s:604,yaw:-Math.PI/2},
+    {id:'street-arena',group:'STREET & LANDMARKS',kind:'Landmark',name:'Arena Square & OVO Arena',type:'street',x:224,s:562,yaw:Math.PI/2},
+    {id:'street-ldo',group:'STREET & LANDMARKS',kind:'Retail',name:'London Designer Outlet',type:'street',x:365,s:663,yaw:Math.PI},
+    {id:'street-baker',group:'MARYLEBONE & BAKER STREET',kind:'Station',name:'Baker Street station & Chiltern Ct',type:'street',x:18,s:2544,yaw:Math.PI},
+    {id:'street-westminster',group:'MARYLEBONE & BAKER STREET',kind:'Campus',name:'University of Westminster (35 Marylebone Rd)',type:'street',x:24,s:2592,yaw:0}
    ];
    for(const [id,profile] of Object.entries(COURTYARD_PROFILES)){
     const {label}=door(id);
@@ -127,7 +144,7 @@ export class BootScene extends Scene {
    // Every other walkable interior is reachable in one step from the map-pin
    // directory as well as on foot: station ticket hall, market halls, hotel,
    // shops and the outlet row.
-   const interiorKinds={station:'Station',boxpark:'Food hall',market:'Market',novotel:'Hotel',butlers:'Shop',sainsburys:'Shop',tesco:'Shop'};
+   const interiorKinds={station:'Station',westminster:'Campus',boxpark:'Food hall',market:'Market',novotel:'Hotel',butlers:'Shop',sainsburys:'Shop'};
    for(const id of Object.keys(interiorKinds)){
     const item=door(id);if(!item)continue;
     list.push({id:`${id}-interior`,group:'STATION, MARKETS & SHOPS',kind:interiorKinds[id]||'Interior',name:item.label,type:'interior',building:id,door:item});
@@ -142,6 +159,7 @@ export class BootScene extends Scene {
   /// so the destination always starts from a clean walking state.
   teleportTo(id,destination=this.teleport?.destination(id)){
    if(!destination||this.sleeping)return false;
+   sound('teleport');
    this.release();
    if(this.teleport?.isOpen)this.teleport.setOpen(false);
    if(this.localMap?.isOpen)this.setMapOpen(false);
@@ -158,6 +176,7 @@ export class BootScene extends Scene {
    }
    if(!destination.door)return false;
    this.x=destination.door.x;this.s=destination.door.s;this.y=0;this.v=0;this.yaw=0;this.pitch=0.02;
+   soundPosition('doorOpen',destination.door.x,destination.door.s,0);
    this.enterBuilding(destination.building);
    if(this.interiors.streetPose)this.interiors.streetPose.yaw=Math.PI-this.interiors.rot;
    if(destination.type==='suite')return this.enterAccommodationRoom(destination.id);
@@ -173,7 +192,7 @@ export class BootScene extends Scene {
   /// Day and evening on the street and in the open residence courtyards. N or the
   /// moon button turns the sky over; enclosed interiors and the Underground keep
   /// their own lighting, so the switch is only live outdoors.
-  toggleEvening(){if(this.tube?.mode!=='street')return false;if(this.interiors?.active&&!this.interiors.inCourtyard)return false;this.setEvening(!this.evening);return true}
+  toggleEvening(){if(this.tube?.mode!=='street')return false;if(this.interiors?.active&&!this.interiors.inCourtyard)return false;sound('evening');this.setEvening(!this.evening);return true}
   setEvening(on){
    this.evening=!!on;this.world?.setEvening(this.evening);
    if(this.timeButton){
@@ -193,10 +212,12 @@ export class BootScene extends Scene {
    if(this.tube.mode!=='street'||(this.interiors.active&&!this.interiors.inCourtyard))return;
    this.weatherIndex=(this.weatherIndex+1)%forecasts.length;
    this.world.setWeather(forecasts[this.weatherIndex]);
+   sound('weather');
    this.weatherLabel();
    this.game.postfx?.reset();
   }
   sleep(){
+   sound('sleep');
    if(this.sleeping||!this.interiors.nearBed||this.teleport.isOpen||this.localMap.isOpen)return;
    this.release();
    this.sleeping={elapsed:0,evening:!this.evening};
@@ -215,6 +236,7 @@ export class BootScene extends Scene {
     this.game.postfx?.reset();
    }
    if(t>=1.8){
+    sound('wake');
     this.sleeping=null;
     this.restScreen.hidden=true;
     this.release();
@@ -259,12 +281,14 @@ export class BootScene extends Scene {
   if(this.interiors.active?.spec.suite){this.leaveAccommodationRoom();return}
    if(this.interiors.active){this.leaveBuilding();return}
   const door=this.interiors.nearDoor(this.x,this.s);
+  if(door){soundPosition('doorOpen',door.x,door.s,0);this.enterBuilding(door.id);}
   if(door)this.enterBuilding(door.id);
  }
  toggleBicycle(){
    if(this.done||this.scooters.mounted)return false;
    this.release();
    if(this.bicycle.mounted){
+    soundPosition('dismount',this.bicycle.x,this.bicycle.s,0);
     const ground=this.groundAt(this.bicycle.x,this.bicycle.s);
     const pose=this.bicycle.dismount(ground,(x,s)=>this.allowed(x,s));
     this.x=pose.x;this.s=pose.s;this.y=this.groundAt(this.x,this.s);this.v=0;this.yaw=pose.yaw;this.bob=0;this.pitch=.055;
@@ -273,6 +297,7 @@ export class BootScene extends Scene {
     return true;
    }
    if(this.interiors?.active||!this.bicycle.near(this.x,this.s))return false;
+   soundPosition('mount',this.x,this.s,0);
    const pose=this.bicycle.mount();
    this.x=pose.x;this.s=pose.s;this.y=this.groundAt(this.x,this.s);this.v=0;this.yaw=pose.yaw;this.bob=0;this.pitch=.055;
    this.tip.textContent=this.touch?'Stick up pedal · back brake · left/right steer · release to coast':'W pedal · S brake · A/D steer · release to coast · B dismount';
@@ -306,18 +331,21 @@ export class BootScene extends Scene {
    if(this.done||this.bicycle.mounted)return false;
    this.release();
    if(this.scooters.mounted){
+    soundPosition('dismount',this.scooters.x,this.scooters.s,0);
     const pose=this.scooters.dismount(this.groundAt(this.scooters.x,this.scooters.s),(x,s)=>this.allowed(x,s));
     this.x=pose.x;this.s=pose.s;this.y=this.groundAt(this.x,this.s);this.v=0;this.yaw=pose.yaw;this.bob=0;this.pitch=0.055;
     this.tip.textContent=this.touch?'Use the stick to walk · Drag to look':'WASD to walk · Shift to run · Drag to look';
     this.tip.hidden=this.free||this.t>4;return true;
    }
    if(this.interiors?.active||!this.scooters.near(this.x,this.s))return false;
+   soundPosition('mount',this.x,this.s,0);
    const pose=this.scooters.mount(this.x,this.s);if(!pose)return false;
    this.x=pose.x;this.s=pose.s;this.y=this.groundAt(this.x,this.s);this.v=0;this.yaw=pose.yaw;this.bob=0;this.pitch=0.055;
    this.tip.textContent=this.touch?'Stick up throttle · down brake · left/right steer · scooter button dismount':'W throttle · S brake · A/D steer · release to coast · V dismount';
    this.tip.hidden=false;return true;
   }
   enterBuilding(id){
+   sound('doorOpen');
    if(this.bikeButton)this.bikeButton.hidden=true;
    if(this.scooterButton)this.scooterButton.hidden=true;
   this.yaw=this.interiors.enter(id,this.x,this.s,this.yaw);
@@ -332,13 +360,15 @@ export class BootScene extends Scene {
   this.setPrompt(true);
  }
  leaveBuilding(){
+  sound('doorClose');
   this.tourMenu?.remove();this.tourMenu=null;this.lobbyView=null;
   const pose=this.interiors.leave();
+  if(pose)soundPosition('doorClose',pose.x,pose.s,0);
   this.tip.classList.remove('suite');
   this.resetView();
    if(this.scooterButton)this.scooterButton.hidden=true;
    if(this.scooterReadout)this.scooterReadout.hidden=true;
-  if(pose){this.x=pose.x;this.s=pose.s;this.yaw=pose.yaw;this.v=0;this.y=Math.max(0,this.y)}
+  if(pose){this.x=pose.x;this.s=pose.s;this.yaw=pose.yaw;this.v=0;this.y=this.groundAt(this.x,this.s)}
   this.setPrompt(false);
   this.bar.hidden=false;this.tip.hidden=!!this.free;
   this.bar.classList.remove('suite','representative');
@@ -370,27 +400,35 @@ export class BootScene extends Scene {
  }
  resize(w,h){
   const c=this.game.camera, touring=this.interiors?.active?.spec.suite;
-  c.fov=touring?(w<h?88:69):(w<h?74:61);
+  // Architectural perspective (52 deg vertical desktop, 68 deg mobile) avoids peripheral stretching
+  c.fov=touring?(w<h?84:68):(w<h?68:52);
   c.near=touring?.045:.1;
   c.updateProjectionMatrix();
  }
  allowed(x,s){
-  const main=s>=-2&&s<=548.4&&x>=-19.5&&x<=149&&(s>=489||Math.abs(x)<=10.4)&&(x<=19.5||s>=524)&&(x<=35.5||Math.abs(s-536)<=6.35);
-  // Keep a level approach along the hotel's promenade-facing side; its far edge
-   // stops just outside the conservative Novotel massing collider.
-   const novotelWalk=s>=153&&s<=229&&x>=-24.9&&x< -10.4;
-   if(insideBeton(x,s))return false;
-   const market=marketWalk(x,s);
+  if(bakerStreetAt(x,s)){
+   if(bakerBlocked(x,s))return false;
+   if(this.bicycle?.blocks(x,s)||this.scooters?.blocks(x,s))return false;
+   for(const [a,b,c,d] of this.walls)if(x>a&&x<b&&s>c&&s<d)return false;
+   return true;
+  }
+  const stationDeck=s>=-8&&s<=STATION_STEPS_END&&Math.abs(x)<=22;
+  const promenade=s>=16&&s<=OLYMPIC_STEPS.sStart+0.5&&Math.abs(x)<=16.5;
+  const samovar=s>=474&&s<=OLYMPIC_STEPS.sStart+0.5&&Math.abs(x)<=36;
+  const olympicSteps=s>=OLYMPIC_STEPS.sStart&&s<=OLYMPIC_STEPS.sEnd+0.5&&Math.abs(x)<=OLYMPIC_STEPS.halfW&&Math.abs(x)>=1.55;
+  const stadiumApron=inStadiumPodium(x,s)&&(s<668||Math.hypot((x-STADIUM_CX)/(STADIUM_RX-2),(s-STADIUM_CS)/(STADIUM_RS-2))>=1.0);
+  const spanish=x>=SPANISH_STEPS.xTop-0.5&&x<=SPANISH_STEPS.xBottom+0.5&&Math.abs(s-SPANISH_STEPS.sCenter)<=SPANISH_STEPS.halfWidth-0.25;
+  const novotelWalk=s>=153&&s<=229&&x>=-25.1&&x< -15.5;
+  const market=marketWalk(x,s);
+  const main=stationDeck||promenade||samovar||olympicSteps||stadiumApron||spanish;
   if(!main&&!novotelWalk&&!market&&(!streetAt(x,s)||blocked(x,s)))return false;
   if(this.bicycle?.blocks(x,s)||this.scooters?.blocks(x,s))return false;
-   for(const [a,b,c,d] of this.walls)if(x>a&&x<b&&s>c&&s<d)return false;
-   return true
+  for(const [a,b,c,d] of this.walls)if(x>a&&x<b&&s>c&&s<d)return false;
+  return true
  }
  groundAt(x,s){
-   const spanish=x>=36&&x<=129.5&&Math.abs(s-536)<=6.35;
-   const q=Math.max(0,s-495),steps=Math.floor(q/7)*12+Math.min(12,1+Math.floor(q%7/.4));
-   return spanish?Math.max(0,8-Math.floor((x-36)/1.6)*8/58):s>=495&&x<36?Math.min(8,steps/6):s<495?stationGround(s):0;
-  }
+  return surveyedGroundAt(x,s);
+ }
   rideAllowed(x,s,yaw,halfWidth=.42,halfLength=1.05){
    const ex=Math.abs(Math.cos(yaw))*halfWidth+Math.abs(Math.sin(yaw))*halfLength;
    const es=Math.abs(Math.sin(yaw))*halfWidth+Math.abs(Math.cos(yaw))*halfLength;
@@ -406,13 +444,16 @@ export class BootScene extends Scene {
    return true
   }
   update(dt){
+   this.population?.update(dt,this.game.camera.position);
+   soundTick();
    if(this.sleeping)this.updateSleep(dt);
    this.syncNight();
    const room=this.interiors?.active;
    const courtView=!!room&&!room.spec.suite&&this.interiors.inCourtyard;
    const lightContext=room?(room.spec.suite?'suite':courtView?'courtyard':'lobby'):this.tube?.mode==='street'?'street':this.tube?.mode==='platform'?'platform':'train';
+   if(lightContext!==this._lastAmbient){this._lastAmbient=lightContext;soundAmbient(lightContext);}
    this.world.updateLighting(dt,lightContext,room?.spec.rot||0,!!room?.group.userData.daylight,
-    courtView?0:this.y,courtView?room.spec.courtyard.shelter:[0,6,23,7]);
+    courtView?0:this.y,courtView?room.spec.courtyard.shelter:[0,6,23,7],this.game.camera);
    if(room)this.interiors.localLighting(this.evening,forecasts[this.weatherIndex]);
    if(this.sleeping)return;
    if(this.teleport?.isOpen)return;if(this.localMap?.isOpen){this.localMap.update(this.x,this.s,this.yaw);return}if(this.done){this.syncNavigation();return}
@@ -472,11 +513,13 @@ export class BootScene extends Scene {
    else this.syncNavigation();
    return;
   }
-  let x=this.x,s=this.s,spanish;
+  let x=this.x,s=this.s;
+  const isSpanish=(px,ps)=>px>=SPANISH_STEPS.xTop&&px<=SPANISH_STEPS.xBottom&&Math.abs(ps-SPANISH_STEPS.sCenter)<=SPANISH_STEPS.halfWidth;
+  let spanish=isSpanish(x,s);
    if(this.scooters.mounted){
     this.scooters.update(dt,Math.max(0,b),Math.max(0,-b),a,this.yaw,this.scooterCanRide);
     this.x=this.scooters.x;this.s=this.scooters.s;this.y=this.groundAt(this.x,this.s);this.yaw=this.scooters.yaw;this.v=0;this.bob=0;
-    x=this.x;s=this.s;spanish=x>=36&&x<=129.5&&Math.abs(s-536)<=6.35;
+    x=this.x;s=this.s;spanish=isSpanish(x,s);
     if(!this.free&&(Math.abs(a)+Math.abs(b)>.08||this.t))this.t+=dt;
     cam.position.set(x,this.y+1.45,-s);cam.rotation.set(this.pitch,-this.yaw,0,'YXZ');
     this.furniture.update(cam);
@@ -484,7 +527,7 @@ export class BootScene extends Scene {
    if(this.bicycle.mounted){
     this.bicycle.update(dt,b,Math.max(0,-b),a,this.yaw,this.bicycleCanRide);
     this.x=this.bicycle.x;this.s=this.bicycle.s;this.y=this.groundAt(this.x,this.s);this.yaw=this.bicycle.yaw;this.v=0;this.bob=0;
-    x=this.x;s=this.s;spanish=x>=36&&x<=129.5&&Math.abs(s-536)<=6.35;
+    x=this.x;s=this.s;spanish=isSpanish(x,s);
     if(!this.free&&(Math.abs(a)+Math.abs(b)>.08||this.t))this.t+=dt;
     cam.position.set(x,this.y+1.58,-s);cam.rotation.set(this.pitch,-this.yaw,0,'YXZ');
     this.furniture.update(cam);
@@ -494,20 +537,20 @@ export class BootScene extends Scene {
   const oldX=this.x,oldS=this.s;
   let nx=this.x+(a*v+b*u)*speed;if(this.allowed(nx,this.s))this.x=nx;
   let ns=this.s+(b*v-a*u)*speed;if(this.allowed(this.x,ns))this.s=ns;
-  x=this.x;s=this.s;const q=Math.max(0,s-495),steps=Math.floor(q/7)*12+Math.min(12,1+Math.floor(q%7/.4));
-  const spanish=x>=36&&x<=129.5&&Math.abs(s-536)<=6.35;
-  const ground=spanish?Math.max(0,8-Math.floor((x-36)/1.6)*8/58):s>=495&&x<36?Math.min(8,steps/6):s<495?stationGround(s):0;
+  x=this.x;s=this.s;spanish=isSpanish(x,s);
+  const ground=this.groundAt(x,s);
   if(this.y<=ground+.2){this.y=ground;this.v=0}else{this.v-=18*dt;this.y+=this.v*dt;if(this.y<=ground){this.y=ground;this.v=0}}
   // A short stride bob when walking, a longer and quicker one at a run.
   const pace=Math.hypot(this.x-oldX,this.s-oldS)>0.0002?1:0;
   if(pace)this.bob+=dt*(running?13.5:9.2);
+  if(pace){this.foot=(this.foot||0)+dt;const step=running?0.4:0.55;if(this.foot>=step){this.foot-=step;sound(running?'footstepRun':'footstepWalk');}}
   cam.position.set(x,this.y+1.68+Math.sin(this.bob)*(running?0.045:0.028)*pace,-s);
   cam.rotation.set(this.pitch,-this.yaw,0,'YXZ');
   this.furniture.update(cam);
   }
-   x=this.x;s=this.s;spanish=x>=36&&x<=129.5&&Math.abs(s-536)<=6.35;
-   if(!this.free){if(!this.cp&&Math.abs(x)<=10.4&&s>=230&&s<240)this.cp=1;if(this.cp===1&&Math.abs(x)<20&&s>=532)this.cp=2;
-   if(this.cp===2&&spanish&&x>=129){this.cp=3;this.done=true;this.release();this.best=Math.min(this.best,this.t);this.result.hidden=false;this.result.innerHTML=`<small>3 / 3 · SPANISH STEPS</small><h2>Walk complete</h2>${time(this.t)} · Best ${time(this.best)}<p>Replay (R)　　　　 Explore (E)</p>`;this.buttons.forEach(b=>b.hidden=false);if(this.pad)this.pad.hidden=true}
+   x=this.x;s=this.s;spanish=isSpanish(x,s);
+   if(!this.free){if(!this.cp&&Math.abs(x)<=16.5&&s>=230&&s<245)this.cp=1;if(this.cp===1&&Math.abs(x)<=22&&s>=OLYMPIC_STEPS.sStart){this.cp=2}
+   if(this.cp===2&&((spanish&&x>=SPANISH_STEPS.xBottom-1.5)||(inStadiumPodium(x,s)&&s>=OLYMPIC_STEPS.sEnd))){this.cp=3;this.done=true;sound('complete');this.release();this.best=Math.min(this.best,this.t);this.result.hidden=false;this.result.innerHTML=`<small>3 / 3 · WEMBLEY STADIUM &amp; SPANISH STEPS</small><h2>Walk complete</h2>${time(this.t)} · Best ${time(this.best)}<p>Replay (R)　　　　 Explore (E)</p>`;this.buttons.forEach(b=>b.hidden=false);if(this.pad)this.pad.hidden=true}
   }
   // The door prompt: what is beside you, and whether F would open it.
   }
@@ -548,17 +591,27 @@ export class BootScene extends Scene {
    this.bar.hidden=!!this.scooters.mounted;
    if(this.scooterReadout){this.scooterReadout.hidden=!this.scooters.mounted;if(this.scooters.mounted)this.scooterReadout.innerHTML=`<small>SHARED E-SCOOTER</small><strong>${(this.scooters.speed*3.6).toFixed(0)}</strong><span>km/h</span>`;}
    const bar=this.bar;bar.querySelector('b').textContent=this.free?'Free walk':time(this.t);
-  const street=Math.abs(x)>10.4&&!spanish?streetAt(x,s):'';
+  if(bakerStreetAt(x,s)){
+   const bLoc=bakerPlace(x,s)||'Marylebone Road';
+   bar.querySelector('small').textContent=bLoc==='University of Westminster'?'35 MARYLEBONE ROAD · NW1':'CITY OF WESTMINSTER · ZONE 1';
+   const bTitle=bar.querySelector('strong');bTitle.textContent=bLoc;
+   bTitle.style.fontSize=bLoc.length>15?'clamp(14px,4.7vw,20px)':'';
+   bar.querySelector('section').hidden=true;
+   return;
+  }
+  const street=Math.abs(x)>16.5&&!spanish&&!inStadiumPodium(x,s)?streetAt(x,s):'';
   const outlet=street==='London Designer Outlet';
   const hall=street&&!outlet?residenceAt(x,s):'';
-  bar.querySelector('small').textContent=outlet?'LONDON DESIGNER OUTLET · 2019':hall?street.toUpperCase():street?'WEMBLEY PARK':spanish?'SPANISH STEPS':s>494?'STADIUM':'WEMBLEY PARK';
-  const location=hall||street||(spanish?'Spanish Steps':s>494?'Olympic Steps':'Olympic Way');
+  const onOlympicSteps=s>=OLYMPIC_STEPS.sStart&&s<=OLYMPIC_STEPS.sEnd&&Math.abs(x)<=OLYMPIC_STEPS.halfW;
+  const onPodium=inStadiumPodium(x,s);
+  bar.querySelector('small').textContent=outlet?'LONDON DESIGNER OUTLET':hall?street.toUpperCase():street?'WEMBLEY PARK':spanish?'SPANISH STEPS':onPodium?'WEMBLEY STADIUM':onOlympicSteps?'OLYMPIC STEPS':'WEMBLEY PARK';
+  const location=hall||street||(spanish?'Spanish Steps':onPodium?'Stadium Concourse':onOlympicSteps?'Olympic Steps':'Olympic Way');
   const title=bar.querySelector('strong');title.textContent=location;
   title.style.fontSize=location.length>15?'clamp(14px,4.7vw,20px)':'';
   let section=bar.querySelector('section');section.hidden=!!this.free||this.done||!!street;
-  let turn=this.cp===2&&s>=530&&s<=542,dx=turn?129-x:0,ds=this.cp===0?230-s:this.cp===1?532-s:turn?0:536-s;
+  let turn=this.cp===2&&s>=594&&s<=630,dx=turn?SPANISH_STEPS.xBottom-x:0,ds=this.cp===0?230-s:this.cp===1?OLYMPIC_STEPS.sStart-s:turn?0:SPANISH_STEPS.sCenter-s;
   section.firstChild.style.transform=`rotate(${Math.atan2(dx,ds)-this.yaw}rad)`;
-  section.lastChild.textContent=`${this.cp+1}/3   ${['Fulton Road','Olympic Steps','Spanish Steps'][this.cp]} · ${Math.ceil(Math.hypot(dx,ds))} m`;
+  section.lastChild.textContent=`${this.cp+1}/3   ${['Fulton Road','Olympic Steps','Spanish Steps / Podium'][this.cp]} · ${Math.ceil(Math.hypot(dx,ds))} m`;
    this.syncNavigation();
    if(hall==='Felda House'){
     bar.querySelector('small').textContent='575 NORTH END ROAD';

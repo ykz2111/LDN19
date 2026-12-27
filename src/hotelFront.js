@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { InteriorKit, canvasTexture, fitText } from './interiorKit.js';
 import { hotelFront } from './hospitality.js';
+import { terrainY, minFootprintY } from './coords.js';
 
 // © OpenStreetMap contributors, ODbL. Simplified relation 12937134 in the
 // street grid. The 2017 photos show staggered projecting boxes and horizontal
@@ -48,12 +49,13 @@ export function buildHotelFront(scene, surfaces, walls) {
   const k = new InteriorKit(surfaces);
   const S = surfaces.materials;
   k.group.name = 'Novotel London Wembley · 5–9 Olympic Way';
+  const yFloor = terrainY(-25, 190);
+  k.group.position.set(0, yFloor, 0);
   scene.add(k.group);
   const shape = new THREE.Shape(outline.map(([x, s]) => new THREE.Vector2(x, s)));
   const body = new THREE.ExtrudeGeometry(shape, { depth: 31.32, bevelEnabled: false });
   body.rotateX(-west);
   body.translate(0, 4.68, 0);
-  // Project horizontal plaster courses along each wall, including the chamfer.
   const { position, uv, normal } = body.attributes;
   for (let i = 0; i < position.count; i++) {
     if (Math.abs(normal.getY(i)) < .5) {
@@ -61,6 +63,14 @@ export function buildHotelFront(scene, surfaces, walls) {
     }
   }
   k.group.add(new THREE.Mesh(body, cladding()));
+  // Foundation skirt down below slope at south Fulton edge
+  const foundation = new THREE.ExtrudeGeometry(shape, { depth: 6.2, bevelEnabled: false });
+  foundation.rotateX(-west);
+  foundation.translate(0, -1.5, 0);
+  k.group.add(new THREE.Mesh(foundation, S['metal-dark']));
+  // Real 19-storey (57 m) oval residential tower behind the Novotel wing
+  k.icyl('panel-grey', 0xb6bec4, -36.5, 45.5, 178.0, 9.8, 22.5);
+  k.icyl('glass-dark', 0x5d7686, -36.5, 45.5, 178.0, 9.95, 18.0);
   walls.push([-43.58, -24.68, 158.01, 223.79]);
 
   walls.push([-25, -23.62, hotelFront.hotel - 1.36, hotelFront.hotel + 1.36]);

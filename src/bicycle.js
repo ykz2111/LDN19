@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { terrainY } from './coords.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const makePoint = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -63,8 +64,9 @@ export class Bicycle {
     const seatGeometry = new THREE.BoxGeometry(0.42, 0.09, 0.18);
     const pedalGeometry = new THREE.BoxGeometry(0.22, 0.055, 0.09);
 
+    const spawnY = terrainY(this.rackX, this.rackS);
     this.rack = new THREE.Group();
-    this.rack.position.set(this.rackX, 0, -this.rackS);
+    this.rack.position.set(this.rackX, spawnY, -this.rackS);
     root.add(this.rack);
     for (const z of [-0.53, 0.53]) {
       for (const x of [-0.42, 0.42]) {
@@ -76,7 +78,7 @@ export class Bicycle {
     rod(this.rack, tube, steel, makePoint(0.42, 0.04, -0.53), makePoint(0.42, 0.04, 0.53), 0.035);
 
     this.bike = new THREE.Group();
-    this.bike.position.set(this.x, 0, -this.s);
+    this.bike.position.set(this.x, spawnY, -this.s);
     root.add(this.bike);
     this.frontWheel = makeWheel(this.bike, -0.82, tireGeometry, rimGeometry, spokeGeometry, hubGeometry, tire, steel);
     this.rearWheel = makeWheel(this.bike, 0.72, tireGeometry, rimGeometry, spokeGeometry, hubGeometry, tire, steel);

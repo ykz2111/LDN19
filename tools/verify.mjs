@@ -1,0 +1,840 @@
+#!/usr/bin/env node
+// M0 headless verification harness for LDN19 (zero runtime dependencies).
+// Serves the repo over 127.0.0.1, launches cached Playwright Chromium with
+// SwiftShader WebGL2 via CDP (Node built-in WebSocket), captures a deterministic
+// camera rail, collects multi-pass renderer.info stats, and runs runtime +
+// static geometry/state assertions.
+//
+// Usage:
+//   node tools/verify.mjs [--out /tmp/ldn19-verify] [--mode both|postfx|forward]
+//                         [--width 1280] [--height 720] [--views a,b]
+//                         [--no-screenshots] [--strict] [--chrome /path/to/chrome]
+
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, '..');
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.svg': 'image/svg+xml',
+  '.wasm': 'application/wasm',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2'
+};
+
+function parseArgs(argv) {
+  const opts = {
+    out: path.join(os.tmpdir(), 'ldn19-verify'),
+    mode: 'both',
+    width: 1280,
+    height: 720,
+    views: null,
+    screenshots: true,
+    strict: false,
+    chrome: null,
+    timeoutMs: 60000
+  };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--out') opts.out = path.resolve(argv[++i]);
+    else if (a === '--mode') opts.mode = argv[++i];
+    else if (a === '--width') opts.width = Number(argv[++i]);
+    else if (a === '--height') opts.height = Number(argv[++i]);
+    else if (a === '--views') opts.views = new Set(argv[++i].split(',').map(s => s.trim()).filter(Boolean));
+    else if (a === '--no-screenshots') opts.screenshots = false;
+    else if (a === '--strict') opts.strict = true;
+    else if (a === '--chrome') opts.chrome = argv[++i];
+    else if (a === '--timeout') opts.timeoutMs = Number(argv[++i]);
+  }
+  if (!['both', 'postfx', 'forward'].includes(opts.mode)) {
+    throw new Error(`Invalid --mode "${opts.mode}" (expected both|postfx|forward)`);
+  }
+  return opts;
+}
+
+function findChrome(explicit) {
+  if (explicit && fs.existsSync(explicit)) return explicit;
+  const cacheDirs = [
+    path.join(os.homedir(), 'Library/Caches/ms-playwright'),
+    path.join(os.homedir(), '.cache/ms-playwright')
+  ];
+  for (const base of cacheDirs) {
+    if (!fs.existsSync(base)) continue;
+    const entries = fs.readdirSync(base).sort().reverse();
+    for (const entry of entries) {
+      if (!entry.startsWith('chromium')) continue;
+      const candidates = [
+        path.join(base, entry, 'chrome-headless-shell-mac-arm64/chrome-headless-shell'),
+        path.join(base, entry, 'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing'),
+        path.join(base, entry, 'chrome-mac/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing'),
+        path.join(base, entry, 'chrome-linux/chrome'),
+        path.join(base, entry, 'chrome-linux64/chrome')
+      ];
+      for (const c of candidates) {
+        if (fs.existsSync(c)) return c;
+      }
+    }
+  }
+  for (const sys of [
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/usr/bin/google-chrome',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser'
+  ]) {
+    if (fs.existsSync(sys)) return sys;
+  }
+  throw new Error('Could not find Chromium/Chrome binary. Pass --chrome /path/to/binary.');
+}
+
+function startStaticServer(rootDir) {
+  return new Promise((resolve, reject) => {
+    const server = http.createServer((req, res) => {
+      const reqPath = (req.url || '/').split('?')[0];
+      const safe = path.normalize(reqPath === '/' ? '/index.html' : reqPath).replace(/^(\.\.[/\\])+/, '');
+      const full = path.join(rootDir, safe);
+      if (!full.startsWith(rootDir)) {
+        res.writeHead(403); res.end('Forbidden'); return;
+      }
+      fs.readFile(full, (err, data) => {
+        if (err) {
+          res.writeHead(err.code === 'ENOENT' ? 404 : 500);
+          res.end(err.code === 'ENOENT' ? 'Not found' : String(err));
+          return;
+        }
+        const ext = path.extname(full).toLowerCase();
+        res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+        res.end(data);
+      });
+    });
+    server.on('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const addr = server.address();
+      resolve({ server, url: `http://127.0.0.1:${addr.port}/` });
+    });
+  });
+}
+
+class CDPClient {
+  constructor(wsUrl) {
+    this.ws = new WebSocket(wsUrl);
+    this.nextId = 1;
+    this.pending = new Map();
+    this.listeners = new Map();
+  }
+  async open() {
+    await new Promise((resolve, reject) => {
+      this.ws.addEventListener('open', resolve, { once: true });
+      this.ws.addEventListener('error', reject, { once: true });
+    });
+    this.ws.addEventListener('message', (evt) => {
+      const msg = JSON.parse(String(evt.data));
+      if (msg.id) {
+        const p = this.pending.get(msg.id);
+        if (!p) return;
+        this.pending.delete(msg.id);
+        if (msg.error) p.reject(new Error(`${msg.error.message} (${msg.error.code})`));
+        else p.resolve(msg.result);
+      } else if (msg.method) {
+        const handlers = this.listeners.get(msg.method);
+        if (handlers) for (const fn of handlers) fn(msg.params);
+      }
+    });
+  }
+  on(method, fn) {
+    let list = this.listeners.get(method);
+    if (!list) this.listeners.set(method, list = []);
+    list.push(fn);
+  }
+  send(method, params = {}, timeoutMs = 15000) {
+    const id = this.nextId++;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        if (this.pending.has(id)) {
+          this.pending.delete(id);
+          reject(new Error(`CDP timeout after ${timeoutMs}ms: ${method}`));
+        }
+      }, timeoutMs);
+      this.pending.set(id, {
+        resolve: (v) => { clearTimeout(timer); resolve(v); },
+        reject: (e) => { clearTimeout(timer); reject(e); }
+      });
+      this.ws.send(JSON.stringify({ id, method, params }));
+    });
+  }
+  async eval(expression, timeoutMs = 15000) {
+    const res = await this.send('Runtime.evaluate', {
+      expression,
+      awaitPromise: true,
+      returnByValue: true
+    }, timeoutMs);
+    if (res.exceptionDetails) {
+      const text = res.exceptionDetails.exception?.description || res.exceptionDetails.text;
+      throw new Error(`Eval error: ${text}`);
+    }
+    return res.result?.value;
+  }
+  close() {
+    try { this.ws.close(); } catch {}
+  }
+}
+
+async function launchBrowser(chromePath, width, height) {
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ldn19-chrome-'));
+  const isShell = chromePath.includes('chrome-headless-shell');
+  const args = [
+    isShell ? '--headless' : '--headless=new',
+    '--no-sandbox',
+    '--disable-setuid-sandbox',
+    '--disable-dev-shm-usage',
+    '--disable-gpu-sandbox',
+    '--ignore-gpu-blocklist',
+    '--use-gl=angle',
+    '--use-angle=swiftshader',
+    '--enable-unsafe-swiftshader',
+    '--enable-webgl',
+    `--window-size=${width},${height}`,
+    `--user-data-dir=${userDataDir}`,
+    '--remote-debugging-port=0',
+    'about:blank'
+  ];
+  const proc = spawn(chromePath, args, { stdio: ['ignore', 'ignore', 'pipe'] });
+  const wsEndpoint = await new Promise((resolve, reject) => {
+    let buf = '';
+    const timer = setTimeout(() => reject(new Error('Timed out waiting for Chromium DevTools endpoint')), 15000);
+    proc.stderr.on('data', (chunk) => {
+      buf += chunk.toString();
+      const m = buf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
+      if (m) {
+        clearTimeout(timer);
+        resolve(m[1]);
+      }
+    });
+    proc.once('exit', (code) => {
+      clearTimeout(timer);
+      reject(new Error(`Chromium exited early with code ${code}: ${buf.slice(-500)}`));
+    });
+  });
+  const port = new URL(wsEndpoint).port;
+  const targetsRes = await fetch(`http://127.0.0.1:${port}/json/list`);
+  const targets = await targetsRes.json();
+  const pageTarget = targets.find(t => t.type === 'page') || targets[0];
+  if (!pageTarget?.webSocketDebuggerUrl) {
+    proc.kill('SIGKILL');
+    throw new Error('No debuggable page target returned by Chromium');
+  }
+  const cdp = new CDPClient(pageTarget.webSocketDebuggerUrl);
+  await cdp.open();
+  return {
+    cdp,
+    close: async () => {
+      cdp.close();
+      proc.kill('SIGTERM');
+      await new Promise((r) => {
+        const t = setTimeout(() => { proc.kill('SIGKILL'); r(); }, 2000);
+        proc.once('exit', () => { clearTimeout(t); r(); });
+      });
+      fs.rmSync(userDataDir, { recursive: true, force: true });
+    }
+  };
+}
+
+// Static checks against live source files (fast, complements runtime checks).
+function runStaticChecks() {
+  const checks = [];
+  const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+
+  // 1. Tube carriage wall intervals vs DOOR_Z
+  {
+    const tube = read('src/tube.js');
+    const badRegion = tube.includes('[-14.42, -DOOR_Z[0] - DOOR_HALF]');
+    checks.push({
+      id: 'tube-carriage-door-overlap',
+      kind: 'static',
+      status: badRegion ? 'fail' : 'pass',
+      file: 'src/tube.js:331',
+      detail: badRegion
+        ? 'First carriage region uses -DOOR_Z[0] - DOOR_HALF (+9.78 m), spanning 24.2 m across 3 door openings.'
+        : 'Carriage wall interval bug not detected.'
+    });
+
+    const flushUnattached =
+      (tube.includes('kit.flush(world)') && !tube.includes('world.add(kit.group)')) ||
+      (tube.includes('kit.flush(car)') && !tube.includes('car.add(kit.group)'));
+    checks.push({
+      id: 'tube-kit-group-attached',
+      kind: 'static',
+      status: flushUnattached ? 'fail' : 'pass',
+      file: 'src/tube.js:277,427',
+      detail: flushUnattached
+        ? 'kit.flush(world|car) is called without attaching kit.group, leaving kit.sign() roundels/adverts/diagrams detached.'
+        : 'Tube builders appear to attach kit.group.'
+    });
+  }
+
+  // 2. PostFX sky threshold, jittered tColor UV, and non-MSAA target
+  {
+    const pfx = read('src/postfx.js');
+    const hasCutoff = pfx.includes('bool sky = depth >= 0.9999;');
+    const unshiftedColor = pfx.includes('texture2D(tColor, uv).rgb');
+    const hasSamples = /samples\s*:/.test(pfx);
+    const skyCutoffStreet = (3200 / (3200 - 0.1)) * 0.1 / (1 - 0.9999 * (3200 - 0.1) / 3200);
+    const skyCutoffSuite = (3200 / (3200 - 0.045)) * 0.045 / (1 - 0.9999 * (3200 - 0.045) / 3200);
+    checks.push({
+      id: 'postfx-sky-depth-cutoff',
+      kind: 'static',
+      status: hasCutoff ? 'fail' : 'pass',
+      file: 'src/postfx.js:92',
+      detail: hasCutoff
+        ? `depth >= 0.9999 misclassifies geometry as sky beyond ~${skyCutoffStreet.toFixed(1)} m outdoors (~${skyCutoffSuite.toFixed(1)} m in suites).`
+        : 'Sky depth threshold updated.'
+    });
+    checks.push({
+      id: 'postfx-tcolor-jitter-alignment',
+      kind: 'static',
+      status: unshiftedColor ? 'fail' : 'pass',
+      file: 'src/postfx.js:115,137-140',
+      detail: unshiftedColor
+        ? 'tColor and neighbourhood taps sample unshifted uv while viewPosition/ndcToUv apply uJitter.'
+        : 'tColor lookup accounts for jitter.'
+    });
+    checks.push({
+      id: 'postfx-render-target-msaa',
+      kind: 'static',
+      status: hasSamples ? 'pass' : 'fail',
+      file: 'src/postfx.js:183-199',
+      detail: hasSamples
+        ? 'Scene WebGLRenderTarget declares MSAA samples.'
+        : 'Scene WebGLRenderTarget omits samples (0× MSAA), bypassing main.js antialias: true.'
+    });
+  }
+
+  // 3. Buried station bollards
+  {
+    const furn = read('src/furniture.js');
+    const hasBuried = furn.includes('bollard(9.5, x)');
+    checks.push({
+      id: 'station-buried-bollards',
+      kind: 'static',
+      status: hasBuried ? 'fail' : 'pass',
+      file: 'src/furniture.js:387',
+      detail: hasBuried
+        ? 'bollard(9.5, x) places bollards at y=0 beneath the raised station stairs (stationGround(9.5) ≈ 2.5 m).'
+        : 'No bollard(9.5, x) detected.'
+    });
+  }
+
+  // 4. Student room / outlet staging origin collision
+  {
+    const students = read('src/studentRooms.js');
+    const interiors = read('src/interiors.js');
+    const studentOrigins = [...students.matchAll(/origin:\s*(\d+)/g)].map(m => Number(m[1]));
+    const outletCollision = interiors.includes('3400 + index * 200') && studentOrigins.some(o => o === 3400 || o === 3600);
+    checks.push({
+      id: 'interior-origin-collision',
+      kind: 'static',
+      status: outletCollision ? 'fail' : 'pass',
+      file: 'src/studentRooms.js:17,25 & src/interiors.js:76',
+      detail: outletCollision
+        ? `Student room origins [${studentOrigins.join(', ')}] overlap outlet staging origins [3400, 3600, ...].`
+        : 'No staging origin collision detected.'
+    });
+  }
+
+  // 5. Sun angle check
+  {
+    const tex = read('src/textures.js');
+    const mAz = tex.match(/const azimuth = night \? .*? : Math\.PI \* ([\d.]+)/);
+    const mEl = tex.match(/const elevation = night \? .*? : Math\.PI \* ([\d.]+)/);
+    if (mAz && mEl) {
+      const azDeg = Number(mAz[1]) * 180;
+      const elDeg = Number(mEl[1]) * 180;
+      const isSummerHigh = elDeg > 25;
+      checks.push({
+        id: 'sun-elevation-nov2019',
+        kind: 'static',
+        status: isSummerHigh ? 'warn' : 'pass',
+        file: 'src/textures.js:1287-1288',
+        detail: `Daytime sun azimuth=${azDeg.toFixed(1)}° (from +Z north/+X west), elevation=${elDeg.toFixed(1)}° (${isSummerHigh ? 'too high for early-Nov London; target ~16–20°' : 'consistent with late-autumn sun'}).`
+      });
+    }
+  }
+
+  // 6. BOXPARK interior depth vs exterior
+  {
+    const mr = read('src/marketRooms.js');
+    const bp = mr.match(/boxpark:\s*\{[^}]*width:\s*([\d.]+),\s*depth:\s*([\d.]+)[^}]*rot:\s*([-\w./\s]+)/s);
+    const olympic = read('src/olympic2019.js');
+    const bpExt = olympic.match(/const bp\s*=\s*\{\s*x0:\s*([\d.]+),\s*x1:\s*([\d.]+),\s*s0:\s*([\d.]+),\s*s1:\s*([\d.]+)/);
+    if (bp && bpExt) {
+      const intDepth = Number(bp[2]);
+      const extSpanX = Number(bpExt[2]) - Number(bpExt[1]);
+      const rotated = bp[3].includes('PI / 2');
+      const overflow = rotated && intDepth > extSpanX;
+      checks.push({
+        id: 'boxpark-interior-envelope',
+        kind: 'static',
+        status: overflow ? 'fail' : 'pass',
+        file: 'src/marketRooms.js:20 & src/olympic2019.js',
+        detail: overflow
+          ? `BOXPARK rotated interior depth (${intDepth} m along world X) exceeds exterior X span (${extSpanX.toFixed(1)} m) by ${(intDepth - extSpanX).toFixed(1)} m.`
+          : `BOXPARK interior depth ${intDepth} m fits exterior span ${extSpanX.toFixed(1)} m.`
+      });
+    }
+  }
+
+  return checks;
+}
+
+const VIEWS = [
+  { id: '01-station-landing-day', label: 'Station landing (day)', type: 'street', x: 0, s: 0, yaw: 0, pitch: 0.04, evening: false, compare: true },
+  { id: '02-olympic-way-mid-day', label: 'Olympic Way mid (day)', type: 'street', x: 0, s: 230, yaw: 0, pitch: 0.05, evening: false, compare: true },
+  { id: '03-olympic-way-mid-evening', label: 'Olympic Way mid (evening)', type: 'street', x: 0, s: 230, yaw: 0, pitch: 0.05, evening: true, compare: true },
+  { id: '04-boxpark-exterior', label: 'BOXPARK Wembley exterior', type: 'street', x: 4, s: 269.7, yaw: Math.PI / 2, pitch: 0.08, evening: false },
+  { id: '05-novotel-butlers', label: 'Novotel & Butlers frontage', type: 'street', x: -8, s: 205, yaw: -Math.PI / 2, pitch: 0.06, evening: false },
+  { id: '06-civic-sainsburys', label: 'Civic Centre & Sainsbury’s', type: 'street', x: 64, s: 426, yaw: Math.PI / 2, pitch: 0.06, evening: false },
+  { id: '07-raffles-exit-left', label: 'Raffles exit looking left (west → Quadrant Ct)', type: 'street', x: 293, s: 576, yaw: Math.PI / 2, pitch: 0.02, evening: false },
+  { id: '08-raffles-exit-right', label: 'Raffles exit looking right (east → Béton)', type: 'street', x: 293, s: 576, yaw: -Math.PI / 2, pitch: 0.02, evening: false },
+  { id: '09-beton-tesco', label: 'Béton / Tesco Express (post-2019)', type: 'street', x: 146, s: 602, yaw: 0.45, pitch: 0.04, evening: false },
+  { id: '10-ldo-row', label: 'London Designer Outlet row', type: 'street', x: 215, s: 576, yaw: 0, pitch: 0.05, evening: false },
+  { id: '11-boxpark-interior', label: 'BOXPARK interior', type: 'teleport', dest: 'boxpark-interior', evening: false },
+  { id: '12-raffles-court', label: 'Raffles House courtyard', type: 'teleport', dest: 'raffles-court', evening: false },
+  { id: '13-tube-platform', label: 'Tube platform', type: 'tube', mode: 'platform', compare: true },
+  { id: '14-tube-carriage', label: 'Tube carriage interior', type: 'tube', mode: 'carriage' }
+];
+
+async function main() {
+  const opts = parseArgs(process.argv.slice(2));
+  fs.mkdirSync(opts.out, { recursive: true });
+
+  const staticChecks = runStaticChecks();
+  const chromePath = findChrome(opts.chrome);
+  const { server, url } = await startStaticServer(ROOT);
+  const browser = await launchBrowser(chromePath, opts.width, opts.height);
+  const consoleErrors = [];
+  const pageErrors = [];
+  const failedRequests = [];
+
+  try {
+    const { cdp } = browser;
+    await cdp.send('Page.enable');
+    await cdp.send('Runtime.enable');
+    await cdp.send('Log.enable');
+    await cdp.send('Network.enable');
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      width: opts.width,
+      height: opts.height,
+      deviceScaleFactor: 1,
+      mobile: false
+    });
+
+    cdp.on('Runtime.consoleAPICalled', (p) => {
+      const text = (p.args || []).map(a => a.value ?? a.description ?? '').join(' ');
+      if (p.type === 'error') {
+        consoleErrors.push(text);
+        console.error(`[browser:error] ${text}`);
+      } else if (p.type === 'warning') {
+        console.error(`[browser:warn] ${text}`);
+      }
+    });
+    cdp.on('Runtime.exceptionThrown', (p) => {
+      const text = p.exceptionDetails?.exception?.description || p.exceptionDetails?.text || 'Unknown exception';
+      pageErrors.push(text);
+      console.error(`[browser:exception] ${text}`);
+    });
+    cdp.on('Log.entryAdded', (p) => {
+      if (p.entry?.level === 'error') {
+        const text = `[log] ${p.entry.text}`;
+        consoleErrors.push(text);
+        console.error(`[browser:log-error] ${text}`);
+      }
+    });
+    cdp.on('Network.loadingFailed', (p) => {
+      failedRequests.push({ url: p.requestId, errorText: p.errorText, type: p.type });
+    });
+
+    await cdp.send('Page.navigate', { url });
+
+    // Wait for game scene initialization
+    const bootStart = Date.now();
+    let ready = false;
+    while (Date.now() - bootStart < opts.timeoutMs) {
+      try {
+        ready = await cdp.eval(`Boolean(window.game && window.game.scene && window.game.scene.interiors && window.game.scene.tube)`, 5000);
+        if (ready) break;
+      } catch (e) {
+        if (pageErrors.length > 0) break;
+      }
+      await new Promise(r => setTimeout(r, 300));
+    }
+    if (!ready) {
+      throw new Error(
+        `Timed out waiting for window.game after ${opts.timeoutMs} ms\n` +
+        `Console errors (${consoleErrors.length}): ${JSON.stringify(consoleErrors.slice(0, 10))}\n` +
+        `Page errors (${pageErrors.length}): ${JSON.stringify(pageErrors.slice(0, 10))}\n` +
+        `Failed requests (${failedRequests.length}): ${JSON.stringify(failedRequests.slice(0, 10))}`
+      );
+    }
+    const bootMs = Date.now() - bootStart;
+
+    // Install multi-pass renderer.info accumulator inside page (does not modify repo).
+    await cdp.eval(`(() => {
+      const g = window.game;
+      const r = g.renderer;
+      const origRender = r.render.bind(r);
+      const origAutoReset = r.info.autoReset;
+      window.__verify = {
+        frameCalls: 0, frameTriangles: 0, frameLines: 0, framePoints: 0, framePasses: 0,
+        captureNext: false,
+        setRenderMode(mode) {
+          // SceneManager.run() closes over "const post = this.postfx" at startup,
+          // so toggle its live _shaderError gate to actually bypass postfx.
+          g._shaderError = mode === 'forward';
+          if (mode === 'forward') {
+            r.toneMappingExposure = 1;
+          }
+          g.postfx?.reset();
+        },
+        waitFrames(n = 3) {
+          return new Promise(resolve => {
+            let count = 0;
+            function tick() {
+              if (++count >= n) resolve(true);
+              else requestAnimationFrame(tick);
+            }
+            requestAnimationFrame(tick);
+          });
+        },
+        measureFrame() {
+          return new Promise(resolve => {
+            const t0 = performance.now();
+            window.__verify.frameCalls = 0;
+            window.__verify.frameTriangles = 0;
+            window.__verify.frameLines = 0;
+            window.__verify.framePoints = 0;
+            window.__verify.framePasses = 0;
+            window.__verify.captureNext = true;
+            requestAnimationFrame(() => {
+              requestAnimationFrame(() => {
+                const t1 = performance.now();
+                const sz = g._drawSize ? r.getDrawingBufferSize(g._drawSize) : { x: r.domElement.width, y: r.domElement.height };
+                resolve({
+                  frameMs: +(t1 - t0).toFixed(2),
+                  calls: window.__verify.frameCalls,
+                  triangles: window.__verify.frameTriangles,
+                  lines: window.__verify.frameLines,
+                  points: window.__verify.framePoints,
+                  passes: window.__verify.framePasses,
+                  drawW: sz.x, drawH: sz.y,
+                  geometries: r.info.memory.geometries,
+                  textures: r.info.memory.textures,
+                  programs: r.info.programs?.length ?? 0,
+                  shaderError: !!g._shaderError,
+                  postfxActive: !!g.postfx && !g._shaderError
+                });
+              });
+            });
+          });
+        }
+      };
+      // Capture strictly one full animation-loop tick by wrapping setAnimationLoop?
+      // Since the loop is already running, track the first frame inside measureFrame
+      // and stop as soon as the second frame's first render call begins.
+      window.__verify.startFrame = 0;
+      r.render = function(scene, camera) {
+        const track = window.__verify.captureNext;
+        if (track && window.__verify.framePasses > 0 && scene === g.scene.root && window.__verify.mode === 'forward') {
+          window.__verify.captureNext = false;
+          return origRender(scene, camera);
+        }
+        if (track) r.info.autoReset = true;
+        const res = origRender(scene, camera);
+        if (track) {
+          window.__verify.frameCalls += r.info.render.calls;
+          window.__verify.frameTriangles += r.info.render.triangles;
+          window.__verify.frameLines += r.info.render.lines;
+          window.__verify.framePoints += r.info.render.points;
+          window.__verify.framePasses += 1;
+          if (window.__verify.mode === 'postfx' && window.__verify.framePasses >= 3) {
+            window.__verify.captureNext = false;
+          }
+        }
+        return res;
+      };
+      const _origSetMode = window.__verify.setRenderMode;
+      window.__verify.setRenderMode = function(mode) {
+        window.__verify.mode = mode;
+        return _origSetMode(mode);
+      };
+      window.__verify.mode = g.postfx ? 'postfx' : 'forward';
+      r.info.autoReset = origAutoReset;
+      return true;
+    })()`);
+
+    // Runtime geometry & state checks
+    const runtimeChecks = await cdp.eval(`(() => {
+      const checks = [];
+      const g = window.game;
+      const s = g.scene;
+      s.root.updateMatrixWorld(true);
+
+      // 1. Shader errors
+      checks.push({
+        id: 'webgl-shader-error',
+        kind: 'runtime',
+        status: g._shaderError ? 'fail' : 'pass',
+        detail: g._shaderError ? 'renderer.debug.onShaderError fired; composite fell back to direct render.' : 'Zero shader compilation/link errors.'
+      });
+
+      // 2. Non-finite transforms across scene graph & InstancedMeshes
+      let badTransforms = 0;
+      const badNames = [];
+      s.root.traverse(obj => {
+        const m = obj.matrixWorld?.elements;
+        if (m && Array.from(m).some(v => !Number.isFinite(v))) {
+          badTransforms++;
+          if (badNames.length < 8) badNames.push(obj.name || obj.type);
+        }
+        if (obj.isInstancedMesh && obj.instanceMatrix?.array) {
+          const arr = obj.instanceMatrix.array;
+          for (let i = 0; i < obj.count * 16; i++) {
+            if (!Number.isFinite(arr[i])) {
+              badTransforms++;
+              if (badNames.length < 8) badNames.push(\`\${obj.name || 'InstancedMesh'}[i=\${Math.floor(i/16)}]\`);
+              break;
+            }
+          }
+        }
+      });
+      checks.push({
+        id: 'finite-world-transforms',
+        kind: 'runtime',
+        status: badTransforms === 0 ? 'pass' : 'fail',
+        detail: badTransforms === 0
+          ? 'All scene-graph and InstancedMesh transforms are finite.'
+          : \`Found \${badTransforms} non-finite transform(s): \${badNames.join(', ')}\`
+      });
+
+      // 3. Station stairs ground continuity (s = -2..20)
+      let maxJump = 0, jumpAt = null, prevY = s.groundAt(0, -2);
+      for (let z = -1.75; z <= 20; z += 0.25) {
+        const y = s.groundAt(0, z);
+        const jump = Math.abs(y - prevY);
+        if (jump > maxJump) { maxJump = jump; jumpAt = z; }
+        prevY = y;
+      }
+      checks.push({
+        id: 'station-stairs-continuity',
+        kind: 'runtime',
+        status: maxJump <= 0.35 ? 'pass' : 'fail',
+        detail: \`Max step height delta on station stairs (0.25 m sample) = \${maxJump.toFixed(3)} m at s=\${jumpAt}.\`,
+      });
+
+      // 4. Substantial wall AABB overlap check (skipping tiny pole/trim overlaps)
+      const walls = s.walls || [];
+      const overlaps = [];
+      for (let i = 0; i < walls.length; i++) {
+        const [ax0, ax1, as0, as1] = walls[i];
+        const aArea = (ax1 - ax0) * (as1 - as0);
+        if (aArea < 4) continue;
+        for (let j = i + 1; j < walls.length; j++) {
+          const [bx0, bx1, bs0, bs1] = walls[j];
+          const bArea = (bx1 - bx0) * (bs1 - bs0);
+          if (bArea < 4) continue;
+          const ox = Math.min(ax1, bx1) - Math.max(ax0, bx0);
+          const os = Math.min(as1, bs1) - Math.max(as0, bs0);
+          if (ox > 0.5 && os > 0.5) {
+            overlaps.push({ i, j, overlapX: +ox.toFixed(2), overlapS: +os.toFixed(2), area: +(ox * os).toFixed(1) });
+          }
+        }
+      }
+      checks.push({
+        id: 'wall-aabb-overlaps',
+        kind: 'runtime',
+        status: overlaps.length === 0 ? 'pass' : 'warn',
+        detail: overlaps.length === 0
+          ? \`Checked \${walls.length} wall AABBs; zero major (>0.5 m) overlaps.\`
+          : \`Found \${overlaps.length} wall AABB overlap(s) >0.5 m: \${overlaps.slice(0, 5).map(o => \`(\${o.overlapX}×\${o.overlapS}m)\`).join(', ')}\`,
+        data: overlaps.slice(0, 20)
+      });
+
+      // 5. Night furniture-shadow leak after exiting a room
+      let shadowLeak = null;
+      if (s.furniture?.shadows) {
+        s.setEvening(true);
+        s.teleportTo('boxpark-interior', s.teleport.destination('boxpark-interior'));
+        s.leaveBuilding();
+        s.update(0.016);
+        shadowLeak = s.furniture.shadows.visible === true;
+        s.setEvening(false);
+        s.teleportTo('street-station', s.teleport.destination('street-station'));
+        checks.push({
+          id: 'night-furniture-shadow-leak',
+          kind: 'runtime',
+          status: shadowLeak ? 'fail' : 'pass',
+          detail: shadowLeak
+            ? 'furniture.shadows.visible flipped back to true after exiting BOXPARK at night.'
+            : 'furniture.shadows remained hidden after exiting BOXPARK at night.'
+        });
+      }
+
+      // 6. Tube platform lighting isolation & sign attachment
+      s.s = 0;
+      s.tube.update(0, 0, 0);
+      s.tube.act(0);
+      s.update(0.016);
+      const sunLights = [];
+      s.root.traverse(o => { if (o.isDirectionalLight) sunLights.push({ visible: o.visible, intensity: o.intensity }); });
+      const platformHasSun = sunLights.some(l => l.visible && l.intensity > 0.1);
+      const platformHasFog = !!s.root.fog;
+      let tubeSigns = 0;
+      if (s.tube.world) {
+        s.tube.world.traverse(o => { if (o.isMesh && o.geometry?.type === 'PlaneGeometry') tubeSigns++; });
+      }
+      checks.push({
+        id: 'tube-platform-lighting-isolated',
+        kind: 'runtime',
+        status: (platformHasSun || platformHasFog) ? 'fail' : 'pass',
+        detail: \`On Tube platform: directionalSunVisible=\${platformHasSun}, sceneFogActive=\${platformHasFog}.\`
+      });
+      checks.push({
+        id: 'tube-runtime-signs-attached',
+        kind: 'runtime',
+        status: tubeSigns > 5 ? 'pass' : 'fail',
+        detail: \`Found \${tubeSigns} PlaneGeometry sign/window mesh(es) under Tube world (expected >5 for station roundels, boards & adverts).\`
+      });
+      s.tube.exitToStreet();
+      s.teleportTo('street-station', s.teleport.destination('street-station'));
+
+      // 7. WebGL postfx capability & active state
+      checks.push({
+        id: 'postfx-initialized',
+        kind: 'runtime',
+        status: g.postfx ? 'pass' : 'warn',
+        detail: g.postfx ? 'Half-float WebGL2 postfx pipeline initialized.' : 'postfx returned null (using direct forward fallback).'
+      });
+
+      return checks;
+    })()`);
+
+    // Capture deterministic camera rail
+    const selectedViews = VIEWS.filter(v => !opts.views || opts.views.has(v.id));
+    const modesToRun = opts.mode === 'both' ? ['postfx', 'forward'] : [opts.mode];
+    const captures = [];
+
+    for (const view of selectedViews) {
+      for (const mode of modesToRun) {
+        if (opts.mode === 'both' && mode === 'forward' && !view.compare) continue;
+        await cdp.eval(`(async () => {
+          const g = window.game;
+          const s = g.scene;
+          const v = ${JSON.stringify(view)};
+          window.__verify.setRenderMode(${JSON.stringify(mode)});
+          if (v.type === 'street') {
+            if (s.tube?.mode !== 'street') s.tube.exitToStreet();
+            if (s.interiors?.active) s.leaveBuilding();
+            s.setEvening(!!v.evening);
+            s.x = v.x; s.s = v.s; s.y = s.groundAt(v.x, v.s); s.v = 0;
+            s.yaw = v.yaw || 0; s.pitch = v.pitch || 0.02; s.bob = 0;
+            s.free = true;
+            if (s.tip) s.tip.hidden = true;
+          } else if (v.type === 'teleport') {
+            s.setEvening(!!v.evening);
+            s.teleportTo(v.dest, s.teleport.destination(v.dest));
+          } else if (v.type === 'tube') {
+            if (s.interiors?.active) s.leaveBuilding();
+            s.setEvening(false);
+            s.x = 0; s.s = 0;
+            s.tube.update(0, 0, 0);
+            if (s.tube.mode === 'street') s.tube.act(0);
+            if (v.mode === 'carriage') {
+              s.tube.mode = 'ride';
+              s.tube.elapsed = 2;
+              s.yaw = 1.05;
+              s.pitch = 0;
+            } else {
+              s.tube.mode = 'platform';
+              s.tube.elapsed = 0;
+              s.tube.x = 0; s.tube.z = 3;
+              s.yaw = -1.38;
+              s.pitch = -0.05;
+            }
+            s.tube.show();
+          }
+          g.postfx?.reset();
+          await window.__verify.waitFrames(${opts.screenshots ? 3 : 2});
+          return true;
+        })()`, 60000);
+
+        const stats = await cdp.eval(`window.__verify.measureFrame()`, 60000);
+        let screenshotPath = null;
+        if (opts.screenshots) {
+          const shot = await cdp.send('Page.captureScreenshot', { format: 'png' });
+          const fileName = `${view.id}--${mode}.png`;
+          screenshotPath = path.join(opts.out, fileName);
+          fs.writeFileSync(screenshotPath, Buffer.from(shot.data, 'base64'));
+        }
+        captures.push({ id: view.id, label: view.label, mode, screenshot: screenshotPath, ...stats });
+      }
+    }
+
+    const allChecks = [...staticChecks, ...runtimeChecks];
+    const summary = {
+      pass: allChecks.filter(c => c.status === 'pass').length,
+      warn: allChecks.filter(c => c.status === 'warn').length,
+      fail: allChecks.filter(c => c.status === 'fail').length
+    };
+    const report = {
+      timestamp: new Date().toISOString(),
+      root: ROOT,
+      chrome: chromePath,
+      viewport: { width: opts.width, height: opts.height },
+      bootMs,
+      summary,
+      consoleErrors,
+      pageErrors,
+      failedRequests,
+      checks: allChecks,
+      captures
+    };
+
+    const reportPath = path.join(opts.out, 'report.json');
+    fs.writeFileSync(reportPath, JSON.stringify(report, null, 2));
+
+    console.log(`\nLDN19 M0 verification finished in boot=${bootMs}ms`);
+    console.log(`Checks: ${summary.pass} pass, ${summary.warn} warn, ${summary.fail} fail`);
+    for (const c of allChecks) {
+      const icon = c.status === 'pass' ? 'PASS' : c.status === 'warn' ? 'WARN' : 'FAIL';
+      console.log(`  [${icon}] (${c.kind}) ${c.id}: ${c.detail}`);
+    }
+    if (consoleErrors.length) console.log(`Console errors: ${consoleErrors.length}`);
+    if (pageErrors.length) console.log(`Page errors: ${pageErrors.length}`);
+    console.log(`Captures: ${captures.length} written to ${opts.out}`);
+    console.log(`Report: ${reportPath}`);
+
+    if (opts.strict && (summary.fail > 0 || pageErrors.length > 0)) {
+      process.exitCode = 1;
+    }
+  } finally {
+    await browser.close();
+    server.close();
+  }
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

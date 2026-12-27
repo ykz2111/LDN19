@@ -4,7 +4,7 @@ import * as THREE from 'three';
 // Window gradients and small metal fittings still use cheap instancing.
 const TINTED = new WeakMap();
 const METRIC = new Set([
-  'paving', 'banding', 'granite', 'asphalt', 'stone', 'concrete',
+  'paving', 'ketley-paving', 'banding', 'granite', 'asphalt', 'stone', 'concrete',
   'brick-red', 'brick-buff', 'brick-grey',
   'render', 'render-ivory', 'panel-grey', 'wood-floor'
 ]);
@@ -19,6 +19,7 @@ export function metricBoxes(unit, material, entries) {
   const positions = [], normals = [], uvs = [], colors = [], indices = [];
   const p = new THREE.Vector3(), n = new THREE.Vector3();
   const normal = new THREE.Matrix3(), tint = new THREE.Color();
+  const white = new THREE.Color(1, 1, 1);
   const a = unit.attributes;
   for (const [matrix, color] of entries) {
     const offset = positions.length / 3, e = matrix.elements;
@@ -27,6 +28,7 @@ export function metricBoxes(unit, material, entries) {
     const sz = Math.hypot(e[8], e[9], e[10]);
     normal.getNormalMatrix(matrix);
     tint.set(color);
+    if (material.userData.photo) tint.lerp(white, 0.7);
     for (let i = 0; i < a.position.count; i++) {
       p.fromBufferAttribute(a.position, i).applyMatrix4(matrix);
       n.fromBufferAttribute(a.normal, i).applyNormalMatrix(normal);
@@ -52,6 +54,7 @@ export function metricBoxes(unit, material, entries) {
   if (!tinted) {
     tinted = material.clone();
     tinted.vertexColors = true;
+    material.userData.bindRelief?.(tinted);
     TINTED.set(material, tinted);
   }
   return new THREE.Mesh(geometry, tinted);
@@ -60,15 +63,20 @@ export function metricBoxes(unit, material, entries) {
 
 /// Soft, static grounding along mapped walls. Vertex alpha fades the strip
 /// onto the paving; it is ambient contact, not a directional cast shadow.
-export function groundContacts(rings) {
+export function groundContacts(rings, elevation = null) {
   const positions = [], colors = [], indices = [];
+  const yAt = typeof elevation === 'function' ? elevation : (() => 0);
   for (const ring of rings) for (let i = 0; i < ring.length; i++) {
     const [x, s] = ring[i], [a, b] = ring[(i + 1) % ring.length];
     const length = Math.hypot(a - x, b - s);
     if (!length) continue;
     const ox = (b - s) / length * 1.1, oz = (a - x) / length * 1.1;
     const offset = positions.length / 3;
-    positions.push(x, .042, -s, a, .042, -b, a + ox, .042, -b + oz, x + ox, .042, -s + oz);
+    const y0 = yAt(x, s) + .042;
+    const y1 = yAt(a, b) + .042;
+    const y2 = yAt(a + ox, b - oz) + .042;
+    const y3 = yAt(x + ox, s - oz) + .042;
+    positions.push(x, y0, -s, a, y1, -b, a + ox, y2, -b + oz, x + ox, y3, -s + oz);
     colors.push(1, 1, 1, .2, 1, 1, 1, .2, 1, 1, 1, 0, 1, 1, 1, 0);
     indices.push(offset, offset + 2, offset + 1, offset, offset + 3, offset + 2);
   }

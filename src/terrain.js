@@ -1,0 +1,219 @@
+import * as THREE from 'three';
+import { terrainY, STADIUM_CX, STADIUM_CS } from './coords.js';
+
+// Non-linear coordinate warp concentrates vertex density (~4.5 m - 10 m) in the
+// station/Olympic Way/Stadium core while stretching smoothly out to +/- 1850 m
+// to close the horizon without sky leaks or hard plane edges.
+function warpCoord(u, maxHalfSpan, linearWeight = 0.24) {
+  const a = Math.abs(u);
+  const w = linearWeight * a + (1 - linearWeight) * Math.pow(a, 2.15);
+  return Math.sign(u) * w * maxHalfSpan;
+}
+
+function seeded(i) {
+  const n = Math.sin(i * 12.9898 + 78.233) * 43758.5453;
+  return n - Math.floor(n);
+}
+
+export function addTerrain({ root, textures }) {
+  const group = new THREE.Group();
+  group.name = 'wembleyTerrain';
+
+  // --------------------------------------------------- Continuous heightfield
+  // Centered at (x = 40, s = 420) so dense cells cover station -> Stadium -> LDO
+  // while outer cells span [-1810..+1890, -1430..+2270].
+  const N = 136;
+  const centerX = 40;
+  const centerS = 420;
+  const halfSpan = 1850;
+  const count = (N + 1) * (N + 1);
+  const pos = new Float32Array(count * 3);
+  const uv = new Float32Array(count * 2);
+  const col = new Float32Array(count * 3);
+
+  const urbanDark = new THREE.Color(0x52555a);
+  const urbanPlaza = new THREE.Color(0x64686d);
+  const parkGrass = new THREE.Color(0x4b633c);
+  const hillGrass = new THREE.Color(0x4f6840);
+  const ballastSlate = new THREE.Color(0x43464b);
+  const cTmp = new THREE.Color();
+
+  for (let j = 0; j <= N; j++) {
+    const v = (j / N) * 2 - 1;
+    const s = centerS + warpCoord(v, halfSpan, 0.26);
+    for (let i = 0; i <= N; i++) {
+      const u = (i / N) * 2 - 1;
+      const x = centerX + warpCoord(u, halfSpan, 0.26);
+      const y = terrainY(x, s);
+      const idx = j * (N + 1) + i;
+      pos[idx * 3] = x;
+      pos[idx * 3 + 1] = y;
+      pos[idx * 3 + 2] = -s;
+      uv[idx * 2] = x * 0.04;
+      uv[idx * 2 + 1] = s * 0.04;
+
+      const dist = Math.hypot(x - 40, s - 420);
+      const inCutting = s < -18 && Math.abs(x - (-0.19 * Math.max(0, -s))) < 34;
+      const dp = (dist - 880) / 360;
+      const inPark = Math.exp(-(dp * dp));
+      if (inCutting) {
+        cTmp.copy(ballastSlate);
+      } else if (dist < 490) {
+        const plazaMix = Math.max(0, 1 - Math.abs(x) / 90);
+        cTmp.copy(urbanDark).lerp(urbanPlaza, plazaMix * 0.45);
+      } else {
+        const hillMix = Math.min(1, Math.max(0, (y - 6) / 28));
+        const greenMix = Math.min(1, (dist - 490) / 320);
+        cTmp.copy(urbanDark).lerp(parkGrass, greenMix * (0.55 + 0.35 * inPark)).lerp(hillGrass, hillMix * 0.7);
+      }
+      col[idx * 3] = cTmp.r;
+      col[idx * 3 + 1] = cTmp.g;
+      col[idx * 3 + 2] = cTmp.b;
+    }
+  }
+
+  const indices = new Uint32Array(N * N * 6);
+  let k = 0;
+  for (let j = 0; j < N; j++) {
+    for (let i = 0; i < N; i++) {
+      const a = j * (N + 1) + i;
+      const b = a + 1;
+      const c = a + (N + 1);
+      const d = c + 1;
+      // Front face up (+Y) with world x = +u, world z = -s (-v)
+      indices[k++] = a; indices[k++] = b; indices[k++] = c;
+      indices[k++] = b; indices[k++] = d; indices[k++] = c;
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.setIndex(new THREE.BufferAttribute(indices, 1));
+  geo.computeVertexNormals();
+
+  const groundMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    vertexColors: true,
+    roughness: 0.94,
+    metalness: 0.0
+  });
+  const terrainMesh = new THREE.Mesh(geo, groundMat);
+  terrainMesh.receiveShadow = true;
+  group.add(terrainMesh);
+
+  // ----------------------------- Railway cutting brick retaining walls (north of Bridge Rd)
+  const wallBrickMat = new THREE.MeshStandardMaterial({
+    color: 0x6b5c52,
+    map: textures?.brick?.(0x705e54, 0x483f3a, 10, 4),
+    roughness: 0.9,
+    metalness: 0.0
+  });
+  const copingMat = new THREE.MeshStandardMaterial({
+    color: 0x9ca0a4,
+    roughness: 0.85,
+    metalness: 0.05
+  });
+  for (const side of [-1, 1]) {
+    const wallLen = 195;
+    const xStart = side * 26.5;
+    const xEnd = xStart - 0.19 * wallLen;
+    const sStart = -18;
+    const sEnd = sStart - wallLen;
+    const dx = xEnd - xStart;
+    const ds = sEnd - sStart;
+    const len = Math.hypot(dx, ds);
+    const angle = Math.atan2(dx, -ds);
+    const midX = (xStart + xEnd) * 0.5;
+    const midS = (sStart + sEnd) * 0.5;
+
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(1.1, 7.2, len), wallBrickMat);
+    wall.position.set(midX, 1.5, -midS);
+    wall.rotation.y = angle;
+    wall.castShadow = true;
+    wall.receiveShadow = true;
+    group.add(wall);
+
+    const coping = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.32, len), copingMat);
+    coping.position.set(midX, 5.2, -midS);
+    coping.rotation.y = angle;
+    group.add(coping);
+  }
+
+  // ------------------------------ Suburban Brent/Neasden/Wembley Central context ring
+  // Instanced low-rise London brick terraces & light-industrial blocks in the
+  // 520 m - 1480 m belt so the skyline has authentic urban continuation in all directions.
+  const suburbGeo = new THREE.BoxGeometry(1, 1, 1);
+  const roofGeo = new THREE.ConeGeometry(0.72, 0.35, 4);
+  roofGeo.rotateY(Math.PI / 4);
+  const suburbWallMat = new THREE.MeshStandardMaterial({
+    color: 0xc2b7aa,
+    roughness: 0.86,
+    metalness: 0.04
+  });
+  const suburbRoofMat = new THREE.MeshStandardMaterial({
+    color: 0x5c534e,
+    roughness: 0.88,
+    metalness: 0.08
+  });
+
+  const placements = [];
+  for (let i = 0; i < 190; i++) {
+    const a = (i / 190) * Math.PI * 2 + (seeded(i * 3 + 1) - 0.5) * 0.05;
+    const r = 560 + seeded(i * 3 + 2) * 860;
+    const x = Math.cos(a) * r;
+    const s = 410 + Math.sin(a) * r;
+    // Keep clear of Wembley Stadium envelope and NW rail cutting
+    if (Math.hypot(x - STADIUM_CX, s - STADIUM_CS) < 260) continue;
+    if (s < -12 && Math.abs(x - (-0.19 * Math.max(0, -s))) < 62) continue;
+    const w = 18 + seeded(i * 5 + 1) * 32;
+    const d = 14 + seeded(i * 5 + 2) * 26;
+    const h = 8.5 + seeded(i * 5 + 3) * (r < 780 ? 22 : 12);
+    const y = terrainY(x, s) - 1.2;
+    placements.push({ x, y, s, w, h, d, rot: a + (seeded(i * 5 + 4) - 0.5) * 0.4 });
+  }
+
+  const dummy = new THREE.Object3D();
+  const blocks = new THREE.InstancedMesh(suburbGeo, suburbWallMat, placements.length);
+  const roofs = new THREE.InstancedMesh(roofGeo, suburbRoofMat, placements.length);
+  blocks.receiveShadow = true;
+  const wallTint = new THREE.Color();
+  const palette = [0x9f8b7d, 0xb6a99c, 0x878d93, 0x7a685d, 0xc3bbb0];
+  placements.forEach((p, idx) => {
+    dummy.position.set(p.x, p.y + p.h * 0.5, -p.s);
+    dummy.rotation.set(0, p.rot, 0);
+    dummy.scale.set(p.w, p.h, p.d);
+    dummy.updateMatrix();
+    blocks.setMatrixAt(idx, dummy.matrix);
+    wallTint.setHex(palette[idx % palette.length]);
+    blocks.setColorAt(idx, wallTint);
+
+    const roofH = Math.min(4.2, p.d * 0.25);
+    dummy.position.set(p.x, p.y + p.h + roofH * 0.45, -p.s);
+    dummy.scale.set(p.w * 1.02, roofH * 2.8, p.d * 1.02);
+    dummy.updateMatrix();
+    roofs.setMatrixAt(idx, dummy.matrix);
+  });
+  blocks.instanceMatrix.needsUpdate = true;
+  if (blocks.instanceColor) blocks.instanceColor.needsUpdate = true;
+  roofs.instanceMatrix.needsUpdate = true;
+  group.add(blocks, roofs);
+
+  // Marylebone / Baker Street urban ground apron (s = 2380..2800, south of main 2270 m grid)
+  const bakerGround = new THREE.Mesh(
+    new THREE.PlaneGeometry(520, 460),
+    new THREE.MeshStandardMaterial({ color: 0x55585e, roughness: 0.94, metalness: 0.0 })
+  );
+  bakerGround.rotation.x = -Math.PI / 2;
+  bakerGround.position.set(35, -0.04, -2585);
+  bakerGround.receiveShadow = true;
+  group.add(bakerGround);
+
+  root.add(group);
+  return {
+    group,
+    terrainMesh,
+    bounds: { centerX, centerS, halfSpan }
+  };
+}
