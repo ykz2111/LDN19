@@ -5,6 +5,7 @@
 // is that missing piece, kept deliberately small.
 
 import * as THREE from 'three';
+import { createPostFX } from './postfx.js';
 
 /// One screen of the game: a menu, a level, a game-over card.
 ///
@@ -39,6 +40,15 @@ export class SceneManager {
     this.stage = stage;
     this.clock = new THREE.Clock();
     this.scene = null;
+    this._drawSize = new THREE.Vector2();
+    // Adaptive-resolution temporal pipeline (AO, height mist, upscaling). It
+    // returns null when the device cannot render to a half-float target, in
+    // which case the loop falls back to the plain forward render.
+    this.postfx = createPostFX(renderer);
+    // If any shader fails to link, stop using the composite path and fall back
+    // to drawing the scene straight to the canvas on the next frame.
+    this._shaderError = false;
+    renderer.debug.onShaderError = () => { this._shaderError = true; };
 
     // The panel can be any shape, a phone's or a wide window's, and can change
     // while the game runs, so the canvas follows the element rather than the
@@ -56,6 +66,7 @@ export class SceneManager {
     this.scene = new SceneClass(this, ...args);
     this.scene.create();
     this.resize();
+    this.postfx?.reset();
     return this.scene;
   }
 
@@ -69,16 +80,24 @@ export class SceneManager {
     // Without this the new aspect never reaches the projection matrix and the
     // picture stays stretched.
     this.camera.updateProjectionMatrix();
+    if (this.postfx) {
+      this.renderer.getDrawingBufferSize(this._drawSize);
+      this.postfx.setSize(this._drawSize.x, this._drawSize.y);
+    }
     if (this.scene) this.scene.resize(width, height);
   }
 
   run() {
-    // A phone that cannot hold the frame budget is better served by a slightly
-    // softer picture than by a stuttering one. The pixel ratio steps down when
-    // frames run long and recovers once there is headroom again; it never goes
-    // above what main.js asked for, so this can only ever lighten the load.
-    const ceiling = this.renderer.getPixelRatio();
-    let ratio = ceiling;
+    // The internal 3D resolution adapts the way a dynamic-resolution upscaler
+    // does: it steps down when frames run long and recovers once there is
+    // headroom. The temporal pass accumulates full-resolution detail back in,
+    // so lowering the scale costs sharpness first and frame rate last.
+    const post = this.postfx;
+    const coarse = window.matchMedia?.('(any-pointer: coarse)').matches ?? false;
+    const maxScale = 1;
+    const minScale = coarse ? 0.55 : 0.6;
+    let scale = coarse ? 0.78 : 0.92;
+    if (post) post.setRenderScale(scale);
     let total = 0, frames = 0, calm = 0;
 
     // setAnimationLoop rather than requestAnimationFrame: it pauses when the
@@ -87,9 +106,11 @@ export class SceneManager {
       // Capped because a backgrounded tab returns one enormous delta, and
       // anything integrating against it teleports through the world.
       const dt = Math.min(this.clock.getDelta(), 0.1);
+      const active = post && !this._shaderError ? post : null;
       if (this.scene) {
         this.scene.update(dt);
-        this.renderer.render(this.scene.root, this.camera);
+        if (active) active.render(this.scene.root, this.camera, dt);
+        else this.renderer.render(this.scene.root, this.camera);
       }
 
       total += dt;
@@ -98,20 +119,15 @@ export class SceneManager {
       const average = total / frames;
       total = 0;
       frames = 0;
-      if (average > 0.023 && ratio > 1) {
-        ratio = Math.max(1, ratio - 0.25);
-        this.renderer.setPixelRatio(ratio);
-        this.resize();
+      if (!active) return;
+      if (average > 0.023 && scale > minScale) {
+        scale = Math.max(minScale, scale - 0.07);
+        post.setRenderScale(scale);
         calm = 0;
-        // Under about 57 fps the display itself is the limit, not the device, so
-        // a ratio that was lowered can be given back once frames come in on
-        // time again — otherwise one slow passage would soften the picture for
-        // the rest of the session.
-      } else if (average < 0.0178 && ratio < ceiling) {
+      } else if (average < 0.0178 && scale < maxScale) {
         if (++calm > 2) {
-          ratio = Math.min(ceiling, ratio + 0.25);
-          this.renderer.setPixelRatio(ratio);
-          this.resize();
+          scale = Math.min(maxScale, scale + 0.05);
+          post.setRenderScale(scale);
           calm = 0;
         }
       } else {

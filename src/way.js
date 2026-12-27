@@ -116,7 +116,9 @@ export function build(scene, renderer) {
   // Thinner air than the old fog: the arch and the stadium roof stay legible
   // from the station forecourt, and the haze that remains matches the sky's own
   // horizon band so the two do not seam.
-  scene.fog = new THREE.FogExp2(0xc6d4de, 0.00078);
+  // Denser aerial perspective now carries the boulevard haze, with the
+  // composite's low ground mist adding the height falloff near the paving.
+  scene.fog = new THREE.FogExp2(0xcfdbe2, 0.00125);
 
   // ---------------------------------------------------------------- evening
   // Everything that exists only after dark hangs off one group: the lit panes
@@ -247,7 +249,7 @@ export function build(scene, renderer) {
   const hotelShape = new THREE.Shape();
   novotelOutline.forEach(([x, s], i) => i ? hotelShape.lineTo(x, s) : hotelShape.moveTo(x, s));
   hotelShape.closePath();
-  const hotelGeometry = new THREE.ExtrudeGeometry(hotelShape, { depth: 36, bevelEnabled: false });
+  const hotelGeometry = new THREE.ExtrudeGeometry(hotelShape, { depth: 36, bevelEnabled: false, curveSegments: 32 });
   hotelGeometry.rotateX(-Math.PI / 2);
   const hotel = new THREE.Mesh(hotelGeometry, S['render-ivory']);
   hotel.name = 'Novotel London Wembley massing';
@@ -360,24 +362,33 @@ export function build(scene, renderer) {
       box(0, landingLevel + 0.025, landingStart + STATION_LANDING - 0.14, stairWidth - 0.3, 0.035, 0.08, 0xd5cdb7, 'stone');
     }
   }
-  const turret = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 2.5, 24, 20), S['render-ivory']);
+  const turret = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 2.5, 24, 64), S['render-ivory']);
   turret.position.set(19, 12, -1.8);
   scene.add(turret);
-  const turretBase = new THREE.Mesh(new THREE.CylinderGeometry(3, 3.4, 1.2, 20), S.stone);
+  const turretBase = new THREE.Mesh(new THREE.CylinderGeometry(3, 3.4, 1.2, 64), S.stone);
   turretBase.position.set(19, 0.6, -1.8);
   scene.add(turretBase);
 
   for (const k of [-1, 1]) {
     box(k * 7, 0.009, 244, 0.36, 0.016, 495, 0x5c6165, 'granite');
     for (let i = 0; i < 10; i++) {
-      if (k < 0 && i === 0) continue;
-      // BOXPARK Wembley's shed occupies the west-side plot at s 236–303.
+      // The station's west corner turret (x≈19, s≈1.8, 3.4 m base) stands on
+      // the first west-side plot, so the first generic block starts at s 47.5.
+      if (i === 0) continue;
+      // BOXPARK Wembley's shed occupies the west-side plot at s 236.2–303.
       if (k > 0 && (i === 5 || i === 6)) continue;
+      // Novotel London Wembley (x −43…−25, s 158…223) stands on the east-side
+      // plots i 3–5, so the generic terrace stops clear of its outline.
+      if (k < 0 && (i === 3 || i === 4 || i === 5)) continue;
+      const westTrim = k > 0 && i === 4;   // ends at s 236, clear of BOXPARK
+      const marketTrim = k < 0 && i === 7; // stops at s 347, clear of the market
       const reduced = i === 4 || i === 5 || (k < 0 && i === 1);
-      const s = 22 + i * 46 + (reduced ? (i === 4 ? -5 : 5) : 0);
+      const s = westTrim ? 222 : marketTrim ? 335.25
+        : 22 + i * 46 + (reduced ? (i === 4 ? -5 : 5) : 0);
       const h = 18 + ((i * 7 + k + 4) % 6) * 4;
       const x = k * 30;
-      const depth = reduced ? 30 : 41, extent = reduced ? 12 : 18;
+      const depth = westTrim ? 28 : marketTrim ? 23.5 : reduced ? 30 : 41;
+      const extent = marketTrim ? 10 : reduced ? 12 : 18;
       // The blocks lining the boulevard: brick, buff stock and painted render,
       // each keeping the window rhythm of the elevation study.
       const wall = ['brick-buff', 'render', 'brick-red', 'brick-grey'][(i + k + 1 + 4) % 4];
@@ -416,6 +427,20 @@ export function build(scene, renderer) {
       box(k * 8, 1.6, s, 0.2, 3.2, 0.2, metal, 'metal', true);
       box(k * 8, 2.9, s, 0.52, 1, 0.42, 0x171f2a, 'paint-matte');
       box(k * 8, 2.68, s - 0.23, 0.24, 0.24, 0.05, 0x2dfa89, 'paint-matte');
+    }
+  }
+  // Wembley Park Market's host block. Its cream 27–29 Olympic Way shopfront
+  // lives in src/olympic2019.js at x≈−16.45, s 348.6–363.4; the brick mass
+  // behind it starts at x=−17 and carries only the upper-storey windows, so
+  // no generic pier or canopy can cut through the market frontage.
+  const marketH = 34;
+  slabs.add('brick-buff', -30, marketH / 2, 356.2, 26, marketH, 16.2);
+  for (let y = 6; y < marketH - 1; y += 3.2) {
+    for (let s = 349.6; s <= 362.9; s += 3.2) {
+      const pane = (s + y) % 4 > 2 ? 0x52768d : 0x314757;
+      box(-16.94, y, s, 0.2, 2.28, 1.86, pane, 'glass');
+      if ((Math.round(s + y * 3)) % 5 < 3) box(-16.82, y, s, 0.03, 2.06, 1.66, 0xffffff, (Math.round(y) % 3) ? 'window-warm' : 'window-cool');
+      box(-16.8, y - 1.2, s, 0.5, 0.13, 2, white, 'stone');
     }
   }
   // The Fulton Road carriageway and its crossings.
@@ -509,7 +534,7 @@ export function build(scene, renderer) {
     const matrix = new THREE.Matrix4();
     const flat = new THREE.Matrix4().makeRotationX(-Math.PI / 2);
     const across = new THREE.Matrix4().makeRotationY(Math.PI / 2);
-    const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.155, 10, 8), bulbMaterial, furniture.lamps.length);
+    const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.155, 24, 16), bulbMaterial, furniture.lamps.length);
     const pools = new THREE.InstancedMesh(quad, poolMaterial, furniture.lamps.length);
     const halos = new THREE.InstancedMesh(quad, lampHaloMaterial, furniture.lamps.length * 2);
     pools.renderOrder = 3;
@@ -583,7 +608,7 @@ export function build(scene, renderer) {
           ambient.color.setHex(0x9baccc);
           ambient.intensity = .045;
           streetFog.color.setHex(0x273342);
-          streetFog.density = .00095;
+          streetFog.density = .00165;
           targetExposure = courtyard ? 1.4 : 1.32;
         } else {
           sun.color.setHex(0xfff2e3);
@@ -595,7 +620,7 @@ export function build(scene, renderer) {
           ambient.color.setHex(0xffffff);
           ambient.intensity = .045;
           streetFog.color.setHex(0xcfdbe2);
-          streetFog.density = .0007;
+          streetFog.density = .00125;
           targetExposure = courtyard ? 1.02 : 1;
         }
       }

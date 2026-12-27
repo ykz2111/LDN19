@@ -92,7 +92,7 @@ export function streets({face,flush}){
  frontage([-49,218],[-90,218],28,0xb79a86);
  frontage([-159,246],[-53,242],21,0xc88568);
  frontage([162,216],[48,217],23,0xa26b58);
- frontage([48,242],[154,242],24,0xc4b6a8);
+ frontage([68,242],[154,242],24,0xc4b6a8); // starts east of BOXPARK (x≤64.5)
  frontage([157,245],[191,303],37,0x966858);
  frontage([198,313],[220,351],22,0xd3c0ae);
  frontage([307,300],[205,164],15,0xc59e81);

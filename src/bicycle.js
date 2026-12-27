@@ -55,11 +55,11 @@ export class Bicycle {
     const steel = new THREE.MeshStandardMaterial({ color: 0xb8c0c5, roughness: 0.34, metalness: 0.82 });
     const saddle = new THREE.MeshStandardMaterial({ color: 0x202326, roughness: 0.83, metalness: 0.02 });
     const reflector = new THREE.MeshBasicMaterial({ color: 0xffd54a });
-    const tube = new THREE.CylinderGeometry(1, 1, 1, 8);
-    const tireGeometry = new THREE.TorusGeometry(0.34, 0.045, 10, 28);
-    const rimGeometry = new THREE.TorusGeometry(0.292, 0.012, 6, 24);
-    const spokeGeometry = new THREE.CylinderGeometry(1, 1, 1, 5);
-    const hubGeometry = new THREE.CylinderGeometry(0.05, 0.05, 0.16, 8);
+    const tube = new THREE.CylinderGeometry(1, 1, 1, 20);
+    const tireGeometry = new THREE.TorusGeometry(0.34, 0.045, 16, 48);
+    const rimGeometry = new THREE.TorusGeometry(0.292, 0.012, 12, 48);
+    const spokeGeometry = new THREE.CylinderGeometry(1, 1, 1, 10);
+    const hubGeometry = new THREE.CylinderGeometry(0.05, 0.05, 0.16, 20);
     const seatGeometry = new THREE.BoxGeometry(0.42, 0.09, 0.18);
     const pedalGeometry = new THREE.BoxGeometry(0.22, 0.055, 0.09);
 
@@ -117,7 +117,7 @@ export class Bicycle {
     camera.add(this.handlebars);
     const barMetal = new THREE.MeshStandardMaterial({ color: 0x56616a, roughness: 0.42, metalness: 0.72 });
     const grip = new THREE.MeshStandardMaterial({ color: 0x15191c, roughness: 0.92, metalness: 0.02 });
-    const barTube = new THREE.CylinderGeometry(1, 1, 1, 10);
+    const barTube = new THREE.CylinderGeometry(1, 1, 1, 24);
     rod(this.handlebars, barTube, barMetal, makePoint(-0.57, 0, 0), makePoint(0.57, 0, 0), 0.032);
     rod(this.handlebars, barTube, grip, makePoint(-0.62, 0, 0), makePoint(-0.43, 0, 0), 0.055);
     rod(this.handlebars, barTube, grip, makePoint(0.43, 0, 0), makePoint(0.62, 0, 0), 0.055);

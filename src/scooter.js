@@ -71,9 +71,9 @@ export class ScooterFleet {
     this.mounted = false;
 
     const shared = {
-      tube: new THREE.CylinderGeometry(1, 1, 1, 8),
-      tyre: new THREE.TorusGeometry(0.16, 0.043, 8, 18),
-      hub: new THREE.CylinderGeometry(0.045, 0.045, 0.16, 8),
+      tube: new THREE.CylinderGeometry(1, 1, 1, 20),
+      tyre: new THREE.TorusGeometry(0.16, 0.043, 14, 36),
+      hub: new THREE.CylinderGeometry(0.045, 0.045, 0.16, 20),
       deck: new THREE.BoxGeometry(0.28, 0.12, 0.94),
       gripGeometry: new THREE.BoxGeometry(0.22, 0.035, 0.7),
       display: new THREE.BoxGeometry(0.16, 0.06, 0.12),
@@ -98,7 +98,7 @@ export class ScooterFleet {
     this.handlebars = new THREE.Group();
     this.handlebars.position.set(0, -0.48, -0.88);
     camera.add(this.handlebars);
-    const cockpitTube = new THREE.CylinderGeometry(1, 1, 1, 8);
+    const cockpitTube = new THREE.CylinderGeometry(1, 1, 1, 20);
     const cockpitMetal = new THREE.MeshStandardMaterial({ color: 0x858e91, roughness: 0.35, metalness: 0.72 });
     const cockpitGrip = new THREE.MeshStandardMaterial({ color: 0x24292a, roughness: 0.9 });
     rod(this.handlebars, cockpitTube, cockpitMetal, V(-0.43, 0, 0), V(0.43, 0, 0), 0.027);

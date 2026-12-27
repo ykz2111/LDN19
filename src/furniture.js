@@ -10,9 +10,9 @@ import * as THREE from 'three';
 // the near 60 m still reads as a photographed street.
 
 const BOX = new THREE.BoxGeometry(1, 1, 1);
-const CYLINDER = new THREE.CylinderGeometry(1, 1, 1, 12);
-const TAPER = new THREE.CylinderGeometry(0.72, 1, 1, 12);
-const BLOB = new THREE.IcosahedronGeometry(1, 1);
+const CYLINDER = new THREE.CylinderGeometry(1, 1, 1, 32);
+const TAPER = new THREE.CylinderGeometry(0.72, 1, 1, 32);
+const BLOB = new THREE.IcosahedronGeometry(1, 2);
 const PLANE = new THREE.PlaneGeometry(1, 1);
 
 const _matrix = new THREE.Matrix4();

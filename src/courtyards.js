@@ -193,12 +193,12 @@ function arcShape(inner, outer, a0, a1) {
 }
 
 function addShapePlanter(group, shape, x, s, height, wallMat, soilMat) {
-  const bodyGeometry = new THREE.ExtrudeGeometry(shape, { depth: height, bevelEnabled: false, curveSegments: 12 });
+  const bodyGeometry = new THREE.ExtrudeGeometry(shape, { depth: height, bevelEnabled: false, curveSegments: 32 });
   bodyGeometry.rotateX(-Math.PI / 2);
   const body = new THREE.Mesh(bodyGeometry, wallMat);
   body.position.set(x, 0, -s);
   group.add(body);
-  const topGeometry = new THREE.ShapeGeometry(shape, 12);
+  const topGeometry = new THREE.ShapeGeometry(shape, 32);
   topGeometry.rotateX(-Math.PI / 2);
   const top = new THREE.Mesh(topGeometry, soilMat);
   top.position.set(x, height + 0.006, -s);
@@ -206,10 +206,10 @@ function addShapePlanter(group, shape, x, s, height, wallMat, soilMat) {
 }
 
 function addRoundPlanter(group, x, s, radius, height, wallMat, soilMat) {
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius * 0.94, height, 18), wallMat);
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius * 0.94, height, 40), wallMat);
   body.position.set(x, height / 2, -s);
   group.add(body);
-  const soil = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.88, radius * 0.88, 0.035, 18), soilMat);
+  const soil = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.88, radius * 0.88, 0.035, 40), soilMat);
   soil.position.set(x, height + 0.018, -s);
   group.add(soil);
 }
@@ -250,13 +250,13 @@ function addBenchAlongS(batch, seatMat, frameMat, x, s, length, backSide = 0) {
 }
 
 function addCafeSet(group, batch, material, x, s) {
-  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.04, 18), material);
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.04, 40), material);
   top.position.set(x, 0.73, -s);
   group.add(top);
-  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.7, 8), material);
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.7, 20), material);
   stem.position.set(x, 0.36, -s);
   group.add(stem);
-  const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 0.035, 18), material);
+  const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 0.035, 40), material);
   foot.position.set(x, 0.018, -s);
   group.add(foot);
   function chair(px, pz, bx, bz) {
@@ -345,7 +345,7 @@ function createPlanting(surfaces) {
       const material = surfaces.leaf.clone();
       material.color.setHex(0xffffff);
       material.roughness = 0.88;
-      const mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), material, leaves.length);
+      const mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 2), material, leaves.length);
       leaves.forEach((matrix, i) => {
         mesh.setMatrixAt(i, matrix);
         mesh.setColorAt(i, new THREE.Color(leafColors[i]));
@@ -357,7 +357,7 @@ function createPlanting(surfaces) {
     }
     if (flowers.length) {
       const material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82, metalness: 0 });
-      const mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), material, flowers.length);
+      const mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), material, flowers.length);
       flowers.forEach((matrix, i) => {
         mesh.setMatrixAt(i, matrix);
         mesh.setColorAt(i, new THREE.Color(flowerColors[i]));
@@ -380,9 +380,9 @@ function createPlanting(surfaces) {
       mesh.computeBoundingSphere();
       group.add(mesh);
     }
-    addTrunks(trunks.green, new THREE.CylinderGeometry(0.075, 0.13, 1, 7),
+    addTrunks(trunks.green, new THREE.CylinderGeometry(0.075, 0.13, 1, 16),
       new THREE.MeshStandardMaterial({ color: 0x5c4d3e, roughness: 0.9 }));
-    addTrunks(trunks.birch, new THREE.CylinderGeometry(0.045, 0.075, 1, 7),
+    addTrunks(trunks.birch, new THREE.CylinderGeometry(0.045, 0.075, 1, 16),
       new THREE.MeshStandardMaterial({ color: 0xcac4b6, roughness: 0.82 }));
   }
   return { leaf, flower, tree, scatterEllipse, scatterRect, scatterArc, flowersInRect, flush };
@@ -707,7 +707,7 @@ function buildGrandCourt(group, batch, obstacles, surfaces, profile, lobby, star
   }
   batch.box(farMat, 10, 3, end + 120, 58, 6, 22);
   const arch = new THREE.Mesh(
-    new THREE.TorusGeometry(20, 0.38, 6, 40, Math.PI),
+    new THREE.TorusGeometry(20, 0.38, 16, 96, Math.PI),
     new THREE.MeshStandardMaterial({ color: 0xe7edf2, roughness: 0.58, metalness: 0.08 })
   );
   arch.position.set(10, 2.8, -(end + 120));

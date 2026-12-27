@@ -11,7 +11,7 @@ export function roomKit(spec, surfaces) {
   const batches = new Map();
   const unit = new THREE.BoxGeometry();
   const plane = new THREE.PlaneGeometry();
-  const ball = new THREE.SphereGeometry(.5, 16, 10);
+  const ball = new THREE.SphereGeometry(.5, 32, 20);
   const up = new THREE.Vector3(0, 1, 0);
   const tint = new THREE.Color(), v = new THREE.Vector3();
   const transform = new THREE.Matrix4(), normal = new THREE.Matrix3();
@@ -102,7 +102,7 @@ export function roomKit(spec, surfaces) {
   // over the fillet, not the flat centre of each face.
   function rounded(mat, x, y, s, w, h, d, radius, yaw, tilt, pitch) {
     const r = Math.min(radius, w / 2, h / 2, d / 2);
-    const geo = new THREE.BoxGeometry(1, 1, 1, 5, 5, 5);
+    const geo = new THREE.BoxGeometry(1, 1, 1, 8, 8, 8);
     const { position: p, normal: n } = geo.attributes;
     for (let i = 0; i < p.count; i++) {
       const a = p.getX(i), b = p.getY(i), c = p.getZ(i);
@@ -113,17 +113,17 @@ export function roomKit(spec, surfaces) {
     }
     put(mat, geo, x, y, s, 1, 1, 1, rotate(yaw, tilt, pitch));
   }
-  function rod(mat, x, y, s, x2, y2, s2, radius, endRadius = radius, sides = 10) {
+  function rod(mat, x, y, s, x2, y2, s2, radius, endRadius = radius, sides = 24) {
     const axis = new THREE.Vector3(x2 - x, y2 - y, s - s2);
     const geo = new THREE.CylinderGeometry(endRadius, radius, axis.length(), sides);
     const q = new THREE.Quaternion().setFromUnitVectors(up, axis.normalize());
     put(mat, geo, (x + x2) / 2, (y + y2) / 2, (s + s2) / 2, 1, 1, 1, q);
   }
   function disc(mat, x, y, s, r, h, top = r) {
-    rod(mat, x, y - h / 2, s, x, y + h / 2, s, r, top, 24);
+    rod(mat, x, y - h / 2, s, x, y + h / 2, s, r, top, 32);
   }
   function ring(mat, x, y, s, r, thickness, yaw = 0, pitch = 0) {
-    put(mat, new THREE.TorusGeometry(r, thickness, 6, 24), x, y, s, 1, 1, 1, rotate(yaw, 0, pitch));
+    put(mat, new THREE.TorusGeometry(r, thickness, 14, 48), x, y, s, 1, 1, 1, rotate(yaw, 0, pitch));
   }
   // A gridded surface with baked soft occlusion. Increasing u then v gives the
   // front face: +x then +s for the floor; +x then +y for the window wall.
