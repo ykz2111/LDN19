@@ -1181,10 +1181,10 @@ export function createSurfaces(renderer) {
   // settles the flags, the joints and the banding into one surface rather than
   // leaving a repeated tile running to the horizon.
   const damp = texture(dampTexture(), 1, false);
-  damp.repeat.set(1600 / 64, 1600 / 64);
+  damp.repeat.set(2.4 / 64, 2.4 / 64);
   textures.push(damp);
   const dampMaterial = new THREE.MeshBasicMaterial({
-    map: damp, transparent: true, depthWrite: false,
+    map: damp, transparent: true, depthWrite: false, opacity: 0.18,
     blending: THREE.NormalBlending, toneMapped: false
   });
 

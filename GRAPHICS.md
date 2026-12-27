@@ -15,6 +15,7 @@ The render remains native Three.js r185 with no addons, dependencies or image do
 - Separate, cached indoor bounced-light environment; sunlight and distance fog no longer leak into off-street room sets.
 - Metre-scaled, statically merged mineral surfaces; brick courses at a 225 × 75 mm module and paving at a nominal 600 × 900 mm module (authored material sizes, not surveyed measurements).
 - Packed linear cavity-occlusion/roughness maps, corrected tangent-space relief, filtered surface detail and dielectric window reflections. Soft static contact strips ground the existing building footprints.
+- Rain now darkens and smooths photographed paving, asphalt and granite for broader sky reflections, including at night; subtle 64 m-scale damp variation breaks up the repeated promenade surface.
 
 Existing mapped footprints, property signs, tour disclosures, estimated dimensions, walking rules and route destinations are retained. This pass is a rendering improvement, not evidence that the scene is a surveyed or photographically exact reconstruction.
 

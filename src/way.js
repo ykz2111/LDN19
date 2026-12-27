@@ -70,7 +70,12 @@ export function build(scene, renderer) {
   const sunDirection = surfaces.sunDirection.clone().normalize();
   sun.position.copy(sunDirection).multiplyScalar(140);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  const coarsePointer = window.matchMedia?.('(any-pointer: coarse)').matches ?? false;
+  const shadowResolution = coarsePointer ? 1024 : 2048;
+  sun.shadow.mapSize.set(shadowResolution, shadowResolution);
+  // The outdoor scene is static between broad player movements. Refresh the
+  // focused map only when it needs to cover a new area or the lighting changes.
+  sun.shadow.autoUpdate = false;
   sun.shadow.camera.near = 6;
   sun.shadow.camera.far = 260;
   sun.shadow.camera.left = -38;
@@ -93,6 +98,9 @@ export function build(scene, renderer) {
     return light;
   });
   const shadowFocus = new THREE.Vector3();
+  const shadowCandidate = new THREE.Vector3();
+  const shadowRefitDistanceSq = 12 * 12;
+  let hasShadowFocus = false;
 
   scene.fog = new THREE.FogExp2(0xc5d3dc, 0.00044);
 
@@ -200,6 +208,9 @@ export function build(scene, renderer) {
   const olympicProm = new THREE.Mesh(drapedStripGeometry(16.5, 17, 575, 5, 2.4, 0.015), ketleyMat);
   olympicProm.receiveShadow = true;
   scene.add(olympicProm);
+  const dampPromenade = new THREE.Mesh(olympicProm.geometry, surfaces.dampMaterial);
+  dampPromenade.renderOrder = 2;
+  scene.add(dampPromenade);
 
   // Expanded Samovar Space plaza apron connecting Olympic Way head (s = 474..575) laterally
   const samovarGraniteMat = S.granite.clone();
@@ -361,22 +372,32 @@ export function build(scene, renderer) {
   let mode = forecasts[0];
   function setWeather(next) {
     mode = next;
+    surfaces.dampMaterial.opacity = next.wet ? 0.92 : 0.18;
     lightContext = null;
   }
   let windowLight = false;
   function aimSun(direction) {
     sunDirection.copy(direction).normalize();
   }
-  function placeSun(camera) {
-    if (camera) shadowFocus.copy(camera.position);
-    else shadowFocus.set(4, 1.6, -430);
-    shadowFocus.y = terrainY(shadowFocus.x, -shadowFocus.z) + 1.4;
-    const texel = 76 / sun.shadow.mapSize.x;
-    shadowFocus.x = Math.round(shadowFocus.x / texel) * texel;
-    shadowFocus.z = Math.round(shadowFocus.z / texel) * texel;
-    sun.target.position.copy(shadowFocus);
-    sun.position.copy(shadowFocus).addScaledVector(sunDirection, 140);
-    sun.target.updateMatrixWorld();
+  function placeSun(camera, force = false) {
+    if (camera) shadowCandidate.copy(camera.position);
+    else shadowCandidate.set(4, 1.6, -430);
+    shadowCandidate.y = terrainY(shadowCandidate.x, -shadowCandidate.z) + 1.4;
+
+    const dx = shadowCandidate.x - shadowFocus.x;
+    const dz = shadowCandidate.z - shadowFocus.z;
+    const dy = shadowCandidate.y - shadowFocus.y;
+    if (!hasShadowFocus || force || dx * dx + dz * dz > shadowRefitDistanceSq || Math.abs(dy) > 3) {
+      const texel = 76 / sun.shadow.mapSize.x;
+      shadowFocus.copy(shadowCandidate);
+      shadowFocus.x = Math.round(shadowFocus.x / texel) * texel;
+      shadowFocus.z = Math.round(shadowFocus.z / texel) * texel;
+      sun.target.position.copy(shadowFocus);
+      sun.position.copy(shadowFocus).addScaledVector(sunDirection, 140);
+      sun.target.updateMatrixWorld();
+      sun.shadow.needsUpdate = true;
+      hasShadowFocus = true;
+    }
   }
   function placeLanterns(camera, on) {
     if (!on || !camera || !furniture.lamps.length) {
@@ -396,7 +417,8 @@ export function build(scene, renderer) {
     });
   }
   function updateLighting(dt, place = 'street', rotation = 0, daylight = false, ground = 0, shelter, camera = null) {
-    if (place !== lightContext || rotation !== lightRotation || windowLight !== daylight) {
+    const lightingChanged = place !== lightContext || rotation !== lightRotation || windowLight !== daylight;
+    if (lightingChanged) {
       windowLight = daylight;
       lightContext = place;
       lightRotation = rotation;
@@ -451,13 +473,15 @@ export function build(scene, renderer) {
         }
         weather.light(mode, evening, streetFog, sun, hemi);
       }
+      sun.shadow.needsUpdate = true;
     }
     const insideNow = place === 'lobby' || place === 'suite' || place === 'train' || place === 'platform';
     sun.castShadow = sun.visible && !evening && !insideNow;
     sun.shadow.intensity = mode.wet ? 0.36 : 0.80;
-    placeSun(camera);
+    placeSun(camera, lightingChanged);
     placeLanterns(camera, evening && place === 'street');
-    tickPhotoSurfaces(dt, sunDirection, mode.wet && !evening ? 1 : 0);
+    const exposedWetness = mode.wet && (place === 'street' || place === 'courtyard') ? 1 : 0;
+    tickPhotoSurfaces(dt, sunDirection, exposedWetness);
     weather.update(dt, mode, place, evening, ground, shelter);
     const exposure = renderer.toneMappingExposure;
     const rate = targetExposure > exposure ? 1.8 : 4;

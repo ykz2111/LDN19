@@ -114,6 +114,11 @@ uniform float pomId;
 uniform vec3 pomSun;
 uniform float pomWet;
 uniform float pomTime;
+float pomPavementMask() {
+  float paving = 1.0 - step(3.5, pomId);
+  float granite = step(9.5, pomId) * (1.0 - step(10.5, pomId));
+  return max(paving, granite);
+}
 vec4 pomFetch(sampler2D atlas, vec2 coord) {
   #if __VERSION__ >= 300
     return texture(atlas, coord);
@@ -201,12 +206,15 @@ function injectRelief(shader, finish) {
           sampledDiffuseColor = sRGBTransferEOTF( sampledDiffuseColor );
         #endif
         diffuseColor *= sampledDiffuseColor;
-      #endif`)
+      #endif
+      diffuseColor.rgb *= 1.0 - pomPavementMask() * pomWet * 0.12;`)
     .replace('#include <roughnessmap_fragment>', `
       float roughnessFactor = roughness;
       #ifdef USE_ROUGHNESSMAP
         roughnessFactor *= texture2D( roughnessMap, pomUv ).g;
-      #endif`)
+      #endif
+      float wetPavement = pomPavementMask() * pomWet;
+      roughnessFactor = mix(roughnessFactor, max(0.22, roughnessFactor * 0.45), wetPavement);`)
     .replace('#include <normal_fragment_maps>', `
       #ifdef USE_NORMALMAP_OBJECTSPACE
         normal = texture2D( normalMap, pomUv ).xyz * 2.0 - 1.0;

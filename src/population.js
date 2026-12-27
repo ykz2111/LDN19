@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createCharacter, createPet } from './characters.js';
 import { groundAt } from './coords.js';
+import { createCrowdBatches } from './crowdBatch.js';
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -80,6 +81,7 @@ export class WorldPopulation {
     this.rng = mulberry32(20191105);
 
     this._populate();
+    this.crowdBatches = createCrowdBatches(this.group, this.agents, this.pets);
   }
 
   _spawnWalker(role, loop, speed, opts = {}) {
@@ -98,6 +100,7 @@ export class WorldPopulation {
       char,
       role,
       mode: 'walk',
+      active: true,
       loop,
       targetIdx: nextIdx,
       x,
@@ -126,6 +129,7 @@ export class WorldPopulation {
       char,
       role,
       mode: 'idle',
+      active: true,
       x,
       s,
       yaw: facing,
@@ -146,6 +150,7 @@ export class WorldPopulation {
       char: b,
       role: 'couple',
       mode: 'follow',
+      active: true,
       leader: a,
       offsetRight: 0.65,
       offsetBack: 0.05,
@@ -166,6 +171,7 @@ export class WorldPopulation {
       char: childChar,
       role: 'child',
       mode: 'follow',
+      active: true,
       leader: parent,
       offsetRight: -0.58,
       offsetBack: 0.12,
@@ -188,6 +194,7 @@ export class WorldPopulation {
     this.pets.push({
       pet,
       owner,
+      active: true,
       x,
       s,
       yaw: this.rng() * Math.PI * 2,
@@ -294,15 +301,19 @@ export class WorldPopulation {
     const stepDt = Math.min(dt, 0.05);
 
     for (const a of this.agents) {
-      // Distance culling for animation detail
+      // Distance culling for animation detail and the instanced render batches.
       if (cameraPos) {
         const dx = a.x - cameraPos.x;
         const dz = a.s - cameraPos.z;
         if (dx * dx + dz * dz > 260 * 260) {
+          a.active = false;
           a.char.group.visible = false;
           continue;
         }
+        a.active = true;
         a.char.group.visible = true;
+      } else {
+        a.active = true;
       }
 
       if (a.mode === 'walk') {
@@ -353,10 +364,14 @@ export class WorldPopulation {
         const dx = p.x - cameraPos.x;
         const dz = p.s - cameraPos.z;
         if (dx * dx + dz * dz > 180 * 180) {
+          p.active = false;
           p.pet.group.visible = false;
           continue;
         }
+        p.active = true;
         p.pet.group.visible = true;
+      } else {
+        p.active = true;
       }
 
       const { tail, legs } = p.pet.parts;
@@ -386,5 +401,7 @@ export class WorldPopulation {
         tail.rotation.y = Math.sin(p.phase) * 0.3;
       }
     }
+
+    this.crowdBatches.sync();
   }
 }
