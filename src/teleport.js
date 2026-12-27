@@ -32,7 +32,7 @@ export class TeleportMenu {
     this.panel.innerHTML = `<div class="teleport-card">
       <header class="teleport-head"><div><div class="teleport-kicker">WEMBLEY PARK · QUICK TRAVEL</div><h2>Teleport</h2></div></header>
       <div class="teleport-list"></div>
-      <footer class="teleport-foot"><span>STREET · RECEPTIONS · COURTYARDS</span><span>${touch ? 'TAP TO GO' : 'ARROWS · ENTER · G/ESC'}</span></footer>
+      <footer class="teleport-foot"><span>STREET · INTERIORS · COURTYARDS</span><span>${touch ? 'TAP TO GO' : 'ARROWS · ENTER · G/ESC'}</span></footer>
     </div>`;
 
     const card = this.panel.querySelector('.teleport-card');

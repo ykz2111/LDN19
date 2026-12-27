@@ -3,7 +3,9 @@ import { ROOM_TOURS, buildStudentRoom } from './studentRooms.js';
 import { buildCourtyard, COURTYARD_PROFILES } from './courtyards.js';
 import { MARKET_SPECS, buildMarketRoom } from './marketRooms.js';
 import { OUTLET_UNITS, OUTLET_FRONT } from './outletPlan.js';
-import { furnishOutlet } from './outletInteriors.js';
+import { buildOutletRoom } from './outletInteriors.js';
+import { buildStationHall } from './stationHall.js';
+import { buildReception } from './receptionRooms.js';
 
 // Interiors for the five buildings on the walk, each built from the entrance
 // inward in its own local frame: x across the frontage, s into the building.
@@ -41,7 +43,7 @@ export const DOORS = [
 const SPECS = {
   station: {
     name: 'Wembley Park', tag: 'TICKET HALL',
-    width: 25, depth: 15, height: 5.2, rot: Math.PI,
+    width: 25, depth: 15, height: 5.4, rot: Math.PI,
     floor: 'granite', floorTint: 0x9fa1a0, wall: 0xe4e2dc, accent: 0x123c91,
     lit: 26, train: true
   },
@@ -50,38 +52,38 @@ const SPECS = {
     width: 16, depth: 11, height: 3.5, rot: -Math.PI / 2,
     floor: 'stone', floorTint: 0xd6cfc2, wall: 0xf1ece2, accent: 0x75695d,
     deskX: -2.4, deskS: 5.72, deskLength: 4.4,
-    courtyard: COURTYARD_PROFILES.felda, lit: 16
+    courtyard: COURTYARD_PROFILES.felda, lit: 18
   },
   scape: {
     name: 'Scape Wembley', tag: 'RECEPTION',
-    width: 19, depth: 12, height: 4.2, rot: 0,
-    floor: 'wood-floor', floorTint: 0xc3a77f, wall: 0xf3f1ec, accent: 0x343b3d,
+    width: 19, depth: 12, height: 4.8, rot: 0,
+    floor: 'wood-floor', floorTint: 0xd8bd91, wall: 0xf0ede7, accent: 0x343b3d,
     deskX: 5.5, deskS: 4.55, deskLength: 4.2,
-    courtyard: COURTYARD_PROFILES.scape, lit: 20
+    courtyard: COURTYARD_PROFILES.scape, lit: 24
   },
   grand: {
     name: 'Grand Felda House', tag: 'RECEPTION',
     width: 21, depth: 15, height: 6.4, rot: 0.9626,
     floor: 'granite', floorTint: 0xb0aca4, wall: 0xe9e2d7, accent: 0xc96427,
     deskX: 4.5, deskS: 7.5, deskLength: 5.4,
-    courtyard: COURTYARD_PROFILES.grand, lit: 24
+    courtyard: COURTYARD_PROFILES.grand, lit: 26
   },
   raffles: {
     name: 'Raffles House', tag: 'RECEPTION',
     width: 19, depth: 11, height: 3.8, rot: 0,
-    floor: 'stone', floorTint: 0xc9c6be, wall: 0xefefe9, accent: 0x626851,
+    floor: 'stone', floorTint: 0xc9c6be, wall: 0xefefe9, accent: 0x4a7a2e,
     deskX: -2.8, deskS: 5.39, deskLength: 4.2,
-    courtyard: COURTYARD_PROFILES.raffles, lit: 18
+    courtyard: COURTYARD_PROFILES.raffles, lit: 20
   }
 };
 
 // Outlet units are walkable rooms too, but single-level and explicitly
 // representative: no dimensioned 2019 unit plan was found (see OUTLET.md).
-for (const unit of OUTLET_UNITS) {
+for (const [index, unit] of OUTLET_UNITS.entries()) {
   SPECS[unit.id] = {
     name: unit.brand, tag: 'LONDON DESIGNER OUTLET · EST.', unitNumber: unit.unit,
     width: unit.interior.width, depth: unit.interior.depth, height: unit.interior.height,
-    rot: 0, floor: unit.interior.floor, floorTint: unit.interior.floorTint,
+    rot: 0, origin: [3400 + index * 200, 0], floor: unit.interior.floor, floorTint: unit.interior.floorTint,
     wall: unit.interior.wall, accent: unit.accent, lit: unit.interior.lit,
     doorHalf: unit.doorWidth / 2, outlet: true, representative: true, note: unit.note
   };
@@ -319,10 +321,13 @@ function buildRoom(id, surfaces) {
   }
 
   if (spec.outlet) {
-    // Outlet unit fit-outs live with the outlet feature; every dimension is an
-    // estimate and is labelled as such in the HUD and in OUTLET.md.
-    furnishOutlet(id, { batch, solid, signFace, textTexture, group, S, spec, w, d, h });
-  } else if (id === 'station') {
+    // Outlet units are built whole by buildOutletRoom() and never reach here.
+  } else if (id === 'station' || id === 'felda' || id === 'scape' || id === 'grand' || id === 'raffles') {
+    // The station hall and residence receptions live in their own detailed
+    // building modules; they add their obstacles through solid().
+    if (id === 'station') buildStationHall({ group, spec, S, solid });
+    else buildReception(id, { group, spec, S, solid });
+  } else if (false) {
     // TfL roundel and the station name over the gateline.
     const roundel = textTexture(512, 256, (g, cw, ch) => {
       g.fillStyle = '#1c3f94';
@@ -543,7 +548,8 @@ export class Interiors {
 
   room(id) {
     if (!this.rooms.has(id)) {
-      const built = MARKET_SPECS[id] ? buildMarketRoom(id, this.surfaces) : buildRoom(id, this.surfaces);
+      const built = SPECS[id]?.outlet ? buildOutletRoom(id, this.surfaces, SPECS[id])
+        : MARKET_SPECS[id] ? buildMarketRoom(id, this.surfaces) : buildRoom(id, this.surfaces);
       built.group.visible = false;
       this.root.add(built.group);
       this.rooms.set(id, built);

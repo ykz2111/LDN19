@@ -106,6 +106,17 @@ export class BootScene extends Scene {
     const profile=COURTYARD_PROFILES[id];
     list.push({id:`${id}-court`,group:'RESIDENCES & COURTYARDS',kind:profile.space==='roof terrace'?'Terrace':'Courtyard',name:`${label} ${profile.space}`,type:'courtyard',building:id,court:id,door:door(id),turn:id==='felda'?-0.78:id==='raffles'?-0.82:0});
    }
+   // Every other walkable interior is reachable in one step from the map-pin
+   // directory as well as on foot: station ticket hall, market halls, hotel,
+   // shops and the outlet row.
+   const interiorKinds={station:'Station',boxpark:'Food hall',market:'Market',novotel:'Hotel',butlers:'Shop',sainsburys:'Shop',tesco:'Shop'};
+   for(const id of ['station','boxpark','market','novotel','butlers','sainsburys','tesco']){
+    const item=door(id);if(!item)continue;
+    list.push({id:`${id}-interior`,group:'STATION, MARKETS & SHOPS',kind:interiorKinds[id]||'Interior',name:item.label,type:'interior',building:id,door:item});
+   }
+   for(const item of DOORS.filter(entry=>entry.outlet)){
+    list.push({id:`${item.id}-interior`,group:'LONDON DESIGNER OUTLET · 2019',kind:item.address,name:item.label,type:'interior',building:item.id,door:item});
+   }
    return list;
   }
   /// Teleport to a street point, a reception or one of the open courtyards. Any
@@ -272,6 +283,7 @@ export class BootScene extends Scene {
   if(pose&&!this.descending){this.x=pose.x;this.s=pose.s;this.yaw=pose.yaw;this.v=0;this.y=Math.max(0,this.y)}
   this.descending=false;this.streetPose=null;this.setPrompt(false);
   this.bar.hidden=false;this.tip.hidden=!!this.free;
+  this.bar.classList.remove('suite','representative');
   this.tip.textContent=this.touch?'Use the stick to walk · Drag to look':'WASD to walk · Shift to run · Drag to look';
   if(this.pad)this.pad.hidden=false;
   if(this.doorButton)this.doorButton.hidden=true;
@@ -279,7 +291,7 @@ export class BootScene extends Scene {
   this.tube.actions.forEach(a=>a.hidden=true);
   this.tube.update(0,0,0);
  }
- /// The escalator at the back of the ticket hall hands over to the Underground.
+ /// The stairs and lifts at the back of the ticket hall hand over to the Underground.
  descend(){
   this.descending=true;
   this.streetPose=null;
@@ -358,16 +370,17 @@ export class BootScene extends Scene {
    this.bob=0;
    if(this.interiors.atTrain){this.descend();return}
    this.bar.hidden=false;
+   this.bar.classList.toggle('representative',!!spec.representative&&!spec.suite);
    this.bar.querySelector('small').textContent=spec.tag;
    const title=this.bar.querySelector('strong');
    title.textContent=spec.tourTitle||spec.name;
    title.style.fontSize=spec.tourTitle?'clamp(14px,4.2vw,17px)':spec.name.length>15?'clamp(14px,4.7vw,20px)':'';
    this.bar.querySelector('b').textContent=this.free?'Free walk':time(this.t);
    this.bar.querySelector('section').hidden=true;
-   const atEscalator=!!spec.train&&Math.abs(this.interiors.x)<3.1&&this.interiors.s>spec.depth-2.6;
+   const atDescent=!!spec.train&&Math.abs(this.interiors.x)<3.1&&this.interiors.s>spec.depth-2.6;
    const inCourt=!spec.suite&&this.interiors.inCourtyard;
-   this.prompt.hidden=!atEscalator;
-   this.prompt.textContent=atEscalator?'Walk on down to the platforms':'';
+   this.prompt.hidden=!atDescent;
+   this.prompt.textContent=atDescent?'Take the stairs or lifts down to the platforms':'';
    if(this.tourMenu&&!spec.suite)this.tourMenu.hidden=inCourt;
    if(inCourt){
     const court=spec.courtyard;

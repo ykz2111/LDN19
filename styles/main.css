@@ -81,9 +81,9 @@ html, body {
 .route.suite small{letter-spacing:1.1px;font-size:clamp(9px,2.7vw,11px);margin-bottom:3px}
 .route.suite b{font-size:clamp(11px,3.3vw,13px);font-weight:550;color:#d4e4f2;line-height:26px}
 /* The layout qualification needs its own line, including on narrow phones. */
-#hud .route.suite.representative{padding-block:8px;white-space:normal}
-.route.suite.representative strong{display:block;line-height:1.2}
-.route.suite.representative b{display:block;float:none;margin-top:2px;line-height:1.35;font-size:12px}
+#hud .route.suite.representative,#hud .route.representative{padding-block:8px;white-space:normal}
+.route.suite.representative strong,.route.representative strong{display:block;line-height:1.2}
+.route.suite.representative b,.route.representative b{display:block;float:none;margin-top:2px;line-height:1.35;font-size:12px}
 #hud .tip.suite{bottom:calc(22px + env(safe-area-inset-bottom));padding:8px 13px;font-size:12px;left:50%}
 @media (any-pointer:coarse){#hud .tip.suite{display:none}}
 /* The door prompt sits just above the action button, and disappears the moment
