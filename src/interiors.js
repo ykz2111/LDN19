@@ -73,7 +73,7 @@ const SPECS = {
   },
   ambika: {
     name: 'Ambika P3', tag: 'B1 · REPRESENTATIVE EXHIBITION · EST.',
-    origin: [7400, 0], width: 26, depth: 50, height: 12, rot: 0,
+    origin: [8000, 0], width: 26, depth: 50, height: 12, rot: 0,
     entryS: 2, representative: true, lit: 16,
     lift: { x: 0, s: 1.5, radius: 2.5, target: 'westminster', label: 'Up to M35 foyer', arrivalX: -3.4, arrivalS: 14.5, arrivalYaw: Math.PI },
     note: 'Estimated testing hall with an illustrative installation.'
