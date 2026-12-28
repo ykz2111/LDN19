@@ -10,6 +10,7 @@
 //                         [--width 1280] [--height 720] [--views a,b]
 //                         [--no-screenshots] [--strict] [--chrome /path/to/chrome]
 
+import { OUTLET_UNITS } from '../src/outletPlan.js';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -337,20 +338,44 @@ function runStaticChecks() {
     });
   }
 
-  // 4. Student room / outlet staging origin collision
+  // 4. Compare fixed staging coordinates with every generated outlet slot.
   {
-    const students = read('src/studentRooms.js');
+    const occupied = new Map();
+    const errors = [];
+    function register(label, x, z = 0) {
+      const key = `[${Number(x)}, ${Number(z)}]`;
+      if (occupied.has(key)) errors.push(`${label} overlaps ${occupied.get(key)} at ${key}`);
+      else occupied.set(key, label);
+    }
+
     const interiors = read('src/interiors.js');
-    const studentOrigins = [...students.matchAll(/origin:\s*(\d+)/g)].map(m => Number(m[1]));
-    const outletCollision = interiors.includes('3400 + index * 200') && studentOrigins.some(o => o === 3400 || o === 3600);
+    for (const file of ['interiors', 'studentRooms', 'scapeStudio', 'feldaEnsuite', 'novotelRoom']) {
+      const source = file === 'interiors' ? interiors : read(`src/${file}.js`);
+      const pattern = file === 'interiors'
+        ? /origin\s*:\s*\[\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*\]/g
+        : /origin\s*:\s*(-?[\d.]+)/g;
+      const matches = [...source.matchAll(pattern)];
+      const declared = source.match(/\borigin\s*:/g)?.length ?? 0;
+      // interiors.js also declares one computed origin for the outlet loop below.
+      if (!matches.length || declared !== matches.length + (file === 'interiors' ? 1 : 0)) {
+        errors.push(`Missing or unsupported origin declaration in ${file}.js`);
+      }
+      for (const match of matches) {
+        const line = source.slice(0, match.index).split('\n').length;
+        register(`${file}.js:${line}`, match[1], match[2]);
+      }
+    }
+
+    const outlet = interiors.match(/origin\s*:\s*\[\s*(\d+)\s*\+\s*index\s*\*\s*(\d+)\s*,\s*(-?\d+)\s*\]/);
+    if (!outlet) errors.push('Cannot determine outlet origin formula');
+    else OUTLET_UNITS.forEach((unit, index) => register(unit.id, Number(outlet[1]) + index * Number(outlet[2]), outlet[3]));
+
     checks.push({
       id: 'interior-origin-collision',
       kind: 'static',
-      status: outletCollision ? 'fail' : 'pass',
-      file: 'src/studentRooms.js:17,25 & src/interiors.js:76',
-      detail: outletCollision
-        ? `Student room origins [${studentOrigins.join(', ')}] overlap outlet staging origins [3400, 3600, ...].`
-        : 'No staging origin collision detected.'
+      status: errors.length ? 'fail' : 'pass',
+      file: 'src/interiors.js',
+      detail: errors.join('; ') || `All ${occupied.size} staging origins are distinct.`
     });
   }
 
