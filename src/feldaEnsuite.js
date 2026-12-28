@@ -1,6 +1,6 @@
 import { shower, toilet, mirror } from './roomBathrooms.js';
 import { socket } from './roomFurniture.js';
-import { cloth, pillow, postcards, run } from './tourDetails.js';
+import { cloth, pillow, postcards } from './tourDetails.js';
 import { buildClusterApartment } from './apartmentKit.js';
 
 // Yugo Felda House, level '5 bed upper floor'.
@@ -57,21 +57,12 @@ function bathroom(k, spec) {
   }
   box(0xe9e5db, p, 2.073, (a + b) / 2, .135, .055, b - a);
   box(0x413b36, p, .011, (a + b) / 2, .117, .018, b - a);
-  // Pale timber edge to the open white door and two chrome lever handles.
-  // Angled closer to the bathroom partition so the straight walkway from spawn to the corridor is generous and unobstructed.
-  const d0x = p - .052, d0s = a, d1x = -.42, d1s = .89;
-  const dLen = Math.hypot(d1x - d0x, d1s - d0s);
-  const ddx = (d1x - d0x) / dLen, dds = (d1s - d0s) / dLen;
-  const dnx = -dds, dns = ddx;
-  run(k, m.white, d0x, d0s, d1x, d1s, 1.033, 2.05, .041, true);
-  run(k, 0xd5b27d, d1x + ddx * .002, d1s + dds * .002, d1x - ddx * .01, d1s - dds * .01, 1.033, 2.05, .044);
-  const hPos = dLen - .09, hbx = d0x + ddx * hPos, hbs = d0s + dds * hPos;
-  rod(m.chrome, hbx - dnx * .042, 1, hbs - dns * .042, hbx + dnx * .042, 1, hbs + dns * .042, .015);
-  for (const sgn of [-1, 1]) {
-    rod(m.chrome, hbx + dnx * sgn * .042, 1, hbs + dns * sgn * .042,
-      hbx + dnx * sgn * .042 - ddx * .11, 1, hbs + dns * sgn * .042 - dds * .11, .012);
-  }
-  disc(m.steel, d1x + ddx * .02, .004, d1s + dds * .02, .038, .008);
+  // Hinged en-suite door, closed at rest and opening inward clear of the aisle.
+  k.hingedDoor({
+    hingeX: p, hingeS: a, width: b - a, height: 2.05,
+    dirX: 0, dirS: 1, swing: -Math.PI / 2, startOpen: false,
+    leafMat: m.white, handleMat: m.chrome, name: 'en-suite-504-A'
+  });
   box(m.white, -r + .012, 1.09, 1.62, .024, 1.78, .458);
   mirror(k, -r + .026, 1.09, 1.62, .437, 1.75, Math.PI / 2, true);
   solid(-r + .016, 1.62, .032, .458);

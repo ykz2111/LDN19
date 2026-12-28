@@ -137,6 +137,11 @@ function bathroom(k, spec) {
   for (const s of [a, b]) box(trim, p, 1.05, s, .11, 2.10, .045);
   box(trim, p, 2.09, (a + b) / 2, .11, .054, b - a + .04);
   box(m.steel, p, .018, (a + b) / 2, .12, .018, b - a);
+  k.hingedDoor({
+    hingeX: p, hingeS: a, width: b - a, height: 2.05,
+    dirX: 0, dirS: 1, swing: -Math.PI / 2, startOpen: false,
+    leafMat: m.white, handleMat: m.chrome, name: 'en-suite-A'
+  });
   disc(m.light, mid, h - .02, .9, .1, .035);
 
   // Basin and WC share the service wall, opposite the towel rail and shower.

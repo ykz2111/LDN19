@@ -143,6 +143,13 @@ export function buildStudioUnit(k, spec, opts) {
   box(m.white, podR, (h + 2.08) / 2, (opA + opB) / 2, 0.08, h - 2.08, opB - opA);
   for (const zs of [opA, opB]) box(0xe6e1d6, podR, 1.04, zs, 0.11, 2.08, 0.04);
   box(m.steel, podR, 0.006, (opA + opB) / 2, 0.11, 0.01, opB - opA);
+  // The private shower room has a real door, closed at rest and opening inward.
+  k.hingedDoor({
+    hingeX: podR, hingeS: opA, width: opB - opA, height: 2.06,
+    dirX: 0, dirS: 1, swing: Math.PI / 2, startOpen: false,
+    leafMat: brand === 'raffles' ? m.wood : m.gloss, handleMat: m.chrome,
+    name: `en-suite-${flatPrefix}-${roomLabel}`
+  });
   disc(m.light, podMid, h - 0.022, podEnd * 0.5, 0.11, 0.024);
 
   // Sanitaryware inside pod (with adapted grab rails, fold-down seat & emergency cord if accessible!)

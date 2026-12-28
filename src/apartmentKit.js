@@ -126,47 +126,21 @@ export function buildCorridorDoorWall(k, opts) {
   // Brushed steel doorway threshold bar
   box(m.steel, doorC, 0.006, sMid, doorW - 0.036, 0.012, wallT + 0.018);
 
-  // Swung-open FD30S fire door leaf into corridor (leaves clear walkway!)
+  // A real hinged FD30S leaf. It starts open so every room is immediately
+  // walkable, and can be closed or reopened with the door action (E / button).
   const leafW = doorW - 0.068;
-  const leafT = 0.044;
   const hx = hingeRight ? doorR - 0.034 : doorL + 0.034;
-  const hs = sCorr - 0.014;
-  // Angle swings outward into -s corridor and folds toward the long wall side
   const dirX = hingeRight ? -1 : 1;
-  const ex = hx + Math.cos(doorAngle) * leafW * dirX;
-  const es = hs - Math.sin(doorAngle) * leafW;
-  run(k, leafMat, hx, hs, ex, es, 1.028, doorH - 0.056, leafT, true);
+  const swing = hingeRight ? 1.42 : -1.42;
+  k.hingedDoor({
+    hingeX: hx, hingeS: sMid, width: leafW, height: doorH - 0.056,
+    dirX, dirS: 0, swing, startOpen: true,
+    leafMat, handleMat: m.chrome, fireDisc: true,
+    name: `fire-door-${flatPrefix}-${roomLabel}`
+  });
 
-  // Normal facing outward from leaf face toward the corridor
-  const dx = (ex - hx) / leafW, ds = (es - hs) / leafW;
-  const nx = -ds * dirX, ns = dx * dirX;
-  const lx = (hx + ex) / 2, ls = (hs + es) / 2;
-
-  // Kickplate on lower face (both sides) & hinges
-  const kpOff = leafT / 2 + 0.003;
-  run(k, m.steel,
-    hx + dx * 0.04 + nx * kpOff, hs + ds * 0.04 + ns * kpOff,
-    ex - dx * 0.04 + nx * kpOff, es - ds * 0.04 + ns * kpOff,
-    0.11, 0.18, 0.004);
-  for (const hy of [0.28, 1.05, 1.82]) {
-    rod(m.chrome, hx, hy - 0.04, hs, hx, hy + 0.04, hs, 0.01);
-  }
-  // Lever handles on both faces near free edge
-  const handX = ex - dx * 0.09, handS = es - ds * 0.09;
-  for (const side of [-1, 1]) {
-    const px = handX + nx * side * (leafT / 2 + 0.012);
-    const ps = handS + ns * side * (leafT / 2 + 0.012);
-    rod(m.chrome, px, 1.02, ps, px + nx * side * 0.048, 1.02, ps + ns * side * 0.048, 0.011);
-    rod(m.chrome,
-      px + nx * side * 0.048, 1.02, ps + ns * side * 0.048,
-      px + nx * side * 0.048 - dx * 0.12, 1.02, ps + ns * side * 0.048 - ds * 0.12, 0.01);
-    disc(m.chrome, px, 1.02, ps, 0.025, 0.01);
-  }
-  // Overhead hydraulic closer arm & body
+  // Overhead hydraulic closer body. The arm is part of the moving leaf.
   box(m.steel, doorC + (hingeRight ? 0.18 : -0.18), doorH - 0.08, sCorr - 0.04, 0.22, 0.055, 0.05);
-  rod(m.chrome,
-    doorC + (hingeRight ? 0.14 : -0.14), doorH - 0.08, sCorr - 0.06,
-    hx + dx * 0.24 + nx * 0.03, doorH - 0.08, hs + ds * 0.24 + ns * 0.03, 0.008);
 
   // Room number plaque on corridor wall beside the door opening
   const plaqueX = Math.min(x1 - 0.22, Math.max(x0 + 0.22, doorR + 0.22));
@@ -178,24 +152,6 @@ export function buildCorridorDoorWall(k, opts) {
     g.font = 'bold 78px Arial'; g.fillText(roomLabel, W / 2 + 6, 108);
   });
   panel(plaque, plaqueX, 1.56, sCorr - 0.012, 0.18, 0.115, 0);
-
-  // Floor-mounted rubber doorstop along corridor
-  disc(m.steel, ex + dx * 0.02, 0.018, es + ds * 0.02, 0.024, 0.036);
-  disc(m.dark, ex + dx * 0.02, 0.042, es + ds * 0.02, 0.018, 0.018);
-
-  // Corridor ceiling blue "Fire door keep shut" disc on leaf (circular alpha mask, zero black corners!)
-  const fireDisc = print(128, 128, (g, W, H) => {
-    g.clearRect(0, 0, W, H);
-    g.fillStyle = '#1b5fa8'; g.beginPath(); g.arc(64, 64, 58, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.beginPath(); g.arc(64, 64, 53, 0, Math.PI * 2); g.stroke();
-    g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.font = 'bold 21px Arial';
-    g.fillText('FIRE', 64, 38); g.fillText('DOOR', 64, 62); g.fillText('KEEP', 64, 84); g.fillText('SHUT', 64, 104);
-  });
-  fireDisc.transparent = true;
-  fireDisc.alphaTest = 0.45;
-  panel(fireDisc, lx + nx * (kpOff + 0.002), 1.56, ls + ns * (kpOff + 0.002), 0.088, 0.088,
-    Math.atan2(nx, -ns));
 
   // Interior light switch next to the door inside the bedroom
   const swX = doorR + 0.16;
@@ -312,6 +268,13 @@ function buildSecondaryBedroom(k, cfg) {
   box(m.white, podL, (h + 2.08) / 2, (opA + opB) / 2, 0.08, h - 2.08, opB - opA);
   for (const zs of [opA, opB]) box(isRaffles ? m.wood : 0xe9e5db, podL, 1.04, zs, 0.11, 2.08, 0.04);
   box(m.steel, podL, 0.008, (opA + opB) / 2, 0.11, 0.012, opB - opA);
+  // En-suite pod door: closed at rest, opens inward into the shower room.
+  k.hingedDoor({
+    hingeX: podL, hingeS: opA, width: opB - opA, height: 2.06,
+    dirX: 0, dirS: 1, swing: -Math.PI / 2, startOpen: false,
+    leafMat: isRaffles ? m.wood : m.white, handleMat: m.chrome,
+    name: `en-suite-${flatPrefix}-${theme.label}`
+  });
   disc(m.light, podMid, h - 0.022, 0.9, 0.10, 0.024);
 
   // Sanitaryware: basin, mirror, WC, glass shower, towel rail
@@ -858,8 +821,13 @@ export function buildClusterApartment(k, spec, cfg) {
   box(0xf1ede4, minX - 0.06, h / 2, corrMidS, 0.12, h, corrW + 0.24);
   solid(minX - 0.06, corrMidS, 0.14, corrW + 0.24);
   box(isRaffles ? 0x26282c : 0x5b5046, minX + 0.025, 1.06, corrMidS, 0.05, 2.12, 0.96);
-  box(isRaffles ? m.wood : 0xd8b88a, minX + 0.055, 1.05, corrMidS, 0.035, 2.06, 0.88);
-  rod(m.chrome, minX + 0.095, 1.02, corrMidS + 0.30, minX + 0.095, 1.02, corrMidS + 0.18, 0.012);
+  // Flat entrance door: hinged, closed at rest, opening into the corridor.
+  k.hingedDoor({
+    hingeX: minX + 0.055, hingeS: corrMidS - 0.44, width: 0.88, height: 2.06,
+    dirX: 0, dirS: 1, swing: -Math.PI / 2, startOpen: false,
+    leafMat: isRaffles ? m.wood : 0xd8b88a, handleMat: m.chrome,
+    name: `flat-${flatPrefix}-entrance`
+  });
   rod(m.chrome, minX + 0.075, 1.46, corrMidS, minX + 0.09, 1.46, corrMidS, 0.014);
   box(m.steel, minX + 0.076, 0.11, corrMidS, 0.008, 0.18, 0.84);
   // Green illuminated FIRE EXIT running-man sign above entrance door
