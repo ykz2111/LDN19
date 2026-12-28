@@ -6,7 +6,7 @@
 // instead, sitting over the canvas in #hud. Raycasting stays for what it is
 // actually good at: tapping objects in the world.
 
-import {sound} from './sounds.js';
+import {sound, soundUnlock} from './sounds.js';
 
 const hud = () => document.getElementById('hud');
 
@@ -31,6 +31,7 @@ export function addButton({ icon, label, onPress, onRelease, activateOnClick = f
   // have no preceding pointer press, so handle those here for every control.
   button.addEventListener('click', event => {
     if (!activateOnClick && event.detail !== 0) return;
+    soundUnlock();
     sound('click');
     onPress?.(event);
     onRelease?.(event);
@@ -58,6 +59,7 @@ export function addButton({ icon, label, onPress, onRelease, activateOnClick = f
   if (!activateOnClick) button.addEventListener('pointerdown', (event) => {
     if (event.button !== 0) return;
     event.preventDefault();
+    soundUnlock();
     sound('click');
     // Without capture, a thumb that slides off the button never delivers its
     // pointerup and the control sticks down forever.

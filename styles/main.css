@@ -270,7 +270,7 @@ html, body {
   font: 650 13px system-ui, sans-serif;
 }
 #hud .weather-toggle {left: max(18px,env(safe-area-inset-left)); top: calc(111px + env(safe-area-inset-top))}
-#hud .festive-toggle {position:absolute;left:max(18px,env(safe-area-inset-left));top:calc(164px + env(safe-area-inset-top));z-index:12;width:45px;height:45px;border:1px solid #ffffff2b;border-radius:50%;background:#173654 center/21px no-repeat var(--icon-gift);color:transparent;box-shadow:0 5px 18px #081c2e55}
+#hud .festive-toggle {position:absolute;left:max(18px,env(safe-area-inset-left));top:calc(234px + env(safe-area-inset-top));z-index:12;width:45px;height:45px;border:1px solid #ffffff2b;border-radius:50%;background:#173654 center/21px no-repeat var(--icon-gift);color:transparent;box-shadow:0 5px 18px #081c2e55}
 #hud .sleep-toggle {right: max(18px,env(safe-area-inset-right)); bottom: calc(105px + env(safe-area-inset-bottom))}
 #hud .rest-screen {
   inset: 0;
@@ -371,4 +371,11 @@ html, body {
 }
 @media (max-width:600px) and (orientation:portrait) {
   #hud:has(.tube-info:not([hidden]) .rail-run:not([hidden])) .teleport-toggle {top:calc(168px + env(safe-area-inset-top))}
+}
+@media (max-height:430px) {
+  #hud .festive-toggle {top:132px}
+}
+@media (max-height:380px) and (orientation:landscape) {
+  #hud .festive-toggle {left:calc(94px + env(safe-area-inset-left));top:116px;width:44px;height:44px}
+  #hud:has(.tube-info:not([hidden])) .festive-toggle {left:max(16px,env(safe-area-inset-left));top:64px}
 }

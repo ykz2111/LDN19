@@ -22,7 +22,7 @@ import {LocalMap} from '../navigation.js';
 import {TeleportMenu} from '../teleport.js';
 import {marketWalk} from '../olympic2019.js';
 import {BAKER,bakerStreetAt,bakerPlace,bakerBlocked} from '../bakerStreet.js';
-import {silencePA, sound, soundUnlock, soundAttachListener, soundTick, soundPosition, soundAmbient, soundStopAmbient} from '../sounds.js';
+import {soundDispose, sound, soundUnlock, soundAttachListener, soundTick, soundPosition, soundAmbient} from '../sounds.js';
 import {WorldPopulation} from '../population.js';
 import {createFestive} from '../festive.js';
 const time=t=>`${String(Math.floor(t/60)).padStart(2,'0')}:${(t%60).toFixed(1).padStart(4,'0')}`;
@@ -131,8 +131,10 @@ export class BootScene extends Scene {
   this.weatherIndex=0;
   this.weatherButton=addButton({className:'hud-button weather-toggle',label:'Change weather',onPress:()=>this.cycleWeather()});
   this.festive=createFestive();
-  for (const [x,s] of [[0,18],[-3,118],[3,244],[0,470],[8,548]]) {
-   const anchor=this.festive.attachTo(world.festiveWorld,'street');
+  const festiveLocations=[[0,18],[-3,118],[3,244],[0,470],[8,548]];
+  for(let i=0;i<festiveLocations.length;i++){
+   const [x,s]=festiveLocations[i];
+   const anchor=this.festive.attachTo(world.festiveWorld,'street',{index:i,landmark:i===festiveLocations.length-1});
    anchor.position.set(x,this.groundAt(x,s),-s);
   }
   this.festiveButton=addButton({icon:'gift',className:'hud-button festive-toggle',label:'Christmas decorations off',onPress:()=>this.setFestive(!this.festive.enabled)});
@@ -250,7 +252,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
   /// their own lighting, so the switch is only live outdoors.
   toggleEvening(){if(this.tube?.mode!=='street')return false;if(this.interiors?.active&&!this.interiors.inCourtyard)return false;sound('evening');this.setEvening(!this.evening);return true}
   setEvening(on){
-   this.evening=!!on;this.world?.setEvening(this.evening);
+   this.evening=!!on;this.world?.setEvening(this.evening);this.festive?.update(0,this.evening);
    if(this.timeButton){
     this.timeButton.style.backgroundImage=`var(--icon-${this.evening?'sun':'moon'})`;
     this.timeButton.setAttribute('aria-label',this.evening?'Switch to daytime':'Switch to evening');
@@ -583,6 +585,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    soundTick();
    if(this.sleeping)this.updateSleep(dt);
    this.syncNight();
+   this.festive?.update(dt,this.evening);
    const room=this.interiors?.active;
    const courtView=!!room&&!room.spec.suite&&this.interiors.inCourtyard;
    const lightContext=room?(room.spec.suite?'suite':courtView?'courtyard':'lobby'):this.tube?.mode==='street'?'street':this.tube?.onPlatform?'platform':'train';
@@ -790,5 +793,5 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
     bar.querySelector('small').textContent='575 NORTH END ROAD';
    }
  }
- dispose(){silencePA();this.ctrl.abort();this.interiors?.dispose();this.teleport?.dispose();this.localMap?.dispose();this.bicycle?.dispose();this.scooters?.dispose();clearHUD();if(this.surfaces)this.surfaces.dispose()}
+ dispose(){soundDispose();this.ctrl.abort();this.interiors?.dispose();this.teleport?.dispose();this.localMap?.dispose();this.bicycle?.dispose();this.scooters?.dispose();clearHUD();if(this.surfaces)this.surfaces.dispose()}
 }

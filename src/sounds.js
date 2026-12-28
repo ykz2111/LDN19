@@ -238,10 +238,15 @@ const fetching = new Map();
 // The AudioListener for spatial audio, and the camera it tracks.
 let listener;
 let listenerCamera;
+const listenerPosition = new THREE.Vector3();
+const listenerForward = new THREE.Vector3();
 
-// The currently playing ambient bed, keyed by location context.
+// The current ambient bed plus the last requested context. Keeping the request
+// lets the first user gesture start ambience that was requested while locked.
 let ambientVoice = null;
 let ambientContext = null;
+let ambientRequestedContext = null;
+let ambientRequest = 0;
 
 /// The audio context, created lazily on first use. iOS and most browsers keep
 // it suspended until a user gesture, so it plays nothing until soundUnlock().
@@ -250,48 +255,62 @@ function ensureContext() {
   const AudioContext =
     typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext);
   if (!AudioContext) return null;
-  context = new AudioContext();
-  masterGain = context.createGain();
-  masterGain.connect(context.destination);
-  masterGain.gain.setValueAtTime(1, context.currentTime);
-  return context;
+  try {
+    context = new AudioContext();
+    masterGain = context.createGain();
+    masterGain.connect(context.destination);
+    masterGain.gain.setValueAtTime(1, context.currentTime);
+    return context;
+  } catch (error) {
+    console.warn('Web Audio is unavailable; sound is disabled.', error);
+    context = null;
+    masterGain = null;
+    return null;
+  }
+}
+
+function playbackContext() {
+  const audio = ensureContext();
+  if (!audio || audio.state === 'closed') return null;
+  return audioUnlocked || audio.state === 'running' ? audio : null;
 }
 
 /// Resumes the audio context. Call from the first user interaction — a tap, a
 // key press, a button press — so audio is never started without consent.
 export function soundUnlock() {
-  if (!ensureContext()) return;
+  const audio = ensureContext();
+  if (!audio || audio.state === 'closed') return false;
   audioUnlocked = true;
-  if (context.state === 'suspended') {
-    context.resume();
+  if (audio.state === 'suspended') {
+    audio.resume().catch(() => {});
   }
+  if (ambientRequestedContext) void soundAmbient(ambientRequestedContext);
+  return true;
 }
 
 /// Attaches the spatial listener to the Three.js camera. Call once at startup
 // from the scene's create(). The listener follows the camera automatically
 // when soundTick() is called each frame.
 export function soundAttachListener(camera) {
-  ensureContext();
-  if (!listener) {
-    listener = context.listener;
-    listenerCamera = camera;
-  }
+  const audio = ensureContext();
+  if (!audio || !camera) return;
+  listener = audio.listener;
+  listenerCamera = camera;
 }
 
 /// Updates the listener position and orientation from the camera. Call once
 // per frame from the scene's update(), before any positional sounds play.
 export function soundTick() {
-  if (!listener || !listenerCamera) return;
-  const pos = listenerCamera.position;
+  if (!listener || !listenerCamera || !context || context.state === 'closed') return;
   const t = context.currentTime;
-  listener.positionX.setValueAtTime(pos.x, t);
-  listener.positionY.setValueAtTime(pos.y, t);
-  listener.positionZ.setValueAtTime(pos.z, t);
-  const forward = new THREE.Vector3();
-  listenerCamera.getWorldDirection(forward);
-  listener.forwardX.setValueAtTime(forward.x, t);
-  listener.forwardY.setValueAtTime(forward.y, t);
-  listener.forwardZ.setValueAtTime(forward.z, t);
+  listenerCamera.getWorldPosition(listenerPosition);
+  listenerCamera.getWorldDirection(listenerForward);
+  listener.positionX.setValueAtTime(listenerPosition.x, t);
+  listener.positionY.setValueAtTime(listenerPosition.y, t);
+  listener.positionZ.setValueAtTime(listenerPosition.z, t);
+  listener.forwardX.setValueAtTime(listenerForward.x, t);
+  listener.forwardY.setValueAtTime(listenerForward.y, t);
+  listener.forwardZ.setValueAtTime(listenerForward.z, t);
   listener.upX.setValueAtTime(0, t);
   listener.upY.setValueAtTime(1, t);
   listener.upZ.setValueAtTime(0, t);
@@ -299,8 +318,12 @@ export function soundTick() {
 
 /// The current master volume, 0-1. Persisted in the gain node itself.
 export function soundMaster(value) {
-  if (!ensureContext()) return;
-  if (value !== undefined) masterGain.gain.setValueAtTime(Math.max(0, Math.min(1, value)), context.currentTime);
+  const audio = ensureContext();
+  if (!audio || !masterGain) return;
+  if (value !== undefined) {
+    const volume = Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
+    masterGain.gain.setTargetAtTime(volume, audio.currentTime, .02);
+  }
   return masterGain.gain.value;
 }
 
@@ -308,8 +331,8 @@ function voiceKey(name, id) {
   return id != null ? `${id}:${name}` : null;
 }
 
-function releaseVoice(key) {
-  voices.delete(key);
+function releaseVoice(key, voice) {
+  if (voices.get(key) === voice) voices.delete(key);
 }
 
 /// Plays a named sound at the listener (non-positional). Unknown names are
@@ -324,10 +347,10 @@ export function sound(name, id, when) {
     // Looping sounds are ambient beds — route through soundAmbient instead.
     return;
   }
-  ensureContext();
-  if (!audioUnlocked && context && context.state === 'suspended') return;
-  const start = context.currentTime + (when || 0);
-  playBuffer(entry, start, id, !!entry.loop);
+  const audio = playbackContext();
+  if (!audio) return;
+  const start = audio.currentTime + Math.max(0, Number(when) || 0);
+  void playBuffer(entry, start, id, false, audio);
 }
 
 /// Plays a named sound at a world position, heard through the spatial listener.
@@ -338,25 +361,33 @@ export function sound(name, id, when) {
 export function soundPosition(name, x, s, y, id, when) {
   const entry = SOUNDS[name];
   if (!entry) return;
-  ensureContext();
-  if (!audioUnlocked && context && context.state === 'suspended') return;
-  const start = context.currentTime + (when || 0);
+  const audio = playbackContext();
+  if (!audio) return;
+  const start = audio.currentTime + Math.max(0, Number(when) || 0);
   const z = -s;
   if (entry.kind === 'buffer') {
-    playPositionalBuffer(entry, start, id, x, y, z, !!entry.loop);
+    void playPositionalBuffer(entry, start, id, x, y, z, !!entry.loop, audio);
     return;
   }
-  playPositionalTone(entry.tone || entry, start, id, x, y, z);
+  playPositionalTone(entry.tone || entry, start, id, x, y, z, audio, entry.volume ?? 1);
 }
 
 /// Changes a sound that is already playing: volume, detune, or playbackRate.
 // Only reaches sounds started with an id.
 export function soundUpdate(id, params) {
-  if (id == null) return;
-  for (const [key, v] of voices) {
-    if (!key.endsWith(':' + id)) continue;
+  if (id == null || !context || context.state === 'closed') return;
+  const prefix = `${id}:`;
+  for (const [key, voice] of voices) {
+    if (!key.startsWith(prefix)) continue;
     if (params.volume !== undefined) {
-      v.gain.gain.setValueAtTime(params.volume, context.currentTime);
+      const volume = Number.isFinite(params.volume) ? Math.max(0, Math.min(1, params.volume)) : 0;
+      voice.gain.gain.setTargetAtTime(volume, context.currentTime, .02);
+    }
+    if (params.playbackRate !== undefined && voice.source?.playbackRate) {
+      voice.source.playbackRate.setTargetAtTime(Math.max(.01, params.playbackRate), context.currentTime, .02);
+    }
+    if (params.detune !== undefined && voice.osc?.detune) {
+      voice.osc.detune.setTargetAtTime(params.detune, context.currentTime, .02);
     }
     return;
   }
@@ -365,28 +396,30 @@ export function soundUpdate(id, params) {
 /// Stops one playing sound, or every one when called with no id.
 export function soundStop(id) {
   if (id == null) {
-    for (const [key, v] of voices) {
-      try { v.stop(); } catch (e) {}
-    }
+    for (const voice of voices.values()) voice.stop();
     voices.clear();
     return;
   }
-  for (const [key, v] of voices) {
-    if (key.endsWith(':' + id)) {
-      try { v.stop(); } catch (e) {}
-      voices.delete(key);
-      return;
-    }
+  const prefix = `${id}:`;
+  for (const [key, voice] of voices) {
+    if (!key.startsWith(prefix)) continue;
+    voice.stop();
+    voices.delete(key);
   }
+}
+
+function cancelAmbientVoice() {
+  ambientRequest++;
+  const voice = ambientVoice;
+  ambientVoice = null;
+  ambientContext = null;
+  if (voice) voice.stop(.18);
 }
 
 /// Stops the current ambient bed.
 export function soundStopAmbient() {
-  if (ambientVoice) {
-    try { ambientVoice.stop(); } catch (e) {}
-    ambientVoice = null;
-    ambientContext = null;
-  }
+  ambientRequestedContext = null;
+  cancelAmbientVoice();
 }
 
 /// Plays (or continues) the ambient bed for a location context:
@@ -404,257 +437,323 @@ export async function soundAmbient(contextName) {
     suite: 'ambient-suite',
   };
   const name = contextName ? map[contextName] : null;
-  if (name === ambientContext && ambientVoice) return;
-  soundStopAmbient();
-  if (!name) return;
-  ensureContext();
-  if (!audioUnlocked && context && context.state === 'suspended') return;
+  ambientRequestedContext = name ? contextName : null;
+  if (name === ambientContext && ambientVoice) return true;
+  cancelAmbientVoice();
+  if (!name) return false;
+  const audio = playbackContext();
+  if (!audio) return false;
   const entry = SOUNDS[name];
-  if (!entry) return;
-  const start = context.currentTime;
-  await playBuffer(entry, start, '__ambient__', true);
-  ambientVoice = voices.get(`__ambient__:${entry.src}`);
+  if (!entry) return false;
+  const request = ambientRequest;
+  const voice = await playBuffer(entry, audio.currentTime, `__ambient__:${request}`, true, audio);
+  if (!voice) return false;
+  if (request !== ambientRequest || context !== audio || ambientRequestedContext !== contextName) {
+    voice.stop(.04);
+    return false;
+  }
+  ambientVoice = voice;
   ambientContext = contextName;
+  return true;
 }
 
 /// Plays an effect without naming it. Prefer named entries in SOUNDS — those
 // are the ones FreeMilk can list and the user can find.
 export function soundNow(effect, id, when) {
   if (!effect) return;
-  ensureContext();
-  if (!audioUnlocked && context && context.state === 'suspended') return;
-  const start = context.currentTime + (when || 0);
+  const audio = playbackContext();
+  if (!audio) return;
+  const start = audio.currentTime + Math.max(0, Number(when) || 0);
   if (effect.kind === 'buffer') {
-    playBuffer(effect, start, id, !!effect.loop);
+    void playBuffer(effect, start, id, !!effect.loop, audio);
     return;
   }
-  playTone(effect, start, id);
+  playTone(effect, start, id, audio);
 }
 
 /// Decodes and plays an audio file at the listener, falling back to the tone.
-async function playBuffer(entry, start, id, loop = false) {
+async function playBuffer(entry, start, id, loop = false, audio = context) {
+  if (!audio || audio !== context || audio.state === 'closed' || !masterGain) return null;
   let buffer = buffers.get(entry.src);
   if (!buffer) {
-    buffer = await loadBuffer(entry.src);
+    buffer = await loadBuffer(entry.src, audio);
     if (!buffer) {
-      if (entry.tone) playTone(entry.tone, start, id);
-      return;
+      if (entry.tone && context === audio) {
+        playTone(entry.tone, Math.max(start, audio.currentTime), id, audio, entry.volume ?? 1);
+      }
+      return null;
     }
+    if (context !== audio || audio.state === 'closed') return null;
     buffers.set(entry.src, buffer);
   }
-  const source = context.createBufferSource();
+  if (context !== audio || audio.state === 'closed' || !masterGain) return null;
+  const scheduledStart = Math.max(start, audio.currentTime);
+  const source = audio.createBufferSource();
   source.buffer = buffer;
   source.loop = loop || !!entry.loop;
-  source.playbackRate.setValueAtTime(1, start);
-  const gain = context.createGain();
-  gain.gain.setValueAtTime(entry.volume || 1, start);
+  source.playbackRate.setValueAtTime(1, scheduledStart);
+  const gain = audio.createGain();
+  gain.gain.setValueAtTime(entry.volume ?? 1, scheduledStart);
   source.connect(gain);
   gain.connect(masterGain);
-  source.start(start);
-
-  const stop = () => {
-    try { source.stop(); } catch (e) {}
-    source.disconnect();
-    gain.disconnect();
-  };
 
   const key = voiceKey(entry.src, id);
+  let stopped = false;
+  let voice;
+  const cleanup = () => {
+    if (key) releaseVoice(key, voice);
+    try { source.disconnect(); gain.disconnect(); } catch (error) {}
+  };
+  const stop = (fade = 0) => {
+    if (stopped) return;
+    stopped = true;
+    try {
+      if (fade > 0 && audio.state !== 'closed') {
+        const now = audio.currentTime;
+        gain.gain.cancelScheduledValues(now);
+        gain.gain.setValueAtTime(gain.gain.value, now);
+        gain.gain.linearRampToValueAtTime(0, now + fade);
+        source.stop(now + fade + .02);
+      } else source.stop();
+    } catch (error) {}
+  };
+  voice = { stop, gain, source };
+  source.onended = cleanup;
   if (key) {
-    voices.set(key, { stop, gain });
-    if (!loop) {
-      const stopAt = start + buffer.duration;
-      source.onended = () => releaseVoice(key);
-      source.stop(stopAt);
-    }
-  } else if (!loop) {
-    source.onended = () => stop();
+    voices.get(key)?.stop(.015);
+    voices.set(key, voice);
   }
+  try {
+    source.start(scheduledStart);
+  } catch (error) {
+    cleanup();
+    console.warn(`Sound "${entry.src}" could not start.`, error);
+    return null;
+  }
+  return voice;
 }
 
 /// Decodes and plays an audio file at a world position through a PannerNode.
-async function playPositionalBuffer(entry, start, id, x, y, z, loop = false) {
+async function playPositionalBuffer(entry, start, id, x, y, z, loop = false, audio = context) {
+  if (!audio || audio !== context || audio.state === 'closed' || !masterGain) return null;
   let buffer = buffers.get(entry.src);
   if (!buffer) {
-    buffer = await loadBuffer(entry.src);
+    buffer = await loadBuffer(entry.src, audio);
     if (!buffer) {
-      if (entry.tone) playPositionalTone(entry.tone, start, id, x, y, z);
-      return;
+      if (entry.tone && context === audio) {
+        playPositionalTone(entry.tone, Math.max(start, audio.currentTime), id, x, y, z, audio, entry.volume ?? 1);
+      }
+      return null;
     }
+    if (context !== audio || audio.state === 'closed') return null;
     buffers.set(entry.src, buffer);
   }
-  const source = context.createBufferSource();
+  if (context !== audio || audio.state === 'closed' || !masterGain) return null;
+  const scheduledStart = Math.max(start, audio.currentTime);
+  const source = audio.createBufferSource();
   source.buffer = buffer;
   source.loop = loop || !!entry.loop;
-  source.playbackRate.setValueAtTime(1, start);
+  source.playbackRate.setValueAtTime(1, scheduledStart);
 
-  const panner = context.createPanner();
+  const panner = audio.createPanner();
   panner.panningModel = 'HRTF';
   panner.distanceModel = 'inverse';
   panner.refDistance = 4;
   panner.maxDistance = 60;
   panner.rolloffFactor = 1;
-  panner.positionX.setValueAtTime(x, start);
-  panner.positionY.setValueAtTime(y, start);
-  panner.positionZ.setValueAtTime(z, start);
+  panner.positionX.setValueAtTime(x, scheduledStart);
+  panner.positionY.setValueAtTime(y, scheduledStart);
+  panner.positionZ.setValueAtTime(z, scheduledStart);
 
-  const gain = context.createGain();
-  gain.gain.setValueAtTime(entry.volume || 1, start);
-
+  const gain = audio.createGain();
+  gain.gain.setValueAtTime(entry.volume ?? 1, scheduledStart);
   source.connect(panner);
   panner.connect(gain);
   gain.connect(masterGain);
-  source.start(start);
-
-  const stop = () => {
-    try { source.stop(); } catch (e) {}
-    source.disconnect();
-    panner.disconnect();
-    gain.disconnect();
-  };
 
   const key = voiceKey(entry.src, id);
+  let stopped = false;
+  let voice;
+  const cleanup = () => {
+    if (key) releaseVoice(key, voice);
+    try { source.disconnect(); panner.disconnect(); gain.disconnect(); } catch (error) {}
+  };
+  const stop = (fade = 0) => {
+    if (stopped) return;
+    stopped = true;
+    try {
+      if (fade > 0 && audio.state !== 'closed') {
+        const now = audio.currentTime;
+        gain.gain.cancelScheduledValues(now);
+        gain.gain.setValueAtTime(gain.gain.value, now);
+        gain.gain.linearRampToValueAtTime(0, now + fade);
+        source.stop(now + fade + .02);
+      } else source.stop();
+    } catch (error) {}
+  };
+  voice = { stop, gain, source, panner };
+  source.onended = cleanup;
   if (key) {
-    voices.set(key, { stop, gain });
-    if (!loop) {
-      const stopAt = start + buffer.duration;
-      source.onended = () => releaseVoice(key);
-      source.stop(stopAt);
-    }
-  } else if (!loop) {
-    source.onended = () => stop();
+    voices.get(key)?.stop(.015);
+    voices.set(key, voice);
   }
+  try {
+    source.start(scheduledStart);
+  } catch (error) {
+    cleanup();
+    console.warn(`Sound "${entry.src}" could not start.`, error);
+    return null;
+  }
+  return voice;
 }
 
 /// Fetches and decodes one audio file. Shared across concurrent callers.
-async function loadBuffer(src) {
-  let promise = fetching.get(src);
-  if (promise) return promise;
-  promise = (async () => {
+async function loadBuffer(src, audio = context) {
+  if (!audio || audio.state === 'closed') return null;
+  const pending = fetching.get(src);
+  if (pending?.context === audio) return pending.promise;
+  let request;
+  const promise = (async () => {
     try {
       const response = await fetch(src);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const arrayBuffer = await response.arrayBuffer();
-      return await context.decodeAudioData(arrayBuffer);
-    } catch (e) {
-      console.warn(`Sound "${src}" failed to load; using synthesized fallback.`, e);
+      const buffer = await audio.decodeAudioData(arrayBuffer);
+      return context === audio && audio.state !== 'closed' ? buffer : null;
+    } catch (error) {
+      console.warn(`Sound "${src}" failed to load; using synthesized fallback.`, error);
       return null;
     } finally {
-      fetching.delete(src);
+      if (fetching.get(src) === request) fetching.delete(src);
     }
   })();
-  fetching.set(src, promise);
+  request = { context: audio, promise };
+  fetching.set(src, request);
   return promise;
 }
 
 /// Synthesizes one voice at the listener (non-positional fallback).
-function playTone(entry, start, id) {
-  const { oscillator, envelope } = entry;
-  const osc = context.createOscillator();
-  const gain = context.createGain();
+function playTone(entry, start, id, audio = context, volumeScale = 1) {
+  if (!audio || audio !== context || audio.state === 'closed' || !masterGain) return null;
+  const oscillator = entry.oscillator || {};
+  const envelope = entry.envelope || {};
+  const scheduledStart = Math.max(start, audio.currentTime);
+  const osc = audio.createOscillator();
+  const gain = audio.createGain();
   osc.connect(gain);
   gain.connect(masterGain);
 
   osc.type = oscillator.type || 'sine';
-  osc.frequency.setValueAtTime(oscillator.frequency || 440, start);
-  osc.detune.setValueAtTime(oscillator.detune || 0, start);
+  osc.frequency.setValueAtTime(oscillator.frequency || 440, scheduledStart);
+  osc.detune.setValueAtTime(oscillator.detune || 0, scheduledStart);
 
-  const { attack, decay, sustain, release } = envelope;
-  const peak = start + (attack || 0);
-  const sustainEnd = peak + (decay || 0);
-  const volume = entry.volume || 1;
-  const total = sustainEnd + (release || 0);
+  const { attack = 0, decay = 0, sustain = 0, release = 0 } = envelope;
+  const peak = scheduledStart + attack;
+  const sustainEnd = peak + decay;
+  const volume = (entry.volume ?? 1) * volumeScale;
+  const total = sustainEnd + release;
 
-  gain.gain.setValueAtTime(0, start);
+  gain.gain.setValueAtTime(0, scheduledStart);
   gain.gain.linearRampToValueAtTime(volume, peak);
-  gain.gain.linearRampToValueAtTime(volume * (sustain || 0), sustainEnd);
+  gain.gain.linearRampToValueAtTime(volume * sustain, sustainEnd);
   if (release > 0) gain.gain.linearRampToValueAtTime(0, total);
   else gain.gain.setValueAtTime(0, total);
 
-  osc.start(start);
-  osc.stop(total);
-
-  const stop = () => {
-    try { osc.stop(); } catch (e) {}
-    osc.disconnect();
-    gain.disconnect();
-  };
-
   const key = voiceKey('tone', id);
+  let voice;
+  const cleanup = () => {
+    if (key) releaseVoice(key, voice);
+    try { osc.disconnect(); gain.disconnect(); } catch (error) {}
+  };
+  const stop = () => {
+    try { osc.stop(); } catch (error) {}
+  };
+  voice = { stop, gain, osc };
+  osc.onended = cleanup;
   if (key) {
-    voices.set(key, { stop, gain });
-    osc.onended = () => releaseVoice(key);
-  } else {
-    osc.onended = stop;
+    voices.get(key)?.stop();
+    voices.set(key, voice);
   }
+  osc.start(scheduledStart);
+  osc.stop(total);
+  return voice;
 }
 
 /// Synthesizes one voice at a world position (positional fallback).
-function playPositionalTone(entry, start, id, x, y, z) {
-  const { oscillator, envelope } = entry;
-  const osc = context.createOscillator();
-  const panner = context.createPanner();
+function playPositionalTone(entry, start, id, x, y, z, audio = context, volumeScale = 1) {
+  if (!audio || audio !== context || audio.state === 'closed' || !masterGain) return null;
+  const oscillator = entry.oscillator || {};
+  const envelope = entry.envelope || {};
+  const scheduledStart = Math.max(start, audio.currentTime);
+  const osc = audio.createOscillator();
+  const panner = audio.createPanner();
   panner.panningModel = 'HRTF';
   panner.distanceModel = 'inverse';
   panner.refDistance = 4;
   panner.maxDistance = 60;
   panner.rolloffFactor = 1;
-  panner.positionX.setValueAtTime(x, start);
-  panner.positionY.setValueAtTime(y, start);
-  panner.positionZ.setValueAtTime(z, start);
-  const gain = context.createGain();
+  panner.positionX.setValueAtTime(x, scheduledStart);
+  panner.positionY.setValueAtTime(y, scheduledStart);
+  panner.positionZ.setValueAtTime(z, scheduledStart);
+  const gain = audio.createGain();
   osc.connect(panner);
   panner.connect(gain);
   gain.connect(masterGain);
 
   osc.type = oscillator.type || 'sine';
-  osc.frequency.setValueAtTime(oscillator.frequency || 440, start);
-  osc.detune.setValueAtTime(oscillator.detune || 0, start);
+  osc.frequency.setValueAtTime(oscillator.frequency || 440, scheduledStart);
+  osc.detune.setValueAtTime(oscillator.detune || 0, scheduledStart);
 
-  const { attack, decay, sustain, release } = envelope;
-  const peak = start + (attack || 0);
-  const sustainEnd = peak + (decay || 0);
-  const volume = entry.volume || 1;
-  const total = sustainEnd + (release || 0);
+  const { attack = 0, decay = 0, sustain = 0, release = 0 } = envelope;
+  const peak = scheduledStart + attack;
+  const sustainEnd = peak + decay;
+  const volume = (entry.volume ?? 1) * volumeScale;
+  const total = sustainEnd + release;
 
-  gain.gain.setValueAtTime(0, start);
+  gain.gain.setValueAtTime(0, scheduledStart);
   gain.gain.linearRampToValueAtTime(volume, peak);
-  gain.gain.linearRampToValueAtTime(volume * (sustain || 0), sustainEnd);
+  gain.gain.linearRampToValueAtTime(volume * sustain, sustainEnd);
   if (release > 0) gain.gain.linearRampToValueAtTime(0, total);
   else gain.gain.setValueAtTime(0, total);
 
-  osc.start(start);
-  osc.stop(total);
-
-  const stop = () => {
-    try { osc.stop(); } catch (e) {}
-    osc.disconnect();
-    panner.disconnect();
-    gain.disconnect();
-  };
-
   const key = voiceKey('tone', id);
+  let voice;
+  const cleanup = () => {
+    if (key) releaseVoice(key, voice);
+    try { osc.disconnect(); panner.disconnect(); gain.disconnect(); } catch (error) {}
+  };
+  const stop = () => {
+    try { osc.stop(); } catch (error) {}
+  };
+  voice = { stop, gain, osc, panner };
+  osc.onended = cleanup;
   if (key) {
-    voices.set(key, { stop, gain });
-    osc.onended = () => releaseVoice(key);
-  } else {
-    osc.onended = stop;
+    voices.get(key)?.stop();
+    voices.set(key, voice);
   }
+  osc.start(scheduledStart);
+  osc.stop(total);
+  return voice;
 }
 
 /// Releases every decoded buffer so the game can reload without holding memory.
 export function soundDispose() {
   silencePA();
-  traction(false,0);
-  soundStop();
+  traction(false, 0);
   soundStopAmbient();
+  soundStop();
   buffers.clear();
   fetching.clear();
+  ambientRequestedContext = null;
+  motor = null;
   if (context) {
-    context.close();
+    const audio = context;
     context = null;
     masterGain = null;
     listener = null;
     listenerCamera = null;
     audioUnlocked = false;
+    if (audio.state !== 'closed') void audio.close().catch(() => {});
   }
 }
 
@@ -664,14 +763,16 @@ let motor;
 export function traction(met, speed) {
   if (!speed || motor && motor.met !== met) {
     if (motor) {
-      const t = context.currentTime;
-      motor.gain.gain.setTargetAtTime(0,t,.025);
-      motor.osc.stop(t+.14);
+      if (context && context.state !== 'closed') {
+        const t = context.currentTime;
+        motor.gain.gain.setTargetAtTime(0, t, .025);
+        try { motor.osc.stop(t + .14); } catch (error) {}
+      }
       motor = null;
     }
     if (!speed) return;
   }
-  if (!audioUnlocked || !context) return;
+  if (!audioUnlocked || !context || context.state === 'closed' || !masterGain) return;
   const t = context.currentTime;
   if (!motor) {
     const osc=context.createOscillator(), gain=context.createGain();
@@ -692,40 +793,71 @@ export function traction(met, speed) {
 // slow decodes cannot reverse the words or speak after the rider leaves.
 let pa;
 export function silencePA() {
-  if (!pa) return;
-  const now = context.currentTime;
-  pa.bus.gain.setTargetAtTime(0, now, .012);
-  for (const source of pa.sources) source.stop(now + .06);
+  const channel = pa;
+  if (!channel) return;
   pa = null;
+  const audio = channel.audio;
+  if (!audio || audio.state === 'closed') {
+    for (const source of channel.sources) try { source.stop(); } catch (error) {}
+    try { channel.bus.disconnect(); } catch (error) {}
+    return;
+  }
+  const now = audio.currentTime;
+  if (!channel.sources.length) {
+    try { channel.bus.disconnect(); } catch (error) {}
+    return;
+  }
+  channel.bus.gain.cancelScheduledValues(now);
+  channel.bus.gain.setValueAtTime(channel.bus.gain.value, now);
+  channel.bus.gain.linearRampToValueAtTime(0, now + .035);
+  for (const source of channel.sources) {
+    try { source.stop(now + .04); } catch (error) {}
+  }
 }
 
 export async function playPA(clips, delay = 0) {
   silencePA();
-  if (!context || !audioUnlocked || !clips.length) return false;
-  const channel = pa = { bus: context.createGain(), sources: [] };
-  const start = context.currentTime + delay;
+  if (!Array.isArray(clips) || !clips.length) return false;
+  const audio = playbackContext();
+  if (!audio) return false;
+  const channel = pa = { audio, bus: audio.createGain(), sources: [] };
+  const start = audio.currentTime + Math.max(0, Number(delay) || 0);
   const decoded = await Promise.all(clips.map(async clip => {
     const url = 'assets/audio/tube/' + clip + '.mp3';
     if (buffers.has(url)) return buffers.get(url);
-    const data = await loadBuffer(url);
-    if (data && context) buffers.set(url, data);
+    const data = await loadBuffer(url, audio);
+    if (data && context === audio) buffers.set(url, data);
     return data;
   }));
-  if (pa !== channel || decoded.some(b => !b)) return false;
-  channel.bus.connect(masterGain);
-  channel.bus.gain.value = clips[0].startsWith('met-') ? .84 : .48;
-  let time = Math.max(start, context.currentTime);
-  for (const buffer of decoded) {
-    const source = context.createBufferSource();
-    source.buffer = buffer;
-    source.connect(channel.bus);
-    channel.sources.push(source);
-    source.start(time);
-    time += buffer.duration + .035;
-  }
-  channel.sources.at(-1).onended = () => {
-    channel.bus.disconnect();
+  if (pa !== channel || decoded.some(buffer => !buffer) || context !== audio || audio.state === 'closed') {
     if (pa === channel) pa = null;
-  };
-  return true;
+    try { channel.bus.disconnect(); } catch (error) {}
+    return false;
+  }
+  try {
+    channel.bus.connect(masterGain);
+    const volume = clips[0].startsWith('met-') ? .84 : .48;
+    channel.bus.gain.setValueAtTime(0, audio.currentTime);
+    channel.bus.gain.setTargetAtTime(volume, audio.currentTime, .02);
+    let time = Math.max(start, audio.currentTime);
+    for (const buffer of decoded) {
+      const source = audio.createBufferSource();
+      source.buffer = buffer;
+      source.connect(channel.bus);
+      channel.sources.push(source);
+      source.start(time);
+      time += buffer.duration + .08;
+    }
+    channel.sources.at(-1).onended = () => {
+      try { channel.bus.disconnect(); } catch (error) {}
+      if (pa === channel) pa = null;
+    };
+    return true;
+  } catch (error) {
+    for (const source of channel.sources) try { source.stop(); } catch (stopError) {}
+    try { channel.bus.disconnect(); } catch (disconnectError) {}
+    if (pa === channel) pa = null;
+    console.warn('Tube announcement could not start.', error);
+    return false;
+  }
 }
