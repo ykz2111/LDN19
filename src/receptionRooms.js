@@ -443,17 +443,14 @@ function scapeReception({ kit: k, spec, S, w, d, h }) {
   liftBank(k, -8.92, 9.55, Math.PI / 2, 2, 0x36a59d, 'LIFTS · RESIDENTS’ ROOMS');
 
   // -------------------------------------------------------------- reception
-  // A light-oak reception counter on the right, with a slatted front, white
-  // worktop and a dark brand wall. The entrance-to-courtyard axis stays open.
+  // The operator's reception photo shows a dark bronze counter and
+  // a cluster of warm paper globes above the check-in positions.
   const frontZ = 4.72, deskX = 6.95;
-  k.ibox('satin', 0x342f2a, deskX, 0.5, frontZ + 0.34, 4.2, 0.94, 0.66);
-  k.ibox('satin', 0x262320, deskX, 0.075, frontZ + 0.36, 4.12, 0.15, 0.58);
-  for (let i = 0; i < 40; i++) {
-    k.ibox('satin', i % 4 === 0 ? 0xd8b47d : 0xe2c18d, deskX - 2.0 + i * 0.102, 0.52, frontZ - 0.01, 0.068, 0.84, 0.045);
-  }
-  k.ibox('satin', 0xf2f0ea, deskX, 1.0, frontZ + 0.24, 4.42, 0.07, 0.92);
-  k.ibox('glow', 0x9ef3e8, deskX, 0.09, frontZ - 0.02, 4.0, 0.02, 0.028);
-  k.ibox('satin', 0xe2c18d, deskX, 0.72, frontZ - 0.17, 4.0, 0.04, 0.2);
+  k.ibox('satin',0x482f2d,deskX,.52,frontZ+.34,4.2,1.04,.7);
+  k.ibox('satin',0x211c22,deskX,.065,frontZ+.36,4.12,.13,.61);
+  k.ibox('satin',0x624137,deskX,1.055,frontZ+.24,4.32,.11,.93);
+  for(let i=0;i<6;i++)
+    lantern(k,5.25+.64*i,4.56+(i%2)*.62,h,2.52+.39*(i%3),.42+.065*(i%2),0xffe6bd,0x645858);
   // Counter equipment.
   monitor(k, 8.95 - 1.05, 5.1, 0, (g, cw, ch) => {
     g.fillStyle = '#132328'; g.fillRect(0, 0, cw, ch);

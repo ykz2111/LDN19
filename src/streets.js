@@ -21,6 +21,8 @@ const roads = [
   ['Lakeside Way', 0, [[142.7, 576.3], [174, 574]]],
   ['Lakeside Way', 7, [[174, 574], [259, 574], [345, 575]]],
   ['North End Road', 0, [[-145, 150], [-144, 162]]],
+  ['Felda House', 0, [[-144, 155], [-139.7, 155]], 2.45],
+  ['Scape Wembley', 0, [[-113.3, 227], [-113.3, 225]], 2.55],
   ['Lakeside Way', 0, [[263, 574], [263, 620]]],
   ['Lakeside Way', 0, [[329, 575], [329, 620]]],
   ['London Designer Outlet', 0, OUTLET_PATH, 10]
@@ -71,7 +73,12 @@ export function streets({ face, flush }) {
       const x1 = e.x + e.u * ((k + 1) * stepLen);
       const s1 = e.s + e.v * ((k + 1) * stepLen);
       const ym = (terrainY(x0, s0) + terrainY(x1, s1)) * 0.5;
-      const f = face([x0, s0], [x1, s1]);
+      // Drape the whole section, including kerbs and paint, over both
+      // gradients. Otherwise the uphill end disappears below the terrain.
+      const grade = (terrainY(x1,s1)-terrainY(x0,s0))/stepLen;
+      const x = (x0+x1)/2, s = (s0+s1)/2;
+      const cross = (terrainY(x+e.v,s-e.u)-terrainY(x-e.v,s+e.u))/2;
+      const f = face([x0, s0], [x1, s1], grade, cross);
       if (!w) {
         f.box(stepLen / 2, ym + .014, 0, stepLen + 1.2, .024, e.r * 2 - .8, 0xffffff, 'paving');
         continue;

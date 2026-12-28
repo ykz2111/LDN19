@@ -35,25 +35,54 @@ export function posterTextures() {
 export function buildStreetPosters(root) {
   const group=new THREE.Group();group.name='Street posters and advertising';
   const maps=posterTextures();
+  const artMats=maps.map(map=>new THREE.MeshBasicMaterial({map,side:THREE.FrontSide}));
   const metal=new THREE.MeshStandardMaterial({color:0x303940,roughness:.48,metalness:.5});
   const glass=new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:.14,metalness:0,transparent:true,opacity:.08,depthWrite:false});
   const frameGeo=new THREE.BoxGeometry(1.46,2.28,.14);
+  const postGeo=new THREE.CylinderGeometry(.065,.08,.54,12);
   const artGeo=new THREE.PlaneGeometry(1.31,2.12);
-  const panel=(x,s,yaw,index,ground=terrainY(x,s))=>{
-    const stand=new THREE.Group();stand.position.set(x,ground,-s);stand.rotation.y=yaw;
-    const frame=new THREE.Mesh(frameGeo,metal);frame.position.y=1.54;stand.add(frame);
-    for(const side of [-1,1]){
-      const art=new THREE.Mesh(artGeo,new THREE.MeshBasicMaterial({map:maps[index%maps.length],side:THREE.FrontSide}));
-      art.position.set(0,1.54,side*.078);art.rotation.y=side<0?Math.PI:0;stand.add(art);
-      const glazing=new THREE.Mesh(artGeo,glass);glazing.position.set(0,1.54,side*.083);glazing.rotation.y=side<0?Math.PI:0;stand.add(glazing);
+  const specs=[
+    [-21,63,0,0],[-20,180,0,1],[-20,245,0,2],[17,346,0,3],[91,491,0,0],[205,560,0,1],
+    [-41,2549,0,2],[-15,2549,0,3],[-45,2589,Math.PI,0],[18,2589,Math.PI,1],[94,2455,Math.PI/2,2]
+  ];
+  const stand=new THREE.Object3D(), local=new THREE.Object3D(), mtx=new THREE.Matrix4();
+  for(const bakerRegion of [false,true]){
+    const frames=[], posts=[], glazings=[], arts=[[],[],[],[]];
+    for(const [x,s,yaw,index] of specs){
+      if((s>1550)!==bakerRegion) continue;
+      stand.position.set(x,s>2300?0:terrainY(x,s),-s);
+      stand.rotation.set(0,yaw,0);
+      stand.updateMatrix();
+      const push=(target,y,z=0,ry=0)=>{
+        local.position.set(0,y,z);
+        local.rotation.set(0,ry,0);
+        local.updateMatrix();
+        target.push(mtx.multiplyMatrices(stand.matrix,local.matrix).clone());
+      };
+      push(frames,1.54);
+      push(posts,.27);
+      for(const side of [-1,1]){
+        push(arts[index%arts.length],1.54,side*.078,side<0?Math.PI:0);
+        push(glazings,1.54,side*.083,side<0?Math.PI:0);
+      }
     }
-    const post=new THREE.Mesh(new THREE.CylinderGeometry(.065,.08,.54,12),metal);post.position.y=.27;stand.add(post);
-    group.add(stand);
+    const emit=(geo,mat,list)=>{
+      if(!list.length) return;
+      const mesh=new THREE.InstancedMesh(geo,mat,list.length);
+      list.forEach((m,i)=>mesh.setMatrixAt(i,m));
+      mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+      mesh.computeBoundingSphere();
+      mesh.userData.baker=bakerRegion;
+      group.add(mesh);
+    };
+    emit(frameGeo,metal,frames);
+    emit(postGeo,metal,posts);
+    arts.forEach((list,idx)=>emit(artGeo,artMats[idx],list));
+    emit(artGeo,glass,glazings);
+  }
+  group.userData.setDistrict=baker=>{
+    for(const child of group.children) child.visible=child.userData.baker===baker;
   };
-  // Pavement furniture: setbacks keep the 2.3 m panels off the carriageway.
-  [[-21,63,0,0],[-20,180,0,1],[-20,245,0,2],[17,346,0,3],[91,491,0,0],[205,560,0,1],
-   [-41,2549,0,2],[-15,2549,0,3],[-45,2589,Math.PI,0],[18,2589,Math.PI,1],[94,2455,Math.PI/2,2]]
-    .forEach(([x,s,yaw,index])=>panel(x,s,yaw,index,s>2300?0:terrainY(x,s)));
   root.add(group);
   return group;
 }

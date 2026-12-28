@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LDN19 · Model Catalogue Preview</title>
+<style>
+  * { margin: 0; box-sizing: border-box; }
+  body { background: #1a1a2e; color: #e0e0e0; font-family: system-ui, sans-serif; }
+  #header { padding: 16px 24px; background: #16213e; border-bottom: 1px solid #0f3460; }
+  #header h1 { font-size: 18px; font-weight: 600; }
+  #header p { font-size: 13px; color: #8899aa; margin-top: 4px; }
+  #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 2px; }
+  .cell { position: relative; background: #0f0f23; }
+  .cell canvas { display: block; width: 100%; height: 360px; }
+  .label { position: absolute; bottom: 0; left: 0; right: 0; padding: 10px 14px;
+    background: linear-gradient(transparent, rgba(0,0,0,.82)); pointer-events: none; }
+  .label strong { display: block; font-size: 14px; color: #fff; }
+  .label span { font-size: 12px; color: #8899aa; }
+  .label small { display: block; font-size: 11px; color: #667788; margin-top: 2px; }
+</style>
+</head>
+<body>
+<div id="header">
+  <h1>LDN19 · Model Catalogue Preview</h1>
+  <p>Polygon-first procedural models · revolve, loft, bevel, smooth shading · Three.js r185</p>
+</div>
+<div id="grid"></div>
+
+<script type="importmap">
+{ "imports": { "three": "../vendor/three/three.module.min.js", "three/addons/": "../vendor/three/addons/" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import {
+  MeshData, revolve, loft, prism, box, bevel, solidify, join, cleanMesh,
+  smoothShade, recalcNormals, toGeometry, circle, arcPts, roundedBox,
+  tubeAlong, sweepPlanarLoop, buildGroup, BEVEL, SMOOTH,
+  smoothAngleForSegments, translate, rotX, rotY, scaleMesh
+} from '../src/procedural-mesh.js';
+
+// ─── Material factory ───
+const mat = (c, r=.7, m=0) => new THREE.MeshStandardMaterial({color:c, roughness:r, metalness:m});
+
+// Count triangles in a group
+function triCount(group) {
+  let n = 0;
+  group.traverse(o => { if (o.isMesh && o.geometry) n += o.geometry.index ? o.geometry.index.count/3 : o.geometry.attributes.position.count/3; });
+  return Math.round(n);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// STREET-02 · Royal Mail pillar post box (Type K)
+// Revolved profile with dome, flared base, aperture slot, collection plate.
+// Dimensions: 1.37 m tall, 0.51 m diameter body, 0.56 m base.
+// ═══════════════════════════════════════════════════════════════════════════
+function buildPostBox() {
+  const materials = {
+    red: mat(0xc8102e, .68, .08),
+    black: mat(0x1a1a1a, .82, .04),
+    gold: mat(0xd4a843, .42, .38),
+    white: mat(0xf0f0e8, .55),
+  };
+
+  // Main body: revolved profile from base to dome apex.
+  // Profile points: [radius, height] in Z-up authoring frame.
+  const bodyProfile = [
+    [0, 0],           // centre base
+    [.280, 0],         // base outer edge
+    [.280, .04],       // plinth top
+    [.265, .06],       // plinth-to-body fillet
+    [.255, .16],       // body start
+    [.255, 1.24],      // body top
+    [.262, 1.28],      // top band flare
+    [.270, 1.32],      // dome shoulder
+    [.260, 1.38],      // dome mid
+    [.220, 1.44],      // dome upper
+    [.140, 1.48],      // dome near apex
+    [0, 1.50],         // dome apex (pole)
+  ];
+  const body = revolve(bodyProfile, 36, { smooth: 42 });
+
+  // Plinth: separate darker ring at the base
+  const plinthProfile = [
+    [.255, -.005], [.285, -.005], [.285, .06], [.265, .06],
+    [.265, .16], [.255, .16],
+  ];
+  const plinth = revolve(plinthProfile, 36, { arc: Math.PI*2, smooth: 40, capStart: false, capEnd: false });
+
+  // Top band ring
+  const bandProfile = [
+    [.256, 1.26], [.264, 1.26], [.264, 1.30], [.256, 1.30],
+  ];
+  const band = revolve(bandProfile, 36, { smooth: 40, capStart: false, capEnd: false });
+
+  // Aperture slot: a proud rectangular frame on the front face
+  const slot = box(-.11, -.012, 0, .11, .012, .04);
+  translate(slot, [0, 0, 1.18]);
+  rotX(slot, 0);
+  // Position it at the front of the cylinder (radius .255)
+  translate(slot, [0, .255, 0]);
+  rotX(slot, Math.PI/2);
+  // Actually let's place it simply in Y-up after conversion
+  // We'll use a simpler approach: build in z-up, place at front
+
+  // Rain guard shelf above aperture
+  const guard = roundedBox([-.12, -.008, -.03, .12, .008, .03], BEVEL.hardware, 1);
+  translate(guard, [0, .265, 1.22]);
+
+  // Collection plate (recessed white panel)
+  const plate = roundedBox([-.09, -.005, -.11, .09, .005, .11], BEVEL.hardware, 1);
+  translate(plate, [0, .265, .52]);
+
+  // Royal cipher panel (raised gold)
+  const cipher = roundedBox([-.06, -.004, -.07, .06, .004, .07], BEVEL.hardware, 1);
+  translate(cipher, [0, .268, .88]);
+
+  // Lock barrel (small revolved cylinder)
+  const lockProfile = [[0, 0], [.02, 0], [.02, .03], [0, .03]];
+  const lock = revolve(lockProfile, 12, { smooth: 40 });
+  translate(lock, [0, .265, .38]);
+
+  return buildGroup({
+    red: [body, guard],
+    black: [plinth, band, slot],
+    gold: [cipher, lock],
+    white: [plate],
+  }, materials, { name: 'postbox' });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// BUS-01 · London red double-decker (New Routemaster style)
+// Lofted body shell, revolved wheels, proper window apertures.
+// 11.2 m long, 2.55 m wide, 4.38 m tall. Right-hand drive.
+// ═══════════════════════════════════════════════════════════════════════════
+function buildDoubleDecker() {
+  const materials = {
+    red: mat(0xcc0000, .58, .12),
+    dark: mat(0x1c1c1c, .82, .05),
+    chrome: mat(0xb8c0c5, .28, .82),
+    rubber: mat(0x171a1c, .92, .02),
+    glass: new THREE.MeshPhysicalMaterial({
+      color:0x3a5a6a, metalness:.15, roughness:.08, transparent:true, opacity:.5,
+      side:THREE.DoubleSide, depthWrite:false
+    }),
+    seat: mat(0x8b1a1a, .82),
+    display: (() => {
+      const c = document.createElement('canvas'); c.width=512; c.height=96;
+      const g = c.getContext('2d');
+      g.fillStyle='#111'; g.fillRect(0,0,512,96);
+      g.fillStyle='#ffb43c'; g.font='bold 42px monospace'; g.textAlign='center';
+      g.fillText('18  BAKER STREET',256,60);
+      const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
+      return new THREE.MeshBasicMaterial({map, toneMapped:false});
+    })(),
+  };
+
+  const L=11.2, W=2.55, H1=2.65, H2=4.38;
+  const hL=L/2, hW=W/2;
+
+  // Lower body: lofted cross-sections along the length (z-up = length axis)
+  // Each ring is a half-section [x, y] mirrored, at a given z station.
+  function busSection(z, w, sillY, beltY, roofY, crown=.04) {
+    const hw = w/2;
+    const pts = [];
+    const n = 20;
+    for (let i = 0; i <= n; i++) {
+      const u = i/n;
+      const t = u <= .5 ? u*2 : (1-u)*2;
+      const side = u <= .5 ? 1 : -1;
+      let x, y;
+      if (t < .15) { const p=t/.15; x=side*hw*(.7+.28*p); y=sillY+.02*p; }
+      else if (t < .4) { const p=(t-.15)/.25; x=side*hw*(.98+.01*Math.sin(p*Math.PI)); y=sillY+p*(beltY-sillY)*.5; }
+      else if (t < .6) { const p=(t-.4)/.2; x=side*hw*(1-.02*p); y=beltY+p*(roofY-beltY)*.4; }
+      else if (t < .8) { const p=(t-.6)/.2; x=side*hw*(.98-.16*p); y=roofY-crown+p*crown*.8; }
+      else { const p=(t-.8)/.2; x=side*hw*(.82-.82*p*p); y=roofY+crown*(1-(2*p-1)**2)*.4; }
+      pts.push([x, y, z]);
+    }
+    return pts;
+  }
+
+  // Lower deck shell
+  const lowerStations = [
+    busSection(-hL, W*.92, .36, .9, H1-.08),
+    busSection(-hL+.3, W*.98, .32, .88, H1-.04),
+    busSection(-hL+1.5, W, .30, .86, H1),
+    busSection(0, W, .30, .86, H1),
+    busSection(hL-1.5, W, .30, .86, H1),
+    busSection(hL-.3, W*.98, .32, .88, H1-.04),
+    busSection(hL, W*.92, .36, .9, H1-.08),
+  ];
+  const lowerBody = loft(lowerStations, { closeV: true });
+  smoothShade(lowerBody, 38);
+
+  // Upper deck shell
+  const upperStations = [
+    busSection(-hL+.25, W*.94, H1, H1+.5, H2-.06),
+    busSection(-hL+1.2, W*.98, H1, H1+.48, H2),
+    busSection(0, W, H1, H1+.46, H2+.02),
+    busSection(hL-1.2, W*.98, H1, H1+.48, H2),
+    busSection(hL-.4, W*.94, H1, H1+.5, H2-.06),
+  ];
+  const upperBody = loft(upperStations, { closeV: true });
+  smoothShade(upperBody, 38);
+
+  // Wheels: revolved tyre cross-section
+  function makeWheel() {
+    const tyreProfile = [
+      [0, 0], [.12, 0], [.12, .04],  // hub face
+      [.42, .04], [.44, .06], [.44, .18], [.42, .20], // tyre
+      [.12, .20], [.12, .24], [0, .24], // inner hub
+    ];
+    const tyre = revolve(tyreProfile, 32, { smooth: 42 });
+    translate(tyre, [0, 0, -.12]); // centre on axle
+    const rimProfile = [[0,0],[.32,0],[.32,.02],[.30,.04],[0,.04]];
+    const rim = revolve(rimProfile, 28, { smooth: 40 });
+    translate(rim, [0, 0, -.02]);
+    return [tyre, rim];
+  }
+
+  const wheels = [];
+  for (const wz of [-3.2, 3.6]) {
+    for (const side of [-1, 1]) {
+      const [tyre, rim] = makeWheel();
+      const cx = side * 1.15, cy = 0, cz = wz;
+      translate(tyre, [cx, cz, .44]); // z-up: z is height
+      translate(rim, [cx, cz, .44]);
+      wheels.push(tyre, rim);
+    }
+  }
+
+  // Window panels (glass): simple flat quads inset from body
+  const windowParts = [];
+  for (const side of [-1, 1]) {
+    // Lower deck windows
+    for (let i = 0; i < 6; i++) {
+      const z = -hL + 1.2 + i * 1.55;
+      const w = roundedBox([side*(hW-.01), .95, z-.57, side*(hW+.005), 1.95, z+.57], BEVEL.hardware, 1);
+      windowParts.push(w);
+    }
+    // Upper deck windows
+    for (let i = 0; i < 6; i++) {
+      const z = -hL + 1.35 + i * 1.55;
+      const w = roundedBox([side*(hW-.01), H1+.35, z-.57, side*(hW+.005), H1+1.35, z+.57], BEVEL.hardware, 1);
+      windowParts.push(w);
+    }
+  }
+  // Front windscreen
+  windowParts.push(roundedBox([-(hW-.3), .6, -hL-.01, hW-.3, H1-.2, -hL+.01], BEVEL.hardware, 1));
+  windowParts.push(roundedBox([-(hW-.3), H1+.3, -hL+.14, hW-.3, H2-.2, -hL+.16], BEVEL.hardware, 1));
+
+  // Destination display
+  const displayPanel = roundedBox([-.9, -.19, -.005, .9, .19, .005], BEVEL.hardware, 1);
+  translate(displayPanel, [0, -hL-.02, H2-.28]);
+
+  // Seats (visible through glass)
+  const seatParts = [];
+  for (let i = 0; i < 10; i++) {
+    for (const side of [-1, 1]) {
+      const s = roundedBox([side*.5, .6, -hL+.9+i*1.0, side*(.5+.42), 1.1, -hL+.9+i*1.0+.38], BEVEL.panel, 1);
+      seatParts.push(s);
+    }
+  }
+
+  // Handrail poles
+  const railParts = [];
+  for (const z of [-3, 0, 3]) {
+    for (const side of [-1, 1]) {
+      const railProfile = [[0,0],[.025,0],[.025,.02],[0,.02]];
+      const rail = revolve(railProfile, 10, { smooth: 40 });
+      scaleMesh(rail, [1, 1, (H1-.2)/.02]);
+      translate(rail, [side*.95, z, .2]);
+      railParts.push(rail);
+    }
+  }
+
+  return buildGroup({
+    red: [lowerBody, upperBody],
+    rubber: wheels.filter((_,i) => i%2===0),
+    chrome: [...wheels.filter((_,i) => i%2===1), ...railParts],
+    glass: windowParts,
+    display: [displayPanel],
+    seat: seatParts,
+  }, materials, { name: 'double-decker' });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// PERSON-03 · Station staff (hi-vis vest, cap, radio)
+// Lofted torso, revolved head and limbs, proper smooth shading.
+// ═══════════════════════════════════════════════════════════════════════════
+function buildStationStaff() {
+  const materials = {
+    skin: mat(0xe8b896, .72),
+    navy: mat(0x1e2d4a, .82),
+    hivis: mat(0xe8e020, .62),
+    black: mat(0x1a1a1a, .82),
+    silver: mat(0xb0b5ba, .32, .62),
+    badge: mat(0xcc0000, .5, .1),
+    lanyard: mat(0x003688, .6),
+    white: mat(0xf0f0e8, .5),
+  };
+
+  // Head: revolved sphere-like profile
+  const headProfile = [
+    [0, .04], [.06, .04], [.10, .06], [.125, .10], [.128, .14],
+    [.125, .18], [.11, .22], [.06, .24], [0, .25],
+  ];
+  const head = revolve(headProfile, 16, { smooth: 45 });
+  translate(head, [0, 0, 1.44]);
+
+  // Cap: revolved flat cylinder with peak
+  const capProfile = [[0,0],[.138,0],[.138,.05],[.135,.06],[0,.06]];
+  const cap = revolve(capProfile, 16, { smooth: 40 });
+  translate(cap, [0, 0, 1.62]);
+
+  // Cap peak: a small shelf
+  const peak = roundedBox([-.07, -.005, -.10, .07, .005, 0], BEVEL.hardware, 1);
+  translate(peak, [0, 0, 1.63]);
+
+  // Torso: beveled box for the shirt
+  const torso = roundedBox([-.18, -.10, .86, .18, .10, 1.38], BEVEL.carcass, 2);
+
+  // Hi-vis vest: slightly larger beveled box over torso
+  const vest = roundedBox([-.19, -.005, .90, .19, .115, 1.32], BEVEL.panel, 1);
+
+  // Reflective bands on vest
+  const band1 = box(-.195, .005, 1.04, .195, .012, 1.075);
+  const band2 = box(-.195, .005, 1.18, .195, .012, 1.215);
+
+  // Arms: revolved tapered cylinders
+  function makeArm(side) {
+    const armProfile = [[0,0],[.052,0],[.054,.24],[.048,.48],[0,.48]];
+    const arm = revolve(armProfile, 10, { smooth: 42 });
+    translate(arm, [side*.235, 0, .90]);
+    return arm;
+  }
+  // Hands: small spheres
+  function makeHand(side) {
+    const handProfile = [[0,0],[.035,0],[.045,.03],[.045,.06],[.035,.09],[0,.09]];
+    const hand = revolve(handProfile, 10, { smooth: 45 });
+    translate(hand, [side*.235, 0, .86]);
+    return hand;
+  }
+
+  // Legs: revolved tapered cylinders
+  function makeLeg(side) {
+    const legProfile = [[0,0],[.068,0],[.070,.39],[.055,.78],[0,.78]];
+    const leg = revolve(legProfile, 10, { smooth: 42 });
+    translate(leg, [side*.105, 0, .08]);
+    return leg;
+  }
+  // Shoes: beveled boxes
+  function makeShoe(side) {
+    const shoe = roundedBox([side*.105-.055, -.11, 0, side*.105+.055, .11, .08], BEVEL.panel, 1);
+    return shoe;
+  }
+
+  // Radio on shoulder
+  const radio = roundedBox([.18, .02, 1.28, .22, .08, 1.38], BEVEL.hardware, 1);
+  // Antenna
+  const antennaProfile = [[0,0],[.006,0],[.006,.12],[0,.12]];
+  const antenna = revolve(antennaProfile, 6, { smooth: 40 });
+  translate(antenna, [.20, .04, 1.38]);
+
+  // Lanyard cord
+  const cordProfile = [[0,0],[.008,0],[.008,.20],[0,.20]];
+  const cord = revolve(cordProfile, 6, { smooth: 40 });
+  translate(cord, [0, .11, 1.12]);
+
+  // ID badge
+  const badge = roundedBox([-.03, .005, -.04, .03, .012, .04], BEVEL.hardware, 1);
+  translate(badge, [0, .12, .98]);
+
+  // TfL badge on cap
+  const tflBadge = revolve([[0,0],[.03,0],[.03,.005],[0,.005]], 10, { smooth: 40 });
+  translate(tflBadge, [0, -.14, 1.66]);
+
+  return buildGroup({
+    skin: [head, makeHand(-1), makeHand(1)],
+    navy: [torso, cap, peak, makeArm(-1), makeArm(1), makeLeg(-1), makeLeg(1)],
+    hivis: [vest],
+    silver: [band1, band2],
+    black: [makeShoe(-1), makeShoe(1), radio],
+    badge: [tflBadge, antenna],
+    lanyard: [cord],
+    white: [badge],
+  }, materials, { name: 'station-staff' });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// PERSON-04 · Wheelchair user
+// Revolved wheels with spokes, swept frame tubes, lofted person.
+// ═══════════════════════════════════════════════════════════════════════════
+function buildWheelchairUser() {
+  const materials = {
+    skin: mat(0xd49a6a, .72),
+    shirt: mat(0x2563eb, .75),
+    pants: mat(0x1f2937, .82),
+    black: mat(0x1a1a1a, .82),
+    chrome: mat(0xb8c0c5, .25, .82),
+    rubber: mat(0x2a2a2a, .90, .02),
+    pack: mat(0x1d4ed8, .78),
+    hair: mat(0x3b281e, .82),
+  };
+
+  // Rear wheel: revolved tyre profile with push rim
+  function rearWheel(side) {
+    const tyreProfile = [
+      [0,0],[.05,0],[.05,.02],
+      [.26,.02],[.28,.03],[.28,.07],[.26,.08],
+      [.05,.08],[.05,.10],[0,.10],
+    ];
+    const tyre = revolve(tyreProfile, 28, { smooth: 42 });
+    // Push rim: thin ring at slightly smaller radius
+    const rimProfile = [[.22,-.005],[.24,-.005],[.24,.005],[.22,.005]];
+    const rim = revolve(rimProfile, 28, { smooth: 40 });
+    translate(rim, [0, 0, .05]);
+    // Hub
+    const hubProfile = [[0,0],[.03,0],[.03,.04],[0,.04]];
+    const hub = revolve(hubProfile, 12, { smooth: 40 });
+    translate(hub, [0, 0, .03]);
+    // Spokes: 12 thin rods from hub to rim
+    const spokes = [];
+    for (let i = 0; i < 12; i++) {
+      const a = i * Math.PI / 6;
+      const spokeProfile = [[0,0],[.004,0],[.004,.24],[0,.24]];
+      const spoke = revolve(spokeProfile, 4, { smooth: 40 });
+      // Rotate spoke to radial direction
+      rotX(spoke, a);
+      translate(spoke, [0, 0, .05]);
+      spokes.push(spoke);
+    }
+    const all = [tyre, rim, hub, ...spokes];
+    // Position at side
+    for (const p of all) translate(p, [side*.32, 0, .30]);
+    return all;
+  }
+
+  // Front caster: small revolved wheel
+  function casterWheel(side) {
+    const tyreProfile = [[0,0],[.02,0],[.065,.01],[.065,.03],[.02,.04],[0,.04]];
+    const tyre = revolve(tyreProfile, 16, { smooth: 42 });
+    translate(tyre, [side*.22, -.38, .08]);
+    // Fork
+    const forkProfile = [[0,0],[.008,0],[.008,.12],[0,.12]];
+    const fork = revolve(forkProfile, 6, { smooth: 40 });
+    translate(fork, [side*.22, -.38, .08]);
+    return [tyre, fork];
+  }
+
+  // Frame tubes: swept along paths
+  const tubeR = .012;
+  const frameParts = [];
+  for (const side of [-1, 1]) {
+    // Side rail (seat to back)
+    const sideRail = tubeAlong(
+      [[side*.28, 0, .48], [side*.28, -.08, .50], [side*.28, .14, .96]],
+      circle(tubeR, 6), { cap: true }
+    );
+    frameParts.push(sideRail);
+    // Armrest
+    const armrest = tubeAlong(
+      [[side*.28, -.20, .68], [side*.28, .16, .68]],
+      circle(tubeR, 6), { cap: true }
+    );
+    frameParts.push(armrest);
+    // Armrest pad
+    const pad = roundedBox([side*.28-.02, -.11, .68, side*.28+.02, .11, .705], BEVEL.hardware, 1);
+    frameParts.push(pad);
+  }
+  // Footrest bar
+  const footrest = roundedBox([-.16, -.07, .14, .16, .07, .16], BEVEL.panel, 1);
+  translate(footrest, [0, -.48, 0]);
+  frameParts.push(footrest);
+
+  // Seat and back cushions
+  const seat = roundedBox([-.24, -.21, .46, .24, .21, .51], BEVEL.panel, 2);
+  const back = roundedBox([-.24, -.02, .55, .24, .02, .93], BEVEL.panel, 2);
+  translate(back, [0, .18, 0]);
+
+  // Person: head, torso, limbs
+  const headProfile = [
+    [0,.02],[.06,.02],[.10,.05],[.115,.09],[.115,.14],
+    [.10,.18],[.06,.21],[0,.22],
+  ];
+  const head = revolve(headProfile, 14, { smooth: 45 });
+  translate(head, [0, .08, .86]);
+
+  const hairProfile = [
+    [0,.02],[.07,.02],[.12,.06],[.12,.12],[.08,.16],[0,.17],
+  ];
+  const hair = revolve(hairProfile, 14, { smooth: 45 });
+  translate(hair, [0, .06, .90]);
+
+  const torso = roundedBox([-.16, -.09, .56, .16, .09, .84], BEVEL.carcass, 2);
+  translate(torso, [0, .06, 0]);
+
+  // Thighs and lower legs
+  const limbParts = { pants: [], shirt: [], skin: [], black: [] };
+  for (const side of [-1, 1]) {
+    // Thigh (on seat, angled forward)
+    const thighProfile = [[0,0],[.06,0],[.06,.32],[0,.32]];
+    const thigh = revolve(thighProfile, 8, { smooth: 42 });
+    translate(thigh, [side*.1, -.18, .52]);
+    limbParts.pants.push(thigh);
+    // Lower leg
+    const lowerProfile = [[0,0],[.055,0],[.055,.28],[0,.28]];
+    const lower = revolve(lowerProfile, 8, { smooth: 42 });
+    translate(lower, [side*.1, -.38, .18]);
+    limbParts.pants.push(lower);
+    // Shoe
+    const shoe = roundedBox([side*.1-.045, -.09, .14, side*.1+.045, .09, .22], BEVEL.panel, 1);
+    translate(shoe, [0, -.44, 0]);
+    limbParts.black.push(shoe);
+    // Arm on armrest
+    const armProfile = [[0,0],[.045,0],[.045,.36],[0,.36]];
+    const arm = revolve(armProfile, 8, { smooth: 42 });
+    translate(arm, [side*.2, -.18, .50]);
+    limbParts.shirt.push(arm);
+    // Hand
+    const handProfile = [[0,0],[.04,0],[.04,.06],[0,.06]];
+    const hand = revolve(handProfile, 8, { smooth: 45 });
+    translate(hand, [side*.28, -.16, .66]);
+    limbParts.skin.push(hand);
+  }
+
+  // Backpack
+  const backpack = roundedBox([-.12, -.05, .58, .12, .05, .86], BEVEL.panel, 2);
+  translate(backpack, [0, .26, 0]);
+
+  const rw = [...rearWheel(-1), ...rearWheel(1)];
+  const cw = [...casterWheel(-1), ...casterWheel(1)];
+
+  return buildGroup({
+    rubber: [...rw.filter((_,i)=>i%14<1), ...cw.filter((_,i)=>i%2===0)],
+    chrome: [...rw.filter((_,i)=>i%14>=1), ...cw.filter((_,i)=>i%2===1), ...frameParts],
+    black: [seat, back, footrest, ...limbParts.black],
+    skin: [head, ...limbParts.skin],
+    hair: [hair],
+    shirt: [torso, ...limbParts.shirt],
+    pants: limbParts.pants,
+    pack: [backpack],
+  }, materials, { name: 'wheelchair-user' });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SNOW-01 · Snow caps demonstration
+// Beveled building, revolved bollard and lamp, lofted snow drifts.
+// ═══════════════════════════════════════════════════════════════════════════
+function buildSnowScene() {
+  const materials = {
+    brick: mat(0xa26b58, .82),
+    concrete: mat(0xb8b4a8, .80),
+    snow: mat(0xf0f4f8, .90),
+    slush: mat(0xd8dce0, .92),
+    dark: mat(0x3a3a3a, .88),
+    green: mat(0x2d5a27, .78),
+    bark: mat(0x5a3a1e, .82),
+    metal: mat(0x3a3e42, .55, .32),
+  };
+
+  // Ground
+  const ground = box(-4, -4, -.02, 4, 4, .02);
+
+  // Building: beveled box
+  const building = roundedBox([-2.75, -1.5, 0, -.25, 1.5, 3.0], BEVEL.carcass, 2);
+  // Roof slab
+  const roof = roundedBox([-2.85, -1.6, 3.0, -.15, 1.6, 3.04], BEVEL.panel, 1);
+
+  // Snow cap on roof: slightly larger, with edge drifts via lofted profile
+  const snowRoof = roundedBox([-2.87, -1.62, 3.04, -.13, 1.62, 3.12], BEVEL.panel, 1);
+  // Edge drifts (thicker at edges)
+  const driftFront = roundedBox([-2.87, -1.62, 3.04, -.13, -1.50, 3.16], BEVEL.panel, 1);
+  const driftBack = roundedBox([-2.87, 1.50, 3.04, -.13, 1.62, 3.16], BEVEL.panel, 1);
+  const driftLeft = roundedBox([-2.87, -1.62, 3.04, -2.75, 1.62, 3.16], BEVEL.panel, 1);
+  const driftRight = roundedBox([-.25, -1.62, 3.04, -.13, 1.62, 3.16], BEVEL.panel, 1);
+
+  // Window ledge snow
+  const ledge1 = roundedBox([-1.81, -.31, 2.10, -1.19, .31, 2.16], BEVEL.hardware, 1);
+  const ledge2 = roundedBox([-1.81, -.31, 1.10, -1.19, .31, 1.15], BEVEL.hardware, 1);
+
+  // Kerb: beveled long box
+  const kerb = roundedBox([1.85, -4, 0, 2.15, 4, .16], BEVEL.panel, 1);
+  const kerbSnow = roundedBox([1.82, -4, .16, 2.18, 4, .22], BEVEL.hardware, 1);
+
+  // Slush patch
+  const slush = box(.4, -2.4, .01, 1.6, -.6, .04);
+
+  // Bollard: revolved profile
+  const bollardProfile = [
+    [0,0],[.15,0],[.15,.04],[.09,.08],[.09,.92],[.095,.96],[.09,1.0],[0,1.0],
+  ];
+  const bollard = revolve(bollardProfile, 14, { smooth: 42 });
+  translate(bollard, [1.2, -2.5, 0]);
+  // Snow cap on bollard
+  const bollardSnow = revolve([[0,0],[.11,0],[.10,.04],[.06,.06],[0,.07]], 14, { smooth: 45 });
+  translate(bollardSnow, [1.2, -2.5, 1.02]);
+
+  // Lamp post: revolved tapered column
+  const lampProfile = [[0,0],[.06,0],[.06,.08],[.055,4.0],[.05,4.2],[.04,4.4],[0,4.4]];
+  const lamp = revolve(lampProfile, 12, { smooth: 42 });
+  translate(lamp, [2.8, -1, 0]);
+  // Lamp arm
+  const lampArm = roundedBox([-.30, -.04, -.10, .30, .04, .10], BEVEL.panel, 1);
+  translate(lampArm, [2.8, -1, 4.2]);
+  // Snow on arm
+  const armSnow = roundedBox([-.32, -.05, -.12, .32, .05, .04], BEVEL.hardware, 1);
+  translate(armSnow, [2.8, -1, 4.26]);
+
+  // Evergreen tree: revolved trunk + conical foliage layers
+  const trunkProfile = [[0,0],[.06,0],[.06,.8],[.04,.8],[0,.82]];
+  const trunk = revolve(trunkProfile, 8, { smooth: 42 });
+  translate(trunk, [1.5, 2, 0]);
+
+  const foliageParts = [], snowParts = [];
+  for (let i = 0; i < 4; i++) {
+    const z = .7 + i * .38;
+    const r = .45 - i * .09;
+    // Conical foliage: revolved triangle
+    const coneProfile = [[0,0],[r,0],[0,.5]];
+    const cone = revolve(coneProfile, 10, { smooth: 38 });
+    translate(cone, [1.5, 2, z]);
+    foliageParts.push(cone);
+    // Snow cap on each layer
+    const snowCap = revolve([[0,0],[r+.02,0],[0,.06]], 10, { smooth: 38 });
+    translate(snowCap, [1.5, 2, z+.44]);
+    snowParts.push(snowCap);
+  }
+
+  // Tyre grooves
+  const groove1 = box(-.26, -3.5, .005, -.14, 3.5, .02);
+  const groove2 = box(.14, -3.5, .005, .26, 3.5, .02);
+
+  // Footsteps
+  const steps = [];
+  for (let i = 0; i < 8; i++) {
+    const fx = .8 + Math.sin(i*1.2)*.15;
+    const fy = -3 + i * .75;
+    steps.push(box(fx-.09, fy-.14, .005, fx+.09, fy+.14, .02));
+  }
+
+  return buildGroup({
+    dark: [ground, groove1, groove2],
+    brick: [building],
+    concrete: [roof, kerb],
+    snow: [snowRoof, driftFront, driftBack, driftLeft, driftRight,
+           ledge1, ledge2, kerbSnow, bollardSnow, armSnow, ...snowParts],
+    slush: [slush, ...steps],
+    metal: [bollard, lamp, lampArm],
+    green: foliageParts,
+    bark: [trunk],
+  }, materials, { name: 'snow-scene' });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// O2-01 · The O2 dome
+// Revolved membrane, revolved masts with finials, swept cables.
+// 365 m span scaled to preview. 12 yellow masts, tension cable network.
+// ═══════════════════════════════════════════════════════════════════════════
+function buildO2Dome() {
+  const materials = {
+    membrane: mat(0xf0ece4, .72, .05),
+    yellow: mat(0xf5c518, .42, .38),
+    steel: mat(0x8a8e92, .38, .65),
+    dark: mat(0x2a2a2a, .82),
+    glass: new THREE.MeshPhysicalMaterial({
+      color:0x4a7a8a, metalness:.1, roughness:.1, transparent:true, opacity:.42,
+      side:THREE.DoubleSide, depthWrite:false
+    }),
+    sign: (() => {
+      const c = document.createElement('canvas'); c.width=256; c.height=64;
+      const g = c.getContext('2d');
+      g.fillStyle='#1a1a2e'; g.fillRect(0,0,256,64);
+      g.fillStyle='#ffffff'; g.font='bold 38px Arial'; g.textAlign='center';
+      g.fillText('THE O2',128,44);
+      const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
+      return new THREE.MeshBasicMaterial({map, toneMapped:false});
+    })(),
+  };
+
+  // Ground disc: revolved flat ring
+  const groundProfile = [[0,0],[6,0],[6,.04],[0,.04]];
+  const ground = revolve(groundProfile, 48, { smooth: 40 });
+
+  // Dome membrane: revolved catenary-like profile
+  // The O2 is a flattened dome, 52 m tall over 365 m span.
+  // At preview scale: radius ~5.2, height ~1.8
+  const domeProfile = [];
+  const domeSegs = 32;
+  for (let i = 0; i <= domeSegs; i++) {
+    const t = i / domeSegs;
+    const r = 5.2 * Math.cos(t * Math.PI * .42);
+    const z = 1.8 * Math.sin(t * Math.PI * .42);
+    domeProfile.push([r, z]);
+  }
+  domeProfile.push([0, domeProfile[domeProfile.length-1][1]+.02]); // apex pole
+  const dome = revolve(domeProfile, 48, { smooth: 45 });
+
+  // 12 yellow masts: revolved tapered columns with finial spheres
+  const mastParts = [], cableParts = [];
+  for (let i = 0; i < 12; i++) {
+    const angle = (i / 12) * Math.PI * 2;
+    const r = 4.6;
+    const mx = Math.cos(angle) * r;
+    const my = Math.sin(angle) * r;
+
+    // Mast: tapered column
+    const mastProfile = [[0,0],[.06,0],[.06,.04],[.055,5.4],[.04,5.6],[0,5.6]];
+    const mast = revolve(mastProfile, 10, { smooth: 42 });
+    translate(mast, [mx, my, 0]);
+    mastParts.push(mast);
+
+    // Finial sphere at top
+    const finialProfile = [[0,0],[.08,0],[.10,.04],[.10,.08],[.08,.12],[0,.12]];
+    const finial = revolve(finialProfile, 10, { smooth: 45 });
+    translate(finial, [mx, my, 5.5]);
+    mastParts.push(finial);
+
+    // Cables: swept tubes from mast top to dome edge and centre
+    const cableProfile = circle(.008, 4);
+    // Outer cable
+    const outerX = Math.cos(angle) * 5.1;
+    const outerY = Math.sin(angle) * 5.1;
+    const outerCable = tubeAlong(
+      [[mx, my, 5.5], [outerX, outerY, .8]],
+      cableProfile, { cap: true }
+    );
+    cableParts.push(outerCable);
+    // Inner cable
+    const innerR = 1.2;
+    const innerX = Math.cos(angle) * innerR;
+    const innerY = Math.sin(angle) * innerR;
+    const innerCable = tubeAlong(
+      [[mx, my, 5.5], [innerX, innerY, 1.6]],
+      cableProfile, { cap: true }
+    );
+    cableParts.push(innerCable);
+  }
+
+  // Entrance canopy
+  const canopy = roundedBox([-1.2, -.4, 0, 1.2, .4, 2.0], BEVEL.carcass, 2);
+  translate(canopy, [0, -5.6, 0]);
+  const canopyRoof = roundedBox([-1.25, -.42, 2.0, 1.25, .42, 2.06], BEVEL.panel, 1);
+  translate(canopyRoof, [0, -5.6, 0]);
+
+  // Sign panel
+  const signPanel = roundedBox([-1.0, -.005, -.25, 1.0, .005, .25], BEVEL.hardware, 1);
+  translate(signPanel, [0, -5.65, 2.4]);
+
+  return buildGroup({
+    dark: [ground],
+    membrane: [dome],
+    yellow: mastParts,
+    steel: [...cableParts, canopyRoof],
+    glass: [canopy],
+    sign: [signPanel],
+  }, materials, { name: 'o2-dome' });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Render each model in its own viewport
+// ═══════════════════════════════════════════════════════════════════════════
+const models = [
+  { name: 'STREET-02 · Royal Mail Pillar Post Box', desc: 'Revolved profile with dome, flared base, aperture slot, collection plate, lock barrel', build: buildPostBox, cam: [1.2, 1.0, 1.2], target: [0, .7, 0] },
+  { name: 'BUS-01 · London Double-Decker', desc: 'Lofted body shell, revolved wheels, window apertures, route 18 Baker Street display', build: buildDoubleDecker, cam: [12, 5, 10], target: [0, 2.2, 0] },
+  { name: 'PERSON-03 · Station Staff', desc: 'Revolved head/limbs, beveled vest, reflective bands, cap, radio, lanyard, TfL badge', build: buildStationStaff, cam: [1.6, 1.2, 1.6], target: [0, .9, 0] },
+  { name: 'PERSON-04 · Wheelchair User', desc: 'Revolved wheels with spokes, swept frame tubes, seated figure, backpack', build: buildWheelchairUser, cam: [1.8, 1.2, 1.8], target: [0, .6, 0] },
+  { name: 'SNOW-01 · Snow Caps & Winter Scene', desc: 'Beveled building, revolved bollard/lamp, lofted drifts, conical foliage with snow caps', build: buildSnowScene, cam: [6, 5, 6], target: [0, 1.5, 0] },
+  { name: 'O2-01 · The O2 Dome', desc: 'Revolved membrane, 12 tapered masts with finials, swept tension cables, entrance canopy', build: buildO2Dome, cam: [9, 6, 9], target: [0, 1.5, 0] },
+];
+
+const grid = document.getElementById('grid');
+
+for (const entry of models) {
+  const cell = document.createElement('div');
+  cell.className = 'cell';
+  const canvas = document.createElement('canvas');
+  cell.appendChild(canvas);
+  const label = document.createElement('div');
+  label.className = 'label';
+  label.innerHTML = `<strong>${entry.name}</strong><span>${entry.desc}</span><small></small>`;
+  cell.appendChild(label);
+  grid.appendChild(cell);
+
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setClearColor(0x1e2a3a);
+  renderer.toneMapping = THREE.AgXToneMapping;
+  renderer.toneMappingExposure = 1.1;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.Fog(0x1e2a3a, 30, 80);
+
+  // Lighting
+  const ambient = new THREE.HemisphereLight(0x8eafc0, 0x3a2a1a, .6);
+  scene.add(ambient);
+  const sun = new THREE.DirectionalLight(0xfff4e0, 2.2);
+  sun.position.set(4, 8, 3);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.camera.near = .1;
+  sun.shadow.camera.far = 40;
+  sun.shadow.camera.left = -12;
+  sun.shadow.camera.right = 12;
+  sun.shadow.camera.top = 12;
+  sun.shadow.camera.bottom = -12;
+  scene.add(sun);
+
+  const fill = new THREE.DirectionalLight(0xb0c8e0, .5);
+  fill.position.set(-3, 4, -2);
+  scene.add(fill);
+
+  // Ground plane
+  const groundGeo = new THREE.PlaneGeometry(40, 40);
+  const groundMat = new THREE.MeshStandardMaterial({color: 0x2a3040, roughness: .95});
+  const ground = new THREE.Mesh(groundGeo, groundMat);
+  ground.rotation.x = -Math.PI/2;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  // Model
+  const model = entry.build();
+  scene.add(model);
+  const tris = triCount(model);
+  label.querySelector('small').textContent = `${tris.toLocaleString()} triangles · ${model.children.length} draw calls`;
+
+  // Camera
+  const camera = new THREE.PerspectiveCamera(45, 1, .05, 200);
+  camera.position.set(...entry.cam);
+  camera.lookAt(...entry.target);
+
+  const controls = new OrbitControls(camera, canvas);
+  controls.target.set(...entry.target);
+  controls.enableDamping = true;
+  controls.dampingFactor = .08;
+  controls.autoRotate = true;
+  controls.autoRotateSpeed = 1.2;
+
+  function resize() {
+    const rect = canvas.getBoundingClientRect();
+    const w = rect.width, h = rect.height;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  function animate() {
+    requestAnimationFrame(animate);
+    controls.update();
+    renderer.render(scene, camera);
+  }
+  animate();
+}
+</script>
+</body>
+</html>

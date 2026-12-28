@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { createCharacter, createPet } from './characters.js';
+import { animatePerson, animatePet, leashes } from './crowdMotion.js';
+import { crowdBatches, distantCrowd } from './crowdBatches.js';
 import { groundAt } from './coords.js';
 
 function mulberry32(seed) {
@@ -80,7 +82,21 @@ const ZONES = {
 };
 
 export class WorldPopulation {
-  constructor(root) {
+  constructor(root, walls = []) {
+    this.near = [];
+    this.setQuality({});
+    this.setWinter(false);
+    this.obstacles = new Map();
+    // Insert the collision rectangles once, including a one-metre lookahead.
+    for(const bounds of walls) {
+      const [x0,x1,s0,s1]=bounds;
+      for(let x=Math.floor((x0-1)/8);x<=Math.floor((x1+1)/8);x++)
+        for(let s=Math.floor((s0-1)/8);s<=Math.floor((s1+1)/8);s++) {
+          const key=x+s*8192;
+          if(!this.obstacles.has(key)) this.obstacles.set(key,[]);
+          this.obstacles.get(key).push(bounds);
+        }
+    }
     this.root = root;
     this.group = new THREE.Group();
     this.group.name = 'WorldPopulation';
@@ -91,11 +107,90 @@ export class WorldPopulation {
     this.rng = mulberry32(20191105);
 
     this._populate();
+    for (const a of this.agents) {
+      a.seed=a.phase;
+      a.stride=a.mode==='idle'?0:1;
+      a.jog=0;
+      if(a.leader) a.leader.partner=a;
+      this._clearWalls(a,.2);
+      this._syncAgent(a);
+      a.initial={x:a.x,s:a.s,yaw:a.yaw,phase:a.phase,targetIdx:a.targetIdx,stride:a.stride};
+    }
+    for (const p of this.pets) {
+      p.seed=p.phase;
+      p.gait=0;
+      p.homeX=p.x;
+      p.homeS=p.s;
+      p.initial={x:p.x,s:p.s,yaw:p.yaw,phase:p.phase};
+    }
+    this.pose = crowdBatches(this.group);
+    this.distant = distantCrowd(this.group,this.agents.length);
+    this.leads = leashes(this.group,this.pets.filter(p=>p.owner).length);
+    this.setMatchDay(false);
+  }
+
+  setMatchDay(enabled) {
+    this.matchDay=!!enabled;
+    for(const a of this.agents) if(a.event) a.char.group.visible=this.matchDay;
+  }
+
+  setQuality({mobile=false,level=0,maxActors=mobile?16:40,detail=mobile?.78:1}) {
+    this.maxActors=maxActors;
+    this.detail=detail;
+    this.radius=level>=4?133:mobile?185:260;
+  }
+
+  setWinter(enabled){ this.winter=!!enabled; }
+
+  _syncAgent(a) {
+    a.char.group.position.set(a.x, groundAt(a.x, a.s), -a.s);
+    a.char.group.rotation.y = a.yaw;
+  }
+
+  reset() {
+    this._simTime=0;
+    for(const a of this.agents){
+      Object.assign(a,a.initial,{bb:null,jog:0});
+      this._clearWalls(a,.2);
+      this._syncAgent(a);
+      a.char.group.userData.lod=undefined;
+    }
+    for(const p of this.pets){
+      Object.assign(p,p.initial,{gait:0});
+      p.pet.group.position.set(p.x,groundAt(p.x,p.s),-p.s);
+      p.pet.group.rotation.y=p.yaw;
+    }
+    this.update(0);
+  }
+
+  dispose() {
+    this.group.removeFromParent();
+    for(const m of this.group.children) {
+      if(m.userData.ownsGeometry)m.geometry.dispose();
+      m.material.dispose();
+      m.dispose?.();
+    }
+    this.group.clear();
+  }
+
+  _clearWalls(a,padding) {
+    const rects=this.obstacles.get(Math.floor(a.x/8)+Math.floor(a.s/8)*8192);
+    if(!rects)return;
+    for(const [x0,x1,s0,s1] of rects) {
+      const xL=a.x-x0+padding, xR=x1+padding-a.x;
+      const sL=a.s-s0+padding, sR=s1+padding-a.s;
+      const overlap=Math.min(xL,xR,sL,sR);
+      if(overlap<=0)continue;
+      if(overlap===xL)a.x=x0-padding;
+      else if(overlap===xR)a.x=x1+padding;
+      else if(overlap===sL)a.s=s0-padding;
+      else a.s=s1+padding;
+    }
   }
 
   _spawnWalker(role, loop, speed, opts = {}) {
     const rng = this.rng;
-    const char = createCharacter(role, rng, opts);
+    const char = createCharacter(role, rng, {...opts,outdoor:true});
     const startIdx = Math.floor(rng() * loop.length);
     const nextIdx = (startIdx + 1) % loop.length;
     const t = rng();
@@ -126,7 +221,7 @@ export class WorldPopulation {
 
   _spawnIdle(role, spot, yaw = null, opts = {}) {
     const rng = this.rng;
-    const char = createCharacter(role, rng, opts);
+    const char = createCharacter(role, rng, {...opts,outdoor:true});
     const x = spot[0] + (rng() - 0.5) * 2.2;
     const s = spot[1] + (rng() - 0.5) * 2.2;
     const facing = yaw ?? rng() * Math.PI * 2;
@@ -152,7 +247,7 @@ export class WorldPopulation {
 
   _spawnCouple(loop, speed) {
     const a = this._spawnWalker('couple', loop, speed);
-    const b = createCharacter('couple', this.rng);
+    const b = createCharacter('couple', this.rng, {outdoor:true});
     const cos = Math.cos(a.yaw);
     const sin = Math.sin(a.yaw);
     const px = a.x - cos * 0.65 - sin * 0.05;
@@ -179,7 +274,7 @@ export class WorldPopulation {
 
   _spawnParentWithChild(loop, speed) {
     const parent = this._spawnWalker('parent', loop, speed);
-    const childChar = createCharacter('parent', this.rng, { child: true });
+    const childChar = createCharacter('parent', this.rng, { child: true,outdoor:true });
     const cos = Math.cos(parent.yaw);
     const sin = Math.sin(parent.yaw);
     const cx = parent.x - cos * (-0.58) - sin * 0.12;
@@ -254,16 +349,14 @@ export class WorldPopulation {
       this._spawnWalker('student', ZONES.studentAccom.loops[i % 2], 1.2);
     }
     for (const spot of ZONES.studentAccom.spots) {
-      this._spawnIdle('student', spot);
-      this._spawnIdle('student', spot);
+      this._chat(spot,'student','student');
     }
     this._spawnPet('cat', null, ZONES.studentAccom.spots[0]);
     this._spawnPet('cat', null, ZONES.studentAccom.spots[2]);
 
     // 4. Cafes & Markets (BOXPARK, Wembley Park Market, Novotel/Butlers)
     for (const spot of ZONES.cafesAndMarkets.spots) {
-      this._spawnIdle('student', spot);
-      this._spawnIdle(this.rng() > 0.5 ? 'employee' : 'teacher', spot);
+      this._chat(spot,'student',this.rng() > .5 ? 'employee' : 'teacher');
     }
     this._spawnPet('cat', null, ZONES.cafesAndMarkets.spots[1]);
     this._spawnPet('dog', null, ZONES.cafesAndMarkets.spots[3]);
@@ -276,8 +369,7 @@ export class WorldPopulation {
       this._spawnWalker('teacher', ZONES.uniAndStadium.loops[i % 2], 1.12);
     }
     for (const spot of ZONES.uniAndStadium.spots) {
-      this._spawnIdle('teacher', spot);
-      this._spawnIdle('student', spot);
+      this._chat(spot,'teacher','student');
     }
     this._spawnCouple(ZONES.uniAndStadium.loops[1], 1.0);
 
@@ -312,125 +404,288 @@ export class WorldPopulation {
       this._spawnIdle('tourist', spot);
     }
     for (const spot of ZONES.bakerAndWestminster.spots) {
-      this._spawnIdle('student', spot);
-      this._spawnIdle('employee', spot);
+      this._chat(spot,'student','employee');
+    }
+
+    // Shop-window observers at LDO & Olympic Way, plus landmark photographers
+    for (const [role, spot, yaw] of [
+      ['parent', [356, 665.8], Math.PI],
+      ['couple', [375, 665.8], Math.PI],
+      ['student', [-21.6, 206], -Math.PI / 2],
+      ['tourist', [4.2, 624.5], Math.PI],
+      ['tourist', [15.5, 2547.5], Math.PI]
+    ]) {
+      const obs = this._spawnIdle(role, spot, yaw);
+      obs.x = spot[0]; obs.s = spot[1];
+      this._syncAgent(obs);
+    }
+
+    // Match visitors share the permanent batches. Changing mode never
+    // rebuilds a rig, re-seeds the crowd, or resets everyday route progress.
+    for(const spot of [[-5,651],[5,651],[-11,629],[11,629]]) {
+      this._spawnIdle('steward',spot,0);
+    }
+    for(const spot of [[-6,500],[6,523],[-8,565]]) this._spawnIdle('tourist',spot,Math.PI);
+    for(let i=0;i<60;i++){
+      const side=i%2?1:-1;
+      const x=side*(3.25+this.rng()*5.6);
+      const start=i<16?2:i<39?78:514;
+      const end=i<16?76:i<39?512:642;
+      const route=[[x,start],[x,end],[x+side*2,end],[x+side*2,start]];
+      const a=this._spawnWalker('supporter',route,1.24);
+      a.x=x;
+      a.s=start+(end-start)*this.rng();
+      a.yaw=Math.PI;
+      a.targetIdx=1;
+      a.event=true;
+      this._syncAgent(a);
     }
   }
 
-  _animateHuman(char, phase, isMoving, dt) {
-    const { torso, head, leftArm, rightArm, leftLeg, rightLeg } = char.parts;
-    if (isMoving) {
-      const swing = Math.sin(phase) * 0.58;
-      leftLeg.rotation.x = swing;
-      rightLeg.rotation.x = -swing;
-      leftArm.rotation.x = -swing * 0.75;
-      rightArm.rotation.x = swing * 0.75;
-      torso.position.y = 0.86 + Math.abs(Math.cos(phase)) * 0.032;
-      torso.rotation.z = Math.sin(phase) * 0.025;
-      head.rotation.y = Math.sin(phase * 0.25) * 0.12;
-    } else {
-      // Gentle idle breathing & weight shift
-      leftLeg.rotation.x = THREE.MathUtils.lerp(leftLeg.rotation.x, 0, Math.min(1, dt * 6));
-      rightLeg.rotation.x = THREE.MathUtils.lerp(rightLeg.rotation.x, 0, Math.min(1, dt * 6));
-      leftArm.rotation.x = Math.sin(phase * 0.5) * 0.04;
-      rightArm.rotation.x = -Math.sin(phase * 0.5) * 0.04;
-      torso.position.y = 0.86 + Math.sin(phase) * 0.008;
-      head.rotation.y = Math.sin(phase * 0.35) * 0.28;
+  _chat(spot,one,two) {
+    const a=this._spawnIdle(one,spot,Math.PI/2);
+    const b=this._spawnIdle(two,spot,-Math.PI/2);
+    a.x=spot[0]-.58;
+    b.x=spot[0]+.58;
+    a.s=b.s=spot[1];
+    this._syncAgent(a);
+    this._syncAgent(b);
+    a.partner=b;
+    b.partner=a;
+  }
+
+  _selectActors(camera) {
+    this.near.length=0;
+    for(const a of this.agents){
+      const g=a.char.group;
+      const d=camera?Math.hypot(a.x-camera.x,a.s+camera.z):0;
+      g.visible=(!a.event||this.matchDay)&&(a.leader?a.leader.char.group.visible:d<this.radius);
+      if(!g.visible)continue;
+      // Approximate projected height for a fixed vertical field of view.
+      // Keep actors close to a threshold in their previous detail tier.
+      const last=g.userData.lod;
+      a.distance=d/(this.detail*a.char.scale);
+      a.rank=a.distance*(last<=1?.91:1);
+      g.userData.lod=a.distance<(last===3?103:116)?2:3;
+      if(a.rank<42)this.near.push(a);
+    }
+    this.near.sort((a,b)=>a.rank-b.rank);
+    for(let i=0;i<Math.min(this.maxActors,this.near.length);i++){
+      const a=this.near[i];
+      a.char.group.userData.lod=a.distance<16?0:1;
     }
   }
 
-  update(dt, cameraPos = null) {
-    const stepDt = Math.min(dt, 0.05);
+  _perceive(a, now, playerPos, rainFactor) {
+    if (!a.bb) {
+      a.bb = {
+        nextSense: 0,
+        avoidX: 0,
+        avoidS: 0,
+        playerDist: Infinity,
+        rainFactor: 0,
+        state: a.mode,
+        stateSince: now,
+        lastProgressT: now,
+        lastDist: Infinity,
+      };
+    }
+    const bb = a.bb;
+    bb.rainFactor = rainFactor;
+    if (now < bb.nextSense) return bb;
+    // Sense at ~8 Hz with per-agent phase stagger to avoid frame spikes.
+    bb.nextSense = now + 0.11 + (a.phase % 0.04);
 
-    for (const a of this.agents) {
-      // Distance culling for animation detail (Three.js world z = -s)
-      if (cameraPos) {
-        const dx = a.x - cameraPos.x;
-        const dz = -a.s - cameraPos.z;
-        // Leaders are updated first. Cull the pair together so a follower
-        // cannot freeze outside the radius as the leader walks back in.
-        a.char.group.visible = a.leader ? a.leader.char.group.visible : dx * dx + dz * dz <= 260 * 260;
-        if (!a.char.group.visible) continue;
+    let ax = 0;
+    let as = 0;
+    let playerDist = Infinity;
+    if (playerPos) {
+      const dx = a.x - playerPos.x;
+      const ds = a.s - (-playerPos.z);
+      const d2 = dx * dx + ds * ds;
+      playerDist = Math.sqrt(d2);
+      if (playerDist > 0.001 && playerDist < 2.6) {
+        const w = (2.6 - playerDist) / 2.6;
+        ax += (dx / playerDist) * w * 2.4;
+        as += (ds / playerDist) * w * 2.4;
       }
+    }
+    bb.playerDist = playerDist;
 
+    // Local crowd separation against visible walking/idle neighbours.
+    for (const other of this.agents) {
+      if (other === a || !other.char.group.visible) continue;
+      if (other.leader === a || a.leader === other) continue;
+      const dx = a.x - other.x;
+      const ds = a.s - other.s;
+      const d2 = dx * dx + ds * ds;
+      if (d2 > 0.0001 && d2 < 1.35 * 1.35) {
+        const d = Math.sqrt(d2);
+        const w = (1.35 - d) / 1.35;
+        ax += (dx / d) * w * 1.5;
+        as += (ds / d) * w * 1.5;
+      }
+    }
+    // Check the swept lane before stepping off the kerb.
+    bb.crossing=false;
+    for(const car of this.cars) {
+      if(Math.abs(a.s-car.s)>3.4 || Math.abs(a.x-car.x)>14)continue;
+      const approach=(a.x-car.x)*Math.sin(car.yaw);
+      if(approach < -2 || approach > Math.abs(car.speed)*1.3+2.7)continue;
+      const ds=a.s-car.s;
+      if (Math.abs(ds)>1.65 && (a.loop[a.targetIdx][1]-car.s)*ds<0) bb.crossing=true;
+      else if(Math.abs(ds)<1.65) as+=Math.sign(ds||1)*1.35;
+    }
+    bb.avoidX = ax;
+    bb.avoidS = as;
+    return bb;
+  }
+
+  _decide(a, bb, now) {
+    if (a.mode !== 'walk') return a.mode;
+    const minDwell = 0.45;
+    if (now - bb.stateSince < minDwell) return bb.state;
+    let next = 'walk';
+    if (bb.crossing) next='wait';
+    else if (bb.playerDist < 1.05) next = 'yield';
+    else if (bb.rainFactor > 0.35) next = 'hurry';
+    if (next !== bb.state) {
+      bb.state = next;
+      bb.stateSince = now;
+    }
+    return bb.state;
+  }
+
+  update(dt, cameraPos = null, rainFactor = 0, cars = []) {
+    this.cars=cars;
+    const stepDt = Math.min(dt, 0.05);
+    this._simTime = (this._simTime || 0) + stepDt;
+    const now = this._simTime;
+
+    this._selectActors(cameraPos);
+    for (const a of this.agents) {
+      if(!a.char.group.visible)continue;
+      const oldX=a.x, oldS=a.s;
       if (a.mode === 'walk') {
+        const bb = this._perceive(a, now, cameraPos, rainFactor);
+        const state = this._decide(a, bb, now);
         const target = a.loop[a.targetIdx];
         const dx = target[0] - a.x;
         const ds = target[1] - a.s;
         const dist = Math.hypot(dx, ds);
 
-        if (dist < 1.2) {
+        if(state==='wait'){
+          bb.lastProgressT=now;
+        } else if (dist < 1.2) {
           a.targetIdx = (a.targetIdx + 1) % a.loop.length;
+          bb.lastProgressT = now;
+          bb.lastDist = Infinity;
         } else {
-          const vx = (dx / dist) * a.speed;
-          const vs = (ds / dist) * a.speed;
+          // Stuck guard: if no meaningful progress for 2.5s, advance waypoint.
+          if (dist < bb.lastDist - 0.25) {
+            bb.lastDist = dist;
+            bb.lastProgressT = now;
+          } else if (now - bb.lastProgressT > 2.5) {
+            a.targetIdx = (a.targetIdx + 1) % a.loop.length;
+            bb.lastProgressT = now;
+            bb.lastDist = Infinity;
+          }
+
+          const speedMult = state === 'yield' ? 0.2 : state === 'hurry' ? 1.32 : 1.0;
+          const desiredSpeed = a.speed * speedMult;
+          let vx = (dx / dist) * desiredSpeed + bb.avoidX;
+          let vs = (ds / dist) * desiredSpeed + bb.avoidS;
+          const vMag = Math.hypot(vx, vs);
+          const maxV = desiredSpeed * 1.35;
+          if (vMag > maxV && vMag > 0.001) {
+            vx = (vx / vMag) * maxV;
+            vs = (vs / vMag) * maxV;
+          }
           a.x += vx * stepDt;
           a.s += vs * stepDt;
-          const desiredYaw = Math.atan2(dx, -ds);
-          let diff = desiredYaw - a.yaw;
-          while (diff > Math.PI) diff -= Math.PI * 2;
-          while (diff < -Math.PI) diff += Math.PI * 2;
-          a.yaw += diff * Math.min(1, stepDt * 6);
+          if (vMag > 0.12) {
+            const desiredYaw = Math.atan2(vx, -vs);
+            let diff = desiredYaw - a.yaw;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            a.yaw += diff * (1-Math.exp(-stepDt*6));
+          }
         }
 
-        a.phase += stepDt * a.speed * 5.2;
-        a.char.group.position.set(a.x, groundAt(a.x, a.s), -a.s);
-        a.char.group.rotation.y = a.yaw;
-        this._animateHuman(a.char, a.phase, true, stepDt);
       } else if (a.mode === 'follow' && a.leader) {
         const L = a.leader;
         const cos = Math.cos(L.yaw);
         const sin = Math.sin(L.yaw);
         const tx = L.x - cos * a.offsetRight - sin * a.offsetBack;
         const ts = L.s - sin * a.offsetRight + cos * a.offsetBack;
-        a.x = THREE.MathUtils.lerp(a.x, tx, Math.min(1, stepDt * 5));
-        a.s = THREE.MathUtils.lerp(a.s, ts, Math.min(1, stepDt * 5));
+        a.x = THREE.MathUtils.lerp(a.x, tx, 1-Math.exp(-stepDt*5));
+        a.s = THREE.MathUtils.lerp(a.s, ts, 1-Math.exp(-stepDt*5));
         a.yaw = L.yaw;
-        a.phase += stepDt * L.speed * 5.2;
-        a.char.group.position.set(a.x, groundAt(a.x, a.s), -a.s);
-        a.char.group.rotation.y = a.yaw;
-        this._animateHuman(a.char, a.phase, L.mode === 'walk', stepDt);
-      } else {
-        a.phase += stepDt * 1.8;
-        this._animateHuman(a.char, a.phase, false, stepDt);
       }
+      this._clearWalls(a,.2);
+      a.char.group.position.set(a.x,groundAt(a.x,a.s),-a.s);
+      a.char.group.rotation.y=a.yaw;
+      animatePerson(a,Math.hypot(a.x-oldX,a.s-oldS),stepDt,now,rainFactor,this.winter);
     }
 
     for (const p of this.pets) {
-      if (cameraPos) {
-        const dx = p.x - cameraPos.x;
-        const dz = -p.s - cameraPos.z;
-        p.pet.group.visible = dx * dx + dz * dz <= 180 * 180;
-        // A dog still follows its moving owner beyond the shorter pet radius.
-        if (!p.pet.group.visible && !p.owner?.char.group.visible) continue;
-      }
-
-      const { tail, legs } = p.pet.parts;
-      if (p.owner) {
-        const o = p.owner;
-        const cos = Math.cos(o.yaw);
-        const sin = Math.sin(o.yaw);
-        const tx = o.x - cos * 0.65 + sin * 0.45;
-        const ts = o.s - sin * 0.65 - cos * 0.45;
-        p.x = THREE.MathUtils.lerp(p.x, tx, Math.min(1, stepDt * 5));
-        p.s = THREE.MathUtils.lerp(p.s, ts, Math.min(1, stepDt * 5));
-        p.yaw = o.yaw;
-        p.phase += stepDt * 9.5;
-
-        const trot = Math.sin(p.phase) * 0.55;
-        legs[0].rotation.x = trot;
-        legs[1].rotation.x = -trot;
-        legs[2].rotation.x = -trot;
-        legs[3].rotation.x = trot;
-        tail.rotation.y = Math.sin(p.phase * 1.6) * 0.45;
-
-        p.pet.group.position.set(p.x, groundAt(p.x, p.s), -p.s);
-        p.pet.group.rotation.y = p.yaw;
+      const g=p.pet.group;
+      const d=cameraPos?Math.hypot(p.x-cameraPos.x,p.s+cameraPos.z):0;
+      g.visible=d<64*this.detail && (!p.owner || p.owner.char.group.visible);
+      if(!g.visible && !p.owner?.char.group.visible)continue;
+      const oldX=p.x, oldS=p.s;
+      if(p.owner){
+        const o=p.owner;
+        const forward=.51+.23*Math.cos(now*1.41+p.seed);
+        const tx=o.x-Math.cos(o.yaw)*.65+Math.sin(o.yaw)*forward;
+        const ts=o.s-Math.sin(o.yaw)*.65-Math.cos(o.yaw)*forward;
+        p.x=THREE.MathUtils.damp(p.x,tx,5,stepDt);
+        p.s=THREE.MathUtils.damp(p.s,ts,5,stepDt);
+        this._clearWalls(p,.09);
+        const ratio=1.36/Math.hypot(p.x-o.x,p.s-o.s);
+        if(ratio<1){
+          p.x=o.x+(p.x-o.x)*ratio;
+          p.s=o.s+(p.s-o.s)*ratio;
+        }
       } else {
-        // Idle pet (cat/dog) wagging tail
-        p.phase += stepDt * 2.5;
-        tail.rotation.y = Math.sin(p.phase) * 0.3;
+        const t=now+p.seed;
+        const roam=THREE.MathUtils.smoothstep(Math.sin(t*.36),-.18,.17);
+        let vx=(p.homeX+Math.cos(.71*t)*2-p.x)*roam;
+        let vs=(p.homeS+Math.sin(.44*t)*2-p.s)*roam;
+        const avoid=(x,s,radius)=>{
+          const dx=p.x-x,ds=p.s-s;
+          if(dx*dx+ds*ds>=radius*radius)return;
+          const strength=radius/Math.max(.05,Math.hypot(dx,ds))-1;
+          vx+=dx*strength*3;
+          vs+=ds*strength*3;
+        };
+        if(cameraPos)avoid(cameraPos.x,-cameraPos.z,1.3);
+        for(const a of this.agents)if(a.char.group.visible)avoid(a.x,a.s,.89);
+        for(const car of cars)avoid(car.x,car.s,3.8);
+        const factor=stepDt*.92/Math.max(1,Math.hypot(vx,vs));
+        p.x+=vx*factor;
+        p.s+=vs*factor;
+        this._clearWalls(p,.1);
       }
+      const dx=p.x-oldX, ds=p.s-oldS;
+      if(Math.hypot(dx,ds)>.001){
+        const error=Math.atan2(dx,-ds)-p.yaw;
+        p.yaw+=Math.atan2(Math.sin(error),Math.cos(error))*(1-Math.exp(-stepDt*8));
+      }
+      g.position.set(p.x,groundAt(p.x,p.s),-p.s);
+      g.rotation.y=p.yaw;
+      let lookYaw=0;
+      if(cameraPos){
+        const cdx=cameraPos.x-p.x, cds=-cameraPos.z-p.s;
+        if(cdx*cdx+cds*cds<25){
+          const rel=Math.atan2(cdx,-cds)-p.yaw;
+          lookYaw=Math.atan2(Math.sin(rel),Math.cos(rel));
+        }
+      }
+      animatePet(p,Math.hypot(dx,ds),stepDt,now,lookYaw);
     }
+    this.pose(cameraPos);
+    this.distant(this.agents);
+    this.leads(this.pets);
   }
 }

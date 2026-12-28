@@ -1,3 +1,4 @@
+import { createCharacter } from './characters.js';
 import * as THREE from 'three';
 import { cloth, pillow, postcards, run } from './tourDetails.js';
 import { mirror, shower, toilet } from './roomBathrooms.js';
@@ -131,7 +132,7 @@ export function buildCorridorDoorWall(k, opts) {
   const leafW = doorW - 0.068;
   const hx = hingeRight ? doorR - 0.034 : doorL + 0.034;
   const dirX = hingeRight ? -1 : 1;
-  const swing = hingeRight ? 1.42 : -1.42;
+  const swing = hingeRight ? -1.52 : 1.52;
   k.hingedDoor({
     hingeX: hx, hingeS: sMid, width: leafW, height: doorH - 0.056,
     dirX, dirS: 0, swing, startOpen: true,
@@ -243,7 +244,7 @@ function buildSecondaryBedroom(k, cfg) {
     roomLabel: theme.label,
     flatPrefix,
     doorAngle,
-    hingeRight: true,
+    hingeRight: false,
     skirtMat: isRaffles ? 0x3b3d3a : 0x5c5349
   });
 
@@ -307,7 +308,7 @@ function buildSecondaryBedroom(k, cfg) {
   // Small double bed with themed duvet, draped throw, headboard & pillows
   const bedW = 1.20, bedL = 1.90;
   const bedX = x1 - 0.62, bedHead = podEnd + 0.06, bedC = bedHead + bedL / 2;
-  k.bed(bedX, bedC, bedW, bedL);
+  k.solid(bedX, bedC, bedW, bedL);
   shadow(bedX, bedC, 1.72, 2.45);
   box(isRaffles ? m.wood : 0xbeb5a8, bedX, 0.16, bedC, bedW - 0.04, 0.30, bedL - 0.04);
   rounded(m.white, bedX, 0.41, bedC, bedW, 0.18, bedL, 0.055);
@@ -395,6 +396,27 @@ function buildSecondaryBedroom(k, cfg) {
   // Study chair tucked neatly by the desk
   const chX = x0 + 0.64, chS = dkC + 0.12;
   solid(chX, chS, 0.44, 0.44);
+  // Sit at the existing study chair, facing the laptop. Bend each leg at
+  // the knee so shoes rest below the desk and keep the aisle clear.
+  let seed = roomIndex + (isRaffles ? 29 : 7);
+  const {group, parts} = createCharacter('student', () => (seed = seed * 16807 % 2147483647) / 2147483647);
+  group.name = 'flatmate-' + theme.label;
+  group.rotation.y = -Math.PI / 2;
+  group.position.set(chX + .055, .54 - .86 * group.scale.y, -chS);
+  for (const hip of [parts.leftLeg, parts.rightLeg]) {
+    const [shin, shoe] = hip.children;
+    const thigh = shin.clone();
+    thigh.scale.y = .46;
+    thigh.rotation.x = -Math.PI / 2;
+    thigh.position.set(0, 0, .18);
+    hip.add(thigh);
+    shin.scale.y = .56;
+    shin.position.set(0, -.22, .36);
+    shoe.position.set(0, -.47, .4);
+  }
+  parts.leftArm.rotation.x = parts.rightArm.rotation.x = -.87;
+  parts.head.rotation.x = .18;
+  k.group.add(group);
   for (let i = 0; i < 5; i++) {
     const a = i * Math.PI * 0.4;
     rod(m.dark, chX, 0.12, chS, chX + 0.22 * Math.cos(a), 0.06, chS + 0.22 * Math.sin(a), 0.014);
@@ -769,7 +791,7 @@ function buildSharedKitchenLounge(k, cfg) {
 export function buildClusterApartment(k, spec, cfg) {
   const {
     isRaffles = false, brand = isRaffles ? 'raffles' : 'felda', flatPrefix = '504',
-    heroTier = isRaffles ? 'Bronze En-suite' : 'Upper Floor En-suite',
+    heroTier = 'Bronze En-suite',
     roomW, roomD, partyT = 0.12, wallT = 0.14,
     corridorMinS = -1.78, kitchenW = 5.70
   } = cfg;
@@ -788,6 +810,7 @@ export function buildClusterApartment(k, spec, cfg) {
 
   // Set apartment-wide walking bounds & live zone labels for HUD
   spec.apartment = true;
+  spec.flatExit = { x: minX + .055, s: corrMidS };
   spec.bounds = { minX, maxX, minS: corridorMinS, maxS: roomD };
   spec.zones = [
     { name: `Flat ${flatPrefix} · Room ${themes[0].label} (${themes[0].tier})`, minX: -pitch - roomW / 2, maxX: -pitch + roomW / 2, minS: 0, maxS: roomD },
@@ -872,6 +895,21 @@ export function buildClusterApartment(k, spec, cfg) {
   solid(4.95, corridorMinS + 0.06, 1.25, 0.14);
   box(isRaffles ? m.wood : 0x5a4c40, 7.65, 1.56, corridorMinS + 0.022, 0.85, 0.10, 0.032);
   for (let i = 0; i < 5; i++) rod(m.chrome, 7.35 + i * 0.15, 1.56, corridorMinS + 0.035, 7.35 + i * 0.15, 1.56, corridorMinS + 0.08, 0.008);
+
+  // Seen from the bedroom looking into the corridor. Local +x points left.
+  const directions = print(1024, 176, (g, w, h) => {
+    g.fillStyle = isRaffles ? '#24423e' : '#303238';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = isRaffles ? '#c1e0ad' : '#ffae52';
+    g.fillRect(0, h - 10, w, 10);
+    g.fillStyle = '#fffcf2';
+    g.font = 'bold 73px Arial';
+    g.textBaseline = 'middle';
+    g.fillText('←  Kitchen', 38, 84);
+    g.textAlign = 'right';
+    g.fillText('Exit  →', w - 38, 84);
+  });
+  for (const x of [-.68, 5.52]) panel(directions, x, 1.59, corridorMinS + .014, 1.12, .193, Math.PI);
 
   // Recessed ceiling downlights & smoke alarms along corridor
   for (let x = minX + 1.4; x < kX0 - 0.5; x += 2.65) {

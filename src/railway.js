@@ -36,14 +36,27 @@ function track(k,x,start,end) {
   const mid=(start+end)/2, span=end-start;
   k.box(ballast(),x,-1.12,mid,3.54,.18,span);
   for (const dx of [-.72,.72]) k.ibox('metal',0x949b9d,x+dx,-.985,mid,.096,.11,span);
+  // Fourth rail and insulated return, a bolted channel beside each line.
+  k.ibox('metal',0x6a6561,x,-.915,mid,.102,.127,span);
+  k.ibox('matte',0x242831,x-1.42,-.9,mid,.17,.13,span);
+  for(const d of [-.045,.045]) k.ibox('satin',0x515251,x-1.42+d,-.829,mid,.031,.023,span);
   k.ibox('satin',0x78746b,x+1.23,-.94,mid,.1,.11,span);
+  // Concrete cess drainage channel with slotted grates and signal cable trough
+  k.ibox('matte',0x3d3b38,x+1.58,-1.09,mid,.24,.09,span);
+  k.ibox('matte',0x1d2024,x+1.58,-1.04,mid,.13,.02,span);
+  for(const cy of [-.78,-.66]) k.ibox('satin',0x2c3138,x-1.64,cy,mid,.055,.045,span);
   for(let s=start+.4;s<end;s+=1.2) k.ibox('matte',0x62574b,x,-1.056,s,2.77,.09,.24);
+  for(let s=start+6;s<end;s+=18) k.ibox('metal',0x545b61,x+1.58,-1.028,s,.21,.016,.44);
 }
 
 function platformBase(k,x,s,width=5,span=PLATFORM_LENGTH) {
   k.box(terrazzo(),x,-.53,s,width,1.06,span);
   for(const side of [-1,1]) {
     const edge=x+side*(width/2-.15);
+    k.ibox('matte',0x595852,edge+side*.151,-.13,s,.019,.09,span);
+    k.ibox('metal',0x797870,edge+side*.156,-.088,s,.024,.021,span);
+    k.ibox('matte',0x474648,edge-side*.868,.004,s,.071,.008,span);
+    for(const dir of [-1,1])k.ibox('metal',0x868985,edge-side*.868+dir*.018,.01,s,.008,.01,span);
     k.ibox('satin',0xf3eddd,edge,.008,s,.25,.016,span);
     k.ibox('satin',0xe8b82b,edge-side*.29,.009,s,.18,.018,span);
     k.box(tactile(),edge-side*.62,.008,s,.4,.016,span);
@@ -75,12 +88,15 @@ function furnishings(k,x,s,title,departures,heritage=false) {
     k.icyl('metal',steel,x+side*1.15,(top+3.15)/2,s+6,.02,top-3.15);
   }
   k.ibox('satin',navy,x+.85,1.05,s+21,.45,2.1,.42);
+  for(let strip=0;strip<6;strip++) k.ibox('metal',0x303b4e,x+.85,.26+.045*strip,s+20.787,.31,.017,.021);
+  k.icyl('satin',0xd5dfe6,x+.85,1.34,s+20.765,.11,.08,Math.PI/2);
+  k.icyl('glow',0x30aefb,x+.85,1.34,s+20.72,.071,.021,Math.PI/2);
   k.ibox('glow',0xffc526,x+.85,1.68,s+20.78,.31,.24,.02);
   k.icyl('satin',steel,x+.85,.46,s-31,.25,.92);
   k.iring('metal',0xb0bec7,x+.85,.91,s-31,.25);
 }
 
-function canopy(k,x,s,glazed=false) {
+function canopy(k,x,s,glazed=false,colour=navy) {
   const glass=new THREE.MeshStandardMaterial({color:0xbadbe7,opacity:.46,transparent:true,depthWrite:false});
   for (const side of [-1,1]) {
     const centre=x+side*1.58;
@@ -91,6 +107,13 @@ function canopy(k,x,s,glazed=false) {
   }
   k.ibox('metal',steel,x,3.9,s,.24,.22,160);
   for(let d=-76;d<=76;d+=8) {
+    k.ibox('satin',colour,x+.65,1.63,s+d,.183,.56,.183);
+    k.ibox('metal',0x282e34,x+.65,.21,s+d,.223,.42,.223);
+    k.ibox('metal',0x383c3f,x+.65,.039,s+d,.34,.078,.34);
+    for(const side of [-1,1]){
+      k.ibox('satin',colour,x+side*3.166,4.23,s+d,.03,.156,7.99);
+      k.ibox('metal',0x687381,x+side*1.32,4.055,s+d,.18,.079,7.84);
+    }
     k.ibox('metal',steel,x+.65,2.05,s+d,.17,4.1,.17);
     k.ibox('metal',steel,x,4.15,s+d,6.34,.19,.13);
     for(const side of [-1,1]) k.irod('metal',steel,x+.65,3.15,s+d,x+side*2.7,4.14,s+d,.062);
@@ -150,14 +173,23 @@ function openAir(k) {
   for(const s of [217,223]) k.icyl('metal',steel,13.4,1,s,.07,4.2);
 }
 
+function vaultRibs(k,x,y,start,end,step,r,depth,colour,thickness,turn=Math.PI) {
+  const shape=vault(k,x,y,start,r,depth,colour,thickness,turn);
+  k.group.remove(shape);
+  const count=Math.ceil((end-start)/step);
+  const rings=new THREE.InstancedMesh(shape.geometry,shape.material,count);
+  rings.name='Cast iron joint';
+  const matrix=new THREE.Matrix4();
+  for(let i=0;i<count;i++) rings.setMatrixAt(i,matrix.makeTranslation(x,y,shape.position.z-step*i));
+  k.group.add(rings);
+}
+
 function tubeBore(k,start,end) {
   for(const x of [-2,2]) {
     const mid=(start+end)/2;
     vault(k,x,.95,mid,1.94,end-start,0x44484a,.13,Math.PI*1.75);
-    for(let s=start+.3;s<end;s+=2.6) {
-      const ring=vault(k,x,.95,s,1.89,.1,0x272d32,.05,Math.PI*1.75);
-      ring.name='Cast iron joint';
-    }
+    vaultRibs(k,x,.95,start+.3,end,2.6,1.89,.1,0x272d32,.05,Math.PI*1.75);
+    for(const d of [-.16,0,.16]) k.ibox('satin',0x202428,x+Math.sign(x)*1.78,.6+d,mid,.07,.07,end-start);
     for(let s=start+3;s<end;s+=9) {
       k.ibox('glow',lamp,x+Math.sign(x)*1.76,1.49,s,.08,.08,1.4);
     }
@@ -187,10 +219,13 @@ function deepIsland(k,x,s,atBaker,motif) {
   for(let i=0;i<position.count;i++) {
     uv.setXY(i,position.getZ(i),5.86*Math.atan2(position.getY(i),position.getX(i)));
   }
-  for(let dz=-84;dz<85;dz+=6) vault(k,x,1.05,s+dz,5.75,.17,0x555c60,.11);
+  vaultRibs(k,x,1.05,s-84,s+85,6,5.75,.17,0x555c60,.11);
   for(const dir of [-1,1]) {
     const wall=x+dir*5.77;
     k.box(ceramic(),wall,.39,s,.17,2.95,170);
+    // Subtle dark lower plinth grime & seepage staining band along deep-level walls
+    k.ibox('matte',0x4c473f,wall-dir*.088,-.92,s,.02,.32,170);
+    for(let ws=-74;ws<=74;ws+=19) k.ibox('matte',0x6e6659,wall-dir*.09,.18,s+ws,.016,1.15,.22);
     k.ibox('satin',dir===side&&atBaker?0x843423:0x778490,wall-dir*.11,1.62,s,.08,.27,170);
     if(atBaker) {
       motif.wrapS=THREE.RepeatWrapping;
@@ -263,7 +298,10 @@ function escalators(k) {
   const steelBlue=0x596975;
   k.ibox('satin',stone,0,-.15,-3,10,.3,6);
   for(const x of [-2,0,2]) {
-    for(let i=0;i<48;i++) k.ibox('metal',steelBlue,x,i*.16-.1,i*.32+.16,1.7,.2,.32);
+    for(let i=0;i<48;i++){
+      k.ibox('metal',steelBlue,x,i*.16-.1,i*.32+.16,1.7,.2,.32);
+      k.ibox('satin',0xfbc74b,x,i*.16+.004,i*.32+.02,1.52,.008,.034);
+    }
     for(const side of [-1,1]) {
       k.irod('matte',0x22262a,x+side*.82,1,0,x+side*.82,8.68,15.36,.06);
       k.push('satin',0x9ca5a8,'box',x+side*.82,.42+3.84,7.68,.12,1.05,17.2,Math.atan(.5));
@@ -298,14 +336,25 @@ export function buildWorld() {
   }
   const motif=tile();
   const campaigns=posterTextures();
-  function station(k,i,met) {
+  function station(layerKit,i,met) {
+    const k=new InteriorKit();
     const s=stationS(i), bakerStop=i===BAKER_INDEX;
     const deep=i>FINCHLEY&&!met;
     for(const back of [false,true]) {
       const x=islandX(back);
       platformBase(k,x,s);
       if(deep) deepIsland(k,x,s,bakerStop,motif);
-      else canopy(k,x,s,bakerStop);
+      else canopy(k,x,s,bakerStop,[0x234576,0x435064,0x406367,0x7d3844,0x426073,0x384051,0x7d385a][i]);
+      if(i===0||i===FINCHLEY||bakerStop){
+        const way=board(i===FINCHLEY?'Change here  ↔':'Way out  ↑',i===0?'Olympic Way  /  Stadium':bakerStop?'Marylebone Road':'Jubilee   /   Metropolitan','#efc230');
+        for(const z of [-8,27]){
+          k.ibox('matte',0x151d27,x,2.59,s+z,2.72,.66,.08);
+          for(const d of [-1,1]){
+            k.sign(way,x,2.59,s+z-d*.046,2.7,.64,d>0?0:Math.PI);
+            k.icyl('metal',steel,x+d*1.13,3.54,s+z,.019,1.26);
+          }
+        }
+      }
       const interchange=i===0||i===FINCHLEY;
       const sub=interchange?'Jubilee   /   Metropolitan':met?'Metropolitan   /   1–4':bakerStop?'Jubilee   /   Bakerloo   ·   7–10':'Jubilee';
       const title=board(JUB_STOPS[i],sub,met?'#9b0058':'#7b858f');
@@ -338,6 +387,9 @@ export function buildWorld() {
         k.sign(board((back?'1':'4')+'   Bay','Trains terminate here','#9b0058'),dir*2,1.27,s+32,3,.7);
       }
     }
+    const stationGroup=k.flush();
+    stationGroup.name=JUB_STOPS[i];
+    layerKit.group.add(stationGroup);
   }
   const common=layer('Wembley to Finchley',k=>{
     openAir(k);

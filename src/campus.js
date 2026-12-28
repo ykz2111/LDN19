@@ -1,6 +1,7 @@
+import { groundFittings } from './roomFinishes.js';
 import { transitFinish } from './photoSurfaces.js';
 import * as THREE from 'three';
-import { InteriorKit, canvasTexture, fitText, plant } from './interiorKit.js';
+import { InteriorKit, canvasTexture, fitText } from './interiorKit.js';
 
 const campusFloor = () => transitFinish('concrete_floor_02', 0xaaa79c, 0xdce9ff, 2, .75);
 
@@ -16,7 +17,41 @@ export function plaque(kit, title, x, y, s, width, yaw = 0, accent = '#f6c936') 
 }
 
 // A sheltered extension of M35. Both glazed screens have real openings.
-export function podium(kit, spec, concrete, glass) {
+export function podium(kit, spec, concrete, glass, group) {
+  // Fold each leaf around a ridged midrib, then instance in small rosettes.
+  const blade=new THREE.BufferGeometry();
+  blade.setAttribute('position',new THREE.Float32BufferAttribute([
+    0,0,0, -.38,.37,.09, .38,.37,.09, 0,.4,.18,
+    -.28,.81,.21,.28,.81,.21, 0,.78,.28, 0,.95,.58
+  ],3));
+  blade.setIndex([0,2,3,0,3,1,1,3,6,1,6,4,3,2,5,3,5,6,4,6,7,6,5,7]);
+  blade.computeVertexNormals();
+  const leaves=new THREE.InstancedMesh(blade,new THREE.MeshStandardMaterial({
+    roughness:.74,side:THREE.DoubleSide}),4*5*8*12);
+  const pose=new THREE.Object3D();
+  let idx=0;
+  function shrubs(x,s,scale) {
+    for(let j=0;j<8;j++){
+      const a=j*2.4+x;
+      const bx=x+.43*Math.cos(a), bs=s+.62*Math.sin(a), height=(.85+.22*(j%4))*scale;
+      kit.irod('matte',0x564633,x,.69,s,bx,height,bs,.018);
+      for(let i=0;i<12;i++){
+        const f=.53+.47*i/11;
+        pose.position.set(x+(bx-x)*f,.69+(height-.69)*f,-s+(s-bs)*f);
+        pose.rotation.set(1.02-.069*i,a+i*2.4,.15*Math.cos(i),'YXZ');
+        const size=.49+.13*Math.cos(x+i);
+        pose.scale.set(.31*size,size,size);
+        pose.updateMatrix();
+        leaves.setMatrixAt(idx,pose.matrix);
+        leaves.setColorAt(idx++,new THREE.Color([0x325037,0x598042,0x668d3d,0x799957][(i+j)%4]));
+      }
+    }
+  }
+  group.add(leaves);
+  group.userData.breeze = t => {
+    leaves.position.x=.015*Math.sin(t*1.35);
+    leaves.position.z=.009*Math.sin(t*.85);
+  };
   const { depth: start, courtyard } = spec;
   const end = start + courtyard.depth, half = courtyard.width / 2;
   const mid = (start + end) / 2;
@@ -49,7 +84,7 @@ export function podium(kit, spec, concrete, glass) {
       const px = side*8;
       kit.box(concrete, px, .34, s, 7, .68, 2);
       kit.ibox('matte', 0x423930, px, .69, s, 6.65, .04, 1.65);
-      for (let i=-2; i<=2; i++) plant(kit, px+i*1.25, s, 1.45 + .22*(i%2));
+      for (let i=-2; i<=2; i++) shrubs(px+i*1.25, s, 1.45 + .22*(i%2));
       kit.solid(px, s, 3.72, 1.22);
       for (const dx of [-1.6,1.6]) kit.ibox('metal', 0x3f454a, px+dx, .22, s-1.42, .15, .44, .55);
       for (let i=0; i<4; i++) kit.ibox('satin', 0xa9774c, px, .47, s-1.65+i*.145, 4.2, .07, .13);
@@ -62,6 +97,11 @@ export function podium(kit, spec, concrete, glass) {
   for (let x=-14; x<=14; x+=2) {
     kit.ibox('satin', 0x647b83, x, 4.9, end-.18, 1.84, 2.65, .06);
     kit.ibox('metal', 0x343e45, x, 4.9, end-.23, .07, 2.65, .08);
+  }
+  leaves.count=idx;
+  for(let x=-15;x<=15;x+=3)kit.ibox('satin',0x8e8d88,x,.002,mid,.011,.004,courtyard.depth);
+  for(const side of [-1,1]){
+    for(let z=start+.6;z<end;z+=.2)kit.ibox('metal',0x424642,side*3.84,.002,z,.13,.004,.046);
   }
   kit.lamp(0xffefd6, 46, 22, 0, 5.8, mid);
 }
@@ -169,6 +209,19 @@ export function buildAmbika(surfaces, spec) {
     }
     kit.ibox('satin',0xf17743,0,top+.08,s,2*b+.15,.16,.18);
   }
+  // Thread-like vanes hang along the outer edges of the portal sequence.
+  // Their undersides stay above head height even where the roof dips.
+  for (const side of [-1,1]){
+    for(let i=0;i<62;i++){
+      const z=11+i*.5, px=side*(4.1+.44*Math.cos(i*.23)), drop=2+1.24*Math.sin(i*.27);
+      kit.irod('metal',steel,px,10.96,z,px,7,z,.009);
+      kit.ibox('satin',i%3===0?0xc0ad73:0x455b60,px,7-drop/2,z,.085,drop,.47,i*.19);
+    }
+    for(let s=5;s<d;s+=8){
+      kit.irod('matte',steel,side*7,8.2,s,side*9.67,9.43,s,.038);
+      kit.icyl('metal',0x404547,side*7,8.22,s,.081,.43);
+    }
+  }
   for (const s of [7,20,34,46]) kit.lamp(0xffdfb8,90,19,0,6.6,s);
   kit.ibox('matte',steel,0,1.45,.08,3.2,2.9,.16);
   plaque(kit,'↑  M35   /   LIFTS & STAIRS',0,2.47,.18,3,Math.PI);
@@ -179,5 +232,7 @@ export function buildAmbika(surfaces, spec) {
   plaque(kit,'Illustrative installation  ·  01',-3.3,1.3,5.92,3.55);
   group.add(kit.group);
   kit.flush(group);
-  return { group, spec, obstacles:kit.obstacles };
+  const room={group,spec,obstacles:kit.obstacles};
+  groundFittings(room);
+  return room;
 }

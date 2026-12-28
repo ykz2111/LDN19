@@ -6,7 +6,7 @@ import { buildClusterApartment } from './apartmentKit.js';
 // Yugo Felda House, level '5 bed upper floor'.
 // The scan's 3.35 m bedroom span starts beyond the entrance and bathroom.
 export const feldaEnsuite = {
-  id: 'felda-ensuite', name: 'Felda House · Upper Floor En-suite', tourTitle: 'Upper Floor En-suite',
+  id: 'felda-ensuite', name: 'Felda House · Bronze En-suite', tourTitle: 'Bronze En-suite',
   detail: '5-bed flat · full walkthrough', tag: 'FELDA HOUSE · FLAT 504',
   apartment: true, flatPrefix: '504',
   representative: true, note: '5-bed flat · Est. 18.7 × 7.3 m',

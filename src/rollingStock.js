@@ -1,3 +1,4 @@
+import { passengerGroup } from './railPassengers.js';
 import { moquette, rubber } from './railFinishes.js';
 import * as THREE from 'three';
 import { InteriorKit, canvasTexture, fitText } from './interiorKit.js';
@@ -58,6 +59,12 @@ function slidingDoors(car, count, half, glass) {
           k.ibox('matte',0x241e24,x,1.31,s+edge*.272,.049,.95,.032);
           k.ibox('matte',0x241e24,x,1.31+edge*.46,s,.049,.032,.55);
         }
+        // Recessed call button, card recess and lower kick guard on both faces.
+        for (const face of [-1,1]) {
+          k.icyl('matte',0x152139,x+face*.024,.77,s+dir*.24,.054,.012,0,0,Math.PI/2);
+          k.icyl('glow',0xffd75a,x+face*.032,.77,s+dir*.24,.035,.01,0,0,Math.PI/2);
+        }
+        k.ibox('metal',0x96a1a8,x,.105,s,.052,.11,.68);
         k.ibox('matte',0x241e24,x,.97,s+dir*.352,.051,1.94,.016);
       }
       const mesh=k.flush();
@@ -67,6 +74,47 @@ function slidingDoors(car, count, half, glass) {
     doors.push({side,leaves});
   }
   return doors;
+}
+
+function moduleFittings(k,width,height,met){
+  // Ceiling inspection seams, central diffuser and segmented return-air grilles.
+  for(let n=-9;n<=9;n++){
+    k.ibox('satin',0x9ea5ae,0,height-.06,n,.92,.012,.014);
+    for(const side of [-1,1]){
+      k.ibox('satin',0x858c90,side*.57,height-.069,n,.245,.023,.94);
+      if(!met) for(let j=0;j<3;j++)
+        k.ibox('matte',0x667077,side*(.21+j*.04),height-.067,n,.021,.018,.86);
+    }
+  }
+  for(const side of [-1,1]){
+    for(const [a,b] of WALLS){
+      const x=side*width/2, z=(a+b)/2;
+      k.ibox('satin',0x124079,x,.87,z,.086,.07,b-a);
+      k.ibox('metal',0x9da2a4,x,.195,z,.086,.026,b-a);
+      for(const edge of [a+.024,b-.024]){
+        k.ibox('matte',0x202429,x,.91,edge,.09,1.65,.018);
+      }
+      if(b-a>2&&(!met||Math.abs(z)<2)){
+        // Rolled leading edge of each longitudinal cushion, with dark piping.
+        const count=Math.floor((b-a-.25)/.46), pitch=(b-a-.25)/count;
+        for(let i=0;i<count;i++){
+          const ss=z+(i-(count-1)/2)*pitch;
+          k.icyl('fabric',i===0?0x407bbc:0x21395f,x-side*.60,.475,ss,.061,pitch-.016,Math.PI/2);
+          k.ibox('fabric',0x142440,x-side*.59,.387,ss,.06,.025,pitch-.015);
+        }
+      }
+    }
+    for(const s of DOORS) {
+      k.ibox('satin',0xedcd4f,side*(width/2-.31),.004,s,.02,.008,1.34);
+      for(const n of [-1,1]) k.ibox('metal',0x777e81,side*(width/2-.1+n*.03),.017,s,.017,.007,1.42);
+      // Ribbed threshold wear plate and subtle doorway traffic darkening
+      k.ibox('matte',0x32363b,side*(width/2-.48),.002,s,.32,.004,1.26);
+    }
+    k.ibox('metal',0x5e676a,side*.52,height+.04,0,.14,.08,18.3);
+    for(const s of [-7,0,7]) k.ibox('satin',0x818a93,side*.26,height+.094,s,.42,.18,1.23);
+  }
+  // Central aisle high-traffic wear runner
+  k.ibox('matte',0x383c41,0,.002,0,.58,.003,17.4);
 }
 
 export function buildCar(met) {
@@ -101,9 +149,26 @@ export function buildCar(met) {
   }
   kit.box(rubber(),0,-.055,0,width,.11,length);
   kit.ibox('matte',0x282e34,0,-.38,0,width-.42,.54,length-.2);
-  for (const s of [-7,7]) for (const x of [-.72,.72]) {
-    kit.icyl('metal',0x43484d,x,-.62,s,.31,.16,0,0,Math.PI/2);
+  const wheels=new THREE.Group();
+  let axles=new InteriorKit();
+  for(const s of [-7,7]){
+    kit.ibox('metal',0x373f44,0,-.55,s,1.93,.18,2.52);
+    for(const dir of [-1,1]) {
+      const axle=s+dir*.94;
+      for(const side of [-1,1]){
+        axles.icyl('metal',0x464d53,side*.72,0,0,.31,.15,0,0,Math.PI/2);
+        axles.icyl('metal',0x869098,side*.808,0,0,.18,.04,0,0,Math.PI/2);
+        axles.ibox('metal',0x333f49,side*.834,0,0,.018,.32,.045);
+        for(let band=0;band<4;band++) kit.ibox('metal',0x282f32,side*.96,-.41-band*.067,axle,.21,.045,.27);
+      }
+      const pair=axles.flush();
+      pair.position.set(0,-.62,-axle);
+      wheels.add(pair);
+      axles=new InteriorKit();
+    }
   }
+  moduleFittings(kit,width,height,met);
+
   for (const side of [-1,1]) {
     const x=side*(half-.04);
     for (const [a,b] of WALLS) {
@@ -168,7 +233,11 @@ export function buildCar(met) {
       k.ibox('metal',0xbfc4c8,.35,.92,s-dir*.09,.057,.29,.05);
       if (cab) {
         k.ibox('gloss',0x172734,0,1.41,s+dir*.07,width-.4,.77,.03);
-        for (const x of [-.85,.85]) k.icyl('glow',0xfff1bc,x,.53,s+dir*.08,.1,.04,Math.PI/2);
+        k.sign(display,0,height-.18,s+dir*.08,1.75,.194,dir>0?Math.PI:0);
+        for (const x of [-.85,.85]){
+          k.ibox('matte',0x151e2a,x,.53,s+dir*.067,.41,.29,.05);
+          k.box(lamps[dir>0?1:0],x,.53,s+dir*.1,.28,.155,.018);
+        }
       }
     }
   }
@@ -176,7 +245,15 @@ export function buildCar(met) {
     kit.sign(strip,0,1.89,dir*(HALF_CAR-.13),2.13,.25,dir>0?0:Math.PI);
   }
   const module=kit.flush();
-  module.add(roofMesh);
+  module.add(roofMesh, wheels);
+  const marker=new THREE.MeshBasicMaterial({color:0xffffff});
+  const bars=new InteriorKit();
+  for(const side of [-1,1]) for(const s of DOORS)
+    bars.box(marker,side*(half-.048),met?1.962:1.923,s,.16,.03,.45);
+  module.add(bars.flush());
+  const lamps=[0,1].map(()=>new THREE.MeshBasicMaterial());
+  const rims=[];
+
   const links=new InteriorKit();
   for (let i=0;i<count;i++) {
     const offset=carOffset(i,count);
@@ -184,6 +261,7 @@ export function buildCar(met) {
     body.name='Car '+(i+1);
     body.position.z=-offset;
     car.add(body);
+    rims.push(...body.children[module.children.indexOf(wheels)].children);
     if (i===0 || i===count-1) {
       const cabKit=new InteriorKit();
       endWall(cabKit,i===0?-1:1,true);
@@ -209,5 +287,25 @@ export function buildCar(met) {
   const lamp=new THREE.PointLight(0xfff5e1,4,9,2);
   lamp.position.set(0,1.97,-2.5);
   car.add(lamp);
-  return {car,doors,lamp,setMessage};
+  const passengers=passengerGroup(car,car);
+  const clear=new THREE.Color(0x84b0c1), tunnel=new THREE.Color(0x283844);
+  function animate({camera,time,s,back,velocity,accel,shade,closing,open,matchDay,local}) {
+    // Compressed travel follows the same distance as the train root. Leave
+    // both track alignment and the driver's eye completely still at a stop.
+    car.rotation.z=.004*velocity*Math.sin(.28*s);
+    car.position.y=velocity*(.006*Math.sin(.75*s)+.0018*Math.sin(2.4*s));
+    for (const axle of rims) axle.rotation.x=-s/.31;
+    const pulse=.5+.5*Math.cos((s+local)*2*Math.PI/(met?8:9));
+    glass.color.copy(clear).lerp(tunnel,shade);
+    glass.opacity=.17+.17*shade;
+    glass.emissive.setHex(0xb5d0e6);
+    glass.emissiveIntensity=shade*(.02+.13*pulse);
+    lamp.intensity=3.7+shade*(1.6+pulse*.5);
+    marker.color.setHex(closing?0xff6419:open>.05?0x4bd490:0x252229)
+      .multiplyScalar(closing?1.55+.9*Math.sin(time*21):1);
+    lamps[back?0:1].color.setHex(0xfaf1d9).multiplyScalar(2.8);
+    lamps[back?1:0].color.setHex(0xff291c);
+    passengers.update(camera,time,matchDay,.06*accel+.015*velocity*Math.cos(s*.25),0);
+  }
+  return {car,doors,lamp,setMessage,animate};
 }

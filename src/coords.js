@@ -159,7 +159,7 @@ export function terrainY(x, s) {
     const cuttingY = -1.5;
     y = y * (1 - bridgeLift) + embankmentY;
     y = y * (1 - cutS * cutX) + cuttingY * (cutS * cutX);
-    if (s > 0 && s < STATION_STEPS_END && Math.abs(x) < 21.5) {
+    if (s > 0 && s < STATION_STEPS_END && Math.abs(x) < 11.2) {
       y = Math.min(y, stationStairsY(s) - 0.16);
     }
   }
@@ -244,13 +244,18 @@ export function inStadiumPodium(x, s) {
   return norm <= 1.0 && s >= 624;
 }
 
+export function onPitch(x,s) {
+  return Math.abs(x-STADIUM_CX)<52.25 && Math.abs(s-STADIUM_CS)<36;
+}
+
 // Authoritative walkable floor elevation at any (x, s)
 export function groundAt(x, s) {
+  if (onPitch(x,s)) return -3.98;
   // Station upper terrace & grand stairs + Bridge Road (A4089) overbridge deck
   if (s >= -26.5 && s <= 0 && Math.abs(x) <= 178) {
     return 5.0;
   }
-  if (s <= STATION_STEPS_END && Math.abs(x) <= 23) {
+  if (s >= 0 && s <= STATION_STEPS_END && Math.abs(x) <= 11.2) {
     return stationStairsY(s);
   }
   // Olympic Steps (s = 574..624, |x| <= 20)

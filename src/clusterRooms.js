@@ -66,7 +66,7 @@ function shell(k, spec) {
     wallMat: 0xf5f2e9, frameMat: 0x26282c, leafMat: m.wood,
     plaqueBg: '#2b322c', accentHex: '#4a7a2e',
     roomLabel: 'A', flatPrefix: '8',
-    doorAngle: 2.58, hingeRight: true, skirtMat: 0x3b3d3a
+    doorAngle: 2.58, hingeRight: false, skirtMat: 0x3b3d3a
   });
   for (const [x, s] of [[door, 1.22], [0, d - 1.46]]) {
     disc(m.steel, x, h - .014, s, .118, .028);

@@ -234,7 +234,7 @@ export function roomKit(spec, surfaces) {
   }
 
   // A real hinged door leaf: it sits in the doorway when closed, swings about
-  // its hinge, and contributes a collider only while shut. `dirX`/`dirS` point
+  // its hinge, with a matching rotating collider. `dirX`/`dirS` point
   // from the hinge along the closed leaf; `swing` is the signed opening angle.
   function hingedDoor({
     hingeX, hingeS, width, height = 2.05, thickness = .044,
@@ -298,22 +298,20 @@ export function roomKit(spec, surfaces) {
       }
     }
 
-    const midX = hingeX + dirX * width / 2;
-    const midS = hingeS + dirS * width / 2;
-    const halfX = Math.abs(dirX) * width / 2 + Math.abs(dirS) * thickness / 2;
-    const halfS = Math.abs(dirS) * width / 2 + Math.abs(dirX) * thickness / 2;
-    const obstacle = {
-      x: midX, s: midS,
-      halfX: startOpen ? 0 : halfX,
-      halfS: startOpen ? 0 : halfS,
-      cos: dirX, sin: dirS,
-      _halfX: halfX, _halfS: halfS
-    };
+    const obstacle = { halfX: width / 2, halfS: thickness / 2 };
+    function syncCollider() {
+      const yaw = pivot.rotation.y;
+      obstacle.cos = Math.cos(yaw);
+      obstacle.sin = Math.sin(yaw);
+      obstacle.x = hingeX + obstacle.cos * obstacle.halfX;
+      obstacle.s = hingeS + obstacle.sin * obstacle.halfX;
+    }
+    syncCollider();
     obstacles.push(obstacle);
 
     const door = {
       pivot, hingeX, hingeS, width, height, thickness,
-      dirX, dirS, closedYaw, swing, obstacle, name,
+      dirX, dirS, closedYaw, swing, obstacle, syncCollider, name,
       open: !!startOpen,
       target: startOpen ? 1 : 0,
       value: startOpen ? 1 : 0
@@ -330,24 +328,38 @@ export function roomKit(spec, surfaces) {
     return door.open;
   }
 
-  function updateDoors(dt) {
+  function updateDoors(dt, walker) {
+    let moved = false;
     for (const door of doors) {
-      if (door.value === door.target) continue;
-      const step = Math.min(Math.abs(door.target - door.value), Math.max(0, dt) * 3.8);
-      door.value += Math.sign(door.target - door.value) * step;
-      const eased = door.value * door.value * (3 - 2 * door.value);
-      door.pivot.rotation.y = door.closedYaw + door.swing * eased;
-      // The doorway is blocked while the leaf is nearly shut. Opening the door
-      // clears the collider so the visitor can walk straight through.
-      const blocked = eased < .22;
-      door.obstacle.halfX = blocked ? door.obstacle._halfX : 0;
-      door.obstacle.halfS = blocked ? door.obstacle._halfS : 0;
+      // Check the swept arc, including at a low frame rate. A blocked door
+      // waits for the visitor to step clear instead of pushing them through.
+      let remaining = Math.min(1, dt * 3.8);
+      while (door.value !== door.target && remaining > 0) {
+        const step = Math.min(.035, remaining, Math.abs(door.target - door.value));
+        const value = door.value + Math.sign(door.target - door.value) * step;
+        const yaw = door.closedYaw + door.swing * value * value * (3 - 2 * value);
+        if (walker) {
+          const x = walker.x - door.hingeX, s = walker.s - door.hingeS;
+          const c = Math.cos(yaw), n = Math.sin(yaw);
+          const along = Math.max(0, Math.min(door.width, x*c + s*n));
+          if (Math.hypot(x - along*c, s - along*n) < .165 + door.thickness / 2 - 1e-5) break;
+        }
+        remaining -= step;
+        door.value = value;
+        door.pivot.rotation.y = yaw;
+        door.syncCollider();
+        moved = true;
+      }
     }
+    return moved;
   }
 
   function nearestDoor(x, s, radius = 1.4) {
     let best = null, bestDistance = radius;
     for (const door of doors) {
+      if (door.name.endsWith('-entrance')) continue;
+      // Do not offer the bathroom latch from the hallway through a wall.
+      if (door.name.startsWith('en-suite-') && s < 0) continue;
       const mx = door.hingeX + door.dirX * door.width / 2;
       const ms = door.hingeS + door.dirS * door.width / 2;
       const distance = Math.hypot(x - mx, s - ms);
@@ -360,7 +372,7 @@ export function roomKit(spec, surfaces) {
   }
 
   return {
-    m, box, rounded, rod, disc, ring, oval, lathe, tube, patch, panel, print,
+    group, m, box, rounded, rod, disc, ring, oval, lathe, tube, patch, panel, print,
     shadow, solid, bed, lamp, floorShade, flush, hingedDoor
   };
 }

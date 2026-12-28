@@ -4,6 +4,7 @@
 // a render call, and nothing that says when to build, update or tear down. This
 // is that missing piece, kept deliberately small.
 
+import {AdaptiveQuality,readPreference,savePreference} from './quality.js';
 import * as THREE from 'three';
 import { createPostFX } from './postfx.js';
 
@@ -38,13 +39,21 @@ export class SceneManager {
     this.renderer = renderer;
     this.camera = camera;
     this.stage = stage;
-    this.clock = new THREE.Clock();
+    this.clock = new THREE.Timer();
     this.scene = null;
     this._drawSize = new THREE.Vector2();
     // Adaptive-resolution temporal pipeline (AO, height mist, upscaling). It
     // returns null when the device cannot render to a half-float target, in
     // which case the loop falls back to the plain forward render.
+    this.quality=new AdaptiveQuality(matchMedia('(any-pointer: coarse)').matches,readPreference('quality'));
     this.postfx = createPostFX(renderer);
+    this.applyQuality();
+    renderer.domElement.addEventListener('webglcontextrestored',()=>{
+      this._shaderError=false;
+      this.postfx?.reset();
+      this.resize();
+    });
+    document.addEventListener('visibilitychange',()=>this.postfx?.reset());
     // If any shader fails to link, stop using the composite path and fall back
     // to drawing the scene straight to the canvas on the next frame.
     this._shaderError = false;
@@ -65,6 +74,7 @@ export class SceneManager {
     }
     this.scene = new SceneClass(this, ...args);
     this.scene.create();
+    this.applyQuality();
     this.resize();
     this.postfx?.reset();
     return this.scene;
@@ -75,6 +85,9 @@ export class SceneManager {
     const height = this.stage.clientHeight;
     if (width === 0 || height === 0) return;
 
+    const cap=this.quality.profile.mobile?1500000:3200000;
+    const dpr=Math.min(window.devicePixelRatio,this.quality.profile.pixelRatio,Math.sqrt(cap/(width*height)));
+    if(this.renderer.getPixelRatio()!==dpr)this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
     // Without this the new aspect never reaches the projection matrix and the
@@ -87,24 +100,33 @@ export class SceneManager {
     if (this.scene) this.scene.resize(width, height);
   }
 
+  applyQuality(){
+    const profile=this.quality.profile;
+    this.postfx?.setQuality(profile);
+    this.postfx?.setRenderScale(this.quality.scale);
+    this.scene?.setQuality?.(profile);
+  }
+
+  setQuality(name){
+    this.quality.select(name);
+    savePreference('quality',this.quality.name);
+    this.applyQuality();
+    this.resize();
+    this.scene?.presentation?.sync();
+  }
+
   run() {
     // The internal 3D resolution adapts the way a dynamic-resolution upscaler
     // does: it steps down when frames run long and recovers once there is
     // headroom. The temporal pass accumulates full-resolution detail back in,
     // so lowering the scale costs sharpness first and frame rate last.
     const post = this.postfx;
-    const coarse = window.matchMedia?.('(any-pointer: coarse)').matches ?? false;
-    const maxScale = 1;
-    const minScale = coarse ? 0.55 : 0.6;
-    let scale = coarse ? 0.78 : 0.92;
-    if (post) post.setRenderScale(scale);
-    let total = 0, frames = 0, calm = 0;
-
     // setAnimationLoop rather than requestAnimationFrame: it pauses when the
     // page is hidden, which rAF does not reliably do in a web view.
     this.renderer.setAnimationLoop(() => {
       // Capped because a backgrounded tab returns one enormous delta, and
       // anything integrating against it teleports through the world.
+      this.clock.update();
       const dt = Math.min(this.clock.getDelta(), 0.1);
       const active = post && !this._shaderError ? post : null;
       if (this.scene) {
@@ -113,26 +135,7 @@ export class SceneManager {
         else this.renderer.render(this.scene.root, this.camera);
       }
 
-      total += dt;
-      frames++;
-      if (frames < 45) return;
-      const average = total / frames;
-      total = 0;
-      frames = 0;
-      if (!active) return;
-      if (average > 0.023 && scale > minScale) {
-        scale = Math.max(minScale, scale - 0.07);
-        post.setRenderScale(scale);
-        calm = 0;
-      } else if (average < 0.0178 && scale < maxScale) {
-        if (++calm > 2) {
-          scale = Math.min(maxScale, scale + 0.05);
-          post.setRenderScale(scale);
-          calm = 0;
-        }
-      } else {
-        calm = 0;
-      }
+      if(this.quality.sample(this.clock.getDelta()))this.applyQuality();
     });
   }
 }
@@ -144,6 +147,7 @@ export class SceneManager {
 /// this will run the device out of memory.
 export function disposeSceneGraph(root) {
   root.traverse((object) => {
+    if (object.isInstancedMesh) object.dispose();
     if (object.geometry) object.geometry.dispose();
 
     const materials = Array.isArray(object.material)

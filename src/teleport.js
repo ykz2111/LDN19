@@ -28,7 +28,7 @@ export class TeleportMenu {
     this.panel.setAttribute('role', 'dialog');
     this.panel.setAttribute('aria-modal', 'true');
     this.panel.setAttribute('aria-label', 'Teleport destinations');
-    this.panel.addEventListener('pointerdown', event => { if (event.target === this.panel) this.onToggle(false); });
+    this.panel.addEventListener('click', event => { if (event.target === this.panel) this.onToggle(false); });
     this.panel.innerHTML = `<div class="teleport-card">
       <header class="teleport-head"><div><div class="teleport-kicker">WEMBLEY PARK · QUICK TRAVEL</div><h2>Teleport</h2></div></header>
       <div class="teleport-list"></div>

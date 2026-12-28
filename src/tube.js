@@ -5,6 +5,7 @@ import { registerIcons } from './icons.js';
 import { announcement } from './announcements.js';
 import { traction, soundUnlock, playPA, silencePA, sound } from './sounds.js';
 import { buildWorld } from './railway.js';
+import { passengerGroup } from './railPassengers.js';
 import { buildCar } from './rollingStock.js';
 import { JUB_STOPS, BAKER_INDEX, FINCHLEY, nextStop, legSeconds, stationS,
   islandX, trackX, platform, PITCH, DOORS } from './railPlan.js';
@@ -66,9 +67,13 @@ export class Tube {
     this.show();
   }
 
+  setMatchDay(active) { this.matchDay=!!active; }
+
   buildRailway() {
     this.layers=buildWorld();
     this.world=this.layers.world;
+    this.passengers=passengerGroup(this.layers.common);
+    this.railTime=0;
     this.festiveGroup=this.p.festive?.attachTo(this.world,'tube');
     this.stock=[buildCar(false),buildCar(true)];
     this.world.add(...this.stock.map(t=>t.car));
@@ -99,7 +104,7 @@ export class Tube {
     this.info.hidden=street;
     p.bar.hidden=!street;
     if (p.pad) p.pad.hidden=!(street||platform||heritage||m==='ride'||arrived);
-    if (p.sprintButton) p.sprintButton.hidden=!street;
+    p.showSprint?.();
     if (street) { this.run.reset(); this.runButton.hidden=true; return; }
     const {common,met,jub,archive,exit}=this.layers;
     common.visible=!(heritage||exiting);
@@ -259,7 +264,7 @@ export class Tube {
   }
 
   walk(dt,a,b,heritage) {
-    const speed=dt*3.2/Math.max(1,Math.hypot(a,b)), yaw=this.p.yaw;
+    const speed=dt*(this.p.sprinting?5.12:3.2)/Math.max(1,Math.hypot(a,b)), yaw=this.p.yaw;
     const x=clamp(this.x+speed*(a*Math.cos(yaw)+b*Math.sin(yaw)),-2.05,2.05);
     const s=clamp(this.s+speed*(b*Math.cos(yaw)-a*Math.sin(yaw)),-35,35);
     const blocked=(u,v)=>{
@@ -299,8 +304,10 @@ export class Tube {
     }
     if (this.run.active) { this.run.elapsed+=dt; this.updateClock(); }
     this.elapsed+=dt;
+    this.railTime+=Math.min(.1,dt);
     const t=this.elapsed,c=p.game.camera, track=trackX(this.met,this.back), centre=islandX(this.back);
     let s=stationS(this.stop), x=track, local=this.local, open=1;
+    let velocity=0,accel=0;
     if (m==='exit') {
       const distance=-2+23*ease(t/5);
       c.position.set(0,1.56+clamp(distance,0,15.36)*.5,-distance);
@@ -330,6 +337,8 @@ export class Tube {
       const next=this.nextStationIndex, f=clamp(t/legSeconds(this.stop,next,this.met),0,1);
       this.meter.firstChild.style.transform='scaleX('+ease(f)+')';
       s+=(stationS(next)-s)*ease(f);
+      velocity=Math.sin(Math.PI*f);
+      accel=(this.back?-1:1)*Math.sin(2*Math.PI*f);
       open=0;
       traction(this.met,f===1?0:Math.sin(Math.PI*f));
       if (f===1) {
@@ -357,6 +366,22 @@ export class Tube {
     this.setDoors(this.doors,this.side,open);
     c.position.set(x,1.56,-s-local);
     c.rotation.set(p.pitch,-p.yaw,0,'YXZ');
+
+    const shade=ease((s+local-stationS(FINCHLEY)-70)/38);
+    const time=this.railTime, back=this.back, matchDay=this.matchDay;
+    for (const stock of this.stock) if(stock.car.visible) {
+      const current=stock.car===this.car;
+      stock.animate({camera:c,time,back,matchDay,s:-stock.car.position.z,local,
+        velocity:current?velocity:0,accel:current?accel:0,shade,closing:current&&m==='close',open:current?open:1});
+    }
+    const nearest=Math.round(s/stationS(1)), platformS=stationS(nearest);
+    const {root}=this.passengers;
+    root.visible=Math.abs(platformS-s)<74;
+    if(root.visible){
+      root.position.set(centre,0,-platformS);
+      root.rotation.y=this.side>0?0:Math.PI;
+      this.passengers.update(c,time,matchDay&&nearest===0,0,m==='leave'?1-ease(t/2):open);
+    }
     return true;
   }
 }

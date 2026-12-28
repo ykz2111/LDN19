@@ -1,3 +1,4 @@
+import { districtWear } from './maryleboneFinishes.js';
 // Baker Street Underground Station, Chiltern Court, Marylebone Road, and the
 // University of Westminster Marylebone Campus (35 Marylebone Road) at 1:1 scale.
 // Staged south of Wembley (s = 2370..2690) on a levelled Zone 1 urban datum (y = 0)
@@ -699,23 +700,35 @@ export function buildBakerStreetScene(scene, surfaces) {
     [-64, uniFront - 5.2], [-44, uniFront - 5.2], [14, uniFront - 5.2], [56, uniFront - 5.2],
     [-56, stationFront + 5.2], [-30, stationFront + 5.2], [38, stationFront + 5.2], [62, stationFront + 5.2], [112, stationFront + 5.2]
   ];
+  const treeBuckets = new Map();
+  const treePose = new THREE.Object3D();
   treeCoords.forEach(([tx, ts], idx) => {
     box(tx, 0.04, ts, 1.85, 0.03, 1.85, 0x22262a, 'metal-dark');
-    const proto = planeTrees[(idx * 3) % planeTrees.length];
+    const protoIdx = (idx * 3) % planeTrees.length;
+    const proto = planeTrees[protoIdx];
     const sc = 0.96 + (idx % 4) * 0.05;
     const ry = idx * 1.92;
-    const woodMesh = new THREE.Mesh(proto.woodGeo, barkMat);
-    const leafMesh = new THREE.Mesh(proto.leafGeo, foliage[proto.foliage] || foliage.palmate);
-    for (const m of [woodMesh, leafMesh]) {
-      m.position.set(tx, 0.02, -ts);
-      m.rotation.y = ry;
-      m.scale.setScalar(sc);
-      m.castShadow = true;
-      m.receiveShadow = true;
-      group.add(m);
-    }
+    treePose.position.set(tx, 0.02, -ts);
+    treePose.rotation.set(0, ry, 0);
+    treePose.scale.setScalar(sc);
+    treePose.updateMatrix();
+    let bucket = treeBuckets.get(protoIdx);
+    if (!bucket) treeBuckets.set(protoIdx, bucket = { proto, matrices: [] });
+    bucket.matrices.push(treePose.matrix.clone());
     walls.push([tx - 0.3, tx + 0.3, ts - 0.3, ts + 0.3]);
   });
+  for (const { proto, matrices } of treeBuckets.values()) {
+    const wood = new THREE.InstancedMesh(proto.woodGeo, barkMat, matrices.length);
+    const leaf = new THREE.InstancedMesh(proto.leafGeo, foliage[proto.foliage] || foliage.palmate, matrices.length);
+    matrices.forEach((m, i) => { wood.setMatrixAt(i, m); leaf.setMatrixAt(i, m); });
+    for (const m of [wood, leaf]) {
+      m.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      m.computeBoundingSphere();
+      group.add(m);
+    }
+  }
 
   // Westminster street lamp columns (9.6 m dark columns with outreach arms, registered for evening lights!)
   for (const ls of [stationFront + 3.4, uniFront - 3.6]) {
@@ -754,10 +767,12 @@ export function buildBakerStreetScene(scene, surfaces) {
     if (!list) grouped.set(key, list = []);
     list.push([matrix, color]);
   }
+  const weather = districtWear();
   for (const [key, entries] of grouped) {
     const material = S[key] || S.paint;
     if (isMetricSurface(key)) {
       const m = metricBoxes(unit, material, entries);
+      weather(m, material);
       m.castShadow = key !== 'paving' && key !== 'asphalt';
       m.receiveShadow = true;
       group.add(m);

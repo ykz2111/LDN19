@@ -496,6 +496,26 @@ export function createFestive() {
     lightChannels.push({ material, phase });
   }
 
+  // Hang ornaments under the existing lamp heads, including Baker Street.
+  function decorateLamps(parent, lamps) {
+    if (!lamps.length) return;
+    const group = new THREE.Group();
+    const stars = new THREE.InstancedMesh(makeStarGeometry(.58,.26,.09),
+      new THREE.MeshBasicMaterial({color:0xffdf91}), lamps.length * 2);
+    const wires = new THREE.InstancedMesh(new THREE.CylinderGeometry(.012,.012,.9,5),
+      new THREE.MeshStandardMaterial({color:0x493933}), lamps.length);
+    const matrix = new THREE.Matrix4();
+    lamps.forEach(([x,s,,top],i)=>{
+      wires.setMatrixAt(i,matrix.makeTranslation(x,top-.45,-s));
+      for(let face=0;face<2;face++)
+        stars.setMatrixAt(i*2+face,matrix.makeRotationY(face*Math.PI/2).setPosition(x,top-1.36,-s));
+    });
+    group.add(stars,wires);
+    group.visible=enabled;
+    groups.push(group);
+    parent.add(group);
+  }
+
   function setEnabled(on) {
     enabled = !!on;
     for (const group of groups) group.visible = enabled;
@@ -549,6 +569,7 @@ export function createFestive() {
   }
 
   function update(dt, evening) {
+    if (!enabled) return;
     time += dt;
     for (const channel of lightChannels) {
       const shimmer = 0.94 + Math.sin(time * 2.1 + channel.phase) * 0.06;
@@ -556,5 +577,5 @@ export function createFestive() {
     }
   }
 
-  return { setEnabled, attachTo, update, get enabled() { return enabled; }, get built() { return built; } };
+  return { decorateLamps, setEnabled, attachTo, update, get enabled() { return enabled; }, get built() { return built; } };
 }

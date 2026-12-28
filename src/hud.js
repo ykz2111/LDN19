@@ -16,9 +16,9 @@ const hud = () => document.getElementById('hud');
 /// once at startup to publish each one as a CSS variable, and the button just
 /// points at it and stays sharp at any size.
 ///
-/// `onPress` fires on pointerdown rather than click: a game control has to
-/// respond the moment the thumb lands, and click waits for the release.
-export function addButton({ icon, label, onPress, onRelease, activateOnClick = false, style = {}, className = 'hud-button' }) {
+/// Only held controls fire on contact. Opening a menu on touch-down can
+/// deliver the subsequent synthetic click to a different button underneath.
+export function addButton({ icon, label, onPress, onRelease, activateOnClick = !onRelease, style = {}, className = 'hud-button' }) {
   const button = document.createElement('button');
   button.className = className;
   button.type = 'button';
@@ -68,7 +68,7 @@ export function addButton({ icon, label, onPress, onRelease, activateOnClick = f
   });
 
   if (onRelease) {
-    for (const type of ['pointerup', 'pointercancel']) {
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
       button.addEventListener(type, (event) => onRelease(event));
     }
   }

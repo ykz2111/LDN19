@@ -1,3 +1,4 @@
+import { feldaCommon, scapeCommon, buildCommonRoom } from './commonRooms.js';
 import { superiorQueen } from './novotelRoom.js';
 import { roomKit } from './roomKit.js';
 import { fitBathroom } from './roomBathrooms.js';
@@ -8,29 +9,21 @@ import { feldaEnsuite } from './feldaEnsuite.js';
 import { scapeStudio } from './scapeStudio.js';
 import { tourWindow } from './tourWindows.js';
 import { buildCorridorDoorWall, buildClusterApartment } from './apartmentKit.js';
-import { EXTRA_FELDA_TOURS, EXTRA_SCAPE_TOURS, buildExtraAccommodationSuite } from './accommodationSuites.js';
+import { EXTRA_FELDA_TOURS, buildExtraAccommodationSuite } from './accommodationSuites.js';
 import { RAFFLES_WING_TOURS, buildRafflesWing } from './rafflesBuilding.js';
 
 // The first option retains the original E shortcut. Dates are creation dates
 // of the reference views, not dates of construction or proof of 2019 finishes.
 export const ROOM_TOURS = {
-  felda: [{
+  felda: [feldaEnsuite, feldaCommon, {
     id: 'felda-bronze-studio', bronze: true, studio: true, detail: 'Compact kitchen · 18.6 m²',
     name: 'Felda House · Bronze Studio', tourTitle: 'Bronze Studio', tag: 'FELDA HOUSE · TOUR 25 JUL 2026',
     width: 3.40, depth: 5.46, height: 2.50, origin: 4800,
     entry: { x: .41, s: .58, yaw: -.054, pitch: -.092, eye: 1.35 },
     door: .43, window: .30, windowWidth: 1.88,
     bath: { partition: -.20, end: 2.37, opening: [.26, 1.25] }
-  }, feldaEnsuite, ...EXTRA_FELDA_TOURS],
-  scape: [{
-    id: 'scape-standard-ensuite', detail: '5-bed flat · all en-suite tiers & kitchen',
-    apartment: true, flatPrefix: '12',
-    name: 'Scape Wembley · 5-Bed En-suite Flat', tourTitle: '5-Bed En-suite Flat', tag: 'SCAPE WEMBLEY · FLAT 12',
-    width: 1.93, depth: 5.57, height: 2.42, origin: 5000,
-    entry: { x: -.64, s: .37, yaw: .09, pitch: -.076, eye: 1.34 },
-    door: -.506, window: .01, windowWidth: .89,
-    bath: { partition: -.025, end: 2.05, opening: [.075, 1.26] }
-  }, scapeStudio, ...EXTRA_SCAPE_TOURS],
+  }, ...EXTRA_FELDA_TOURS],
+  scape: [scapeStudio, scapeCommon],
   raffles: [rafflesRoom, ...RAFFLES_WING_TOURS],
   novotel: [superiorQueen]
 };
@@ -38,6 +31,7 @@ export const ROOM_TOURS = {
 const specs = new Map(Object.values(ROOM_TOURS).flat().map(tour => [tour.id, tour]));
 
 export function buildStudentRoom(id, surfaces) {
+  if (specs.get(id)?.amenity) return buildCommonRoom(specs.get(id), surfaces);
   if (id === rafflesRoom.id) return buildRafflesRoom(surfaces);
   const extra = buildExtraAccommodationSuite(id, surfaces) || buildRafflesWing(id, surfaces);
   if (extra) return extra;
@@ -143,7 +137,7 @@ function entrance(k, spec) {
       wallMat: 0xf4f1e8, frameMat: 0xe9e4da, leafMat: m.white,
       plaqueBg: '#35312c', accentHex: '#c99b49',
       roomLabel: 'A', flatPrefix: spec.flatPrefix || '504',
-      doorAngle: 2.60, hingeRight: true, skirtMat: 0x5c5349
+      doorAngle: 2.60, hingeRight: false, skirtMat: 0x5c5349
     });
     return;
   }

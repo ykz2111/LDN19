@@ -1,3 +1,4 @@
+import { finishWalls,groundFittings } from './roomFinishes.js';
 import * as THREE from 'three';
 import { InteriorKit, canvasTexture, fitText } from './interiorKit.js';
 
@@ -37,6 +38,7 @@ export function baseRoom(spec, surfaces, options = {}) {
   kit.box(wall, w / 2 + 0.1, h / 2, d / 2, 0.2, h, d);
   kit.box(wall, 0, h / 2, d + 0.1, w + 0.4, h, 0.2);
 
+  finishWalls(kit,spec);
   if (options.customFront) return { kit, group: kit.group, S, w, d, h, spec, floor, wall, ceiling };
   // Frontage: glazed side lights or solid wall panels around the entrance.
   for (const side of [-1, 1]) {
@@ -73,7 +75,9 @@ export function baseRoom(spec, surfaces, options = {}) {
 
 export function finishRoom(base) {
   base.kit.flush(base.group);
-  return { group: base.group, obstacles: base.kit.obstacles, spec: base.spec };
+  const room = { group: base.group, obstacles: base.kit.obstacles, spec: base.spec };
+  groundFittings(room);
+  return room;
 }
 
 /// Entrance mat decal with lettering.

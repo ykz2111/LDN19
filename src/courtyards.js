@@ -692,6 +692,25 @@ export function buildCourtyard(id, surfaces, lobby) {
   else if (id === 'scape') buildScapeCourt(group, batch, obstacles, surfaces, profile, lobby, start, end, halfW, depth, planting);
   else if (id === 'raffles') buildRafflesCourt(group, batch, obstacles, surfaces, profile, lobby, start, end, halfW, depth, planting);
 
+  // Stagger shielded wall lamps clear of the portals and garden paths.
+  const lens = new THREE.MeshStandardMaterial({color:0xeee7d9,emissive:0xffdaa4,emissiveIntensity:0});
+  const lights = [];
+  const count = depth > 20 ? 6 : 2;
+  for (let i=0; i<count; i++) {
+    const sign = i%2 ? 1 : -1;
+    const s = start + depth*(i+.5)/count;
+    batch.box(frame,sign*(halfW-.04),2.72,s,.10,.46,.28);
+    batch.box(frame,sign*(halfW-.17),2.92,s,.37,.09,.46);
+    batch.box(lens,sign*(halfW-.20),2.75,s,.20,.27,.32);
+    const light = new THREE.PointLight(0xffdaac,0,13,2);
+    light.position.set(sign*(halfW-.78),2.63,-s);
+    lights.push(light);
+    group.add(light);
+  }
+  function setNight(on) {
+    lens.emissiveIntensity = on ? 3 : 0;
+    for (const light of lights) light.intensity = on ? 29 : 0;
+  }
   planting.flush(group);
   batch.flush(group);
   if (id === 'raffles' || id === 'felda') group.traverse(mesh => {
@@ -699,5 +718,5 @@ export function buildCourtyard(id, surfaces, lobby) {
     mesh.receiveShadow = true;
     mesh.castShadow = mesh.geometry.type !== 'PlaneGeometry' || mesh.isInstancedMesh;
   });
-  return { group, obstacles, width, depth, portalX, portalWidth };
+  return { group, obstacles, width, depth, portalX, portalWidth, setNight };
 }

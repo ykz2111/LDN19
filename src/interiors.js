@@ -1,3 +1,6 @@
+import { finishWalls,groundFittings } from './roomFinishes.js';
+import { roomActivity } from './roomActivity.js';
+import { buildArena } from './venue.js';
 import { SURVEY } from './coords.js';
 import { buildTroubadour } from './troubadourRoom.js';
 import { groceryDoors, pavement } from './groceryPlan.js';
@@ -188,12 +191,16 @@ function buildRoom(id, surfaces) {
     const courtyard = buildCourtyard(id, S, { width: w, depth: d, height: h });
     if (courtyard) {
       group.add(courtyard.group);
+      group.userData.setCourtNight = courtyard.setNight;
       obstacles.push(...courtyard.obstacles);
     }
   }
 
+  if(id!=='station') finishWalls(batch,spec);
   batch.flush(group);
-  return { group, obstacles, spec };
+  const room={group,obstacles,spec};
+  if(id!=='station') groundFittings(room);
+  return room;
 }
 
 // ---------------------------------------------------------------- manager
@@ -230,7 +237,15 @@ export class Interiors {
 
   // The furniture and window geometry are static. Only the displayed room
   // needs a shadow map. Re-parent and refit the same light on each room cut.
-  showRoom({ group, spec }) {
+  showRoom(room) {
+    const {group,spec} = room;
+    if (room !== this.occupied) {
+      this.activity?.dispose();
+      this.occupied = room;
+      this.activity = roomActivity(this.activeId, room);
+      this.activity?.update(0,this.x,this.s,this.mobile);
+      this.elapsed = 0;
+    }
     group.visible = true;
     if (!group.userData.daylight) return;
     this.courtLight = false;
@@ -253,12 +268,12 @@ export class Interiors {
       const { camera } = sun.shadow;
       Object.assign(camera, { left: -halfW, right: halfW, bottom: -halfH, top: halfH, near: .1, far: 44 });
       camera.updateProjectionMatrix();
-      sun.shadow.mapSize.set(2048, 1024);
+      sun.shadow.mapSize.set(this.mobile ? 1024 : 2048, 1024);
       sun.shadow.normalBias = .012;
       sun.shadow.needsUpdate = true;
       return;
     }
-    sun.shadow.mapSize.set(1536, 1024);
+    sun.shadow.mapSize.set(this.mobile ? 1024 : 1536, 1024);
     sun.target.position.set(0, height * .37, -depth * .5);
     sun.position.copy(sun.target.position);
     sun.position.x += suite ? 1.63 : -3.4;
@@ -275,12 +290,14 @@ export class Interiors {
   }
 
   dispose() {
+    this.activity?.dispose();
     this.daylight.dispose();
   }
 
   room(id) {
     if (!this.rooms.has(id)) {
-      const built = id === 'troubadour' ? buildTroubadour(this.surfaces, SPECS[id])
+      const built = id === 'greenwich' ? buildArena(this.surfaces)
+        : id === 'troubadour' ? buildTroubadour(this.surfaces, SPECS[id])
         : id === 'ambika' ? buildAmbika(this.surfaces, SPECS[id])
         : id === 'westminster' ? buildWestminsterFoyer(this.surfaces, SPECS[id])
         : id === 'westminster-studio' ? buildWestminsterRoom(this.surfaces, SPECS[id])
@@ -316,6 +333,8 @@ export class Interiors {
   localLighting(evening, mode) {
     const { spec, group } = this.active;
     const { userData } = group;
+    userData.setCourtNight?.(evening);
+    if (userData.taskLights) for (const light of userData.taskLights) light.intensity=evening?2.45:.72;
     if (userData.views && userData.evening !== evening) {
       userData.evening = evening;
       for (const mat of userData.views) mat.color.setHex(evening ? 0x384e78 : 0xffffff);
@@ -344,7 +363,7 @@ export class Interiors {
       const { camera } = sun.shadow;
       Object.assign(camera, { left: -halfX, right: halfX, bottom: -halfZ, top: halfZ, near: .1, far: 84 });
       camera.updateProjectionMatrix();
-      sun.shadow.mapSize.set(2048, 2048);
+      sun.shadow.mapSize.setScalar(this.mobile ? 1024 : 2048);
       sun.shadow.normalBias = .042;
       sun.shadow.needsUpdate = true;
       group.updateMatrixWorld(true);
@@ -519,6 +538,12 @@ export class Interiors {
   /// Hides the room without returning to the street, for the descent to the
   /// platforms where the Underground's own scene takes over.
   cancel() {
+    // The daylight rig belongs to the displayed room only. A hidden cached
+    // flat must never retain the rig on a subsequent train or street visit.
+    this.activity?.dispose();
+    this.activity = this.occupied = null;
+    this.daylight.removeFromParent();
+    this.daylight.target.removeFromParent();
     if (this.active) this.active.group.visible = false;
     this.active = null;
     this.activeId = null;
@@ -550,6 +575,11 @@ export class Interiors {
   move(dt, a, b, yaw, speed) {
     if (!this.active) return null;
     const spec = this.active.spec;
+    this.elapsed += dt;
+    this.activity?.update(dt,this.x,this.s,this.mobile);
+    const visuals = this.active.group.userData;
+    visuals.showLights?.(dt,this.elapsed,this.matchDay,this.mobile,this.s);
+    visuals.breeze?.(this.elapsed);
     const heading = yaw + this.rot;
     const fx = Math.sin(heading), fz = Math.cos(heading);
     const length = Math.hypot(a, b);
@@ -557,6 +587,8 @@ export class Interiors {
     const dx = (a * fz + b * fx) * step;
     const ds = (b * fz - a * fx) * step;
     if (spec.suite) {
+      const moved = this.active.updateDoors?.(dt, this);
+      if (moved && this.daylight) this.daylight.shadow.needsUpdate = true;
       if (length) this.walkSuite(dx, ds);
       return this.cameraPosition();
     }
@@ -599,7 +631,15 @@ export class Interiors {
     return !this.blocked(x, s);
   }
 
-  // Unlike the concourses, these rooms have angled doors and tight returns.
+  get nearFlatExit() {
+    const exit = this.active?.spec.flatExit;
+    return !!exit && Math.abs(this.s - exit.s) < .54 && this.x < exit.x + .46;
+  }
+
+  get localDoor() {
+    return this.active?.nearestDoor?.(this.x, this.s, 1.1) ?? null;
+  }
+
   // Substep even a sprint so thin jambs and shower glass cannot be skipped.
   walkSuite(dx, ds) {
     const { width, depth, bounds } = this.active.spec;

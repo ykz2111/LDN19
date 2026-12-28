@@ -51,6 +51,7 @@ export function buildStationHall(ctx) {
     P('satin', 0xe2e5e6, 0, 0.96, -0.33, 0.76, 1.7, 0.05);
     // Screen, contactless pad, card slot, ticket tray and instruction strip.
     P('matte', 0x10171f, 0.05, 1.43, -0.36, 0.46, 0.38, 0.035);
+    for(let j=0;j<7;j++) P('matte',0x141d2a,0,.33+j*.048,-.357,.49,.022,.015);
     P('glow', 0x56a9e8, 0.05, 1.43, -0.385, 0.37, 0.29, 0.016);
     P('glow', 0xf8f3df, 0.05, 1.43, -0.397, 0.15, 0.1, 0.01);
     P('matte', 0x1b2733, -0.24, 1.31, -0.36, 0.22, 0.42, 0.04);
@@ -126,7 +127,8 @@ export function buildStationHall(ctx) {
     }
     g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(0, 0, cw, ch);
   });
-  kit.sign(olympicBackdrop, 0, 1.48, -0.42, 4.2, 2.85, Math.PI);
+  const olympicView = kit.sign(olympicBackdrop, 0, 1.48, -0.42, 4.2, 2.85, Math.PI);
+  (group.userData.views ??= []).push(olympicView.material);
 
   // -------------------------------------- Second Real-Life Exit: Bridge Road (A4089) Step-Free Street Portal
   // Located on the unpaid concourse wing (x = -8.4, s = 0.45) with TfL yellow Way Out lightbox & bus map
@@ -147,7 +149,8 @@ export function buildStationHall(ctx) {
       g.fillStyle = '#d42027'; g.fillRect(260, ch * 0.40, 175, 92);
       g.fillStyle = '#cbe0ee'; g.fillRect(272, ch * 0.43, 150, 28);
     });
-    kit.sign(bridgeBackdrop, bx, 1.38, 0.19, 3.16, 2.66, Math.PI);
+    const bridgeView = kit.sign(bridgeBackdrop, bx, 1.38, 0.19, 3.16, 2.66, Math.PI);
+    (group.userData.views ??= []).push(bridgeView.material);
     kit.box(S.glass, bx - 0.8, 1.36, 0.26, 1.45, 2.62, 0.04);
     kit.box(S.glass, bx + 0.8, 1.36, 0.26, 1.45, 2.62, 0.04);
     const bridgeWayOut = canvasTexture(768, 192, (g, cw, ch) => {
@@ -191,6 +194,9 @@ export function buildStationHall(ctx) {
     // Near and far reader pads, each with a contactless target and status light.
     for (const side of [-1, 1]) {
       const rs = gateS + side * 0.46;
+      kit.ibox('matte',0x172531,x,.85,gateS+side*.74,.234,.215,.035);
+      for(const wing of [-1,1]) kit.irod('glow',gateGreen,x,.802,gateS+side*.766,x+wing*.061,.88,gateS+side*.766,.012);
+      for(let j=0;j<5;j++) kit.ibox('metal',0x434d5b,x,.24+.046*j,gateS+side*.739,.16,.012,.02);
       kit.ibox('gloss', readerPad, x, 1.115, rs, wide ? 0.27 : 0.22, 0.035, 0.3);
       kit.icyl('satin', 0x1d2227, x, 1.138, rs + side * 0.04, 0.065, 0.01);
       kit.ibox('glow', gateGreen, x, 1.14, rs - side * 0.1, 0.14, 0.012, 0.035);
@@ -309,6 +315,7 @@ export function buildStationHall(ctx) {
   kit.ibox('matte', 0x15191d, 0, 0.006, 14.42, 5.6, 0.012, 0.86);
   const stepColours = [0x7e8387, 0x74797d, 0x6b7074, 0x62676b, 0x595e62, 0x505559, 0x474c50, 0x3d4246];
   for (let i = 0; i < stepColours.length; i++) {
+    kit.ibox('satin',i?0xb7b9b7:YELLOW,0,.023-i*.0008,13.28+i*.15,5.48,.004,.021);
     kit.ibox('matte', stepColours[i], 0, 0.011 - i * 0.0008, 13.34 + i * 0.15, 5.5, 0.018, 0.145);
   }
   kit.ibox('glow', 0xffdda0, 0, 0.016, 13.43, 5.3, 0.004, 0.03);

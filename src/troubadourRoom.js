@@ -1,3 +1,4 @@
+import { venueLighting } from './venueLighting.js';
 import { SURVEY, terrainY } from './coords.js';
 import { InteriorKit, canvasTexture, fitText } from './interiorKit.js';
 import { baseRoom, finishRoom, doormat, bulbPendant } from './roomBase.js';
@@ -107,6 +108,26 @@ export function buildTroubadour(surfaces, spec) {
     kit.solid(doorX, d - .2, 1.75, .53);
     fascia(kit, 'AUDITORIUM   /   CLOSED', doorX, 3, d - .05, 3.5, .43);
   }
+  // Brass rail, velvet rope, printed tickets and bar glassware.
+  for(const side of [-1,1]){
+    for (const x of [4.5,8]) {
+      for (const s of [1.73,3.52]) {
+        kit.icyl('metal',brass,side*x,.48,s,.036,.96);
+        kit.icyl('metal',brass,side*x,.02,s,.17,.04);
+        kit.iball('metal',brass,side*x,1,s,.13,.13,.13);
+      }
+      for(let j=0;j<8;j++){
+        const point=t=>[side*x,.92-.26*Math.sin(Math.PI*t),1.73+1.79*t];
+        kit.irod('fabric',wine,...point(j/8),...point((j+1)/8),.025);
+      }
+      kit.solid(x*side,2.63,.32,1.2);
+    }
+    if(side===1) for(let j=0;j<5;j++){
+      kit.icyl('gloss',0x9ca99e,6+j*.19,1.22,4.8,.056,.16);
+      kit.ibox('matte',j%2 ? 0xead6ac : 0xe7d8c6,-6.7+j*.17,1.151,4.8,.15,.022,.31,.05);
+    }
+  }
+  venueLighting(kit.group,false,[-1.61,0,1.61].map(x=>[x,h-.28,11]),0xffbd76);
   season.forEach((_, i) => poster(kit, i, (i - 1) * 1.61, d - .055));
   fascia(kit, '↑  STAIRS   /   OPEN-AIR TERRACE  →', 0, 3.19, d - .05, 5, .43);
   fascia(kit, 'FORMER FOUNTAIN STUDIOS   ·   1,000–2,000 SEATS', 0, .48, d - .05, 5, .29);

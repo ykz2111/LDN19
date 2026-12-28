@@ -27,6 +27,16 @@ export function buildCampusFront(box, slope) {
   }
   box(uniDoorX, 5.2, uniFront-1.6, 11, 0.3, 3.2, concrete, 'concrete');
 
+  // Recessed strip lights, louvred plenums and the return around the M35 threshold.
+  for (const side of [-1,1]) {
+    const x=uniDoorX+side*2.7;
+    box(x,5.01,uniFront-1.57,.29,.1,2.52,steel,'metal-dark');
+    box(x,4.951,uniFront-1.57,.21,.023,2.45,0xffedc4);
+    box(uniDoorX+side*2.14,1.85,uniFront+4.41,.12,3,.2,steel,'metal');
+    for(let i=0;i<10;i++)box(uniDoorX+side*3.13,3.66+i*.116,uniFront+4.38,1.97,.048,.22,steel,'metal');
+  }
+  for(let i=-2;i<=2;i++)box(uniDoorX,top+.002,uniFront+3.45+i*.034,width,.005,.014,steel,'metal-dark');
+
   // The door leaves sit just forward of the recessed glass screen.
   for (const side of [-1,1]) {
     const x = uniDoorX + side*1.05;
@@ -48,6 +58,10 @@ export function buildCampusFront(box, slope) {
   for (const y of floors.slice(2)) {
     const roof = y === floors.at(-1), depth = roof ? 3.15 : 1.76;
     box(uniDoorX, y, uniFront-depth/2, span, roof ? 0.82 : 0.42, depth, concrete, 'concrete');
+    for(let x=uniX0+3.25;x<uniX1;x+=3.25){
+      box(x,y,uniFront-depth-.012,.018,roof?.81:.41,.019,0x807e76,'metal-dark');
+      if(!roof)box(x,y+1.78,uniFront-.26,.071,3.1,.61,steel,'metal');
+    }
     for (const offset of [-0.135, 0, 0.135]) {
       box(uniDoorX, y+offset, uniFront-depth, span, 0.013, 0.026, 0x79776e, 'concrete');
     }

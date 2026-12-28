@@ -1185,8 +1185,11 @@ export function createSurfaces(renderer) {
   const env = createEnvironment(renderer);
   // The night environment is built the first time somebody asks for evening,
   // not at start-up: a second prefiltered sky is a real cost, and most visits to
-  // the promenade happen in daylight.
-  let nightEnv = null, snowNightEnv = null, indoorTarget = null;
+  // the promenade happen in daylight. Local reflection probes are likewise baked
+  // lazily per environment identity, with mobile/performance profiles sharing
+  // compact cached probes.
+  let nightEnv = null, snowNightEnv = null;
+  const probeTargets = new Map();
   function nightEnvironment(snow = false) {
     if (snow) {
       if (!snowNightEnv) snowNightEnv = createEnvironment(renderer, true, true);
@@ -1195,9 +1198,14 @@ export function createSurfaces(renderer) {
     if (!nightEnv) nightEnv = createEnvironment(renderer, true);
     return nightEnv;
   }
-  function indoorEnvironment() {
-    if (!indoorTarget) indoorTarget = createIndoorEnvironment(renderer);
-    return indoorTarget.texture;
+  function indoorEnvironment(kind = 'residence', cachedOnly = false) {
+    const key = cachedOnly
+      ? (kind === 'tube' || kind === 'ambika' || kind === 'stadium-match' ? 'tube' : 'residence')
+      : kind;
+    if (!probeTargets.has(key)) {
+      probeTargets.set(key, createLocalProbe(renderer, key));
+    }
+    return probeTargets.get(key).texture;
   }
 
   const glow = glowTexture();
@@ -1233,43 +1241,116 @@ export function createSurfaces(renderer) {
       env.sky.dispose();
       env.target.dispose();
       env.pmrem.dispose();
-      if (indoorTarget) {
-        indoorTarget.dispose();
-        indoorTarget = null;
-      }
+      for (const target of probeTargets.values()) target.dispose();
+      probeTargets.clear();
       if (nightEnv) {
         nightEnv.sky.dispose();
         nightEnv.target.dispose();
         nightEnv.pmrem.dispose();
         nightEnv = null;
       }
+      if (snowNightEnv) {
+        snowNightEnv.sky.dispose();
+        snowNightEnv.target.dispose();
+        snowNightEnv.pmrem.dispose();
+        snowNightEnv = null;
+      }
     }
   };
 }
 
-/// A neutral, softly window-lit room probe. This is a lighting approximation,
-/// not a reconstruction of any property's windows. Baked once on first entry,
-/// so the active room gets local-looking reflections without six renders/frame.
-function createIndoorEnvironment(renderer) {
+const PROBE_SPECS = {
+  residence: {
+    bg: 0xaaa49a, shell: 0xbeb9b0, floor: 0x80766b,
+    ceiling: [1.25, 1.18, 1.04],
+    cards: [[6, 3.4, 0, .35, -7.9, 0, [3.2, 3.6, 4.1]]]
+  },
+  tube: {
+    bg: 0x202630, shell: 0x2e3540, floor: 0x5c5850,
+    ceiling: [0.35, 0.4, 0.48],
+    cards: [
+      [1.1, 14, -2.2, 2.85, 0, Math.PI / 2, [3.8, 4.05, 4.35]],
+      [1.1, 14, 2.2, 2.85, 0, Math.PI / 2, [3.8, 4.05, 4.35]],
+      [4.2, 1.2, -5.8, 0.4, 0, Math.PI / 2, [1.4, 0.35, 0.48]],
+      [4.2, 1.2, 5.8, 0.4, 0, -Math.PI / 2, [0.32, 0.62, 1.35]]
+    ]
+  },
+  campus: {
+    bg: 0xb3b5ae, shell: 0xc8c6bc, floor: 0x998e6e,
+    ceiling: [1.45, 1.42, 1.32],
+    cards: [
+      [9.5, 2.8, 0, 1.1, -7.9, 0, [3.5, 3.85, 4.3]],
+      [9.5, 2.2, -5.9, 1.2, 0, Math.PI / 2, [2.6, 2.9, 3.3]],
+      [2.4, 11, 0, 2.92, 0, Math.PI / 2, [2.2, 1.95, 1.55]]
+    ]
+  },
+  ambika: {
+    bg: 0x262726, shell: 0x3b3c39, floor: 0x454440,
+    ceiling: [0.28, 0.27, 0.26],
+    cards: [
+      [3.2, 9.0, 0, 2.9, 0, Math.PI / 2, [3.2, 2.55, 1.75]],
+      [2.4, 3.6, -5.8, 0.6, -2.0, Math.PI / 2, [1.8, 0.95, 0.45]],
+      [2.4, 3.6, 5.8, 0.6, 2.0, -Math.PI / 2, [1.6, 1.25, 0.72]]
+    ]
+  },
+  hotel: {
+    bg: 0x5c4f45, shell: 0x746457, floor: 0x473b33,
+    ceiling: [1.55, 1.22, 0.86],
+    cards: [
+      [5.4, 2.8, 0, 0.3, -7.9, 0, [2.4, 2.05, 1.65]],
+      [3.2, 2.2, -5.8, 0.5, 1.5, Math.PI / 2, [3.1, 2.25, 1.35]],
+      [3.2, 2.2, 5.8, 0.5, -1.5, -Math.PI / 2, [2.8, 2.0, 1.2]]
+    ]
+  },
+  retail: {
+    bg: 0xbab9b4, shell: 0xd0cfca, floor: 0x86847f,
+    ceiling: [2.15, 2.12, 2.04],
+    cards: [
+      [7.4, 3.4, 0, 0.4, -7.9, 0, [3.6, 3.7, 3.85]],
+      [6.0, 2.4, -5.85, 0.3, 0, Math.PI / 2, [2.8, 2.7, 2.5]],
+      [6.0, 2.4, 5.85, 0.3, 0, -Math.PI / 2, [2.8, 2.7, 2.5]]
+    ]
+  },
+  'stadium-match': {
+    bg: 0x182232, shell: 0x561922, floor: 0x214d26,
+    ceiling: [0.42, 0.56, 0.82],
+    cards: [
+      [7.5, 1.1, 0, 2.4, -7.8, 0, [5.2, 5.15, 4.95]],
+      [7.5, 1.1, 0, 2.4, 7.8, Math.PI, [5.2, 5.15, 4.95]],
+      [7.5, 1.1, -5.8, 2.3, 0, Math.PI / 2, [4.6, 4.65, 4.8]],
+      [7.5, 1.1, 5.8, 2.3, 0, -Math.PI / 2, [4.6, 4.65, 4.8]]
+    ]
+  }
+};
+
+/// Environment-specific local reflection probe. Baked once on first entry,
+/// giving architectural steel, glass, polished stone, and carriage windows
+/// local-looking reflections without six cube-camera renders per frame.
+function createLocalProbe(renderer, kind = 'residence') {
+  const spec = PROBE_SPECS[kind] || PROBE_SPECS.residence;
   const room = new THREE.Scene();
-  room.background = new THREE.Color(0xaaa49a);
+  room.background = new THREE.Color(spec.bg);
   const shell = new THREE.Mesh(new THREE.BoxGeometry(12, 6, 16),
-    new THREE.MeshBasicMaterial({ color: 0xbeb9b0, side: THREE.BackSide }));
+    new THREE.MeshBasicMaterial({ color: spec.shell, side: THREE.BackSide }));
   room.add(shell);
-  const windowCard = new THREE.Mesh(new THREE.PlaneGeometry(6, 3.4),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(3.2, 3.6, 4.1) }));
-  windowCard.position.set(0, .35, -7.9);
-  room.add(windowCard);
-  const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(8, 10),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(1.25, 1.18, 1.04) }));
+  const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(8, 12),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(...spec.ceiling) }));
   ceiling.rotation.x = Math.PI / 2;
   ceiling.position.y = 2.95;
   room.add(ceiling);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 16),
-    new THREE.MeshBasicMaterial({ color: 0x80766b }));
+    new THREE.MeshBasicMaterial({ color: spec.floor }));
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = -2.95;
   room.add(floor);
+  for (const [w, h, x, y, z, ry, rgb] of spec.cards) {
+    const card = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(...rgb), side: THREE.DoubleSide }));
+    card.position.set(x, y, z);
+    if (Math.abs(y) > 2.75 && ry === Math.PI / 2) card.rotation.x = Math.PI / 2;
+    else card.rotation.y = ry;
+    room.add(card);
+  }
   const pmrem = new THREE.PMREMGenerator(renderer);
   const size = window.matchMedia?.('(any-pointer: coarse)').matches ? 128 : 256;
   const target = pmrem.fromScene(room, .035, .1, 30, { size });
