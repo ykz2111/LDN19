@@ -120,6 +120,7 @@ export function build(scene, renderer) {
     blending: THREE.AdditiveBlending, toneMapped: false, fog: false, side: THREE.DoubleSide
   });
 
+  const maxAniso = Math.min(8, renderer.capabilities?.getMaxAnisotropy?.() || 8);
   function paint(w, h, draw) {
     const c = document.createElement('canvas');
     c.width = w;
@@ -127,6 +128,7 @@ export function build(scene, renderer) {
     draw(c.getContext('2d'));
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = maxAniso;
     return t;
   }
 
@@ -152,13 +154,13 @@ export function build(scene, renderer) {
     put(c, key);
   }
   function sign(x, y, s, w, h, text, color = '#142847', back = false) {
-    const map = paint(512, 128, g => {
+    const map = paint(1024, 192, g => {
       g.fillStyle = color;
-      g.fillRect(0, 0, 512, 128);
+      g.fillRect(0, 0, 1024, 192);
       g.fillStyle = 'white';
-      g.font = '900 74px Arial';
+      g.font = '900 108px Arial';
       g.textAlign = 'center';
-      g.fillText(text, 256, 91, 468);
+      g.fillText(text, 512, 134, 956);
     });
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map }));
     m.position.set(x, y, -s);
@@ -168,6 +170,14 @@ export function build(scene, renderer) {
     halo.position.set(x, y, -s + (back ? 0.05 : -0.05));
     if (back) halo.rotation.y = Math.PI;
     night.add(halo);
+  }
+  function artPanel(x, y, s, w, h, cw, ch, draw, back = false) {
+    const map = paint(cw, ch, draw);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map }));
+    m.position.set(x, y, -s);
+    if (back) m.rotation.y = Math.PI;
+    scene.add(m);
+    return m;
   }
 
   // ------------------------------------------------ Major World Layers
@@ -273,33 +283,81 @@ export function build(scene, renderer) {
   box(0, 5.45, -11.08, 47.8, 0.9, 0.32, 0x7c8085, 'granite');
   box(0, 12.15, -11.12, 48.2, 0.44, 0.52, 0xded8cc, 'stone');
   // Central double-height glazed booking-hall portal & cantilevered London Underground canopy
-  box(0, 7.05, -11.14, 13.4, 4.1, 0.14, 0x1e3242, 'glass-dark');
+  box(0, 7.05, -11.12, 13.4, 4.1, 0.10, 0x1e3242, 'glass-dark');
+  artPanel(0, 6.95, -11.19, 13.0, 3.85, 1024, 320, g => {
+    const gr = g.createLinearGradient(0, 0, 0, 320);
+    gr.addColorStop(0, '#4f6d82');
+    gr.addColorStop(0.35, '#dfcfa8');
+    gr.addColorStop(1, '#9f9480');
+    g.fillStyle = gr; g.fillRect(0, 0, 1024, 320);
+    // Warm ceiling strip lights & ticket hall interior glimpse behind glazing
+    g.fillStyle = '#fff7df';
+    for (let lx = 90; lx < 950; lx += 210) g.fillRect(lx, 26, 128, 16);
+    g.fillStyle = '#0d2e63'; g.fillRect(70, 118, 260, 42);
+    g.fillStyle = '#f5c518'; g.fillRect(390, 106, 244, 48);
+    g.fillStyle = '#182028'; g.font = 'bold 24px Arial'; g.textAlign = 'center';
+    g.fillText('TICKETS & GATELINE', 512, 138);
+    // Glazed door transoms & subtle reflections
+    g.fillStyle = 'rgba(255,255,255,0.16)';
+    g.beginPath(); g.moveTo(180, 0); g.lineTo(290, 0); g.lineTo(170, 320); g.lineTo(60, 320); g.fill();
+    g.beginPath(); g.moveTo(680, 0); g.lineTo(790, 0); g.lineTo(670, 320); g.lineTo(560, 320); g.fill();
+  }, false);
   for (const mx of [-6.6, -4.4, -2.2, 0, 2.2, 4.4, 6.6]) {
-    box(mx, 7.05, -11.2, 0.11, 4.1, 0.12, metal, 'metal');
+    box(mx, 7.05, -11.22, 0.11, 4.1, 0.12, metal, 'metal');
   }
-  for (const hx of [-0.24, 0.24]) box(hx, 6.15, -11.28, 0.06, 0.72, 0.09, white, 'metal');
+  for (const hx of [-0.24, 0.24]) box(hx, 6.15, -11.30, 0.06, 0.72, 0.09, white, 'metal');
   // Yellow tactile blister strip at step-free Bridge Road threshold
   box(0, 5.085, -11.85, 5.6, 0.018, 0.52, 0xe3b92b, 'paint-matte');
-  // Cantilevered Bridge Road canopy & blue Underground fascia facing Bridge Road
+  // Cantilevered Bridge Road canopy, blue Underground fascia & iconic London Underground Roundel
   box(0, 8.65, -12.15, 16.4, 0.48, 2.2, 0x123c91, 'metal-dark');
   box(0, 8.38, -12.15, 15.8, 0.06, 1.9, 0xfff0cf, 'window-warm');
-  sign(0, 8.68, -13.28, 14.8, 0.42, 'WEMBLEY PARK STATION  ·  STEP-FREE ACCESS', '#123c91', false);
-  sign(0, 10.65, -11.22, 11.5, 0.95, 'UNDERGROUND', '#102d54', false);
+  sign(0, 8.68, -13.28, 14.8, 0.44, 'WEMBLEY PARK STATION  ·  STEP-FREE ACCESS', '#123c91', false);
+  artPanel(0, 10.45, -11.22, 9.6, 2.1, 1024, 224, g => {
+    g.fillStyle = '#9c5544'; g.fillRect(0, 0, 1024, 224);
+    // Classic red Underground circle + royal-blue bar roundel in center, flanked by heritage plaques
+    for (const cx of [512]) {
+      g.beginPath(); g.arc(cx, 112, 86, 0, Math.PI * 2); g.fillStyle = '#dc241f'; g.fill();
+      g.beginPath(); g.arc(cx, 112, 54, 0, Math.PI * 2); g.fillStyle = '#f4efe6'; g.fill();
+      g.fillStyle = '#0019a8'; g.fillRect(cx - 112, 90, 224, 44);
+      g.fillStyle = '#ffffff'; g.font = 'bold 26px Arial'; g.textAlign = 'center';
+      g.fillText('WEMBLEY PARK', cx, 121);
+    }
+    g.fillStyle = '#102d54'; g.fillRect(36, 74, 290, 76); g.fillRect(698, 74, 290, 76);
+    g.fillStyle = '#ffffff'; g.font = 'bold 28px Arial'; g.textAlign = 'center';
+    g.fillText('UNDERGROUND', 181, 122);
+    g.fillText('ZONE 4 · LIFT', 843, 122);
+  }, false);
   // Station retail units embedded in the Bridge Road frontage (coffee & newsagent)
-  for (const [rx, labelTxt, bgCol] of [[-14.5, 'STATION COFFEE & BAKERY', '#3b241c'], [14.5, 'BRIDGE NEWS & CONVENIENCE', '#183652']]) {
-    box(rx, 6.65, -11.14, 8.4, 3.1, 0.12, 0x263947, 'glass-dark');
-    box(rx, 6.45, -11.18, 7.6, 2.3, 0.04, 0xffe4b8, 'window-warm');
-    box(rx, 8.28, -11.22, 8.6, 0.56, 0.24, 0x222830, 'metal-dark');
-    sign(rx, 8.28, -11.36, 8.1, 0.44, labelTxt, bgCol, false);
+  for (const [rx, labelTxt, bgCol, warmA, warmB] of [
+    [-14.2, 'STATION COFFEE & BAKERY', '#3b241c', '#f8dfb6', '#8a5536'],
+    [14.2, 'BRIDGE NEWS & CONVENIENCE', '#183652', '#eef4fa', '#2d5c88']
+  ]) {
+    box(rx, 6.65, -11.12, 7.8, 3.1, 0.10, 0x263947, 'glass-dark');
+    artPanel(rx, 6.58, -11.19, 7.4, 2.75, 512, 224, g => {
+      const gr = g.createLinearGradient(0, 0, 0, 224);
+      gr.addColorStop(0, warmA); gr.addColorStop(1, '#cbbca6');
+      g.fillStyle = gr; g.fillRect(0, 0, 512, 224);
+      g.fillStyle = warmB; g.fillRect(36, 118, 210, 88); g.fillRect(280, 96, 190, 110);
+      g.fillStyle = '#fff9e6'; g.fillRect(70, 22, 130, 14); g.fillRect(310, 22, 130, 14);
+      g.fillStyle = '#26323a'; for (const mx of [170, 340]) g.fillRect(mx, 0, 10, 224);
+    }, false);
+    box(rx, 8.28, -11.22, 8.0, 0.56, 0.24, 0x222830, 'metal-dark');
+    sign(rx, 8.28, -11.36, 7.7, 0.44, labelTxt, bgCol, false);
   }
 
   // Pelican / Zebra pedestrian crossing on Bridge Road outside the station entrance
   for (let z = -22.0; z <= -13.2; z += 1.1) {
     box(-8.5, 5.055, z, 2.4, 0.016, 0.52, 0xf2f0e8, 'paint-matte');
   }
+  const belishaMat = new THREE.MeshBasicMaterial({ color: 0xffb31a });
+  const belishaGeo = new THREE.SphereGeometry(0.20, 16, 12);
   for (const bz of [-12.8, -22.5]) {
-    box(-10.1, 6.55, bz, 0.10, 3.0, 0.10, 0x22262a, 'metal-dark');
-    box(-10.1, 8.15, bz, 0.34, 0.34, 0.34, 0xffae19, 'window-warm');
+    for (let seg = 0; seg < 6; seg++) {
+      box(-10.1, 5.30 + seg * 0.48, bz, 0.11, 0.48, 0.11, seg % 2 ? 0xf5f5f0 : 0x1a1d20, 'paint-matte');
+    }
+    const globe = new THREE.Mesh(belishaGeo, belishaMat);
+    globe.position.set(-10.1, 8.12, -bz);
+    scene.add(globe);
   }
 
   // Brick & Portland-stone railway bridge parapet overlooking the 6-track cutting (x = -46..+30, s = -25.7)
@@ -344,7 +402,7 @@ export function build(scene, renderer) {
 
   // Two TfL Red London Bus Shelters & Stop Flags on Bridge Road (Routes 83, 182, 206, 223, 297)
   for (const [bx, bs, faceNorth, stopCode, routes] of [
-    [-19.5, -12.3, true, 'STOP M', '83  182  223  N83'],
+    [-25.5, -12.3, true, 'STOP M', '83  182  223  N83'],
     [18.5, -23.6, false, 'STOP N', '83  182  206  297']
   ]) {
     const dir = faceNorth ? -1 : 1;
