@@ -22,6 +22,7 @@ import { addStadium } from './stadium.js';
 import { addWestPrecinct } from './westPrecinct.js';
 import { addDistrictBuildings } from './buildings.js';
 import { buildBakerStreetScene } from './bakerStreet.js';
+import { addBakerLandmarks } from './bakerLandmarks.js';
 
 export function stationGround(s) {
   return stationStairsY(s);
@@ -332,6 +333,9 @@ export function build(scene, renderer) {
   const bakerStreet = buildBakerStreetScene(scene, surfaces);
   walls.push(...bakerStreet.walls);
   furniture.lamps.push(...bakerStreet.lamps);
+  // 221B, Madame Tussauds, the Holmes statue and 55 Baker Street fill the
+  // frontages the street block left open; see docs/world-audit.md.
+  addBakerLandmarks(scene, S, walls);
 
   if (furniture.lamps.length) {
     const quad = new THREE.PlaneGeometry(1, 1);

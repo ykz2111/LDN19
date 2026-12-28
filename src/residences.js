@@ -237,7 +237,17 @@ export function buildResidences(scene,paint,S){
   if(i===11)fOff.label(f.len/2,3.53,.55,4.4,1.15,'scape','#202532');
  });
  mass(tower,scapeFloor+4.3,scapeFloor+82,'render-ivory',(f,i)=>elevation(f,'white',scapeFloor+4.3,scapeFloor+82,28,Math.max(1,Math.round(f.len/(i===6?2.45:2.7)))));
- for(const wing of wings)mass(wing,scapeFloor+4.3,scapeFloor+23,'brick-red',f=>elevation(f,'clay',scapeFloor+4.3,scapeFloor+23,6,Math.round(f.len/3.1)));
+ // Apex House's machine room and lift overrun break the modular crown in every
+ // published elevation; the plant screen sits on the roof ring below it. Size
+ // and position are estimates, like the tower's storey count.
+ const apexPlant=new THREE.Mesh(new THREE.BoxGeometry(8.5,3.6,7),S['metal-dark']);
+ apexPlant.position.set(-118,scapeFloor+83.8,-212);
+ apexPlant.castShadow=true;
+ scene.add(apexPlant);
+ const apexScreen=new THREE.Mesh(new THREE.BoxGeometry(12,1.4,9),S['panel-grey']);
+ apexScreen.position.set(-118,scapeFloor+82.7,-212);
+ apexScreen.castShadow=true;
+ scene.add(apexScreen); for(const wing of wings)mass(wing,scapeFloor+4.3,scapeFloor+23,'brick-red',f=>elevation(f,'clay',scapeFloor+4.3,scapeFloor+23,6,Math.round(f.len/3.1)));
  flush();
  const raffFloor=terrainY(296,615);
  const raffSub=minFootprintY(raffles,0.85);
