@@ -12,7 +12,7 @@ import { buildOutletRoom } from './outletInteriors.js';
 import { buildStationHall } from './stationHall.js';
 import { buildReception } from './receptionRooms.js';
 import { buildWestminsterFoyer, buildWestminsterRoom } from './westminsterRoom.js';
-import { BAKER } from './bakerStreet.js';
+import { BAKER, M35_RAMP } from './bakerPlan.js';
 
 export const TOURS = { ...ROOM_TOURS };
 
@@ -401,6 +401,9 @@ export class Interiors {
   /// The door the player is standing at, or null.
   nearDoor(x, s) {
     for (const door of DOORS) {
+      // The M35 landing continues into a recessed doorway behind the fascia.
+      if (door.campus && s >= M35_RAMP.landing && s <= M35_RAMP.end &&
+          Math.abs(x - door.x) < M35_RAMP.halfWidth) return door;
       if (Math.hypot(x - door.x, s - door.s) < door.radius) return door;
     }
     return null;

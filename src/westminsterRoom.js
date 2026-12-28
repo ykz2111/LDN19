@@ -130,7 +130,7 @@ export function buildWestminsterFoyer(surfaces, spec) {
     g.fillStyle = '#c8a24a'; g.fillRect(0, ch - 8, cw, 8);
     fitText(g, 'MARYLEBONE RECEPTION · M35', cw / 2, ch * 0.48, cw - 40, 34, '#ffffff', 800);
   });
-  kit.sign(deskSign, deskX - 0.6, 0.58, deskS - 0.47, 2.7, 0.55, Math.PI);
+  kit.sign(deskSign, deskX - 0.6, 0.58, deskS - 0.47, 2.7, 0.55, 0);
 
   // Speedgates / card-access barriers (accessible centre gate left open).
   const gateXs = [-2.5, -1.35, 1.35, 2.5];
@@ -141,8 +141,10 @@ export function buildWestminsterFoyer(surfaces, spec) {
     kit.ibox('glow', 0x45cc7c, gx, 1.05, gateS - 0.48, 0.12, 0.015, 0.16);
     kit.solid(gx, gateS, 0.15, 0.72);
   }
-  kit.box(glass, -1.925, 0.65, gateS, 0.82, 0.62, 0.03);
-  kit.box(glass, 1.925, 0.65, gateS, 0.82, 0.62, 0.03);
+  for (const x of [-1.925, 1.925]) {
+    kit.box(glass, x, 0.65, gateS, 0.82, 0.62, 0.03);
+    kit.solid(x, gateS, 0.46, 0.16);
+  }
 
   // Architectural vitrine & campus directory wall on the right side.
   kit.ibox('satin', 0xf3f0e8, 8.2, 0.52, 6.2, 2.4, 1.04, 1.15);

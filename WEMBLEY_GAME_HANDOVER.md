@@ -1,7 +1,7 @@
 # Wembley Game Handover & Expansion Master Plan
 
 > **Document role:** Consolidated handover, repository reconciliation, future-step plan (including `903fefc9`, `e2f575f7`, QA stabilisation, and Baker Street / University of Westminster / Tube expansion), plus documented real-world research and fidelity baselines for the November 2019 London target.
-> **Update (resolved on `main`):** All 8 code-audit findings from Section 1.3 items 1–5 and 8–9 are now fixed (`src/bakerStreet.js`, `src/population.js`, `src/streets.js`, `src/tube.js`, `src/interiors.js`, `src/scenes/BootScene.js`, `src/navigation.js`, `src/westminsterRoom.js`): Baker Street carriageway separated from 35 Marylebone Rd and E/W blocks rectified; `WorldPopulation` converted to `z = -s` with Baker Street crowds; Fulton Rd generic frontage trimmed clear of Troubadour; Jubilee southbound routed to Baker Street; Westminster staging moved to `[7000, 0]` / `[7200, 0]` with Ground M35 Foyer + lift link to 4F/5F Studio; duplicate `enterBuilding()` removed; and Olympic Steps routing/guidance steered onto side stairs. Remaining scope: responsive 320 px HUD/CSS, input-mode-aware hints & keyboard `click`, `e2f575f7` Troubadour foyer/posters/`TROUBADOUR.md`, see the phase records below for the current expansion and QA status.
+> **Update (resolved on `main`):** All 8 code-audit findings from Section 1.3 items 1–5 and 8–9 are now fixed (`src/bakerStreet.js`, `src/population.js`, `src/streets.js`, `src/tube.js`, `src/interiors.js`, `src/scenes/BootScene.js`, `src/navigation.js`, `src/westminsterRoom.js`): Baker Street carriageway separated from 35 Marylebone Rd and E/W blocks rectified; `WorldPopulation` converted to `z = -s` with Baker Street crowds; Fulton Rd generic frontage trimmed clear of Troubadour; Jubilee southbound routed to Baker Street; Westminster staging moved to `[7000, 0]` / `[7200, 0]` with Ground M35 Foyer + lift link to 4F/5F Studio; duplicate `enterBuilding()` removed; and Olympic Steps routing/guidance steered onto side stairs. The phase records below supersede the original audit.
 
 ---
 
@@ -20,7 +20,7 @@ Both prior handover notes (`# Wembley Game Handover.md` and `# Handover: Troubad
 | Troubadour (`e2f575f7`) | Not implemented (`TROUBADOUR.md` not created) | **Not implemented**; `industrial-theatre` exterior mass exists in `src/buildings.js:52-77`, `TROUBADOUR.md` does not exist |
 | Preview URL | Published at `https://london-ssp6--preview.freemilk.app` | Not re-published from local clone |
 
-**Action before resuming code work:** Confirm with the user whether the missing uncommitted changes (`2k/` textures, `src/crowdBatch.js`, `docs/implementation-map.md`, etc.) live in another Paseo workspace/cloud container to be recovered, or whether `main` (`1f8e0f6`) is the clean starting point.
+**Checkpoint · 28 December 2026** — Work continued on the committed main branch. The historical external working tree was unavailable. Phases 1–3 and the initial Phase 4 exterior are present here. The M35 threshold check now covers the recessed entrance and the glazed speedgates.
 
 ### 1.2 Automated Static Verification on `HEAD` (`1f8e0f6`)
 

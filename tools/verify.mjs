@@ -815,6 +815,10 @@ async function main() {
       s.interact();
       const rooms = s.interiors;
       const foyer = rooms.activeId === 'westminster';
+      check('m35-threshold', foyer && heights.every((_,i) =>
+        rooms.nearDoor(-24,2592+i/4)?.id === 'westminster') &&
+        rooms.walkable(0,9.4) && [-1.925,1.925].every(x => !rooms.walkable(x,9.4)),
+        'Entrance stays active through the recessed landing. Only the centre gate is open.');
       if (foyer) rooms.walkRoom(0,14);
       const studio = foyer && s.takeWestminsterLift() && rooms.activeId === 'westminster-studio';
       const returned = studio && s.takeWestminsterLift() && rooms.activeId === 'westminster';
@@ -955,7 +959,7 @@ async function main() {
     console.log(`Captures: ${captures.length} written to ${opts.out}`);
     console.log(`Report: ${reportPath}`);
 
-    if (opts.strict && (summary.fail > 0 || pageErrors.length > 0)) {
+    if (opts.strict && (summary.fail || pageErrors.length || consoleErrors.length || failedRequests.length)) {
       process.exitCode = 1;
     }
   } finally {
