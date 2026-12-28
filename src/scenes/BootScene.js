@@ -24,6 +24,7 @@ import {marketWalk} from '../olympic2019.js';
 import {BAKER,bakerStreetAt,bakerPlace,bakerBlocked} from '../bakerStreet.js';
 import {sound, soundStop, soundUnlock, soundAttachListener, soundTick, soundPosition, soundAmbient, soundStopAmbient} from '../sounds.js';
 import {WorldPopulation} from '../population.js';
+import {clearCharacterCaches} from '../characters.js';
 const time=t=>`${String(Math.floor(t/60)).padStart(2,'0')}:${(t%60).toFixed(1).padStart(4,'0')}`;
 const BIKE_CORNERS=[[-1,-1],[1,-1],[-1,1],[1,1],[0,0]];
 export class BootScene extends Scene {
@@ -494,6 +495,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
   update(dt){
    const streetMode=!this.interiors?.active&&this.tube?.mode==='street';
    this.population?.update(dt,this.game.camera.position,streetMode?this:null);
+   this.interiors?.update(dt);
    if(this.npcSpeechTimer>0){this.npcSpeechTimer-=dt;if(this.npcSpeechTimer<=0&&this.npcSpeech)this.npcSpeech.hidden=true;}
    soundTick();
    if(this.sleeping)this.updateSleep(dt);
@@ -678,5 +680,5 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
     bar.querySelector('small').textContent='575 NORTH END ROAD';
    }
  }
- dispose(){this.ctrl.abort();this.population?.dispose();soundStopAmbient();soundStop();this.interiors?.dispose();this.teleport?.dispose();this.localMap?.dispose();this.bicycle?.dispose();this.scooters?.dispose();this.seasonAudio?.dispose();clearHUD();if(this.surfaces)this.surfaces.dispose()}
+ dispose(){this.ctrl.abort();this.population?.dispose();soundStopAmbient();soundStop();this.interiors?.dispose();this.teleport?.dispose();this.localMap?.dispose();this.bicycle?.dispose();this.scooters?.dispose();this.seasonAudio?.dispose();clearHUD();if(this.surfaces)this.surfaces.dispose();clearCharacterCaches()}
 }

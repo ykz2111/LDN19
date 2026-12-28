@@ -183,7 +183,7 @@ export class WorldPopulation {
     const target = loop[sample.targetIdx];
     const yaw = Math.atan2(target[0] - sample.x, -(target[1] - sample.s));
 
-    char.group.position.set(sample.x, groundAt(sample.x, sample.s), sample.s);
+    char.group.position.set(sample.x, groundAt(sample.x, sample.s), -sample.s);
     char.group.rotation.y = yaw;
     this.group.add(char.group);
 
@@ -197,6 +197,7 @@ export class WorldPopulation {
       x: sample.x,
       s: sample.s,
       yaw,
+      baseYaw: yaw,
       speed: speed * (0.88 + rng() * 0.24),
       phase: rng() * Math.PI * 2,
       waitTimer: 0,
@@ -228,7 +229,7 @@ export class WorldPopulation {
 
     const char = createCharacter(role, rng, opts);
     const facing = yaw ?? rng() * Math.PI * 2;
-    char.group.position.set(x, groundAt(x, s), s);
+    char.group.position.set(x, groundAt(x, s), -s);
     char.group.rotation.y = facing;
     this.group.add(char.group);
 
@@ -248,6 +249,7 @@ export class WorldPopulation {
       moving: false,
       talkTimer: 0,
       talkYaw: facing,
+      socialCooldown: 2 + rng() * 5,
       guide: !!opts.guide,
       sepX: 0,
       sepS: 0
@@ -282,7 +284,7 @@ export class WorldPopulation {
     const b = createCharacter('couple', this.rng);
     this.group.add(b.group);
     const [x, s] = this._offsetPoint(a, a.yaw, 0.65, 0.05);
-    b.group.position.set(x, groundAt(x, s), s);
+    b.group.position.set(x, groundAt(x, s), -s);
     b.group.rotation.y = a.yaw;
     this.agents.push({
       char: b,
@@ -309,7 +311,7 @@ export class WorldPopulation {
     const childChar = createCharacter('parent', this.rng, { child: true });
     this.group.add(childChar.group);
     const [x, s] = this._offsetPoint(parent, parent.yaw, -0.58, 0.12);
-    childChar.group.position.set(x, groundAt(x, s), s);
+    childChar.group.position.set(x, groundAt(x, s), -s);
     childChar.group.rotation.y = parent.yaw;
     this.agents.push({
       char: childChar,
@@ -342,7 +344,7 @@ export class WorldPopulation {
       if (!this._valid(x, s)) { x = spot[0]; s = spot[1]; }
     }
     if (!this._valid(x, s)) return;
-    pet.group.position.set(x, groundAt(x, s), s);
+    pet.group.position.set(x, groundAt(x, s), -s);
     this.group.add(pet.group);
 
     this.pets.push({
@@ -358,22 +360,22 @@ export class WorldPopulation {
 
   _populate() {
     // 1. Tube & station commuters (employees & students)
-    for (let i = 0; i < 8; i++) this._spawnWalker('employee', ZONES.tube.loops[i % 2], 1.45);
-    for (let i = 0; i < 6; i++) this._spawnWalker('student', ZONES.tube.loops[1], 1.3);
+    for (let i = 0; i < 10; i++) this._spawnWalker('employee', ZONES.tube.loops[i % 2], 1.45);
+    for (let i = 0; i < 7; i++) this._spawnWalker('student', ZONES.tube.loops[1], 1.3);
 
     // 2. Olympic Way (students, employees, couples, parents, dog walkers)
-    for (let i = 0; i < 14; i++) this._spawnWalker('student', ZONES.olympicWay.loops[i % 3], 1.25);
-    for (let i = 0; i < 8; i++) this._spawnWalker('employee', ZONES.olympicWay.loops[(i + 1) % 3], 1.4);
-    for (let i = 0; i < 4; i++) this._spawnCouple(ZONES.olympicWay.loops[i % 2], 1.05);
-    for (let i = 0; i < 3; i++) this._spawnParentWithChild(ZONES.olympicWay.loops[i % 2], 1.0);
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 17; i++) this._spawnWalker('student', ZONES.olympicWay.loops[i % 3], 1.25);
+    for (let i = 0; i < 9; i++) this._spawnWalker('employee', ZONES.olympicWay.loops[(i + 1) % 3], 1.4);
+    for (let i = 0; i < 5; i++) this._spawnCouple(ZONES.olympicWay.loops[i % 2], 1.05);
+    for (let i = 0; i < 4; i++) this._spawnParentWithChild(ZONES.olympicWay.loops[i % 2], 1.0);
+    for (let i = 0; i < 4; i++) {
       const owner = this._spawnWalker('student', ZONES.olympicWay.loops[0], 1.15);
       if (owner) this._spawnPet('dog', owner);
     }
 
     // 3. Student accommodation: North End Road, Albion Way and Fulton Road.
-    for (let i = 0; i < 9; i++) this._spawnWalker('student', ZONES.studentAccom.loops[i % ZONES.studentAccom.loops.length], 1.2);
-    for (let i = 0; i < 4; i++) this._spawnWalker('employee', ZONES.studentAccom.loops[i % 2], 1.3);
+    for (let i = 0; i < 12; i++) this._spawnWalker('student', ZONES.studentAccom.loops[i % ZONES.studentAccom.loops.length], 1.2);
+    for (let i = 0; i < 5; i++) this._spawnWalker('employee', ZONES.studentAccom.loops[i % 2], 1.3);
     for (const spot of ZONES.studentAccom.spots) {
       this._spawnIdle('student', spot);
       this._spawnIdle(this.rng() > 0.45 ? 'student' : 'employee', spot);
@@ -392,9 +394,9 @@ export class WorldPopulation {
     this._spawnPet('cat', null, [12.5, 273]);
     this._spawnPet('dog', null, [-12, 352]);
 
-    // 5. University & Stadium concourse (students, teachers, couples)
-    for (let i = 0; i < 8; i++) this._spawnWalker('student', ZONES.uniAndStadium.loops[i % ZONES.uniAndStadium.loops.length], 1.22);
-    for (let i = 0; i < 4; i++) this._spawnWalker('teacher', ZONES.uniAndStadium.loops[(i + 1) % ZONES.uniAndStadium.loops.length], 1.12);
+    // 5. Stadium approach and concourses (students, teachers, couples)
+    for (let i = 0; i < 10; i++) this._spawnWalker('student', ZONES.uniAndStadium.loops[i % ZONES.uniAndStadium.loops.length], 1.22);
+    for (let i = 0; i < 5; i++) this._spawnWalker('teacher', ZONES.uniAndStadium.loops[(i + 1) % ZONES.uniAndStadium.loops.length], 1.12);
     for (const spot of ZONES.uniAndStadium.spots) {
       this._spawnIdle('teacher', spot);
       this._spawnIdle('student', spot);
@@ -402,18 +404,18 @@ export class WorldPopulation {
     this._spawnCouple(ZONES.uniAndStadium.loops[1], 1.0);
 
     // 6. Arena Square & London Designer Outlet (families, couples, shoppers, dogs)
-    for (let i = 0; i < 3; i++) this._spawnParentWithChild(ZONES.arenaAndLdo.loops[i % 2], 1.02);
-    for (let i = 0; i < 3; i++) this._spawnCouple(ZONES.arenaAndLdo.loops[i % 2], 1.05);
-    for (let i = 0; i < 4; i++) this._spawnWalker('employee', ZONES.arenaAndLdo.loops[i % 2], 1.3);
+    for (let i = 0; i < 4; i++) this._spawnParentWithChild(ZONES.arenaAndLdo.loops[i % 2], 1.02);
+    for (let i = 0; i < 4; i++) this._spawnCouple(ZONES.arenaAndLdo.loops[i % 2], 1.05);
+    for (let i = 0; i < 6; i++) this._spawnWalker('employee', ZONES.arenaAndLdo.loops[i % 2], 1.3);
     for (const spot of ZONES.arenaAndLdo.spots) {
       this._spawnIdle(this.rng() > 0.4 ? 'student' : 'parent', spot);
     }
     const arenaDogOwner = this._spawnWalker('parent', ZONES.arenaAndLdo.loops[0], 1.1);
     if (arenaDogOwner) this._spawnPet('dog', arenaDogOwner);
 
-    // 7. Baker Street station and Marylebone Road pavements.
-    for (let i = 0; i < 4; i++) this._spawnWalker('employee', ZONES.bakerStreet.loops[i % 2], 1.35);
-    for (let i = 0; i < 4; i++) this._spawnWalker(i < 2 ? 'student' : 'teacher', ZONES.bakerStreet.loops[(i + 1) % 3], 1.2);
+    // 7. Baker Street station, Marylebone Road and the university frontage.
+    for (let i = 0; i < 6; i++) this._spawnWalker('employee', ZONES.bakerStreet.loops[i % 2], 1.35);
+    for (let i = 0; i < 6; i++) this._spawnWalker(i < 3 ? 'student' : 'teacher', ZONES.bakerStreet.loops[(i + 1) % 3], 1.2);
     for (const spot of ZONES.bakerStreet.spots) {
       this._spawnIdle('student', spot);
       this._spawnIdle(this.rng() > 0.5 ? 'student' : 'employee', spot);
@@ -517,6 +519,7 @@ export class WorldPopulation {
       if (a.talkTimer > 0) a.talkTimer = Math.max(0, a.talkTimer - stepDt);
       if (a.waitTimer > 0) a.waitTimer = Math.max(0, a.waitTimer - stepDt);
       if (a.crossingCooldown > 0) a.crossingCooldown = Math.max(0, a.crossingCooldown - stepDt);
+      if (a.socialCooldown > 0) a.socialCooldown = Math.max(0, a.socialCooldown - stepDt);
     }
 
     // Cheap neighbour separation pass (about a hundred actors).
@@ -538,6 +541,25 @@ export class WorldPopulation {
       }
     }
 
+    // Nearby idle pedestrians occasionally form a short conversation. Both
+    // choose the other person's bearing and cool down before socialising again.
+    for (let i = 0; i < this.agents.length; i++) {
+      const a = this.agents[i];
+      if (!a.active || a.mode !== 'idle' || a.talkTimer > 0 || a.socialCooldown > 0 || this.rng() > stepDt * 0.06) continue;
+      for (let j = i + 1; j < this.agents.length; j++) {
+        const b = this.agents[j];
+        if (!b.active || b.mode !== 'idle' || b.talkTimer > 0 || b.socialCooldown > 0) continue;
+        const dx = b.x - a.x, ds = b.s - a.s;
+        if (dx * dx + ds * ds > 2.6 * 2.6) continue;
+        const duration = 1.8 + this.rng() * 1.8;
+        a.talkYaw = Math.atan2(dx, -ds);
+        b.talkYaw = Math.atan2(-dx, ds);
+        a.talkTimer = b.talkTimer = duration;
+        a.socialCooldown = b.socialCooldown = 8 + this.rng() * 8;
+        break;
+      }
+    }
+
     for (const a of this.agents) {
       if (!a.active) continue;
       const char = a.char;
@@ -548,12 +570,16 @@ export class WorldPopulation {
         a.phase += stepDt * 2.2;
         this._animateHuman(char, a.phase, false, stepDt);
         char.parts.head.rotation.x = Math.sin(a.phase * 5) * 0.045;
+        char.parts.leftArm.rotation.x = -0.24 + Math.sin(a.phase * 3.2) * 0.16;
+        char.parts.rightArm.rotation.x = 0.12 + Math.cos(a.phase * 2.7) * 0.12;
         a.moving = false;
         continue;
       }
 
       if (a.mode === 'walk') {
         if (a.waitTimer > 0) {
+          a.yaw = lerpAngle(a.yaw, a.baseYaw ?? a.yaw, Math.min(1, stepDt * 1.8));
+          char.group.rotation.y = a.yaw;
           a.phase += stepDt * 1.8;
           this._animateHuman(char, a.phase, false, stepDt);
           a.moving = false;
@@ -568,6 +594,10 @@ export class WorldPopulation {
           a.targetIdx = (a.targetIdx + 1) % a.loop.length;
           a.stuck = 0;
           a.moving = false;
+          if (this.rng() < 0.2) {
+            a.baseYaw = a.yaw + (this.rng() - 0.5) * 0.8;
+            a.waitTimer = 0.7 + this.rng() * 1.7;
+          }
           continue;
         }
         let dirX = dx / dist;
@@ -636,7 +666,7 @@ export class WorldPopulation {
           a.phase += stepDt * 1.8;
         }
 
-        char.group.position.set(a.x, groundAt(a.x, a.s), a.s);
+        char.group.position.set(a.x, groundAt(a.x, a.s), -a.s);
         char.group.rotation.y = a.yaw;
         this._animateHuman(char, a.phase, a.moving, stepDt);
       } else if (a.mode === 'follow' && a.leader) {
@@ -651,7 +681,7 @@ export class WorldPopulation {
         a.yaw = L.yaw;
         a.moving = !!L.moving && L.talkTimer <= 0 && L.waitTimer <= 0;
         a.phase += stepDt * (a.moving ? L.speed * 5.2 : 1.8);
-        char.group.position.set(a.x, groundAt(a.x, a.s), a.s);
+        char.group.position.set(a.x, groundAt(a.x, a.s), -a.s);
         char.group.rotation.y = a.yaw;
         this._animateHuman(char, a.phase, a.moving, stepDt);
       } else {
@@ -701,7 +731,7 @@ export class WorldPopulation {
         legs[3].rotation.x = trot;
         tail.rotation.y = Math.sin(p.phase * 1.6) * 0.45;
 
-        p.pet.group.position.set(p.x, groundAt(p.x, p.s), p.s);
+        p.pet.group.position.set(p.x, groundAt(p.x, p.s), -p.s);
         p.pet.group.rotation.y = p.yaw;
       } else {
         p.phase += stepDt * 2.5;

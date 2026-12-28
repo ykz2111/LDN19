@@ -10,6 +10,7 @@ import { buildOutletRoom } from './outletInteriors.js';
 import { buildStationHall } from './stationHall.js';
 import { buildReception } from './receptionRooms.js';
 import { buildWestminsterRoom } from './westminsterRoom.js';
+import { createInteriorPopulation } from './interiorPopulation.js';
 import { BAKER } from './bakerStreet.js';
 
 export const TOURS = { ...ROOM_TOURS };
@@ -222,6 +223,10 @@ export class Interiors {
     sun.shadow.needsUpdate = true;
   }
 
+  update(dt) {
+    this.active?.people?.update(dt, this.x, this.s);
+  }
+
   dispose() {
     this.daylight.dispose();
   }
@@ -232,6 +237,7 @@ export class Interiors {
         : SPECS[id]?.outlet ? buildOutletRoom(id, this.surfaces, SPECS[id])
         : MARKET_SPECS[id] ? buildMarketRoom(id, this.surfaces) : buildRoom(id, this.surfaces);
       built.group.visible = false;
+      built.people = createInteriorPopulation(id, built.group);
       this.root.add(built.group);
       this.rooms.set(id, built);
     }
@@ -460,14 +466,18 @@ export class Interiors {
   // Unlike the concourses, these rooms have angled doors and tight returns.
   // Substep even a sprint so thin jambs and shower glass cannot be skipped.
   walkSuite(dx, ds) {
-    const { width, depth } = this.active.spec;
-    const radius = .165, limit = width / 2 - radius;
+    const { width, depth, walkBounds } = this.active.spec;
+    const radius = .165;
+    const minX = (walkBounds?.xMin ?? -width / 2) + radius;
+    const maxX = (walkBounds?.xMax ?? width / 2) - radius;
+    const minS = (walkBounds?.sMin ?? .07) + radius;
+    const maxS = (walkBounds?.sMax ?? depth) - radius;
     const count = Math.max(1, Math.ceil(Math.hypot(dx, ds) / .055));
     for (let i = 0; i < count; i++) {
       let x = this.x + dx / count, s = this.s + ds / count;
       for (let pass = 0; pass < 3; pass++) {
-        x = Math.max(-limit, Math.min(limit, x));
-        s = Math.max(.07 + radius, Math.min(depth - radius, s));
+        x = Math.max(minX, Math.min(maxX, x));
+        s = Math.max(minS, Math.min(maxS, s));
         for (const b of this.active.obstacles) {
           // Circle to closest point on an oriented footprint, in its own axes.
           const u = (x - b.x) * b.cos + (s - b.s) * b.sin;
@@ -481,8 +491,8 @@ export class Interiors {
           s += (a * b.sin + c * b.cos) * push;
         }
       }
-      this.x = Math.max(-limit, Math.min(limit, x));
-      this.s = Math.max(.07 + radius, Math.min(depth - radius, s));
+      this.x = Math.max(minX, Math.min(maxX, x));
+      this.s = Math.max(minS, Math.min(maxS, s));
     }
   }
 

@@ -5,10 +5,12 @@ import { cloth, pillow, postcards, run } from './tourDetails.js';
 // Yugo Felda House, level '5 bed upper floor'.
 // The scan's 3.35 m bedroom span starts beyond the entrance and bathroom.
 export const feldaEnsuite = {
-  id: 'felda-ensuite', name: 'Felda House · Upper Floor En-suite', tourTitle: 'Upper Floor En-suite',
-  detail: '5-bed flat · shared kitchen', tag: 'FELDA HOUSE · TOUR 25 JUL 2026',
-  representative: true, note: '5-bed flat · Est. 2.48 × 5.54 m',
-  width: 2.48, depth: 5.54, height: 2.45, origin: 4200, carpet: true,
+  id: 'felda-ensuite', name: 'Felda House · Upper Floor En-suite', tourTitle: 'Upper Floor En-suite + Shared Flat',
+  detail: 'Private room · shared kitchen', tag: 'FELDA HOUSE · TOUR 25 JUL 2026',
+  representative: true, note: '5-bed flat · private room 2.48 × 5.54 m; shared kitchen estimated',
+  width: 6.88, depth: 5.54, height: 2.45, origin: 4200, carpet: true,
+  privateWidth: 2.48, privateDepth: 5.54, sharedFlat: true,
+  walkBounds: { xMin: -1.24, xMax: 5.64, sMin: 0, sMax: 5.54 },
   entry: { x: -.48, s: 1.84, yaw: .135, pitch: -.122, eye: 1.35 },
   door: -.701, window: .06, windowWidth: 1.69,
   bath: { partition: -.152, end: 2.19, opening: [.28, 1.22] },

@@ -5,6 +5,7 @@ import { furnishBronze, furnishScape } from './roomFurniture.js';
 import { rafflesRoom, buildRafflesRoom } from './clusterRooms.js';
 
 import { feldaEnsuite } from './feldaEnsuite.js';
+import { buildFeldaSharedFlat } from './feldaSharedFlat.js';
 import { scapeStudio } from './scapeStudio.js';
 import { tourWindow } from './tourWindows.js';
 
@@ -38,22 +39,26 @@ export function buildStudentRoom(id, surfaces) {
   if (!specs.has(id)) return null;
   const spec = { ...specs.get(id), suite: true };
   spec.note ??= `Est. ${spec.width.toFixed(2)} × ${spec.depth.toFixed(2)} m`;
+  const layout = spec.privateWidth
+    ? { ...spec, width: spec.privateWidth, depth: spec.privateDepth }
+    : spec;
   const kit = roomKit(spec, surfaces);
   if (spec.fit) {
     // Build the joinery before the shell so the floor can bake contact shade
     // against the same footprints the visitor walks around.
-    tourWindow(kit, spec);
-    spec.fit(kit, spec);
-    shell(kit, spec);
-    entrance(kit, spec);
+    tourWindow(kit, layout);
+    layout.fit(kit, layout);
+    shell(kit, layout);
+    entrance(kit, layout);
   } else {
-    shell(kit, spec);
-    entrance(kit, spec);
-    glazing(kit, spec);
-    fitBathroom(kit, spec);
-    if (spec.bronze) furnishBronze(kit, spec);
-    else furnishScape(kit, spec);
+    shell(kit, layout);
+    entrance(kit, layout);
+    glazing(kit, layout);
+    fitBathroom(kit, layout);
+    if (spec.bronze) furnishBronze(kit, layout);
+    else furnishScape(kit, layout);
   }
+  if (spec.sharedFlat) buildFeldaSharedFlat(kit, spec);
   return kit.flush();
 }
 
@@ -77,13 +82,29 @@ function shell(k, spec) {
   }
   // Subtle warming toward the skirting, corner falloff and a wash of window light.
   for (const side of [-1, 1]) {
-    patch(0xf5f3ee, 26, 16, (u, t) => {
-      const s = d * (side > 0 ? 1 - u : u), y = t * h;
-      const shade = fade(Math.min(y, h - y, s, d - s)) * (.80 + .24 * s / d);
-      return [side * right, y, s, shade];
-    });
-    box(0xe4e1d9, side * (right - .009), .053, d / 2, .018, .106, d);
-    box(0xbbb5ac, side * (right - .01), .012, d / 2, .02, .012, d);
+    if (spec.sharedFlat && side > 0) {
+      const gapStart = 4.38, gapEnd = 5.30;
+      const sidePatch = (s0, s1, y0 = 0, y1 = h) => patch(0xf5f3ee, 26, 16, (u, t) => {
+        const s = s1 - u * (s1 - s0), y = y0 + t * (y1 - y0);
+        const shade = fade(Math.min(y, h - y, s, d - s)) * (.80 + .24 * s / d);
+        return [side * right, y, s, shade];
+      });
+      sidePatch(0, gapStart);
+      sidePatch(gapEnd, d);
+      sidePatch(gapStart, gapEnd, 2.1, h);
+      for (const [s0, s1] of [[0, gapStart], [gapEnd, d]]) {
+        box(0xe4e1d9, side * (right - .009), .053, (s0 + s1) / 2, .018, .106, s1 - s0);
+        box(0xbbb5ac, side * (right - .01), .012, (s0 + s1) / 2, .02, .012, s1 - s0);
+      }
+    } else {
+      patch(0xf5f3ee, 26, 16, (u, t) => {
+        const s = d * (side > 0 ? 1 - u : u), y = t * h;
+        const shade = fade(Math.min(y, h - y, s, d - s)) * (.80 + .24 * s / d);
+        return [side * right, y, s, shade];
+      });
+      box(0xe4e1d9, side * (right - .009), .053, d / 2, .018, .106, d);
+      box(0xbbb5ac, side * (right - .01), .012, d / 2, .02, .012, d);
+    }
   }
   patch(0xfdfbf7, 18, 30, (u, t) => {
     const x = (u - .5) * w, s = (1 - t) * d;
