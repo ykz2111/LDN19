@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { roomKit } from './roomKit.js';
 import { cloth, pillow } from './tourDetails.js';
+import { mirror } from './roomBathrooms.js';
 import { buildStudioUnit } from './accommodationSuites.js';
 
 // Complete interior reproduction of Raffles House (iQ Sterling Court, 6 Lakeside Way):
@@ -105,7 +106,7 @@ export function buildRafflesCourtyardEntrances(group, S, obstacles, start, end, 
       for (const dz of [-1.08, 0, 1.08]) box(frame, wx - sgn * 0.14, 1.32, door.s + dz, 0.08, 2.62, 0.08);
       for (const dz of [-0.14, 0.14]) rod(m.chrome, wx - sgn * 0.22, 0.92, door.s + dz, wx - sgn * 0.22, 1.42, door.s + dz, 0.016);
       box(iqGreen, wx - sgn * 0.08, 1.32, door.s + 1.36, 0.06, 0.24, 0.14);
-      panel(signTex, wx - sgn * 0.14, 3.22, door.s, 2.36, 0.74, yaw);
+      panel(signTex, wx - sgn * 0.14, 2.98, door.s, 2.28, 0.52, yaw);
       box(0x2a2d30, wx - sgn * 0.58, 0.012, door.s, 0.95, 0.02, 1.95);
     } else {
       const wz = end - 0.06;
@@ -117,7 +118,7 @@ export function buildRafflesCourtyardEntrances(group, S, obstacles, start, end, 
       for (const dx of [-1.08, 0, 1.08]) box(frame, door.x + dx, 1.32, wz - 0.14, 0.08, 2.62, 0.08);
       for (const dx of [-0.14, 0.14]) rod(m.chrome, door.x + dx, 0.92, wz - 0.22, door.x + dx, 1.42, wz - 0.22, 0.016);
       box(iqGreen, door.x + 1.36, 1.32, wz - 0.08, 0.14, 0.24, 0.06);
-      panel(signTex, door.x, 3.22, wz - 0.14, 2.36, 0.74, 0);
+      panel(signTex, door.x, 2.98, wz - 0.14, 2.28, 0.52, 0);
       box(0x2a2d30, door.x, 0.012, wz - 0.58, 1.95, 0.02, 0.95);
     }
   }

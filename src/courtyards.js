@@ -626,6 +626,8 @@ function buildRafflesCourt(group, batch, obstacles, surfaces, profile, lobby, st
       const w=i%4<2?1.06:2.08;
       for(let j=0;j<8;j++){
         if(across && side<0 && j===0 && Math.abs(centre)<6.2)continue;
+        if(across && side>0 && j===0 && Math.abs(Math.abs(centre)-5.8)<2.2)continue;
+        if(!across && j===0 && Math.abs(centre)<2.2)continue;
         const y=1.51+j*2.83;
         part(frame,centre,y,.028,w+.11,2.24,.065);
         part(glass[(i+3*j+i*j)%4],centre,y,.07,w,2.12,.032);

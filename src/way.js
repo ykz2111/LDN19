@@ -171,9 +171,13 @@ export function build(scene, renderer) {
     if (back) halo.rotation.y = Math.PI;
     night.add(halo);
   }
-  function artPanel(x, y, s, w, h, cw, ch, draw, back = false) {
+  function artPanel(x, y, s, w, h, cw, ch, draw, back = false, cutout = false) {
     const map = paint(cw, ch, draw);
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map }));
+    const mat = new THREE.MeshBasicMaterial({
+      map,
+      ...(cutout ? { transparent: true, alphaTest: 0.35 } : {})
+    });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
     m.position.set(x, y, -s);
     if (back) m.rotation.y = Math.PI;
     scene.add(m);
@@ -313,20 +317,20 @@ export function build(scene, renderer) {
   box(0, 8.38, -12.15, 15.8, 0.06, 1.9, 0xfff0cf, 'window-warm');
   sign(0, 8.68, -13.28, 14.8, 0.44, 'WEMBLEY PARK STATION  ·  STEP-FREE ACCESS', '#123c91', false);
   artPanel(0, 10.45, -11.22, 9.6, 2.1, 1024, 224, g => {
-    g.fillStyle = '#9c5544'; g.fillRect(0, 0, 1024, 224);
-    // Classic red Underground circle + royal-blue bar roundel in center, flanked by heritage plaques
-    for (const cx of [512]) {
-      g.beginPath(); g.arc(cx, 112, 86, 0, Math.PI * 2); g.fillStyle = '#dc241f'; g.fill();
-      g.beginPath(); g.arc(cx, 112, 54, 0, Math.PI * 2); g.fillStyle = '#f4efe6'; g.fill();
-      g.fillStyle = '#0019a8'; g.fillRect(cx - 112, 90, 224, 44);
-      g.fillStyle = '#ffffff'; g.font = 'bold 26px Arial'; g.textAlign = 'center';
-      g.fillText('WEMBLEY PARK', cx, 121);
-    }
+    g.clearRect(0, 0, 1024, 224);
+    // Classic red Underground circle + royal-blue bar roundel mounted directly on red brickwork
+    const cx = 512;
+    g.beginPath(); g.arc(cx, 112, 88, 0, Math.PI * 2); g.fillStyle = '#dc241f'; g.fill();
+    g.beginPath(); g.arc(cx, 112, 54, 0, Math.PI * 2); g.fillStyle = '#f5f1e8'; g.fill();
+    g.fillStyle = '#0019a8'; g.fillRect(cx - 114, 90, 228, 44);
+    g.fillStyle = '#ffffff'; g.font = 'bold 26px Arial'; g.textAlign = 'center';
+    g.fillText('WEMBLEY PARK', cx, 121);
     g.fillStyle = '#102d54'; g.fillRect(36, 74, 290, 76); g.fillRect(698, 74, 290, 76);
+    g.strokeStyle = '#d8d2c5'; g.lineWidth = 4; g.strokeRect(38, 76, 286, 72); g.strokeRect(700, 76, 286, 72);
     g.fillStyle = '#ffffff'; g.font = 'bold 28px Arial'; g.textAlign = 'center';
     g.fillText('UNDERGROUND', 181, 122);
     g.fillText('ZONE 4 · LIFT', 843, 122);
-  }, false);
+  }, false, true);
   // Station retail units embedded in the Bridge Road frontage (coffee & newsagent)
   for (const [rx, labelTxt, bgCol, warmA, warmB] of [
     [-14.2, 'STATION COFFEE & BAKERY', '#3b241c', '#f8dfb6', '#8a5536'],

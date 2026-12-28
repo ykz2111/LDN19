@@ -530,7 +530,12 @@ export class Interiors {
   }
 
   leave() {
-    const pose = this.streetPose, spec = this.active?.spec;
+    const pose = this.streetPose, spec = this.active?.spec, wasStation = this.activeId === 'station';
+    // Leaving Wembley Park Station through the South Olympic Way portal always
+    // emerges on the raised Olympic Way stairs landing (Bridge Road uses its own E portal).
+    if (pose && wasStation && pose.s < -5) {
+      Object.assign(pose, { x: 0, s: 0, yaw: 0 });
+    }
     // The Local's exit-only doors are at the opposite end of the frontage.
     if (pose && spec?.exitX != null) {
       Object.assign(pose, pavement(spec, spec.exitX), { yaw: Math.PI - spec.rot });
