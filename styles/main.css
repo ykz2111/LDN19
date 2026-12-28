@@ -125,6 +125,8 @@ html, body {
 .map-marker--station .map-marker-dot{fill:#1d5da7}
 .map-marker--bike .map-marker-dot{fill:#358c62}
 .map-marker--residence .map-marker-dot{fill:#c66b43}
+.map-marker--theatre .map-marker-dot{fill:#a51b53}
+.local-map-legend .legend-theatre{background:#a51b53}
 .map-marker--shop .map-marker-dot{fill:#a86a2c}
 .map-marker--shop .map-marker-index{font-size:6px}
 .map-marker--outlet .map-marker-dot{fill:#7a4fb5}
@@ -133,7 +135,7 @@ html, body {
 .map-station-label{fill:#143451;font:800 8px -apple-system,system-ui,sans-serif;letter-spacing:.5px}
 .map-user-ring{fill:#eaf6ff;stroke:#173f66;stroke-width:2}
 .map-user-arrow{fill:#d84b42;stroke:#fffefa;stroke-width:1.4;stroke-linejoin:round}
-.local-map-legend{position:absolute;right:12px;bottom:12px;display:flex;gap:10px;padding:6px 8px;border-radius:8px;background:#fffefaeb;color:#435054;font-size:9px;font-weight:750}
+.local-map-legend{position:absolute;flex-wrap:wrap;max-width:calc(100% - 24px);right:12px;bottom:12px;display:flex;gap:10px;padding:6px 8px;border-radius:8px;background:#fffefaeb;color:#435054;font-size:9px;font-weight:750}
 .local-map-legend span{display:flex;align-items:center;gap:4px}
 .local-map-legend i{width:8px;height:8px;border-radius:50%;display:inline-block;background:#1d5da7}
 .local-map-legend .legend-bike{background:#358c62}

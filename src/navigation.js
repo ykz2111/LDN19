@@ -3,7 +3,11 @@ import { registerIcons } from './icons.js';
 import { MAP_ROADS } from './streets.js';
 import { DOORS } from './interiors.js';
 
+// Cross the Fulton Road centreline so the route graph splits at the approach.
+const theatre = DOORS.find(door => door.theatre);
+const theatrePath = { name: 'Theatre approach', width: 0, points: [[theatre.x, 230], [theatre.x, theatre.s]] };
 const MAP_PATHS = [
+  theatrePath,
   ...MAP_ROADS.map(([name, width, points]) => ({ name, width, points })),
   // Olympic Way is the 33 m pedestrian spine from the station to the Stadium steps.
   { name: 'Olympic Way', width: 28, points: [[0, -3], [0, 230], [0, 474], [0, 574]] },
@@ -14,6 +18,7 @@ const MAP_PATHS = [
 // Routing bypasses the central Olympic Steps inclinator (|x| < 1.55 blocked in BootScene.allowed)
 // by guiding pedestrians up the flanking side stairs at x = ±5.5 m.
 const ROUTE_PATHS = [
+  theatrePath,
   ...MAP_ROADS.map(([name, width, points]) => ({ name, width, points })),
   { name: 'Olympic Way', width: 28, points: [[0, -3], [0, 230], [0, 474], [0, 574]] },
   { name: 'Olympic Steps East Stair', width: 10, points: [[0, 574], [-5.5, 574], [-5.5, 624], [0, 624]] },
@@ -219,12 +224,13 @@ export class LocalMap {
     this.routeOrigin = null;
 
     const station = DOORS.find(door => door.id === 'station');
-    const residences = DOORS.filter(door => door.id !== 'station' && !door.outlet && !door.shop);
+    const residences = DOORS.filter(door => door.id !== 'station' && !door.outlet && !door.shop && !door.theatre);
     const outlets = DOORS.filter(door => door.outlet);
     const shops = DOORS.filter(door => door.shop);
     this.destinations = [
       { id: 'station', name: 'Wembley Park station', type: 'station', x: station.x, s: station.s },
       { id: 'bike-rack', name: 'Olympic Way bike rack', type: 'bike', x: bicycle.rackX, s: bicycle.rackS },
+      ...DOORS.filter(door => door.theatre).map(door => ({ id: door.id, name: door.label, type: 'theatre', x: door.x, s: door.s })),
       ...residences.map(door => ({ id: door.id, name: door.label, type: 'residence', x: door.x, s: door.s })),
       // London Designer Outlet's late-2019 first row: one destination per unit.
       ...outlets.map(door => ({ id: door.id, name: door.label, type: 'outlet', x: door.x, s: door.s })),
@@ -261,7 +267,7 @@ export class LocalMap {
             }).join('')}</g>
             <g id="local-map-player" transform="translate(0 0) rotate(180)"><circle class="map-user-ring" r="9"/><path class="map-user-arrow" d="M0 -7 L4.8 5.5 L0 3.3 L-4.8 5.5 Z"/></g>
           </svg>
-          <div class="local-map-legend" aria-hidden="true"><span><i></i>Station</span><span><i class="legend-bike"></i>Bike rack</span><span><i class="legend-home"></i>Residence</span><span><i class="legend-outlet"></i>Outlet</span><span><i class="legend-shop"></i>Shop &amp; market</span></div>
+          <div class="local-map-legend" aria-hidden="true"><span><i></i>Station</span><span><i class="legend-bike"></i>Bike rack</span><span><i class="legend-home"></i>Residence</span><span><i class="legend-outlet"></i>Outlet</span><span><i class="legend-shop"></i>Shop &amp; market</span><span><i class="legend-theatre"></i>Theatre</span></div>
         </div>
         <aside class="local-map-destinations">
           <div class="local-map-list-title"><span>DESTINATIONS</span><span>TAP · OR PRESS 1–9, 0</span></div>

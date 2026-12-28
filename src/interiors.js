@@ -1,3 +1,5 @@
+import { SURVEY } from './coords.js';
+import { buildTroubadour } from './troubadourRoom.js';
 import { groceryDoors, pavement } from './groceryPlan.js';
 import * as THREE from 'three';
 import { hotelFront } from './hospitality.js';
@@ -17,6 +19,7 @@ export const TOURS = { ...ROOM_TOURS };
 // Each property uses local metres from the entrance, x across and s inward.
 
 export const DOORS = [
+  { id: 'troubadour', x: SURVEY.troubadour.x, s: 218.8, radius: 2.6, label: 'Troubadour Wembley Park Theatre', address: '3 Fulton Road', theatre: true },
   { id: 'station', x: 0, s: -1.3, radius: 3.2, label: 'Wembley Park station' },
   { id: 'westminster', x: BAKER.uniDoorX, s: BAKER.uniFront - 0.9, radius: 3.2, label: 'University of Westminster', address: '35 Marylebone Road', campus: true },
   { id: 'felda', x: -139.7, s: 155, radius: 3.0, label: 'Felda House', address: '575 North End Road' },
@@ -39,6 +42,12 @@ export const DOORS = [
 // θ turns the room's local -z into the direction of travel at the door, so a
 // room is entered facing "in" whichever way its frontage runs.
 const SPECS = {
+  troubadour: {
+    name: 'Troubadour Wembley Park Theatre', tag: 'FOYER · 3 FULTON ROAD',
+    origin: [7400, 0], width: 18, depth: 13, height: 4.6, rot: 0,
+    floor: 'granite', floorTint: 0x918378, wall: 0x332732, lit: 18,
+    representative: true, note: 'Foyer dimensions and layout estimated · Original illustrative posters'
+  },
   station: {
     name: 'Wembley Park', tag: 'TICKET HALL',
     origin: [2400, 0], width: 25, depth: 15, height: 5.4, rot: Math.PI,
@@ -236,7 +245,8 @@ export class Interiors {
 
   room(id) {
     if (!this.rooms.has(id)) {
-      const built = id === 'westminster' ? buildWestminsterFoyer(this.surfaces, SPECS[id])
+      const built = id === 'troubadour' ? buildTroubadour(this.surfaces, SPECS[id])
+        : id === 'westminster' ? buildWestminsterFoyer(this.surfaces, SPECS[id])
         : id === 'westminster-studio' ? buildWestminsterRoom(this.surfaces, SPECS[id])
         : SPECS[id]?.outlet ? buildOutletRoom(id, this.surfaces, SPECS[id])
         : MARKET_SPECS[id] ? buildMarketRoom(id, this.surfaces) : buildRoom(id, this.surfaces);

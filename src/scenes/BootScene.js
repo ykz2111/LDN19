@@ -8,7 +8,7 @@ import {COURTYARD_PROFILES} from '../courtyards.js';
 import {tourMenu} from '../tourMenu.js';
 import {build} from '../way.js';
 import {
- groundAt as surveyedGroundAt, inStadiumPodium, OLYMPIC_STEPS, SPANISH_STEPS,
+ SURVEY, groundAt as surveyedGroundAt, inStadiumPodium, OLYMPIC_STEPS, SPANISH_STEPS,
  STATION_STEPS_END, STADIUM_CX, STADIUM_CS, STADIUM_RX, STADIUM_RS
 } from '../coords.js';
 import {streetAt} from '../streets.js';
@@ -149,7 +149,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    // Every other walkable interior is reachable in one step from the map-pin
    // directory as well as on foot: station ticket hall, market halls, hotel,
    // shops and the outlet row.
-   const interiorKinds={station:'Station',westminster:'Campus · Ground Foyer',boxpark:'Food hall',market:'Market',novotel:'Hotel',butlers:'Shop',sainsburys:'Shop'};
+   const interiorKinds={station:'Station',troubadour:'Theatre',westminster:'Campus · Ground Foyer',boxpark:'Food hall',market:'Market',novotel:'Hotel',butlers:'Shop',sainsburys:'Shop'};
    for(const id of Object.keys(interiorKinds)){
     const item=door(id);if(!item)continue;
     list.push({id:`${id}-interior`,group:'STATION, MARKETS & SHOPS',kind:interiorKinds[id]||'Interior',name:item.label,type:'interior',building:id,door:item});
@@ -439,7 +439,8 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
   const spanish=x>=SPANISH_STEPS.xTop-0.5&&x<=SPANISH_STEPS.xBottom+0.5&&Math.abs(s-SPANISH_STEPS.sCenter)<=SPANISH_STEPS.halfWidth-0.25;
   const novotelWalk=s>=153&&s<=229&&x>=-25.1&&x< -15.5;
   const market=marketWalk(x,s);
-  const main=stationDeck||promenade||samovar||olympicSteps||stadiumApron||spanish;
+  const theatreWalk=Math.abs(x-SURVEY.troubadour.x)<=9.8&&s>=218.4&&s<=230;
+  const main=theatreWalk||stationDeck||promenade||samovar||olympicSteps||stadiumApron||spanish;
   if(!main&&!novotelWalk&&!market&&(!streetAt(x,s)||blocked(x,s)))return false;
   if(this.bicycle?.blocks(x,s)||this.scooters?.blocks(x,s))return false;
   for(const [a,b,c,d] of this.walls)if(x>a&&x<b&&s>c&&s<d)return false;

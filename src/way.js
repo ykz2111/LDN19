@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { addTheatreEntrance } from './troubadourRoom.js';
 import { createWeather, forecasts } from './weather.js';
 import { tickPhotoSurfaces } from './photoSurfaces.js';
 import { buildResidences } from './residences.js';
@@ -180,6 +181,7 @@ export function build(scene, renderer) {
   walls.push(...outlet.walls);
   buildHotelFront(scene, surfaces, walls);
   buildOlympic2019(scene, surfaces, walls);
+  addTheatreEntrance(scene, surfaces, walls);
 
   // ------------------------------------------------ Olympic Way Promenade & Samovar Space
   // Open 33 m wide Staffordshire blue clay Ketley herringbone promenade following terrainY
