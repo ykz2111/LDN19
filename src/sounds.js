@@ -642,6 +642,7 @@ function playPositionalTone(entry, start, id, x, y, z) {
 
 /// Releases every decoded buffer so the game can reload without holding memory.
 export function soundDispose() {
+  traction(false,0);
   soundStop();
   soundStopAmbient();
   buffers.clear();
@@ -654,4 +655,34 @@ export function soundDispose() {
     listenerCamera = null;
     audioUnlocked = false;
   }
+}
+
+// Original motor noise follows the simulated speed. The Jubilee inverter
+// changes switching bands in steps. The S8 has a quieter continuous whine.
+let motor;
+export function traction(met, speed) {
+  if (!speed || motor && motor.met !== met) {
+    if (motor) {
+      const t = context.currentTime;
+      motor.gain.gain.setTargetAtTime(0,t,.025);
+      motor.osc.stop(t+.14);
+      motor = null;
+    }
+    if (!speed) return;
+  }
+  if (!audioUnlocked || !context) return;
+  const t = context.currentTime;
+  if (!motor) {
+    const osc=context.createOscillator(), gain=context.createGain();
+    osc.type=met?'triangle':'sawtooth';
+    const filter=context.createBiquadFilter();
+    filter.frequency.value=met?330:850;
+    gain.gain.value=0;
+    osc.connect(filter).connect(gain).connect(masterGain);
+    osc.start();
+    motor={osc,gain,met};
+  }
+  const hz = met ? 65+130*speed : (72+195*speed)*[1,1.52,1.19,1.68,1.33][Math.floor(speed*4)];
+  motor.osc.frequency.setTargetAtTime(hz,t,.035);
+  motor.gain.gain.setTargetAtTime((met?.022:.04)*Math.sqrt(speed),t,.05);
 }

@@ -51,7 +51,13 @@ The non-student-room interiors were revisited on **24 December 2026** so that ev
 
 ### Wembley Park station and Tube platforms
 
-The ticket hall, platform level and train interior are reconstructed from TfL and public sources as a representative late-2019 Underground station, not a measured survey. Documented features modelled: the 2002–06 Tube Lines rebuild with its larger ticket hall (capacity +70%), self-service ticket machines, wide gateline, live departure screens, help point, ATM, benches, **five lifts** to the platforms, **stairs and no escalators**, and the six numbered platforms (1 fast Metropolitan northbound, 2 local Metropolitan northbound, 3 Jubilee northbound, 4 Jubilee southbound, 5 local Metropolitan southbound, 6 fast Metropolitan southbound). The train interior follows the Jubilee line's 1996 Stock and the Metropolitan line's S Stock in general arrangement only (seats, red double doors, poles, grab rails, ceiling lights, line diagrams, gangways); precise car layouts, unit positions and signage are estimates. Sub-surface stations on both lines use simplified island platforms with roundels, hanging signs, departure boards, benches, help points and advertising lightboxes. See [WEMBLEY_STATION.md](WEMBLEY_STATION.md).
+The ticket hall, platform level and train interior are reconstructed from TfL and public sources as a representative late-2019 Underground station, not a measured survey. Documented features modelled: the 2002–06 Tube Lines rebuild with its larger ticket hall (capacity +70%), self-service ticket machines, wide gateline, live departure screens, help point, ATM, benches, **five lifts** to the platforms, **stairs and no escalators**, and the six numbered platforms (1 fast Metropolitan northbound, 2 local Metropolitan northbound, 3 Jubilee northbound, 4 Jubilee southbound, 5 local Metropolitan southbound, 6 fast Metropolitan southbound). See [the station and journey guide](WEMBLEY_STATION.md) for stock, platform groups, stopping patterns and interchange controls.
+
+### Marylebone Campus
+
+The ramp at 35 Marylebone Road leads to the M35 foyer. The open centre gate leads to lifts straight ahead, the basement stair door to the left and garden thresholds on either side. Approach a portal and use **E** or the arrow button. Use **F** or the exit control for the street. The foyer, studio and exhibition also have teleport destinations.
+
+The studio spans six bays. Walk up the left stair for the computer gallery. The CAT Lab is through the glazed partition to the right. The critique seats under the gallery and the machine footprints are solid. The basement hall contains a representative installation, two guarded test pits, gantry rails and suspended lights. All layouts are estimates. See [the handover](WEMBLEY_GAME_HANDOVER.md) for design references and dimensions.
 
 ### Olympic Way hotel, shops and markets
 

@@ -8,8 +8,9 @@
 // Usage:
 //   node tools/verify.mjs [--out /tmp/ldn19-verify] [--mode both|postfx|forward]
 //                         [--width 1280] [--height 720] [--views a,b]
-//                         [--metal] [--no-screenshots] [--strict] [--chrome /path/to/chrome]
+//                         [--metal] [--touch] [--inspect] [--no-screenshots] [--strict] [--chrome /path/to/chrome]
 
+import { DOORS, DOOR_HALF, WALLS, HALF_CAR, legSeconds, carOffset, PLATFORM_LENGTH } from '../src/railPlan.js';
 import { OUTLET_UNITS } from '../src/outletPlan.js';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -57,6 +58,8 @@ function parseArgs(argv) {
     else if (a === '--height') opts.height = Number(argv[++i]);
     else if (a === '--views') opts.views = new Set(argv[++i].split(',').map(s => s.trim()).filter(Boolean));
     else if (a === '--no-screenshots') opts.screenshots = false;
+    else if (a === '--inspect') opts.inspect = true;
+    else if (a === '--touch') opts.touch = true;
     else if (a === '--metal') opts.metal = true;
     else if (a === '--strict') opts.strict = true;
     else if (a === '--chrome') opts.chrome = argv[++i];
@@ -260,29 +263,22 @@ function runStaticChecks() {
 
   // 1. Tube carriage wall intervals vs DOOR_Z
   {
-    const tube = read('src/tube.js');
-    const badRegion = tube.includes('[-14.42, -DOOR_Z[0] - DOOR_HALF]');
+    const solidLength = WALLS.reduce((length,[a,b]) => length+b-a,0);
+    const clear = WALLS.every(([a,b]) => b>a && DOORS.every(s => b<=s-DOOR_HALF || a>=s+DOOR_HALF));
     checks.push({
-      id: 'tube-carriage-door-overlap',
-      kind: 'static',
-      status: badRegion ? 'fail' : 'pass',
-      file: 'src/tube.js:331',
-      detail: badRegion
-        ? 'First carriage region uses -DOOR_Z[0] - DOOR_HALF (+9.78 m), spanning 24.2 m across 3 door openings.'
-        : 'Carriage wall interval bug not detected.'
+      id: 'tube-carriage-door-overlap', kind: 'static',
+      status: clear && Math.abs(solidLength + DOORS.length*2*DOOR_HALF - HALF_CAR*2)<1e-6 ? 'pass':'fail',
+      file: 'src/railPlan.js', detail: 'Windows and walls stop at the four apertures.'
     });
-
-    const flushUnattached =
-      (tube.includes('kit.flush(world)') && !tube.includes('world.add(kit.group)')) ||
-      (tube.includes('kit.flush(car)') && !tube.includes('car.add(kit.group)'));
+    const fits = [7,8].every(n=>Array.from({length:n},(_,i)=>carOffset(i,n)).every(offset=>
+      DOORS.every(s=>Math.abs(offset+s)+DOOR_HALF<PLATFORM_LENGTH/2)));
+    checks.push({ id:'platform-clearance',kind:'static',file:'src/railPlan.js',
+      status:fits?'pass':'fail',detail:'All doors open within the platform length for both stock types.' });
+    const duration = route => route.slice(1).reduce((t,next,i)=> t+legSeconds(route[i],next,route.length===3),0);
     checks.push({
-      id: 'tube-kit-group-attached',
-      kind: 'static',
-      status: flushUnattached ? 'fail' : 'pass',
-      file: 'src/tube.js:277,427',
-      detail: flushUnattached
-        ? 'kit.flush(world|car) is called without attaching kit.group, leaving kit.sign() roundels/adverts/diagrams detached.'
-        : 'Tube builders appear to attach kit.group.'
+      id:'tube-durations', kind:'static', file:'src/railPlan.js',
+      status:duration([0,6,9])===28 && duration([9,8,7,6,5,4,3,2,1,0])===37?'pass':'fail',
+      detail:'Compressed running times exclude dwells.'
     });
   }
 
@@ -349,9 +345,9 @@ function runStaticChecks() {
     }
 
     const interiors = read('src/interiors.js');
-    for (const file of ['interiors', 'studentRooms', 'scapeStudio', 'feldaEnsuite', 'novotelRoom']) {
+    for (const file of ['interiors', 'marketRooms', 'studentRooms', 'scapeStudio', 'feldaEnsuite', 'novotelRoom']) {
       const source = file === 'interiors' ? interiors : read(`src/${file}.js`);
-      const pattern = file === 'interiors'
+      const pattern = file === 'interiors' || file === 'marketRooms'
         ? /origin\s*:\s*\[\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*\]/g
         : /origin\s*:\s*(-?[\d.]+)/g;
       const matches = [...source.matchAll(pattern)];
@@ -444,13 +440,23 @@ const VIEWS = [
   { id: '10-ldo-row', label: 'London Designer Outlet row', type: 'street', x: 215, s: 576, yaw: 0, pitch: 0.05, evening: false },
   { id: '11-boxpark-interior', label: 'BOXPARK interior', type: 'teleport', dest: 'boxpark-interior', evening: false },
   { id: '12-raffles-court', label: 'Raffles House courtyard', type: 'teleport', dest: 'raffles-court', evening: false },
+  { id: 'foyer', type:'teleport', dest:'westminster-interior', pose:[0,8,0,.07] },
   { id: 'garden', type:'teleport', dest:'westminster-interior', pose:[5.8,18.3,-.4,.15] },
   { id: 'studio', type:'teleport', dest:'westminster-studio-interior', pose:[0,1.8,-.25,.17], compare:true },
   { id: 'lab', type:'teleport', dest:'westminster-studio-interior', pose:[15,5,.82,-.06] },
   { id: 'gallery', type:'teleport', dest:'westminster-studio-interior', pose:[-10.2,12.5,1.94,-.24,3.6] },
   { id: 'p3', type:'teleport', dest:'ambika-interior', pose:[0,3,.04,.16], compare:true },
   { id: '13-tube-platform', label: 'Tube platform', type: 'tube', mode: 'platform', compare: true },
-  { id: '14-tube-carriage', label: 'Tube carriage interior', type: 'tube', mode: 'carriage' }
+  { id: '14-tube-carriage', type: 'tube', mode: 'carriage' },
+  { id:'s8', type:'tube', met:true, mode:'carriage' },
+  { id:'finchley', type:'tube', stop:6 },
+  { id:'depot', type:'tube', stop:1, yaw:1.55, pitch:.1 },
+  { id:'baker-met', type:'tube', stop:9, met:true, compare:true },
+  { id:'baker-jub', type:'tube', stop:9, compare:true },
+  { id:'baker-arrival', type:'tube', stop:9, arrival:true, yaw:1.15, pitch:.14 },
+  { id:'swiss', type:'tube', stop:7, yaw:-.41, pitch:.19 },
+  { id:'vaults', type:'tube', stop:9, mode:'heritage' },
+  { id:'escalators', type:'tube', stop:9, mode:'exit' }
 ];
 
 async function main() {
@@ -503,6 +509,7 @@ async function main() {
       failedRequests.push({ url: p.requestId, errorText: p.errorText, type: p.type });
     });
 
+    if (opts.touch) await cdp.send('Emulation.setTouchEmulationEnabled', {enabled:true, maxTouchPoints:5});
     await cdp.send('Page.navigate', { url });
 
     // Wait for game scene initialization
@@ -532,6 +539,9 @@ async function main() {
       const g = window.game;
       const r = g.renderer;
       const origRender = r.render.bind(r);
+      const onError = r.debug.onShaderError;
+      let compilationFailed = g._shaderError;
+      r.debug.onShaderError = (...args) => { compilationFailed = true; onError?.(...args); };
       const origAutoReset = r.info.autoReset;
       window.__verify = {
         frameCalls: 0, frameTriangles: 0, frameLines: 0, framePoints: 0, framePasses: 0,
@@ -579,7 +589,7 @@ async function main() {
                   geometries: r.info.memory.geometries,
                   textures: r.info.memory.textures,
                   programs: r.info.programs?.length ?? 0,
-                  shaderError: !!g._shaderError,
+                  shaderError: compilationFailed,
                   postfxActive: !!g.postfx && !g._shaderError
                 });
               });
@@ -622,7 +632,7 @@ async function main() {
     })()`);
 
     // Runtime geometry & state checks
-    const runtimeChecks = await cdp.eval(`(() => {
+    const runtimeChecks = await cdp.eval(`(async () => {
       const checks = [];
       const g = window.game;
       const s = g.scene;
@@ -806,6 +816,8 @@ async function main() {
         s.tube.act(0);
         const arrived = s.tube.mode === 'platform' && s.tube.back && s.tube.stop > 0;
         s.tube.act(2);
+        if (s.tube.mode !== 'exit') return false;
+        s.tube.update(5,0,0);
         return arrived && s.tube.mode === 'street' && s.x === 18 && s.s === 2544;
       }), 'All three station approaches offer Tube access.');
       s.teleportTo('street-station',s.teleport.destination('street-station'));
@@ -866,6 +878,105 @@ async function main() {
       check('m35-return', returned && s.allowed(s.x,s.s) && Math.abs(s.x+24)<1,
         'Walk the foyer, take the studio lift both ways and return to the ramp.');
       s.teleportTo('street-station');
+      const tube=s.tube;
+      const { Raycaster, Vector3 }=await import('three');
+      tube.world.updateMatrixWorld(true);
+      const deep=tube.layers.jub.getObjectsByProperty('name','Island vault');
+      const old=tube.layers.archive.getObjectByName('Fowler barrel vault');
+      function overhead(mesh,x,s,height) {
+        const ray=new Raycaster(new Vector3(x,1.56,-s),new Vector3(0,1,0));
+        const hit=ray.intersectObject(mesh,false)[0];
+        return hit && Math.abs(hit.point.y-height)<.05;
+      }
+      check('tube-vaults',deep.length===6 && deep.every(mesh=>[-70,0,70].every(d=>
+        overhead(mesh,mesh.position.x,-mesh.position.z-85+d,6.91))) &&
+        [-40,0,40].every(d=>overhead(old,0,d,9.07)),'Single-sided intrados covers the ends and centre of every vaulted island.');
+      const embedded=tube.stock.every(({car,doors})=>car.children.filter(o=>o.name.startsWith('Car ')).length===car.userData.count &&
+        doors.every(d=>d.leaves.every(leaf=>leaf.mesh.parent===car)));
+      check('stock-assemblies',embedded,'Each moving group and all cars belong to the correct train.');
+
+      function depart() {
+        tube.act(0);
+        tube.update(2,0,0);
+        tube.update(.76,0,0);
+      }
+      function ride(met,back) {
+        s.teleportTo(back?'street-baker':'street-station');
+        tube.update(0,0,0); tube.act(0);
+        if (tube.met!==met) tube.act(1);
+        const names=[tube.stop], expect=met?[0,6,9]:[0,1,2,3,4,5,6,7,8,9];
+        if (back) expect.reverse();
+        const facing=Math.abs(s.yaw)===.45;
+        depart();
+        const stock=tube.car.userData;
+        const closed=tube.doors.every(door=>door.leaves.every(leaf=>leaf.mesh.position.z===leaf.baseZ));
+        s.yaw=0;
+        for(let i=0;i<100;i++) tube.update(.04,0,1);
+        const limit=met?tube.local>10:tube.local===9;
+        for(let i=0;i<11;i++) {
+          tube.update(21,0,0);
+          if(tube.mode!=='arrived') break;
+          names.push(tube.stop);
+          if(!tube.continuous) break;
+          depart();
+        }
+        const arrival=tube.currentPlatform;
+        tube.act(0); tube.update(2.1,0,0);
+        const platform=tube.mode==='platform' && tube.currentPlatform===arrival;
+        if(!back) {
+          tube.act(3); tube.update(.05,0,1);
+          if (!tube.layers.archive.visible || tube.car.visible) return false;
+          tube.act(3);
+        }
+        tube.act(2);
+        if(!back) tube.update(5.1,0,0);
+        return facing && limit && closed && stock.count===(met?8:7) && stock.width===(met?2.92:2.63)
+          && names.join()===expect.join() && arrival===(back?(met?2:3):(met?3:7))
+          && platform && tube.mode==='street' && s.s===(back?0:2544);
+      }
+      for(const met of [true,false]) for(const back of [false,true]) {
+        check('tube-'+(met?'met':'jubilee')+(back?'-north':'-south'),ride(met,back),
+          'Check boarding, stock, aisle, service pattern, arrival platform and street return.');
+      }
+      for(const back of [false,true]) {
+        s.teleportTo(back?'street-baker':'street-station');
+        tube.act(0);
+        if (!tube.met) tube.act(1);
+        depart(); tube.update(19,0,0);
+        tube.act(1); tube.update(2.1,0,0);
+        const island=tube.x, from=tube.car;
+        tube.act(1);
+        tube.update(0,0,0);
+        const across=tube.stop===6 && !tube.met && tube.back===back && tube.x===island &&
+          from.visible && tube.car.visible && Math.abs(from.position.x-tube.car.position.x)===8 && tube.nextStationIndex===(back?5:7);
+        tube.act(1);
+        const reverseChange=tube.met && tube.back===back && tube.nextStationIndex===(back?0:9);
+        tube.act(1);
+        depart(); tube.update(19,0,0);
+        check('finchley-'+(back?'north':'south'),across && reverseChange && tube.stop===(back?5:7),
+          'Alight, change line across the island and continue in the same direction.');
+        tube.exitToStreet();
+      }
+      s.teleportTo('street-baker');
+      const press=code=>window.dispatchEvent(new KeyboardEvent('keydown',{code,bubbles:true}));
+      press('KeyT'); press('KeyC'); press('KeyH');
+      const keyboard=tube.mode==='heritage' && !tube.met;
+      tube.actions[3].click();
+      const bounds=tube.info.getBoundingClientRect();
+      check('tube-input', keyboard && tube.mode==='platform' && s.touch===${!!opts.touch}
+        && bounds.left>=0 && bounds.right<=innerWidth && tube.info.textContent.includes('H Visit')!==s.touch,
+        'Keyboard and button controls visit and leave the vaults. Input hints and panel fit the viewport.');
+      s.teleportTo('street-station');
+      s.teleportTo('westminster-studio-interior');
+      s.update(0);
+      const prompt=s.prompt.getBoundingClientRect(), tip=s.tip.getBoundingClientRect();
+      const run=s.sprintButton?.getBoundingClientRect();
+      const teleport=document.querySelector('.teleport-toggle').getBoundingClientRect();
+      const clearControls=!run || run.right<=teleport.left || run.top>=teleport.bottom;
+      check('campus-hud',clearControls && prompt.width>0 && prompt.right<=innerWidth && prompt.left>=0 &&
+        (!tip.width || tip.bottom<=prompt.top || tip.top>=prompt.bottom),
+        'Lift prompt clears the movement hint.');
+      s.teleportTo('street-station');
       const paving = s.root.getObjectByName('Olympic Way paving')?.material;
       check('paving-uv', ['map','normalMap','roughnessMap','aoMap'].every(slot =>
         paving?.[slot]?.repeat.x === 1 && paving[slot].repeat.y === 1), 'All paving layers share metre UVs.');
@@ -909,17 +1020,32 @@ async function main() {
 
     // Capture deterministic camera rail
     const selectedViews = VIEWS.filter(v => !opts.views || opts.views.has(v.id));
-    const modesToRun = opts.mode === 'both' ? ['postfx', 'forward'] : [opts.mode];
+    const modesToRun = opts.inspect ? ['forward','nudge','clay'] : opts.mode === 'both' ? ['postfx', 'forward'] : [opts.mode];
     const captures = [];
 
     for (const view of selectedViews) {
       for (const mode of modesToRun) {
-        if (opts.mode === 'both' && mode === 'forward' && !view.compare) continue;
+        if (!opts.inspect && opts.mode === 'both' && mode === 'forward' && !view.compare) continue;
         await cdp.eval(`(async () => {
           const g = window.game;
           const s = g.scene;
           const v = ${JSON.stringify(view)};
-          window.__verify.setRenderMode(${JSON.stringify(mode)});
+          const inspectMode=${JSON.stringify(mode)};
+          const verify=window.__verify;
+          if (!verify.clay && inspectMode==='clay') {
+            const { MeshStandardMaterial, FrontSide }=await import('three');
+            verify.clay=new MeshStandardMaterial({color:0xbababa,side:FrontSide});
+          }
+          s.root.overrideMaterial=inspectMode==='clay'?verify.clay:null;
+          if (verify.tints) {
+            for(const [obj,tint] of verify.tints) obj.instanceColor=tint;
+            verify.tints=null;
+          }
+          verify.setRenderMode(inspectMode==='postfx'?'postfx':'forward');
+          // Freeze train motion during visual inspection and capture. Runtime
+          // checks above exercise the live clock, including full journeys.
+          if (!verify.tubeUpdate) verify.tubeUpdate=s.tube.update.bind(s.tube);
+          s.tube.update=verify.tubeUpdate;
           if (v.type === 'street') {
             if (s.tube?.mode !== 'street') s.tube.exitToStreet();
             if (s.interiors?.active) s.leaveBuilding();
@@ -938,16 +1064,29 @@ async function main() {
             s.x = 0; s.s = 0;
             s.tube.update(0, 0, 0);
             if (s.tube.mode === 'street') s.tube.act(0);
+            s.tube.stop=v.stop||0;
+            s.tube.met=!!v.met;
+            s.tube.back=false;
+            s.tube.stand(v.arrival);
             if (v.mode === 'carriage') {
-              s.tube.mode = 'ride';
-              s.tube.elapsed = 2;
-              s.yaw = 1.05;
-              s.pitch = 0;
-            } else {
-              s.tube.stand();
-            }
+              s.tube.phase('ride');
+              s.tube.elapsed = 1;
+              s.yaw = .22; s.pitch = -.1;
+            } else if (v.mode==='heritage') s.tube.act(3);
+            else if (v.mode==='exit') { s.tube.act(2); s.tube.elapsed=1.5; }
+            if(v.yaw!=null) {s.yaw=v.yaw; s.pitch=v.pitch;}
             s.tube.show();
+            s.tube.update=()=>verify.tubeUpdate(0,0,0);
           }
+          if (inspectMode==='clay') {
+            verify.tints=new Map();
+            s.root.traverseVisible(obj=>{
+              if (!obj.instanceColor) return;
+              verify.tints.set(obj,obj.instanceColor);
+              obj.instanceColor=null;
+            });
+          }
+          if (inspectMode==='nudge') s.yaw+=.6*Math.tan(g.camera.fov*Math.PI/360)/innerHeight;
           g.postfx?.reset();
           await window.__verify.waitFrames(${opts.screenshots ? 3 : 2});
           return true;
@@ -961,17 +1100,21 @@ async function main() {
           screenshotPath = path.join(opts.out, fileName);
           fs.writeFileSync(screenshotPath, Buffer.from(shot.data, 'base64'));
         }
-        captures.push({ id: view.id, label: view.label, mode, screenshot: screenshotPath, ...stats });
+        captures.push({ id: view.id, view, mode, screenshot: screenshotPath, ...stats });
       }
     }
 
     const allChecks = [...staticChecks, ...runtimeChecks];
+    if (captures.length) allChecks.push({id:'capture-shaders',kind:'runtime',
+      status:captures.some(c=>c.shaderError)?'fail':'pass',
+      detail:'No shader failures during captures, including forward-only variants.'});
     const summary = {
       pass: allChecks.filter(c => c.status === 'pass').length,
       warn: allChecks.filter(c => c.status === 'warn').length,
       fail: allChecks.filter(c => c.status === 'fail').length
     };
     const report = {
+      touch: !!opts.touch,
       timestamp: new Date().toISOString(),
       root: ROOT,
       chrome: chromePath,

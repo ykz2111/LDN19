@@ -70,6 +70,7 @@ export class BootScene extends Scene {
     return;
    }
    if(e.code==='KeyG'){e.preventDefault();if(!e.repeat)this.setTeleportOpen(true);return}
+   if(this.tube?.mode!=='street'&&['KeyB','KeyV','KeyF','KeyM'].includes(e.code))return;
    if(e.code==='KeyQ'&&this.interiors?.roomTours?.[1]){
     e.preventDefault();if(!e.repeat)this.enterAccommodationRoom(this.interiors.roomTours[1].id);return;
    }
@@ -479,7 +480,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    this.syncNight();
    const room=this.interiors?.active;
    const courtView=!!room&&!room.spec.suite&&this.interiors.inCourtyard;
-   const lightContext=room?(room.spec.suite?'suite':courtView?'courtyard':'lobby'):this.tube?.mode==='street'?'street':this.tube?.mode==='platform'?'platform':'train';
+   const lightContext=room?(room.spec.suite?'suite':courtView?'courtyard':'lobby'):this.tube?.mode==='street'?'street':this.tube?.onPlatform?'platform':'train';
    if(lightContext!==this._lastAmbient){this._lastAmbient=lightContext;soundAmbient(lightContext);}
    this.world.updateLighting(dt,lightContext,room?.spec.rot||0,!!room?.group.userData.daylight,
     courtView?0:this.y,courtView?room.spec.courtyard.shelter:[0,6,23,7],this.game.camera);

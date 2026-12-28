@@ -327,8 +327,8 @@ html, body {
 @media (any-pointer:coarse) {
   #hud .tip {bottom:calc(228px + env(safe-area-inset-bottom));padding:7px 10px}
   #hud .prompt {bottom:calc(160px + env(safe-area-inset-bottom));left:90px;transform:none;width:calc(100% - 104px);max-width:340px;padding:7px 10px}
-  #hud:has(.prompt:not([hidden])) .tip {display:none}
 }
+#hud:has(.prompt:not([hidden])) .tip {display:none}
 @media (max-height:550px) and (orientation:landscape) {
   #hud .tip {left:50%!important;bottom:110px;max-width:48vw}
   #hud .prompt {bottom:98px;left:50%;transform:translateX(-50%);width:46vw}
@@ -340,3 +340,19 @@ html, body {
 .zone-map .map-street-label {font-size:17px;fill:#414b47;letter-spacing:0}
 .zone-map .map-marker-index {font-size:17px}
 .zone-map .map-route {stroke-width:7}
+
+/* The map follows street coordinates. Keep the teleport directory available
+   underground and reserve the right edge for train actions. */
+#hud:has(.tube-info:not([hidden])) .local-map-toggle {display:none}
+@media (max-width:600px) and (orientation:portrait) {
+  #hud .tube-info {top:calc(6px + env(safe-area-inset-top))!important}
+  #hud:has(.tube-info:not([hidden])) .teleport-toggle {top:calc(138px + env(safe-area-inset-top))}
+}
+@media (max-height:480px) and (orientation:landscape) {
+  #hud .tube-action {right:10px!important;width:46px!important;height:46px!important}
+}
+@media (max-height:380px) and (orientation:landscape) {
+  #hud .teleport-toggle {left:calc(94px + env(safe-area-inset-left));top:62px;width:46px;height:46px}
+  #hud:has(.tube-info:not([hidden])) .teleport-toggle {left:max(16px,env(safe-area-inset-left));top:10px}
+  #hud .tube-info {font-size:13px;top:8px!important;padding:8px!important;max-width:65vw}
+}

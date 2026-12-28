@@ -1,3 +1,4 @@
+import { JUB_STOPS, MET_STOPS } from './railPlan.js';
 import {
   InteriorKit, canvasTexture, fitText, drawRoundel, propBox, tvScreen
 } from './interiorKit.js';
@@ -352,27 +353,19 @@ export function buildStationHall(ctx) {
     g.fillStyle = '#0e274c'; g.fillRect(0, 0, cw, 86);
     fitText(g, 'JUBILEE & METROPOLITAN LINES', cw / 2, 44, cw - 70, 42, '#ffffff', 800);
     fitText(g, 'From Wembley Park · Zone 4', cw / 2, 116, cw - 90, 26, '#3c4c5c', 700);
-    // Jubilee line: grey with a dashed river crossing suggestion.
-    g.strokeStyle = '#7b858f'; g.lineWidth = 16; g.lineCap = 'round';
-    g.beginPath(); g.moveTo(130, 560); g.lineTo(560, 560); g.lineTo(780, 470); g.lineTo(900, 470); g.stroke();
-    // Metropolitan line: magenta up the left and down the middle.
-    g.strokeStyle = '#9b0058'; g.lineWidth = 16;
-    g.beginPath(); g.moveTo(170, 640); g.lineTo(170, 250); g.lineTo(360, 250); g.stroke();
-    g.beginPath(); g.moveTo(360, 250); g.lineTo(560, 250); g.lineTo(780, 250); g.lineTo(900, 250); g.stroke();
-    g.beginPath(); g.moveTo(360, 250); g.lineTo(360, 190); g.stroke();
-    const stations = [
-      [130, 560, 'Stanmore'], [275, 560, 'Kingsbury'], [560, 560, 'WEMBLEY PARK'],
-      [695, 518, 'Neasden'], [780, 470, 'Willesden Green'], [900, 470, 'Central London'],
-      [170, 640, 'Uxbridge / Watford'], [170, 250, 'Harrow-on-the-Hill'], [360, 250, 'Preston Road'],
-      [780, 250, 'Finchley Road'], [900, 250, 'Baker Street / Aldgate']
-    ];
-    for (const [x, y, name] of stations) {
-      const hub = name === 'WEMBLEY PARK';
-      g.fillStyle = '#ffffff'; g.strokeStyle = hub ? '#111827' : '#5e6972'; g.lineWidth = hub ? 7 : 4;
-      g.beginPath(); g.arc(x, y, hub ? 20 : 12, 0, Math.PI * 2); g.fill(); g.stroke();
-      if (hub) { g.fillStyle = '#111827'; g.font = 'bold 26px Arial'; g.textAlign = 'center'; g.fillText('WEMBLEY PARK', x, y + 52); }
-      else fitText(g, name, x, y + (y > 400 ? 36 : -32), 180, 18, '#3f4d5b', 700);
+    const row = i => 173+i*53;
+    for (const [x,colour] of [[225,JUBILEE],[290,MET]]) {
+      g.strokeStyle = colour; g.lineWidth = 14;
+      g.beginPath(); g.moveTo(x,row(0)); g.lineTo(x,row(JUB_STOPS.length-1)); g.stroke();
     }
+    JUB_STOPS.forEach((name,i) => {
+      const both = MET_STOPS.includes(name);
+      g.fillStyle = '#fff'; g.lineWidth = 4; g.strokeStyle = '#142643';
+      g.beginPath(); g.roundRect(213,row(i)-12,both?89:24,24,12); g.fill(); g.stroke();
+      fitText(g,name,336,row(i),350,29,'#142643',both?850:600,'left');
+    });
+    fitText(g, 'Cross-platform change', 755, row(6), 300, 24, MET, 700);
+    fitText(g, '18–19 min  /  14 min', 755, row(9), 300, 24, '#142643', 700);
     g.fillStyle = '#7b858f'; g.fillRect(60, 700, 18, 18);
     fitText(g, 'Jubilee line', 90, 710, 160, 22, '#2b3540', 700, 'left');
     g.fillStyle = '#9b0058'; g.fillRect(270, 700, 18, 18);

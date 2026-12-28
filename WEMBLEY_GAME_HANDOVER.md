@@ -1,11 +1,11 @@
 # Wembley Game Handover & Expansion Master Plan
 
 > **Document role:** Consolidated handover, repository reconciliation, future-step plan (including `903fefc9`, `e2f575f7`, QA stabilisation, and Baker Street / University of Westminster / Tube expansion), plus documented real-world research and fidelity baselines for the November 2019 London target.
-> **Update (resolved on `main`):** All 8 code-audit findings from Section 1.3 items 1–5 and 8–9 are now fixed (`src/bakerStreet.js`, `src/population.js`, `src/streets.js`, `src/tube.js`, `src/interiors.js`, `src/scenes/BootScene.js`, `src/navigation.js`, `src/westminsterRoom.js`): Baker Street carriageway separated from 35 Marylebone Rd and E/W blocks rectified; `WorldPopulation` converted to `z = -s` with Baker Street crowds; Fulton Rd generic frontage trimmed clear of Troubadour; Jubilee southbound routed to Baker Street; Westminster staging moved to `[7000, 0]` / `[7200, 0]` with Ground M35 Foyer + lift link to 4F/5F Studio; duplicate `enterBuilding()` removed; and Olympic Steps routing/guidance steered onto side stairs. The phase records below supersede the original audit.
+> **Current status · 28 December 2026** — Phases 0 through 5 are implemented on main. The numbered audits below preserve the starting state. For current controls and limitations, see [Interiors](INTERIORS.md), [Troubadour](TROUBADOUR.md) and [the Tube journey guide](WEMBLEY_STATION.md). The earlier cloud working tree was unavailable, so the baseline was the committed project.
 
 ---
 
-## 1. Repository Reconciliation & Verified Current State
+## 1. Historical repository reconciliation and original audit
 
 ### 1.1 Workspace vs. Uploaded Handover Notes (`HEAD` = `1f8e0f6`)
 
@@ -66,14 +66,22 @@ Running `runStaticChecks()` from `tools/verify.mjs` directly against `/Users/ykz
 
 ## 2. Integrated Future-Steps Plan (Prioritised & Scoped)
 
-> **Execution gating:** Do **not** start unapproved roadmap items while paused. Work items below are ordered by dependency and explicit user scope.
+The original work items are preserved in dependency order. The implementation and QA notes describe the current game.
 
 ### Phase 0 — Pre-Work Reconciliation & Safety Baseline
+
+**Resolved** — Continued on main, separated the interior origins and removed the duplicate doorway action.
+
+**Original brief**
+
 1. Clarify whether the external uncommitted edits (`assets/textures/wembley/2k/`, `src/crowdBatch.js`, `docs/implementation-map.md`, `src/bicycle.js`, `src/scooter.js`, etc.) should be retrieved from the prior environment or rebuilt cleanly on `main` (`1f8e0f6`).
 2. Fix `SPECS.westminster` origin `[4400, 0]` → `[7000, 0]` (`src/interiors.js`) and remove duplicate `this.enterBuilding(door.id)` in `src/scenes/BootScene.js:253-254`.
 
 ### Phase 1 — Active Roadmap Item `e2f575f7`: Visit Troubadour Wembley Park Theatre
-*Strictly scoped when resumed; do not mix with other pending tickets.*
+**Implemented** — Visit the foyer on Fulton Road or through the teleport directory. See [the theatre reference record](TROUBADOUR.md).
+
+**Original brief**
+
 1. **Clear Fulton Road collision (`src/streets.js`, `src/way.js`)**: Split or trim `frontage([162, 216], [48, 217], ...)` in `src/streets.js:125` so it terminates west/east clear of Troubadour (`x = 127.2..173.2`), preserving the existing `industrial-theatre` procedural mass in `src/buildings.js:52-77`.
 2. **Approach walkability & entrance detail (`src/way.js`, `src/scenes/BootScene.js`)**: Add exterior entrance doors, canopy/box-office signage, poster frames, and exterior collision walls on `s ≈ 218`; add a narrow approach zone in `BootScene.allowed()` spanning Fulton Road (`s ≈ 229`) up to the theatre portal (`x = 140..160, s = 216..230`) so `streetAt()` radius (`9.4 m`) does not block entry.
 3. **Walkable representative foyer (`src/interiors.js`, `src/marketRooms.js` or dedicated `src/troubadourRoom.js`)**:
@@ -139,6 +147,17 @@ The 26 × 50 m P3 hall has guarded testing pits and an original walk-through ins
      - **Subterranean Ambika P3 Exhibition Hall** (~1,300 m² triple-height 1960s concrete testing hall beneath campus).
 
 ### Phase 5 — Expanding & Fidelising the Tube (`src/tube.js`, `src/stationHall.js`, `WEMBLEY_STATION.md`)
+
+**Implemented · 28 December 2026** — See [the journey guide](WEMBLEY_STATION.md) for controls, staging limits and references. The source of truth for stops, timings, car spacing and platforms is `src/railPlan.js`. `src/rollingStock.js` builds the two consists. `src/railway.js` owns the corridor, station layers, Fowler vaults and exit. `src/tube.js` handles boarding, walking, transfers and the return to street level. The starting view is 0.45 radians along the platform.
+
+The game pauses at each call for a decision. A visitor can stay on board, change lines at Finchley Road or alight to explore a platform. A missed transfer can be recovered by returning on the opposite service or using the teleport directory. The goal is to reach the correct street exit, with no timetable penalty.
+
+Run `node tools/verify.mjs --strict --metal` for the desktop checks on macOS and add `--touch --width 320 --height 568` to emulate phone controls. For direct, subpixel and single-sided clay views use `--inspect --views studio,p3,s8,baker-jub,vaults`. The harness exercises both services in both directions, transfers, platform clearances, carriage travel limits, the vault roofs, keyboard and button activation, and the street exits. The controls and staged scenes supersede the original audit in §5.2.
+
+**QA record** — All 45 checks passed in each Chromium/Metal run. Desktop at 1280 × 720 produced 44 views, structural inspection at 800 × 450 produced 30, and touch emulation at 320 × 568 and 568 × 320 produced six and seven respectively. No shader failures, page exceptions, console errors or failed requests were recorded. Physical mobile devices, assistive technology and comparisons with recorded train audio remain unverified.
+
+**Original brief**
+
 1. **Fix line logic & stopping patterns (`src/tube.js`)**:
    - Fix `destinationIndex` so **Jubilee southbound** travels all the way to **Baker Street** (not Neasden `1`).
    - Add **Swiss Cottage** and **St John's Wood** to the Jubilee line station array (`10` stations total: Wembley Park → Neasden → Dollis Hill → Willesden Green → Kilburn → West Hampstead → Finchley Road → Swiss Cottage → St John's Wood → Baker Street).
@@ -215,7 +234,7 @@ Using `src/coords.js` (`x = (-0.27962 - lon) * 69202` → **`+x` = West, `-x` = 
 | **4th & 5th Floor Architecture Studios (Jestico + Whiles)** | Refurbished in **2015** by **Jestico + Whiles**: **2,500 m²** stripped back to a continuous **110-metre-long**, 6-bay open-plan double-height daylit gallery space on the **4th and 5th floors**, retaining the signature **yellow studio floor**, mobile storage/pin-up modules, critique spaces, and interface with the **CAT Lab / Fabrication Lab** (3D printing, laser cutting, CNC routing, robotic fabrication, wood/metal workshops). | Jestico + Whiles; Dezeen; Domus; University of Westminster |
 | **Ambika P3 (Subterranean Hall)** | **~14,000 sq ft (~1,300 m²)** **triple-height** post-industrial subterranean concrete exhibition/project space beneath 35 Marylebone Road, converted from the 1960s School of Engineering heavy structural testing hall (where Channel Tunnel and Spaghetti Junction concrete components were tested). | University of Westminster; Architecture Foundation; LCMF; Capital PCC |
 
-### 4.2 Audit of Current `src/bakerStreet.js` & `src/westminsterRoom.js`
+### 4.2 Original audit of `src/bakerStreet.js` & `src/westminsterRoom.js`
 
 1. **In-Game Attribution & Level Placement**:
    - `src/westminsterRoom.js` drops the player straight from the Marylebone Road ground entrance (`s = 2595.1`) into the double-height **yellow-floored 4th/5th-floor architecture studio** (`24 × 18 m`, `h = 8.4 m`) at `y = 0`, omitting the ground-floor main reception/podium, internal courtyard, Fabrication Lab, and subterranean **Ambika P3**.
@@ -249,7 +268,7 @@ Using `src/coords.js` (`x = (-0.27962 - lon) * 69202` → **`+x` = West, `-x` = 
 | **Jubilee 1996 Stock (1997)** | **7-car non-walkthrough** deep-level tube profile; **2.629 m** (2.63 m) body width; non-air-conditioned; curved roof profile; **longitudinal bench + perch seating only** (no 2+2 transverse bays; **234 seats** per train); distinctive stepped traction inverter sound. | Wikipedia: London Underground 1996 Stock; TfL |
 | **Baker Street Station (10 Platforms, Zone 1)** | **Platforms 1–4 (Metropolitan)**: northern sub-surface/open-air canopy island platforms (`1` & `4` bay termini, `2` & `3` through tracks toward Aldgate/Finchley Rd).<br>**Platforms 5–6 (Circle / H&C)**: Grade II* listed **1863 Sir John Fowler** brick-vaulted arches with ventilation/daylight lunettes (`5` Eastbound, `6` Westbound).<br>**Platforms 7–10 (Deep-level cross-platform islands)**: `7` Jubilee SB, `8` Bakerloo SB (lower island); `9` Bakerloo NB, `10` Jubilee NB (upper island). **Bakerloo (1906)** retains Leslie Green oxblood/cream heritage wall cues; **Jubilee (1979)** + **Sherlock Holmes** silhouette tile motifs; **escalator shafts** connect deep-level platforms to concourse. | Wikipedia: Baker Street tube station; Mindspace / VIPAUK; Historical Railway Records |
 
-### 5.2 Audit of Current `src/tube.js` Bugs & Simplifications
+### 5.2 Original audit of `src/tube.js` Bugs & Simplifications
 
 1. **Broken Jubilee Southbound Route (`src/tube.js:552`)**: `get destinationIndex() { return this.back ? 0 : this.met ? BAKER_INDEX : 1; }` forces Jubilee southbound rides to terminate at stop `1` (**Neasden**), making it impossible to ride the Jubilee line to Baker Street!
 2. **Missing Jubilee Stations (`src/tube.js:17`)**: `NAMES` lists 8 stops (`Wembley Park .. Finchley Road, Baker Street`), skipping **Swiss Cottage** and **St John's Wood** even though `jubileeStrip` (`line 467`) prints both!
