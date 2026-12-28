@@ -356,3 +356,18 @@ html, body {
   #hud:has(.tube-info:not([hidden])) .teleport-toggle {left:max(16px,env(safe-area-inset-left));top:10px}
   #hud .tube-info {font-size:13px;top:8px!important;padding:8px!important;max-width:65vw}
 }
+
+.tube-action.rail-target {outline:3px solid #ffda8d;outline-offset:2px}
+.rail-meter {height:4px;margin:9px auto 1px;border-radius:4px;overflow:hidden}
+.rail-meter i {display:block;width:100%;height:100%;background:#ffcf74;transform-origin:left}
+.rail-goal:not(:empty) {margin-top:5px;font-weight:650;color:#ffda8d}
+.rail-run {pointer-events:auto;font:inherit;font-size:14px;cursor:pointer;background:#ffda8d;color:#10243f;border:0;border-radius:24px;padding:7px 18px;margin-top:8px;min-height:44px;font-variant-numeric:tabular-nums}
+.rail-run:active {background:#fff1be}
+@media (max-width:600px), (max-height:420px) {
+  .rail-run {font-size:13px;margin-top:5px;padding:5px 16px}
+  #hud .tube-info {line-height:1.26}
+  .rail-goal {font-size:12px}
+}
+@media (max-width:600px) and (orientation:portrait) {
+  #hud:has(.tube-info:not([hidden]) .rail-run:not([hidden])) .teleport-toggle {top:calc(168px + env(safe-area-inset-top))}
+}

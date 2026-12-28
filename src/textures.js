@@ -265,9 +265,9 @@ function pavingTexture(columns = 6, rows = 4) {
 function ketleyPavingTexture() {
   const size = tile(1024), { albedo, height, a, h } = surface(size);
   const metres = 2.4;
-  // Orthogonal grid scaled to exact 200x100 mm bricks rotated 45 deg in periodic canvas
-  const step = size / 8; // 8 herringbone cycles across 2.4 m (~212 mm pitch)
-  const bw = step, bh = step * 0.5;
+  // Rotating the grid by 45° sends each 2.4 m tile translation to
+  // (16, ±16) half bricks. The two-unit by one-unit bond stays periodic.
+  const bh = size / (16 * Math.SQRT2), bw = 2 * bh;
   a.fillStyle = '#24272d';
   a.fillRect(0, 0, size, size);
   h.fillStyle = '#262626';
@@ -294,20 +294,14 @@ function ketleyPavingTexture() {
     ctxA.strokeRect(x + j * 1.4, y + j * 1.4, w - j * 2.8, d - j * 2.8);
   };
 
-  // Running herringbone in axis-aligned space: alternating L-pairs tile cleanly across 2.4 m
-  for (let row = -16; row < 28; row++) {
-    for (let col = -16; col < 28; col++) {
-      const idx = ((row + 64) * 97 + (col + 64) * 31) >>> 0;
-      const x = col * bh;
-      const y = row * bh;
-      if (((row - col) & 1) === 0) {
-        if ((row & 1) === 0) {
-          drawBrick(a, h, x, y, bw, bh, idx * 2 + 1);
-        } else {
-          drawBrick(a, h, x, y, bh, bw, idx * 2 + 3);
-        }
-      }
-    }
+  a.rotate(Math.PI/4);
+  h.rotate(Math.PI/4);
+  for (let row=-18;row<18;row++) for (let col=-2;col<34;col++) {
+    // Residues 0–1 are a horizontal brick. 3–2 form the vertical one.
+    const bond=(col-row)&3;
+    const seed=1+((col+row)&31)*37+((col-row)&31);
+    if (bond===0) drawBrick(a,h,col*bh,row*bh,bw,bh,seed);
+    if (bond===3) drawBrick(a,h,col*bh,row*bh,bh,bw,seed);
   }
   a.restore();
   h.restore();
@@ -1034,7 +1028,7 @@ export function createSurfaces(renderer) {
   function scanned(key, fallback, options, definition) {
     const photo = photoFinish(key);
     const material = register(key, {
-      ...(photo ? photo.maps : pair(fallback, options)),
+      ...(photo ? photo.maps : pair(fallback(), options)),
       ...definition,
       ...(photo ? { normalScale: new THREE.Vector2(1, 1), roughness: definition.roughness ?? 0.9 } : {})
     });
@@ -1045,7 +1039,8 @@ export function createSurfaces(renderer) {
   // Structural batches carry metre UVs. Tiles declare their physical extent,
   // so a 40 m wall has the same brick courses as a 4 m wall, and a long road
   // no longer stretches a handful of aggregate samples over its whole length.
-  const pavingData = pavingTexture();
+  let flags;
+  const pavingData = () => flags ??= pavingTexture();
   // Six 600 mm flags across, four 900 mm flags down, unless a 1.8 m scan loaded.
   // The main floor assigns its plane-wide repeat in way.js.
   scanned('paving', pavingData, { normal: 2.6 }, {
@@ -1062,8 +1057,7 @@ export function createSurfaces(renderer) {
   const banding = pair(bandingTexture(), { repeat: 2, normal: 1.6 });
   register('banding', { ...banding, roughness: 0.82, metalness: 0.02, envMapIntensity: 0.45 });
 
-  const asphaltData = asphaltTexture();
-  scanned('asphalt', asphaltData, { repeat: 6, normal: 1.4 }, {
+  scanned('asphalt', asphaltTexture, { repeat: 6, normal: 1.4 }, {
     color: 0xffffff, roughness: 0.94, metalness: 0.0, envMapIntensity: 0.45
   });
 
@@ -1071,36 +1065,36 @@ export function createSurfaces(renderer) {
     color: 0xd5d6d2, roughness: 0.72, metalness: 0.03, envMapIntensity: 0.62
   });
 
-  const brickRed = brickTexture({ base: [126, 74, 58], variance: 0.34, mortar: '#a9a49a', seed: 5 });
+  const brickRed = () => brickTexture({ base: [126, 74, 58], variance: 0.34, mortar: '#a9a49a', seed: 5 });
   scanned('brick-red', brickRed, { repeat: 1, normal: 3.0 }, {
     color: 0xffffff, roughness: 0.9, metalness: 0.0, envMapIntensity: 0.4
   });
-  const brickBuff = brickTexture({ base: [178, 150, 110], variance: 0.26, mortar: '#bdb6a8', seed: 8 });
+  const brickBuff = () => brickTexture({ base: [178, 150, 110], variance: 0.26, mortar: '#bdb6a8', seed: 8 });
   scanned('brick-buff', brickBuff, { repeat: 1, normal: 2.8 }, {
     color: 0xffffff, roughness: 0.9, metalness: 0.0, envMapIntensity: 0.4
   });
-  const brickGrey = brickTexture({ base: [136, 130, 122], variance: 0.2, mortar: '#a7a29a', seed: 14 });
+  const brickGrey = () => brickTexture({ base: [136, 130, 122], variance: 0.2, mortar: '#a7a29a', seed: 14 });
   scanned('brick-grey', brickGrey, { repeat: 1, normal: 2.6 }, {
     color: 0xffffff, roughness: 0.9, metalness: 0.0, envMapIntensity: 0.4
   });
 
 
   // Felda House's grey rainscreen panels, one cassette every 1.39 m.
-  scanned('panel-grey', panelTexture(), { repeat: 0.72, normal: 1.3 }, {
+  scanned('panel-grey', () => panelTexture(), { repeat: 0.72, normal: 1.3 }, {
     color: 0xffffff, roughness: 0.62, metalness: 0.08, envMapIntensity: 0.7
   });
 
-  scanned('render', renderTexture([204, 195, 178], 7), { repeat: 1, normal: 1.1 }, {
+  scanned('render', () => renderTexture([204, 195, 178], 7), { repeat: 1, normal: 1.1 }, {
     color: 0xffffff, roughness: 0.88, metalness: 0.0, envMapIntensity: 0.42
   });
-  scanned('render-ivory', renderTexture([226, 223, 214], 9), { repeat: 1, normal: 0.9 }, {
+  scanned('render-ivory', () => renderTexture([226, 223, 214], 9), { repeat: 1, normal: 0.9 }, {
     color: 0xf6f3ec, roughness: 0.78, metalness: 0.0, envMapIntensity: 0.5
   });
 
-  scanned('concrete', concreteTexture(13), { repeat: 1, normal: 1.2 }, {
+  scanned('concrete', () => concreteTexture(13), { repeat: 1, normal: 1.2 }, {
     color: 0xffffff, roughness: 0.86, metalness: 0.0, envMapIntensity: 0.42
   });
-  scanned('stone', stoneTexture(), { repeat: 1, normal: 1.5 }, {
+  scanned('stone', () => stoneTexture(), { repeat: 1, normal: 1.5 }, {
     color: 0xffffff, roughness: 0.78, metalness: 0.02, envMapIntensity: 0.5
   });
 

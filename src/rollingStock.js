@@ -1,3 +1,4 @@
+import { moquette, rubber } from './railFinishes.js';
 import * as THREE from 'three';
 import { InteriorKit, canvasTexture, fitText } from './interiorKit.js';
 import { DOORS, DOOR_HALF, WALLS, HALF_CAR, PITCH, service, carOffset } from './railPlan.js';
@@ -53,6 +54,11 @@ function slidingDoors(car, count, half, glass) {
         k.ibox('gloss',0xc91429,x,1.86,s,.045,.16,.72);
         k.ibox('matte',0x181919,x,.01,s,.05,.02,.72);
         k.box(glass,x,1.31,s,.016,.94,.552);
+        for (const edge of [-1,1]) {
+          k.ibox('matte',0x241e24,x,1.31,s+edge*.272,.049,.95,.032);
+          k.ibox('matte',0x241e24,x,1.31+edge*.46,s,.049,.032,.55);
+        }
+        k.ibox('matte',0x241e24,x,.97,s+dir*.352,.051,1.94,.016);
       }
       const mesh=k.flush();
       car.add(mesh);
@@ -70,12 +76,30 @@ export function buildCar(met) {
   car.name=met?'Metropolitan S8':'Jubilee 1996';
   car.userData={width,count,gangway:met,transverse:met};
   const kit=new InteriorKit(), shell=0xe7e9e9, navy=0x20385a;
-  const glass=new THREE.MeshBasicMaterial({color:0x9ec9dd,transparent:true,opacity:.19,depthWrite:false});
+  const glass=new THREE.MeshStandardMaterial({color:0x7fbed0,roughness:.11,transparent:true,opacity:.21,depthWrite:false});
   const roofMesh=new THREE.Mesh(roof(width,height,radius),new THREE.MeshStandardMaterial({color:shell}));
   const doors=slidingDoors(car,count,half,glass), strip=routeMap(met);
   // One detailed module is shared across the consist.
   const length=2*HALF_CAR;
-  kit.ibox('matte',met?0x526372:0x343a44,0,-.055,0,width,.11,length);
+  const fabric=moquette(met);
+  // Every car in the consist shares one display. Redraw only on a change
+  // of message, even if the player is moving between carriages.
+  const display=canvasTexture(640,72,()=>{});
+  function setMessage(text) {
+    if (display.name===text) return;
+    display.name=text;
+    const g=display.image.getContext('2d');
+    g.fillStyle='#141717';
+    g.fillRect(0,0,640,72);
+    fitText(g,text,320,38,612,48,'#ffb43c');
+    display.needsUpdate=true;
+  }
+  for (const dir of [-1,1]) {
+    const y=height-.17;
+    kit.ibox('matte',0x25292e,0,y,dir*6.6,1.34,.19,.12);
+    kit.sign(display,0,y,dir*6.535,1.28,.144,dir>0?0:Math.PI);
+  }
+  kit.box(rubber(),0,-.055,0,width,.11,length);
   kit.ibox('matte',0x282e34,0,-.38,0,width-.42,.54,length-.2);
   for (const s of [-7,7]) for (const x of [-.72,.72]) {
     kit.icyl('metal',0x43484d,x,-.62,s,.31,.16,0,0,Math.PI/2);
@@ -88,6 +112,11 @@ export function buildCar(met) {
       kit.ibox('satin',shell,x,.965,mid,.08,.09,len);
       for (const s of [a+.075,b-.075]) kit.ibox('satin',shell,x,1.36,s,.08,.70,.15);
       kit.box(glass,x,1.36,mid,.04,.7,len-.3);
+      // Recessed glazing bead, sill, centre mullion and a kick plate.
+      for (const y of [1.01,1.71]) kit.ibox('matte',0x202731,x,y,mid,.092,.045,len-.27);
+      for (const z of [a+.15,b-.15,mid]) kit.ibox('matte',0x202731,x,1.36,z,.092,.71,.043);
+      kit.ibox('metal',0xabb7bb,side*(half-.094),.98,mid,.06,.02,len-.28);
+      kit.ibox('metal',0x788087,x,.06,mid,.094,.1,len);
       if (met) kit.ibox('satin',shell,x,1.98,mid,.08,.54,len);
       kit.ibox('satin',met?rail:0x7b858f,side*(half-.085),1.66,mid,.015,.07,len);
       if (met && Math.abs(mid)>4 && Math.abs(mid)<7) {
@@ -95,8 +124,8 @@ export function buildCar(met) {
         for (const dir of [-1,1]) for (const dx of [.65,1.1]) {
           const s=mid+.81*dir;
           kit.ibox('matte',navy,side*dx,.23,s,.37,.46,.39);
-          kit.ibox('fabric',0x325184,side*dx,.49,s,.43,.105,.48);
-          kit.ibox('fabric',0x304268,side*dx,.82,s+dir*.24,.43,.66,.095);
+          kit.box(fabric,side*dx,.49,s,.43,.105,.48);
+          kit.box(fabric,side*dx,.82,s+dir*.24,.43,.66,.095);
           kit.ibox('satin',rail,side*dx,1.14,s+dir*.24,.43,.045,.11);
         }
       } else {
@@ -105,10 +134,9 @@ export function buildCar(met) {
         kit.ibox('satin',navy,seatX,.215,mid,perch?.21:.48,.43,len-.22);
         for (let j=0;j<n;j++) {
           const s=mid+(j-(n-1)/2)*pitch;
-          const blue=j%2?0x204372:0x304e82;
-          kit.ibox('fabric',blue,seatX,perch?.65:.48,s,perch?.26:.53,perch?.44:.12,pitch-.012);
-          kit.ibox('fabric',blue,side*(half-.155),.75,s,.125,.51,pitch-.015);
-          for (let t=0;t<3;t++) kit.ibox('satin',t===1?0x608bc0:0xc9a14d,side*(half-.09-.13),.79+t*.055,s+.075*(t-1),.012,.024,.094);
+          kit.box(fabric,seatX,perch?.65:.48,s,perch?.26:.53,perch?.44:.12,pitch-.012);
+          kit.box(fabric,side*(half-.155),.75,s,.125,.51,pitch-.015);
+          if (!perch && j>0) kit.irod('metal',0xadb4b5,seatX-side*.21,.65,s-pitch/2,seatX+side*.17,.65,s-pitch/2,.017);
         }
       }
       for (const s of [a+.12,b-.12]) kit.icyl('gloss',rail,side*(half-.54),.99,s,.022,1.98);
@@ -181,5 +209,5 @@ export function buildCar(met) {
   const lamp=new THREE.PointLight(0xfff5e1,4,9,2);
   lamp.position.set(0,1.97,-2.5);
   car.add(lamp);
-  return {car,doors,lamp};
+  return {car,doors,lamp,setMessage};
 }

@@ -642,6 +642,7 @@ function playPositionalTone(entry, start, id, x, y, z) {
 
 /// Releases every decoded buffer so the game can reload without holding memory.
 export function soundDispose() {
+  silencePA();
   traction(false,0);
   soundStop();
   soundStopAmbient();
@@ -685,4 +686,46 @@ export function traction(met, speed) {
   const hz = met ? 65+130*speed : (72+195*speed)*[1,1.52,1.19,1.68,1.33][Math.floor(speed*4)];
   motor.osc.frequency.setTargetAtTime(hz,t,.035);
   motor.gain.gain.setTargetAtTime((met?.022:.04)*Math.sqrt(speed),t,.05);
+}
+
+// One PA channel. Schedule sentence fragments against the audio clock so
+// slow decodes cannot reverse the words or speak after the rider leaves.
+let pa;
+export function silencePA() {
+  if (!pa) return;
+  const now = context.currentTime;
+  pa.bus.gain.setTargetAtTime(0, now, .012);
+  for (const source of pa.sources) source.stop(now + .06);
+  pa = null;
+}
+
+export async function playPA(clips, delay = 0) {
+  silencePA();
+  if (!context || !audioUnlocked || !clips.length) return false;
+  const channel = pa = { bus: context.createGain(), sources: [] };
+  const start = context.currentTime + delay;
+  const decoded = await Promise.all(clips.map(async clip => {
+    const url = 'assets/audio/tube/' + clip + '.mp3';
+    if (buffers.has(url)) return buffers.get(url);
+    const data = await loadBuffer(url);
+    if (data && context) buffers.set(url, data);
+    return data;
+  }));
+  if (pa !== channel || decoded.some(b => !b)) return false;
+  channel.bus.connect(masterGain);
+  channel.bus.gain.value = clips[0].startsWith('met-') ? .84 : .48;
+  let time = Math.max(start, context.currentTime);
+  for (const buffer of decoded) {
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.connect(channel.bus);
+    channel.sources.push(source);
+    source.start(time);
+    time += buffer.duration + .035;
+  }
+  channel.sources.at(-1).onended = () => {
+    channel.bus.disconnect();
+    if (pa === channel) pa = null;
+  };
+  return true;
 }

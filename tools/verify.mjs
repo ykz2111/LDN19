@@ -28,6 +28,8 @@ const MIME = {
   '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
@@ -450,6 +452,7 @@ const VIEWS = [
   { id: '14-tube-carriage', type: 'tube', mode: 'carriage' },
   { id:'s8', type:'tube', met:true, mode:'carriage' },
   { id:'finchley', type:'tube', stop:6 },
+  { id:'interchange', type:'tube', mode:'challenge' },
   { id:'depot', type:'tube', stop:1, yaw:1.55, pitch:.1 },
   { id:'baker-met', type:'tube', stop:9, met:true, compare:true },
   { id:'baker-jub', type:'tube', stop:9, compare:true },
@@ -858,6 +861,7 @@ async function main() {
         rooms.walkRoom(-rooms.x,0);
         rooms.walkRoom(0,-3.7);
       }
+      let campusConcrete;
       const returned = studio && s.takeWestminsterLift() && rooms.activeId === 'westminster';
       if (returned) {
         rooms.walkRoom(5.8,0);
@@ -868,7 +872,10 @@ async function main() {
         rooms.walkRoom(0,2);
         check('podium-garden', garden && !rooms.inCourtyard, 'Cross rear threshold and return past planters.');
         const p3 = s.takeWestminsterLift() && rooms.activeId==='ambika';
-        if (p3) rooms.walkRoom(0,44);
+        if (p3) {
+          rooms.active.group.traverse(o=>{ if(o.material?.name==='concrete_floor_02') campusConcrete=o.material; });
+          rooms.walkRoom(0,44);
+        }
         const aisle = rooms.s>45 && !rooms.walkable(6.5,20) && !rooms.walkable(-6.5,20);
         if (p3) rooms.walkRoom(0,-44);
         check('ambika', p3 && aisle && s.takeWestminsterLift() && rooms.activeId==='westminster',
@@ -966,6 +973,79 @@ async function main() {
       check('tube-input', keyboard && tube.mode==='platform' && s.touch===${!!opts.touch}
         && bounds.left>=0 && bounds.right<=innerWidth && tube.info.textContent.includes('H Visit')!==s.touch,
         'Keyboard and button controls visit and leave the vaults. Input hints and panel fit the viewport.');
+      function timedRide(back,met) {
+        s.teleportTo(back?'street-baker':'street-station');
+        press('KeyT');
+        if (tube.met!==met) press('KeyC');
+        if (s.touch) tube.runButton.click(); else press('KeyJ');
+        const rect=tube.runButton.getBoundingClientRect();
+        if (!tube.run.active || rect.width<44 || rect.left<0 || rect.right>innerWidth ||
+            !tube.runButton.contains(document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2))) return false;
+        depart();
+        for (let n=0;n<10;n++) {
+          tube.update(20,0,0);
+          if (tube.mode!=='arrived') return false;
+          if (!tube.continuous) break;
+          if (tube.stop===6) {
+            const target=()=>tube.actions.findIndex(el=>el.classList.contains('rail-target'));
+            const transfer=()=>s.touch?tube.actions[1].click():press('KeyC');
+            if (target()!==1) return false;
+            transfer(); tube.update(2.1,0,0);
+            if (target()!==1) return false;
+            transfer();
+            if (tube.met===met || !tube.run.active || target()!==0) return false;
+          }
+          depart();
+        }
+        press('KeyT'); tube.update(2.1,0,0);
+        return tube.mode==='platform' && !tube.run.active && tube.run.changed &&
+          tube.stop===(back?0:9) && tube.goal.textContent.includes('Best') && tube.run.elapsed>0;
+      }
+      check('interchange-run',[false,true].every(back=>[true,false].every(met=>timedRide(back,met))),
+        'Finish the timed challenge in both directions starting on either line.');
+      s.teleportTo('street-station');
+      press('KeyT'); press('KeyJ'); press('KeyC'); depart(); tube.update(19,0,0); press('KeyT');
+      const missed=!tube.run.active && tube.run.result.includes('missed') && tube.mode==='close';
+      s.teleportTo('street-station');
+      press('KeyT'); press('KeyJ'); tube.runButton.click();
+      const cancelled=!tube.run.active && !tube.goal.textContent;
+      press('KeyJ'); s.teleportTo('street-station');
+      check('interchange-recovery',missed && cancelled && !tube.run.active && tube.info.hidden,
+        'Missing the transfer leaves free travel usable. Cancelling and teleporting clear the timer.');
+
+      const {announcement}=await import('./src/announcements.js');
+      const {playPA,silencePA}=await import('./src/sounds.js');
+      const clips=new Set(['doors','gap']);
+      for(const met of [false,true]) for(const stop of met?[0,6,9]:[0,1,2,3,4,5,6,7,8,9]) {
+        for(const arrival of [true,false]) for(const clip of announcement(met,stop,arrival)) clips.add(clip);
+      }
+      const s8Calls=['wembley','finchley','baker'];
+      check('tube-announcement-routing',[0,6,9].every((stop,i)=>
+        [false,true].every(arriving=>{
+          const cue=arriving?'here':'next';
+          const jubilee=announcement(false,stop,arriving);
+          return announcement(true,stop,arriving).join()===('met-'+cue+'-'+s8Calls[i]) &&
+            jubilee[0]===cue && jubilee[1]===['wembley-park','finchley-road','baker-street'][i] &&
+            (!arriving || jubilee[2]===['stadium','met','connections'][i]);
+        })), 'Distinct S8 and Jubilee approach, arrival and connection clips at all shared stops.');
+      const pending=playPA([...clips],5);
+      silencePA();
+      const interrupted=!(await pending);
+      const played=await playPA([...clips],5);
+      silencePA();
+      check('tube-recordings',played && interrupted && clips.size===24,
+        'Decode and schedule all local announcement clips. Cancel both during decode and before playback.');
+      const finishes=new Map();
+      tube.world.traverse(o=>{ if(o.material?.name) finishes.set(o.material.name,o.material); });
+      if (campusConcrete) finishes.set(campusConcrete.name,campusConcrete);
+      const mapped=['concrete_floor_02','gravel_stones','terrazzo_tiles','long_white_tiles','rubber_tiles'];
+      for(let i=0;i<60 && mapped.some(n=>!finishes.get(n)?.map);i++) await window.__verify.waitFrames(1);
+      check('rail-campus-textures',mapped.every(name=>{
+        const m=finishes.get(name);
+        return m?.map?.colorSpace==='srgb' && m.normalMap?.colorSpace==='' && m.roughnessMap?.colorSpace==='' &&
+          m.map.repeat.equals(m.normalMap.repeat) && m.map.repeat.equals(m.roughnessMap.repeat);
+      }) && finishes.get('Moquette')?.map && finishes.get('Tactile strip')?.bumpMap,
+      'Matched metric diffuse, normal and roughness maps plus moquette and tactile studs.');
       s.teleportTo('street-station');
       s.teleportTo('westminster-studio-interior');
       s.update(0);
@@ -980,6 +1060,11 @@ async function main() {
       const paving = s.root.getObjectByName('Olympic Way paving')?.material;
       check('paving-uv', ['map','normalMap','roughnessMap','aoMap'].every(slot =>
         paving?.[slot]?.repeat.x === 1 && paving[slot].repeat.y === 1), 'All paving layers share metre UVs.');
+      const strips = [['Olympic Way paving', 1, 248],['Samovar plaza', 24, 510]];
+      check('paving-visible',strips.every(([name,x,z])=>{
+        const ray = new Raycaster(new Vector3(x,4,-z),new Vector3(0,-1,0));
+        return ray.intersectObject(s.root.getObjectByName(name),false)[0]?.face.normal.y > .95;
+      }),'Paving and plaza face up and are visible from the street.');
       const pop = s.population;
       const zones = [[0,12],[0,230],[14,266],[-38,215],[224,562],[365,663],[18,2544],[94,2433]];
       const counts = zones.map(([x,t]) => {
@@ -1064,6 +1149,7 @@ async function main() {
             s.x = 0; s.s = 0;
             s.tube.update(0, 0, 0);
             if (s.tube.mode === 'street') s.tube.act(0);
+            s.tube.run.reset();
             s.tube.stop=v.stop||0;
             s.tube.met=!!v.met;
             s.tube.back=false;
@@ -1072,6 +1158,10 @@ async function main() {
               s.tube.phase('ride');
               s.tube.elapsed = 1;
               s.yaw = .22; s.pitch = -.1;
+            } else if (v.mode==='challenge') {
+              s.tube.toggleRun();
+              s.tube.act(1); s.tube.act(0); s.tube.update(2,0,0); s.tube.update(.76,0,0); s.tube.update(18,0,0);
+              s.tube.update(.7,0,0); // Capture the open doorway after arrival.
             } else if (v.mode==='heritage') s.tube.act(3);
             else if (v.mode==='exit') { s.tube.act(2); s.tube.elapsed=1.5; }
             if(v.yaw!=null) {s.yaw=v.yaw; s.pitch=v.pitch;}

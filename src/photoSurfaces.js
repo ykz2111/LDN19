@@ -6,7 +6,7 @@
 
 import * as THREE from 'three';
 
-const DATA = THREE.NoColorSpace || THREE.LinearSRGBColorSpace;
+const DATA = THREE.NoColorSpace;
 
 const SETS = {
   paving: { file: 'paving', metres: 1.8, pom: 0.04, id: 1 },
@@ -24,7 +24,6 @@ const SETS = {
 };
 
 const files = new Map();
-let ready = false;
 
 const sunWorld = new THREE.Vector3(0.2, 0.6, 0.4);
 const wetness = { value: 0 };
@@ -51,9 +50,9 @@ function loadImage(url, colorSpace) {
 
 export async function preloadWembleyTextures() {
   const names = [...new Set(Object.values(SETS).map((set) => set.file))];
-  try {
-    await Promise.all(names.map(async (name) => {
-      const base = `assets/textures/wembley/${name}`;
+  await Promise.all(names.map(async (name) => {
+    const base = `assets/textures/wembley/${name}`;
+    try {
       const [map, normalMap, roughnessMap, height] = await Promise.all([
         loadImage(`${base}_diff.jpg`, THREE.SRGBColorSpace),
         loadImage(`${base}_nor.jpg`, DATA),
@@ -61,16 +60,42 @@ export async function preloadWembleyTextures() {
         loadImage(`${base}_disp.jpg`, DATA)
       ]);
       files.set(name, { map, normalMap, roughnessMap, height });
-    }));
-    ready = true;
-  } catch (error) {
-    console.warn('Wembley photo surfaces unavailable, keeping authored tiles.', error);
-    ready = false;
-  }
+    } catch (error) {
+      console.warn('Using authored tile for', name, error);
+    }
+  }));
+}
+
+// Only fetch station and campus finishes on first use. A failed map leaves
+// that finish in its fallback colour, without a partially mapped material.
+const transit = new Map();
+export function transitFinish(name, fallback, tint, metres = 2, relief = 1) {
+  if (transit.has(name)) return transit.get(name);
+  const material = new THREE.MeshStandardMaterial({ color: fallback, roughness: .86, name });
+  transit.set(name, material);
+  const base = `assets/textures/transit/${name}_`;
+  const lite = window.matchMedia('(any-pointer: coarse)').matches;
+  Promise.all(['diff', 'nor_gl', 'rough'].map(async suffix => {
+    const texture = await loadImage(base + suffix + '_1k.jpg', suffix === 'diff' ? THREE.SRGBColorSpace : DATA);
+    if (lite) {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 512;
+      canvas.getContext('2d').drawImage(texture.image, 0, 0, 512, 512);
+      texture.image = canvas;
+      texture.anisotropy = 4;
+    }
+    texture.repeat.setScalar(1 / metres);
+    return texture;
+  })).then(([map, normalMap, roughnessMap]) => {
+    material.setValues({ map, normalMap, roughnessMap, color: tint, roughness: 1 });
+    material.normalScale.setScalar(relief);
+    material.needsUpdate = true;
+  }).catch(error => console.warn('Using solid finish for', name, error));
+  return material;
 }
 
 export function pavingTileMetres() {
-  return ready ? SETS.paving.metres : 3.6;
+  return files.has('paving') ? SETS.paving.metres : 3.6;
 }
 
 export function configurePhotoAnisotropy(max) {
@@ -90,7 +115,7 @@ function cloneMap(source, repeat) {
 /// Independent repeats per material. Null when the scans did not load.
 export function photoFinish(key) {
   const set = SETS[key];
-  if (!ready || !set) return null;
+  if (!set) return null;
   const pack = files.get(set.file);
   if (!pack) return null;
   const repeat = 1 / set.metres;

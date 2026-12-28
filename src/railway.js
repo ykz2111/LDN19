@@ -1,3 +1,4 @@
+import { ballast, ceramic, tactile, terrazzo } from './railFinishes.js';
 import * as THREE from 'three';
 import { InteriorKit, canvasTexture, fitText, drawRoundel } from './interiorKit.js';
 import { JUB_STOPS, FINCHLEY, BAKER_INDEX, stationS, islandX, platform, PLATFORM_LENGTH } from './railPlan.js';
@@ -24,7 +25,7 @@ function vault(k,x,y,s,r,length,colour,thickness=.16,turn=Math.PI) {
   shape.absarc(0,0,r+thickness,b,a,true);
   shape.closePath();
   const geo=new THREE.ExtrudeGeometry(shape,{depth:length,curveSegments:24,bevelEnabled:false});
-  const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:colour,roughness:.82}));
+  const mesh=new THREE.Mesh(geo,colour.isMaterial ? colour : new THREE.MeshStandardMaterial({color:colour,roughness:.82}));
   mesh.position.set(x,y,-s-length/2);
   k.group.add(mesh);
   return mesh;
@@ -32,19 +33,23 @@ function vault(k,x,y,s,r,length,colour,thickness=.16,turn=Math.PI) {
 
 function track(k,x,start,end) {
   const mid=(start+end)/2, span=end-start;
-  k.ibox('matte',0x413c3a,x,-1.12,mid,3.54,.18,span);
+  k.box(ballast(),x,-1.12,mid,3.54,.18,span);
   for (const dx of [-.72,.72]) k.ibox('metal',0x949b9d,x+dx,-.985,mid,.096,.11,span);
   k.ibox('satin',0x78746b,x+1.23,-.94,mid,.1,.11,span);
   for(let s=start+.4;s<end;s+=1.2) k.ibox('matte',0x62574b,x,-1.056,s,2.77,.09,.24);
 }
 
 function platformBase(k,x,s,width=5,span=PLATFORM_LENGTH) {
-  k.ibox('matte',0x8c8983,x,-.53,s,width,1.06,span);
+  k.box(terrazzo(),x,-.53,s,width,1.06,span);
   for(const side of [-1,1]) {
     const edge=x+side*(width/2-.15);
     k.ibox('satin',0xf3eddd,edge,.008,s,.25,.016,span);
     k.ibox('satin',0xe8b82b,edge-side*.29,.009,s,.18,.018,span);
-    for(let d=-span/2+1;d<span/2;d+=2) k.ibox('matte',0x65625b,edge-side*.58,.008,s,.19,.016,1.7);
+    k.box(tactile(),edge-side*.62,.008,s,.4,.016,span);
+    for(let d=-span/2+1;d<span/2;d+=2) {
+      k.ibox('matte',0x65625b,edge-side*.62,.017,s+d,.4,.002,.014);
+      k.ibox('matte',0x87847a,edge,.017,s+d,.25,.002,.013);
+    }
   }
 }
 
@@ -175,11 +180,16 @@ function tile() {
 
 function deepIsland(k,x,s,atBaker,motif) {
   const side=Math.sign(x);
-  vault(k,x,1.05,s,5.86,170,0xd1cdc3).name='Island vault';
+  const roof=vault(k,x,1.05,s,5.86,170,ceramic());
+  roof.name='Island vault';
+  const {position,uv}=roof.geometry.attributes;
+  for(let i=0;i<position.count;i++) {
+    uv.setXY(i,position.getZ(i),5.86*Math.atan2(position.getY(i),position.getX(i)));
+  }
   for(let dz=-84;dz<85;dz+=6) vault(k,x,1.05,s+dz,5.75,.17,0x555c60,.11);
   for(const dir of [-1,1]) {
     const wall=x+dir*5.77;
-    k.ibox('satin',0xe0d5c6,wall,.39,s,.17,2.95,170);
+    k.box(ceramic(),wall,.39,s,.17,2.95,170);
     k.ibox('satin',dir===side&&atBaker?0x843423:0x778490,wall-dir*.11,1.62,s,.08,.27,170);
     if(atBaker) {
       motif.wrapS=THREE.RepeatWrapping;

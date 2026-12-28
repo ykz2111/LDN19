@@ -1,7 +1,7 @@
 # Wembley Game Handover & Expansion Master Plan
 
 > **Document role:** Consolidated handover, repository reconciliation, future-step plan (including `903fefc9`, `e2f575f7`, QA stabilisation, and Baker Street / University of Westminster / Tube expansion), plus documented real-world research and fidelity baselines for the November 2019 London target.
-> **Current status · 28 December 2026** — Phases 0 through 5 are implemented on main. The numbered audits below preserve the starting state. For current controls and limitations, see [Interiors](INTERIORS.md), [Troubadour](TROUBADOUR.md) and [the Tube journey guide](WEMBLEY_STATION.md). The earlier cloud working tree was unavailable, so the baseline was the committed project.
+> **Current status · 28 December 2026** — Phases 0 through 6 are implemented on main. The numbered audits below preserve the starting state. For current controls and limitations, see [Interiors](INTERIORS.md), [Troubadour](TROUBADOUR.md) and [the Tube journey guide](WEMBLEY_STATION.md). The earlier cloud working tree was unavailable, so the baseline was the committed project.
 
 ---
 
@@ -169,6 +169,14 @@ Run `node tools/verify.mjs --strict --metal` for the desktop checks on macOS and
    - Add **4-track alignment** (inner Jubilee, outer Metropolitan), **Neasden Depot** visual cues, and **Chiltern Main Line** parallel alignment glimpses.
    - Model Baker Street's three distinct platform eras: **Platforms 1–4** (Metropolitan sub-surface canopy bays/through), **Platforms 5–6** (**1863 Sir John Fowler Grade II* vaulted brick arches & skylight lunettes**, Circle/H&C), and **Platforms 7–10** (**deep-level Bakerloo 1906 & Jubilee 1979 cross-platform islands** with rounded cast-iron tunnels, Sherlock Holmes tile motifs, and escalator bank to the street hall).
    - Fix initial platform camera yaw (`±1.38`) so players look along the platform rather than straight into a train wall at 2.5 m.
+
+### Phase 6 — Graphics, announcements and the interchange run
+
+The [graphics pass](GRAPHICS.md) restores visible paving, adds five scanned finishes and lights the platforms. Both trains have distinct upholstery, passenger displays and [recorded announcements](assets/audio/tube/SOURCES.md). The Metropolitan clips come from S8 field recordings. Redistribution permission remains unverified for the Jubilee archive and some S8 excerpts.
+
+The optional [timed journey](WEMBLEY_STATION.md#timed-interchange-run) rewards a quick change at Finchley Road. Start at either end with J or the on-screen button. The player chooses a service, follows the transfer prompts and steps off at the opposite end to record a best time. A missed change ends the attempt and leaves free travel available.
+
+**QA record** — All 51 checks passed in each of five Chromium/Metal runs on the isolated Phase 6 files. Desktop, structural inspection and two emulated touch orientations produced 88 captures. A separate diagnostic run with seed 62819 added 24 captures, including four Baker Street angles and unlit material views. No shader failures, page exceptions, console errors or failed requests occurred in those runs. The audio checks cover clip selection, decoding, scheduling and interruption. Physical phones and speaker output were not tested.
 
 ---
 

@@ -1,6 +1,6 @@
 # Wembley graphics pass
 
-The render remains native Three.js r185 with no addons, dependencies or image downloads. `src/postfx.js` adds one small in-project pipeline built from built-in Three.js render targets and two full-screen passes:
+The render remains native Three.js r185 with locally bundled textures and no external runtime downloads. `src/postfx.js` adds one small in-project pipeline built from built-in Three.js render targets and two full-screen passes:
 
 - **Temporal upscaling / DLSS-like path.** The world renders into a linear half-float target at an adaptive internal resolution (0.55–1.0, stepping with frame time), with a Halton sub-pixel projection jitter. A full-resolution history pass reprojects the previous frame, validates depth to reject disocclusions, clamps against the current neighbourhood and fades accumulation with screen-space motion. An output pass applies a light contrast-adaptive-style sharpening kernel, the renderer's AgX tone map (`#include <tonemapping_fragment>`), sRGB transfer (`#include <colorspace_fragment>`) and dithering. If the device cannot render to a half-float target the scene manager falls back to the direct forward render.
 - **Ambient occlusion.** The accumulation pass reconstructs view-space positions from the depth texture, estimates normals from depth derivatives and evaluates a 10-sample rotated hemisphere per pixel inside a 0.8 m radius, faded from 70–170 m. Combined with the existing packed cavity AO maps and static ground-contact strips, it adds contact darkening where walls, kerbs, furniture and reveals meet.
@@ -18,7 +18,17 @@ The render remains native Three.js r185 with no addons, dependencies or image do
 
 Existing mapped footprints, property signs, tour disclosures, estimated dimensions, walking rules and route destinations are retained. This pass is a rendering improvement, not evidence that the scene is a surveyed or photographically exact reconstruction.
 
+## Phase 6 surfaces and lighting
+
+Olympic Way and the Samovar plaza now face upward. The 2.4 m herringbone repeat is applied once, and both surfaces use the materials updated by the weather system. If one Wembley scan fails to load, only that finish switches to its procedural fallback.
+
+Five [Poly Haven scan sets](assets/textures/transit/SOURCES.md) cover rail ballast, tiled vaults, terrazzo platforms, rubber carriage floors and campus concrete. The first use of a finish loads its three local JPEGs together. Colour uses sRGB. Normals and roughness use linear data. Coarse-pointer devices use 512 px textures after decoding the same 1K files. The tactile strips use a staggered bump pattern and the two trains have distinct woven seat patterns.
+
+Seven existing street lights are reused under platform fixtures, fading at the edge of the lit area. The vaulted passage uses warmer light. The trains share one passenger information texture per consist and redraw it when the message changes.
+
+To check the surfaces, use the fixed cameras in `tools/verify.mjs`. The paving should remain visible from above, the tactile edge should stay distinct from the yellow line, and both seat patterns should read without post-processing. The inspection mode compares direct rendering with a subpixel camera shift and a single-sided clay pass.
+
 ## Verification
 
-The renderer behaviour relied on here was checked against the official Three.js r185 source: rendering to a render target disables tone mapping and writes linear working-space colour; non-raw `ShaderMaterial` prefixes declare `toneMappingExposure`, `toneMapping()` and `linearToOutputTexel` for the active renderer settings; `DepthTexture` defaults to `UnsignedIntType`/`DepthFormat`/nearest filtering. The preview publisher serves this zero-build game but does not execute its scripts. Visual quality, exposure, AO amount and frame rate still need an on-device play check; no measured performance or screenshot comparison is claimed here.
+The renderer behaviour relied on here was checked against the official Three.js r185 source: rendering to a render target disables tone mapping and writes linear working-space colour; non-raw `ShaderMaterial` prefixes declare `toneMappingExposure`, `toneMapping()` and `linearToOutputTexel` for the active renderer settings; `DepthTexture` defaults to `UnsignedIntType`/`DepthFormat`/nearest filtering. The preview publisher serves this zero-build game but does not execute its scripts. Chromium captures cover desktop and emulated touch layouts. Physical phone performance and speaker playback still need an on-device check.
 

@@ -47,7 +47,7 @@ function drapedStripGeometry(xHalf, sMin, sMax, stepM = 6, tileMetres = 2.4, yOf
   for (let j = 0; j < rows; j++) {
     for (let i = 0; i < cols; i++) {
       const a = j * stride + i, b = a + 1, c = a + stride, d = c + 1;
-      idx.push(a, c, b, b, c, d);
+      idx.push(a, b, c, b, d, c);
     }
   }
   const g = new THREE.BufferGeometry();
@@ -185,29 +185,18 @@ export function build(scene, renderer) {
 
   // ------------------------------------------------ Olympic Way Promenade & Samovar Space
   // Open 33 m wide Staffordshire blue clay Ketley herringbone promenade following terrainY
-  const ketleyMat = S['ketley-paving'].clone();
-  // The packed roughness/AO texture shares the draped strip's metre UVs.
-  for (const slot of ['map', 'normalMap', 'roughnessMap', 'aoMap']) {
-    const source = S['ketley-paving'][slot];
-    if (!source) continue;
-    if (slot === 'aoMap' && source === S['ketley-paving'].roughnessMap) {
-      ketleyMat.aoMap = ketleyMat.roughnessMap;
-      continue;
-    }
-    ketleyMat[slot] = source.clone();
-    ketleyMat[slot].repeat.set(1, 1);
-  }
+  const ketleyMat = S['ketley-paving'];
+  // This strip already expresses UVs in tiles. Keep the weather-responsive
+  // source material and apply the 2.4 m conversion only once.
+  for (const slot of ['map','normalMap','roughnessMap','aoMap']) ketleyMat[slot].repeat.set(1,1);
   const olympicProm = new THREE.Mesh(drapedStripGeometry(16.5, 17, 575, 5, 2.4, 0.015), ketleyMat);
   olympicProm.name = "Olympic Way paving";
   olympicProm.receiveShadow = true;
   scene.add(olympicProm);
 
   // Expanded Samovar Space plaza apron connecting Olympic Way head (s = 474..575) laterally
-  const samovarGraniteMat = S.granite.clone();
-  samovarGraniteMat.map = S.granite.map.clone();
-  samovarGraniteMat.map.repeat.set(1, 1);
-  samovarGraniteMat.map.needsUpdate = true;
-  const samovarPlaza = new THREE.Mesh(drapedStripGeometry(74, 474, 622, 6, 3.6, 0.008), samovarGraniteMat);
+  const samovarPlaza = new THREE.Mesh(drapedStripGeometry(74, 474, 622, 6, 1, 0.008), S.granite);
+  samovarPlaza.name = 'Samovar plaza';
   samovarPlaza.receiveShadow = true;
   scene.add(samovarPlaza);
 
@@ -397,9 +386,26 @@ export function build(scene, renderer) {
     lanterns.forEach((light, i) => {
       const lamp = near[i];
       if (!lamp || lamp.d > 2000) { light.intensity = 0; return; }
+      light.color.setHex(0xffc98a);
+      light.distance = 22;
       light.position.set(lamp.x, lamp.headY - 0.5, -lamp.s);
       light.intensity = 110;
     });
+  }
+  // Reuse the street light pool under the two platform strip lights. Fixed
+  // anchors fade out before recycling so walking never drags a highlight.
+  function platformLights(camera) {
+    const {x,z} = camera.position;
+    const centre = Math.abs(x)<2.5 ? 0 : Math.sign(x)*6;
+    const heritage = centre===0;
+    for (let i=0;i<lanterns.length;i++) {
+      const light=lanterns[i];
+      const bay=Math.round(z/5)+i-3;
+      light.position.set(centre+(bay%2 ? 1 : -1)*(heritage?4:1.55),heritage?4.8:3.85,bay*5);
+      light.color.setHex(heritage ? 0xffc785 : 0xfff6df);
+      light.distance=11;
+      light.intensity=(heritage?56:33)*(1-THREE.MathUtils.smoothstep(Math.abs(z-bay*5),9,12.5));
+    }
   }
   function updateLighting(dt, place = 'street', rotation = 0, daylight = false, ground = 0, shelter, camera = null) {
     if (place !== lightContext || rotation !== lightRotation || windowLight !== daylight) {
@@ -413,7 +419,7 @@ export function build(scene, renderer) {
       scene.environmentRotation.y = inside ? rotation + (place === 'lobby' ? Math.PI : 0) : 0;
       if (inside) {
         scene.environment = surfaces.indoorEnvironment();
-        scene.environmentIntensity = daylight ? 0.5 : 0.95;
+        scene.environmentIntensity = place==='platform' ? .42 : place==='train' ? .57 : daylight ? .5 : .95;
         scene.background = indoorBackdrop;
         scene.fog = null;
         hemi.color.setHex(0xfff4e3);
@@ -462,7 +468,8 @@ export function build(scene, renderer) {
     sun.castShadow = sun.visible && !evening && !insideNow;
     sun.shadow.intensity = mode.wet ? 0.36 : 0.80;
     placeSun(camera);
-    placeLanterns(camera, evening && place === 'street');
+    if (place==='platform' && camera) platformLights(camera);
+    else placeLanterns(camera, evening && place === 'street');
     tickPhotoSurfaces(dt, sunDirection, mode.wet && !evening ? 1 : 0);
     weather.update(dt, mode, place, evening, ground, shelter);
     const exposure = renderer.toneMappingExposure;

@@ -32,6 +32,20 @@ The game uses a compressed corridor with two services. The ticket hall map, trai
 - At either end **T** alights on the arrival platform. Board again to return. **X** exits to street level. At Baker Street, **H** visits the vaulted platforms and returns. **X** starts the escalator ascent to the Marylebone Road exit and a second press skips the ride. Touch controls use the train, transfer, landmark and exit icons.
 - The [Jubilee route](https://tfl.gov.uk/tube/route/jubilee) calls at Neasden, Dollis Hill, Willesden Green, Kilburn, West Hampstead, Finchley Road, Swiss Cottage and St John's Wood. The Metropolitan calls only at Finchley Road between the two endpoints.
 
+## Timed interchange run
+
+Press **J** or tap **Start interchange run** on either end platform. Choose either train. The clock runs during boarding, travel and station stops. The gold ring marks the next action. The bar under the next stop tracks progress along the current leg.
+
+At Finchley Road, press **C** to step off, **C** again to change lines, then **T** to board. On touchscreens, tap the transfer arrows twice, waiting for the platform between taps, then tap the train. Press **T** to continue at other stops and to step off at the destination. The game saves a personal best for each direction and starting line in this browser when local storage is available.
+
+Continuing past Finchley Road on the same line or reversing ends the attempt. Free travel continues. Press **J** or tap **Cancel run** to cancel. Exiting to the street or teleporting clears the attempt. Start again from either end platform.
+
+## Announcements
+
+Both services use local speech recordings. Jubilee announcements combine a recorded phrase, station name and any interchange or stadium message. The Metropolitan service uses six S8 clips for approaches and arrivals at Wembley Park, Finchley Road and Baker Street. The Wembley Park arrival combines two excerpts from one recording. The boarding warning is shared. The recorded voice is separate from the simulated motor sound.
+
+The onboard displays and journey panel identify the stop even with audio muted. Changing trains, leaving the railway or starting a new announcement cuts off the previous call. See [clip sources and reuse notes](assets/audio/tube/SOURCES.md) for recording credits, edits and unresolved redistribution permissions.
+
 ## How the railway is staged
 
 The four-track cutting places the Jubilee on the inner pair. Look west for the Neasden sidings and sheds, and across the other side for the parallel Chiltern alignment. South of Finchley Road, the two routes use separate scenes for the covered Metropolitan section and the ringed Jubilee bores. Only one of those two scenes is visible at a time.

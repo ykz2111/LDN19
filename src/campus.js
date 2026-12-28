@@ -1,5 +1,8 @@
+import { transitFinish } from './photoSurfaces.js';
 import * as THREE from 'three';
 import { InteriorKit, canvasTexture, fitText, plant } from './interiorKit.js';
+
+const campusFloor = () => transitFinish('concrete_floor_02', 0xaaa79c, 0xdce9ff, 2, .75);
 
 export function plaque(kit, title, x, y, s, width, yaw = 0, accent = '#f6c936') {
   const map = canvasTexture(768, 108, (g, w, h) => {
@@ -17,7 +20,7 @@ export function podium(kit, spec, concrete, glass) {
   const { depth: start, courtyard } = spec;
   const end = start + courtyard.depth, half = courtyard.width / 2;
   const mid = (start + end) / 2;
-  kit.box(concrete, 0, -.1, mid, half * 2, .2, courtyard.depth);
+  kit.box(campusFloor(), 0, -.1, mid, half * 2, .2, courtyard.depth);
   kit.box(concrete, 0, 3.5, end, half*2, 7, .3);
   kit.box(concrete, 0, 7.12, mid, half*2, .24, courtyard.depth);
   for (const side of [-1,1]) {
@@ -117,12 +120,12 @@ export function buildAmbika(surfaces, spec) {
   for (const s of [-.2,d+.2]) slab(0,h/2,s,w,h,.4);
   slab(0,h+.2,d/2,w,.4,d);
   // Only the surrounding strips receive a floor. Two guarded test pits go below datum.
-  for (const [x,width] of [[0,10],[-10.5,5],[10.5,5]]) slab(x,-.15,d/2,width,.3,d);
+  for (const [x,width] of [[0,10],[-10.5,5],[10.5,5]]) kit.box(campusFloor(),x,-.15,d/2,width,.3,d);
   for (const side of [-1,1]) {
     slab(side*(w/2+.2),h/2,d/2,.4,h,d);
     for (let y=.55;y<h;y+=.55) kit.ibox('matte',0x77746b,side*12.98,y,d/2,.04,.021,d);
     const x = side*6.5;
-    for (const [s,len] of [[8,16],[37,26]]) slab(x,-.15,s,3,.3,len);
+    for (const [s,len] of [[8,16],[37,26]]) kit.box(campusFloor(),x,-.15,s,3,.3,len);
     slab(x,-1.62,20,3,.24,8);
     for (const a of [-1,1]) {
       slab(x+a*1.46,-.9,20,.08,1.2,8);

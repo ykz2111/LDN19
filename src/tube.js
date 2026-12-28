@@ -1,7 +1,9 @@
+import { InterchangeRun } from './interchange.js';
 import { BAKER_ENTRIES, bakerStreetAt, nearBakerEntry } from './bakerPlan.js';
 import { addText, addButton } from './hud.js';
 import { registerIcons } from './icons.js';
-import { traction } from './sounds.js';
+import { announcement } from './announcements.js';
+import { traction, soundUnlock, playPA, silencePA, sound } from './sounds.js';
 import { buildWorld } from './railway.js';
 import { buildCar } from './rollingStock.js';
 import { JUB_STOPS, BAKER_INDEX, FINCHLEY, nextStop, legSeconds, stationS,
@@ -27,7 +29,10 @@ export class Tube {
       textAlign:'center',pointerEvents:'none'
     });
     this.info.classList.add('tube-info');
-    this.info.setAttribute('aria-live','polite');
+    this.run=new InterchangeRun();
+    this.info.innerHTML='<div aria-live="polite"></div><div class="rail-meter"><i></i></div><div class="rail-goal" role="status"></div><button type="button" class="rail-run" aria-keyshortcuts="J"></button>';
+    [this.message,this.meter,this.goal,this.runButton]=this.info.children;
+    this.runButton.addEventListener('click',()=>this.toggleRun());
     this.actions=icons.map((icon,i)=>{
       const button=addButton({icon,label:icon,onPress:()=>this.act(i),className:'hud-button tube-action',
         style:{position:'absolute',right:'20px',bottom:'calc(env(safe-area-inset-bottom) + '+(26+i*64)+'px)',
@@ -37,6 +42,7 @@ export class Tube {
     });
     on(window,'keydown',e=>{
       if (p.teleport?.isOpen || p.localMap?.isOpen || p.interiors?.active || p.sleeping) return;
+      if (e.code==='KeyJ' && !e.repeat && !this.runButton.hidden) this.toggleRun();
       const i=keys.indexOf(e.code);
       if (i>=0 && !e.repeat && !this.actions[i].hidden) this.act(i);
     });
@@ -53,6 +59,13 @@ export class Tube {
   get line() { return this.met?'Metropolitan':'Jubilee'; }
   get onPlatform() { return ['platform','heritage','exit'].includes(this.mode); }
 
+  toggleRun() {
+    if (this.mode==='street' || this.runButton.hidden) return;
+    if (this.run.active) this.run.reset();
+    else this.run.start(this);
+    this.show();
+  }
+
   buildRailway() {
     this.layers=buildWorld();
     this.world=this.layers.world;
@@ -67,6 +80,8 @@ export class Tube {
     const terminal=platform && this.stop===this.destinationIndex;
     const next=JUB_STOPS[this.nextStationIndex];
     const change=this.interchange?'Change line':'Reverse';
+    const transfer=this.run.active && this.stop===FINCHLEY &&
+      (arrived || (platform && this.run.firstLine===this.met));
     const streetName=bakerStreetAt(p.x,p.s)?'Baker Street':'Wembley Park';
     const labels=[
       street?'Enter '+streetName+' platforms':platform?(terminal?'Board return':'Board'):arrived?(this.continuous?'Continue':'Alight'):'',
@@ -76,6 +91,7 @@ export class Tube {
     ];
     this.actions.forEach((action,i)=>{
       action.hidden=!labels[i];
+      action.classList.toggle('rail-target',this.run.active && (platform||arrived) && i===(transfer?1:0));
       action.setAttribute('aria-label',labels[i]);
       action.title=labels[i];
     });
@@ -83,7 +99,7 @@ export class Tube {
     p.bar.hidden=!street;
     if (p.pad) p.pad.hidden=!(street||platform||heritage||m==='ride'||arrived);
     if (p.sprintButton) p.sprintButton.hidden=!street;
-    if (street) return;
+    if (street) { this.run.reset(); this.runButton.hidden=true; return; }
     const {common,met,jub,archive,exit}=this.layers;
     common.visible=!(heritage||exiting);
     met.visible=common.visible&&this.met;
@@ -95,6 +111,12 @@ export class Tube {
       const selected=i===Number(this.met);
       const waiting=this.stop===FINCHLEY && m!=='ride';
       t.car.visible=common.visible && (selected || waiting);
+      if (t.car.visible) {
+        const text=selected && m==='ride' ? 'Next stop: '+next
+          : selected && (arrived || m==='leave' || terminal) ? 'This is '+JUB_STOPS[this.stop]
+          : 'To '+JUB_STOPS[this.destinationIndex];
+        t.setMessage(text);
+      }
       if (waiting && !selected) {
         t.car.position.set(trackX(!!i,this.back),0,-stationS(FINCHLEY));
         t.lamp.position.z=-doorway;
@@ -116,7 +138,19 @@ export class Tube {
       heritage:['Baker Street · Platforms 5–6','1863 vaults · Circle / Hammersmith & City'],
       exit:['Baker Street · Way out','Marylebone Road']
     }[m];
-    this.info.textContent=[...message,actions].filter(Boolean).join('\n');
+    this.message.textContent=[...message,actions].filter(Boolean).join('\n');
+    this.meter.hidden=m!=='ride';
+    this.meter.firstChild.style.transform='scaleX(0)';
+    this.meter.style.backgroundColor=this.met?'#742448':'#526272';
+    this.goal.textContent=this.run.hint(this);
+    this.runButton.hidden=!this.run.active && !(platform && (this.home||this.baker));
+    this.updateClock();
+  }
+
+  updateClock() {
+    if (this.runButton.hidden) return;
+    const label=(this.p.touch?'':'J · ')+(this.run.active ? this.run.elapsed.toFixed(1)+' s · Cancel run' : 'Start interchange run');
+    if (this.runButton.textContent!==label) this.runButton.textContent=label;
   }
 
   phase(mode) {
@@ -129,6 +163,13 @@ export class Tube {
       camera.far=this.streetFar;
       camera.updateProjectionMatrix();
     }
+    if (mode==='board' || (mode==='close' && this.mode==='arrived')) this.run.board(this);
+    if (mode==='platform' && this.mode==='leave') this.run.alight(this);
+    if (mode==='board') playPA(['doors']);
+    else if (mode==='ride') playPA(announcement(this.met,this.nextStationIndex,false),.26);
+    else if (mode==='arrived') playPA(announcement(this.met,this.stop,true));
+    else if (mode==='heritage') playPA(['gap']);
+    else if (mode==='street' || mode==='exit' || (mode==='platform' && this.mode!=='leave')) silencePA();
     this.mode=mode;
     this.elapsed=0;
     this.p.release();
@@ -169,6 +210,7 @@ export class Tube {
   act(i) {
     const p=this.p;
     if (this.actions[i]?.hidden || p.done || p.interiors?.active) return;
+    soundUnlock();
     if (this.mode==='street') {
       if (i!==0 || p.bicycle?.mounted || p.scooters?.mounted) return;
       if (!this.world) this.buildRailway();
@@ -223,8 +265,11 @@ export class Tube {
       return Math.abs(u-.85)<.5 && (Math.abs(v+22)<1.15 || Math.abs(v-14)<1.15 ||
         Math.abs(v-21)<.5 || Math.abs(v+31)<.5);
     };
+    const movedX=this.x, movedS=this.s;
     if (!blocked(x,this.s)) this.x=x;
     if (!blocked(this.x,s)) this.s=s;
+    this.walked=(this.walked||0)+Math.hypot(movedX-this.x,movedS-this.s);
+    if (this.walked>=1.38) { this.walked=0; sound('footstepWalk'); }
   }
 
   setDoors(doors,side,open) {
@@ -247,6 +292,7 @@ export class Tube {
       action.hidden=!!hidden;
       return false;
     }
+    if (this.run.active) { this.run.elapsed+=dt; this.updateClock(); }
     this.elapsed+=dt;
     const t=this.elapsed,c=p.game.camera, track=trackX(this.met,this.back), centre=islandX(this.back);
     let s=stationS(this.stop), x=track, local=this.local, open=1;
@@ -277,6 +323,7 @@ export class Tube {
       }
     } else if (m==='ride') {
       const next=this.nextStationIndex, f=clamp(t/legSeconds(this.stop,next,this.met),0,1);
+      this.meter.firstChild.style.transform='scaleX('+ease(f)+')';
       s+=(stationS(next)-s)*ease(f);
       open=0;
       traction(this.met,f===1?0:Math.sin(Math.PI*f));
