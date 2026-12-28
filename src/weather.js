@@ -1,11 +1,12 @@
 import * as THREE from 'three';
+import { groundAt } from './coords.js';
 
 export const forecasts = [
   { label: 'Clear', icon: 'cloud-sun' },
   { label: 'Overcast', icon: 'cloudy', fog: .0029, horizon: 0xb3c2ca, sky: 0x8293a5, sun: .26 },
   { label: 'Rain', icon: 'cloud-rain', fog: .0026, horizon: 0x8b9eae, sky: 0x4d6278, sun: .16, wet: true },
   { label: 'Fog', icon: 'cloud-fog', fog: .016, horizon: 0xc6cece, sky: 0xc0caca, sun: .1 },
-  { label: 'Snow', icon: 'snowflake', fog: .0075, horizon: 0xd7dfe6, sky: 0x9aabba, sun: .22, snow: true }
+  { label: 'Snow', icon: 'snowflake', horizon: 0xd7dfe6, sky: 0x9aabba, sun: .22, snow: true }
 ];
 
 // Directional cloud cover over a moving observer. Two wind speeds keep the
@@ -58,7 +59,7 @@ function precipitation(clock, snow) {
   const points = [], ends = [];
   let seed = 891;
   const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-  for (let i=0; i<(snow ? 2400 : 3600); i++) {
+  for (let i=0; i<(snow ? 1200 : 3600); i++) {
     const x=rand()*24, y=rand()*14, z=rand()*24;
     points.push(x,y,z);
     ends.push(0);
@@ -93,13 +94,24 @@ function precipitation(clock, snow) {
         opacity=shade*smoothstep(.35,1.8,d)*(1.-smoothstep(7.,12.,d))*step(ground,world.y);
         if(all(lessThan(abs(world.xz-shelter.xy),shelter.zw)) && world.y<ground+2.7) opacity=0.;
         gl_Position=projectionMatrix*eye;
-        gl_PointSize=clamp(10./max(.1,-eye.z),1.2,7.);
+        gl_PointSize=clamp(34./max(.1,-eye.z),3.,12.);
       }`,
     fragmentShader:`
       varying float opacity;
       void main(){
         #ifdef FLAKES
-          gl_FragColor=vec4(1.,.99,1.,opacity*(1.-smoothstep(.15,.5,length(gl_PointCoord-.5)))*.88);
+          vec2 p=(gl_PointCoord-vec2(.5))*2.;
+          float radius=length(p);
+          float core=1.-smoothstep(.08,.22,radius);
+          float reach=1.-smoothstep(.52,.93,abs(p.x));
+          float armA=(1.-smoothstep(.035,.09,abs(p.y)))*reach;
+          float diagA=1.-smoothstep(.035,.09,abs(p.y-.577*p.x)/1.155);
+          diagA*=1.-smoothstep(.58,.98,abs(p.x)+abs(p.y)*.22);
+          float diagB=1.-smoothstep(.035,.09,abs(p.y+.577*p.x)/1.155);
+          diagB*=1.-smoothstep(.58,.98,abs(p.x)+abs(p.y)*.22);
+          float halo=(1.-smoothstep(.72,1.,radius))*.12;
+          float flake=max(core,max(armA,max(diagA,diagB)));
+          gl_FragColor=vec4(.9,.97,1.,opacity*min(1.,flake+halo)*.96);
         #else
           gl_FragColor=vec4(.7,.82,.95,opacity*.31);
         #endif
@@ -181,10 +193,70 @@ function groundMotion(clock) {
   return mesh;
 }
 
+function snowAccumulation(scene) {
+  const cellSize = 3.6, range = 6, capacity = (range * 2 + 1) ** 2;
+  const maxDepth = 0.32, snowfallRate = 0.0012, meltRate = 0.00006;
+  const geometry = new THREE.SphereGeometry(1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+  const material = new THREE.MeshStandardMaterial({ color: 0xf0f6fb, roughness: 0.96 });
+  const mesh = new THREE.InstancedMesh(geometry, material, capacity);
+  mesh.name = 'accumulatedSnow';
+  mesh.count = 0;
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.frustumCulled = false;
+  mesh.castShadow = false;
+  mesh.receiveShadow = false;
+  mesh.userData.noWorldShadows = true;
+  mesh.renderOrder = 2;
+  scene.add(mesh);
+
+  const cells = new Map();
+  const transform = new THREE.Object3D();
+  function update(dt, outdoors, snowfall, camera, ground, shelter, courtyard) {
+    if (!outdoors || !camera) {
+      mesh.count = 0;
+      return;
+    }
+    const centerX = Math.floor(camera.position.x / cellSize);
+    const centerS = Math.floor(-camera.position.z / cellSize);
+    let index = 0;
+    for (let ix = centerX - range; ix <= centerX + range; ix++) {
+      for (let is = centerS - range; is <= centerS + range; is++) {
+        const x = (ix + 0.5) * cellSize;
+        const s = (is + 0.5) * cellSize;
+        const z = -s;
+        const covered = shelter && Math.abs(x - shelter[0]) < shelter[2] && Math.abs(z - shelter[1]) < shelter[3];
+        const key = `${ix}:${is}`;
+        let cell = cells.get(key);
+        if (!cell && snowfall && !covered) {
+          const seed = Math.sin(ix * 127.1 + is * 311.7) * 43758.5453;
+          cell = { depth: 0.006, spread: 0.92 + (seed - Math.floor(seed)) * 0.14 };
+          cells.set(key, cell);
+          if (cells.size > 8000) cells.delete(cells.keys().next().value);
+        }
+        if (!cell) continue;
+        if (snowfall && !covered) cell.depth = Math.min(maxDepth, cell.depth + dt * snowfallRate);
+        else if (!snowfall) cell.depth = Math.max(0, cell.depth - dt * meltRate);
+        if (cell.depth < 0.004 || covered) continue;
+
+        const y = courtyard ? ground : groundAt(x, s);
+        const radius = 2.15 * cell.spread + cell.depth * 1.5;
+        transform.position.set(x, y + 0.012, z);
+        transform.scale.set(radius, cell.depth, radius);
+        transform.updateMatrix();
+        mesh.setMatrixAt(index++, transform.matrix);
+      }
+    }
+    mesh.count = index;
+    mesh.instanceMatrix.needsUpdate = true;
+  }
+  return { mesh, update };
+}
+
 
 export function createWeather(scene, surfaces, shadows) {
   const clock={value:0}, deck=cloudDeck(clock), rain=precipitation(clock,false), snow=precipitation(clock,true);
   const motion=groundMotion(clock);
+  const accumulation=snowAccumulation(scene);
   scene.add(deck,rain,snow,motion);
   deck.visible=rain.visible=snow.visible=motion.visible=false;
   const paving=['ketley-paving','paving-floor','asphalt','paving','banding','granite'].map(key=>{
@@ -201,7 +273,7 @@ export function createWeather(scene, surfaces, shadows) {
   function setSeason(next){season=seasonalLight[next]?next:'autumn';}
   function light(mode,evening,fog,sun,hemi) {
     const seasonLight=seasonalLight[season];
-    deck.visible=!!mode.fog;
+    deck.visible=!!mode.fog&&!mode.snow;
     if (shadows) shadows.visible=!evening&&!mode.fog;
     for(const {mat,color,rough,env} of paving){
       mat.color.copy(color).multiplyScalar(mode.wet?.78:mode.snow?1.12:1);
@@ -224,7 +296,7 @@ export function createWeather(scene, surfaces, shadows) {
     hemi.intensity=(evening?.28:mode.wet?.4:.48)*seasonLight.hemi;
     scene.environmentIntensity=evening?.42:(mode.wet?.82:.5)*seasonLight.environment;
   }
-  function update(dt,mode,place,evening,ground,shelter){
+  function update(dt,mode,place,evening,ground,shelter,camera){
     const outdoors=place==='street'||place==='courtyard';
     const autumnLeaves=season==='autumn'&&!mode.snow;
     motion.visible=place==='street'&&!mode.snow&&(!!mode.wet||autumnLeaves)&&Math.abs(ground)<6.5;
@@ -233,9 +305,10 @@ export function createWeather(scene, surfaces, shadows) {
     motion.material.uniforms.evening.value=evening;
     motion.material.uniforms.groundY.value=ground;
     clock.value+=dt;
-    deck.visible=outdoors&&!!mode.fog;
+    deck.visible=outdoors&&!!mode.fog&&!mode.snow;
     rain.visible=outdoors&&!!mode.wet;
     snow.visible=outdoors&&!!mode.snow;
+    accumulation.update(dt,outdoors,!!mode.snow,camera,ground,shelter,place==='courtyard');
     if(!rain.visible&&!snow.visible)return;
     const u=(rain.visible?rain:snow).material.uniforms;
     u.ground.value=ground;

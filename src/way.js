@@ -490,7 +490,7 @@ export function build(scene, renderer) {
     placeLanterns(camera, evening && place === 'street');
     const exposedWetness = mode.wet && (place === 'street' || place === 'courtyard') ? 1 : 0;
     tickPhotoSurfaces(dt, sunDirection, exposedWetness);
-    weather.update(dt, mode, place, evening, ground, shelter);
+    weather.update(dt, mode, place, evening, ground, shelter, camera);
     const exposure = renderer.toneMappingExposure;
     const rate = targetExposure > exposure ? 1.8 : 4;
     renderer.toneMappingExposure += (targetExposure - exposure) * (1 - Math.exp(-dt * rate));
@@ -539,7 +539,7 @@ export function build(scene, renderer) {
 
   const noCast = new Set([S.glass, S['glass-dark'], S['window-warm'], S['window-cool']]);
   scene.traverse((obj3d) => {
-    if (!obj3d.isMesh || !obj3d.material?.isMeshStandardMaterial) return;
+    if (!obj3d.isMesh || !obj3d.material?.isMeshStandardMaterial || obj3d.userData.noWorldShadows) return;
     obj3d.receiveShadow = true;
     obj3d.castShadow = obj3d !== olympicProm && obj3d !== samovarPlaza && !noCast.has(obj3d.material);
   });
