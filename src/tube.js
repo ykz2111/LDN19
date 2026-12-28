@@ -541,7 +541,7 @@ export class Tube {
   }
 
   get destinationIndex() {
-    return this.back ? 0 : this.met ? BAKER_INDEX : 1;
+    return this.back ? 0 : BAKER_INDEX;
   }
 
   get nextStationIndex() {

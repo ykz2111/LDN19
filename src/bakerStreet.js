@@ -2,6 +2,7 @@
 // University of Westminster Marylebone Campus (35 Marylebone Road) at 1:1 scale.
 // Staged south of Wembley (s = 2480..2690) on a levelled Zone 1 urban datum (y = 0)
 // and compiled through the $threejs-procedural-architecture grammar + Poly Haven POM relief.
+// Coordinate convention (coords.js): +x = west, -x = east, +s = south (Three.js z = -s).
 
 import * as THREE from 'three';
 import { isMetricSurface, metricBoxes, groundContacts } from './surfaceBoxes.js';
@@ -14,7 +15,7 @@ import {
 } from './proceduralArchitecture.js';
 
 export const BAKER = {
-  x0: -70,
+  x0: -104,
   x1: 140,
   s0: 2480,
   s1: 2690,
@@ -23,14 +24,23 @@ export const BAKER = {
   roadW: 30,
   // South pavement: University of Westminster Marylebone Campus frontage (35 Marylebone Rd).
   uniFront: 2596,
-  uniDoorX: 24,
-  // North pavement: Baker Street Underground station & Chiltern Court frontage.
+  uniX0: -76,
+  uniX1: 28,
+  uniDoorX: -24,
+  // North pavement: Baker Street Underground station & Chiltern Court frontage (west to Allsop Pl).
   stationFront: 2540,
   stationDoorX: 18,
-  bakerX: 78
+  // Baker Street (A41): north-south carriageway west of Chiltern Court (+x is west).
+  bakerX: 84,
+  chilternStX: 36,
+  allsopX: -1,
+  luxboroughX: -82
 };
 
-const { x0, x1, s0, s1, roadS, roadW, uniFront, uniDoorX, stationFront, stationDoorX, bakerX } = BAKER;
+const {
+  x0, x1, s0, s1, roadS, roadW, uniFront, uniX0, uniX1, uniDoorX,
+  stationFront, stationDoorX, bakerX, chilternStX, allsopX, luxboroughX
+} = BAKER;
 const kerbS = roadW / 2;
 
 export function bakerStreetAt(x, s) {
@@ -40,33 +50,44 @@ export function bakerStreetAt(x, s) {
 export function bakerPlace(x, s) {
   if (!bakerStreetAt(x, s)) return '';
   if (Math.abs(s - roadS) < kerbS - 0.4) return 'Marylebone Road';
-  if (s > roadS) return x > bakerX - 6 ? 'Baker Street' : 'University of Westminster';
-  return x > bakerX - 6 ? 'Baker Street North' : 'Baker Street station';
+  if (s > roadS) {
+    if (x > bakerX - 6.5) return 'Baker Street';
+    if (x >= uniX0 && x <= uniX1) return 'University of Westminster';
+    return 'Marylebone Road';
+  }
+  if (x > bakerX - 6.5) return 'Baker Street North';
+  if (x < -6) return 'Marylebone Road';
+  return 'Baker Street station';
 }
 
 export function bakerBlocked(x, s) {
-  // University of Westminster: four building bars around a covered courtyard.
-  // The central court is walkable; only the front portal recess is open.
-  if (s > uniFront + 0.35 && s < uniFront + 62 && x > -46 && x < 96) {
+  // University of Westminster (35 Marylebone Rd): four building bars around a covered courtyard.
+  // Positioned east of Baker Street & Chiltern Street (x = -76..28), clear of road carriageways.
+  if (s > uniFront + 0.35 && s < uniFront + 62 && x > uniX0 && x < uniX1) {
     const bar = 16.12;
     const frontBar = s < uniFront + bar;
     const backBar = s > uniFront + 62 - bar;
-    const sideBar = (x < -46 + bar || x > 96 - bar) && !frontBar && !backBar;
+    const sideBar = (x < uniX0 + bar || x > uniX1 - bar) && !frontBar && !backBar;
     if (frontBar || backBar || sideBar) {
       if (!(frontBar && Math.abs(x - uniDoorX) < 3.6 && s < uniFront + 4.4)) return true;
     }
   }
-  // Baker Street Station block, with its recessed subway entrance portal left open.
-  if (s < stationFront - 0.35 && s > stationFront - 28 && x > -8 && x < 52) {
+  // Corner Marylebone / Baker Street / Chiltern Street commercial-mansion block (x = 43..71).
+  if (x > 43 && x < 71 && s > uniFront + 0.35 && s < uniFront + 66) return true;
+  // Baker Street Station block (x = 4..44), with its recessed subway entrance portal left open.
+  if (s < stationFront - 0.35 && s > stationFront - 28 && x > 4 && x < 44) {
     if (!(Math.abs(x - stationDoorX) < 3.5 && s > stationFront - 4.1)) return true;
   }
-  // Chiltern Court mansion block, west of the station entrance.
-  if (x < -10 && x > -62 && s < stationFront - 0.35 && s > stationFront - 34) return true;
-  // NE Baker Street corner mansion block, east of Baker Street north arm.
-  if (x > 86 && x < 138 && s < stationFront - 0.35 && s > stationFront - 32) return true;
-  // Terraces closing the east and west ends of the Marylebone / Baker Street block.
-  if (x > 108 && s > roadS + kerbS + 1.5 && s < s1 - 4) return true;
-  if (x < -58 && s > s0 + 4 && s < s1 - 4) return true;
+  // Chiltern Court mansion block at the Baker Street / Marylebone Road corner (x = 44..71).
+  if (x >= 44 && x < 71 && s < stationFront - 0.35 && s > stationFront - 34) return true;
+  // North Marylebone block east of Allsop Place (opposite 35 Marylebone Rd).
+  if (x < -8 && x > -68 && s < stationFront - 0.35 && s > stationFront - 32) return true;
+  // NW Baker Street corner mansion block, west of Baker Street north arm (+x is west).
+  if (x > 98 && x < 138 && s < stationFront - 0.35 && s > stationFront - 32) return true;
+  // SW Baker Street brick terrace, west of Baker Street south arm (+x is west).
+  if (x > 98 && x < 134 && s > roadS + kerbS + 1.5 && s < s1 - 4) return true;
+  // East Marylebone red-brick terrace east of Luxborough Street.
+  if (x < -88 && x > -104 && s > roadS + kerbS + 1.5 && s < s1 - 4) return true;
   return false;
 }
 
@@ -127,56 +148,96 @@ export function buildBakerStreetScene(scene, surfaces) {
     return m;
   }
 
-  // ------------------------------------------------ 1. Marylebone Road & Baker Street Carriageways & Pavements
+  // ------------------------------------------------ 1. Marylebone Road, Baker Street & Side-Street Carriageways
   // Metric UVs -> Poly Haven CC0 asphalt, granite flags & Portland stone kerbs with POM relief
   box((x0 + x1) / 2, 0.018, roadS, x1 - x0, 0.036, roadW, 0x6b7075, 'asphalt');
   for (const side of [-1, 1]) {
-    // Interrupted kerb at Baker Street junction (x = 72..84)
-    box((x0 + bakerX - 6) / 2, 0.045, roadS + side * kerbS, (bakerX - 6) - x0, 0.055, 0.32, 0xffffff, 'stone');
-    box((bakerX + 6 + x1) / 2, 0.045, roadS + side * kerbS, x1 - (bakerX + 6), 0.055, 0.32, 0xffffff, 'stone');
-    for (const inset of [0.52, 0.80]) {
-      box((x0 + bakerX - 8) / 2, 0.042, roadS + side * (kerbS - inset), (bakerX - 8) - x0 - 4, 0.01, 0.09, 0xd83b2d, 'paint-matte');
+    // North kerb (side = -1) interrupted at Baker St (x=77.8..90.2) and Allsop Pl (x=-6..4).
+    // South kerb (side = +1) interrupted at Baker St, Chiltern St (x=31..41), and Luxborough St (x=-87..-77).
+    const gaps = side < 0
+      ? [[allsopX - 5, allsopX + 5], [bakerX - 6.2, bakerX + 6.2]]
+      : [[luxboroughX - 5, luxboroughX + 5], [chilternStX - 5, chilternStX + 5], [bakerX - 6.2, bakerX + 6.2]];
+    let cursor = x0;
+    for (const [g0, g1] of gaps) {
+      if (g0 > cursor + 0.5) {
+        box((cursor + g0) / 2, 0.045, roadS + side * kerbS, g0 - cursor, 0.055, 0.32, 0xffffff, 'stone');
+        for (const inset of [0.52, 0.80]) {
+          if (g0 - cursor > 4) box((cursor + g0) / 2, 0.042, roadS + side * (kerbS - inset), g0 - cursor - 2, 0.01, 0.09, 0xd83b2d, 'paint-matte');
+        }
+      }
+      cursor = g1;
+    }
+    if (x1 > cursor + 0.5) {
+      box((cursor + x1) / 2, 0.045, roadS + side * kerbS, x1 - cursor, 0.055, 0.32, 0xffffff, 'stone');
+      for (const inset of [0.52, 0.80]) {
+        if (x1 - cursor > 4) box((cursor + x1) / 2, 0.042, roadS + side * (kerbS - inset), x1 - cursor - 2, 0.01, 0.09, 0xd83b2d, 'paint-matte');
+      }
     }
   }
 
-  // Central A501 Marylebone Road granite median islands & pedestrian crossing refuge
-  for (const [ix0, ix1] of [[-52, uniDoorX - 5.2], [uniDoorX + 5.2, bakerX - 9], [bakerX + 9, x1 - 8]]) {
+  // Central A501 Marylebone Road granite median islands & pedestrian crossing refuges
+  for (const [ix0, ix1] of [
+    [x0 + 8, uniDoorX - 5.2],
+    [uniDoorX + 5.2, stationDoorX - 5.2],
+    [stationDoorX + 5.2, bakerX - 9],
+    [bakerX + 9, x1 - 8]
+  ]) {
     const iw = ix1 - ix0, icx = (ix0 + ix1) * 0.5;
+    if (iw < 3) continue;
     box(icx, 0.055, roadS, iw, 0.075, 1.85, 0xdad6cc, 'granite');
     box(icx, 0.095, roadS, iw - 0.3, 0.02, 1.45, 0xc8c3b8, 'stone');
   }
   // Lane dashes along eastbound & westbound carriageways
   for (const laneS of [roadS - 7.5, roadS + 7.5]) {
     for (let lx = x0 + 8; lx < x1 - 8; lx += 8.5) {
-      if (Math.abs(lx - uniDoorX) < 6 || Math.abs(lx - bakerX) < 8) continue;
+      if (Math.abs(lx - uniDoorX) < 6 || Math.abs(lx - stationDoorX) < 6 || Math.abs(lx - bakerX) < 8) continue;
       box(lx, 0.042, laneS, 3.1, 0.01, 0.14, 0xe6e4dc, 'paint-matte');
     }
   }
-  // Signalised pedestrian crossing linking Baker Street Station (x=18..24) to Westminster Uni (x=24)
-  for (let i = -6; i <= 6; i++) {
-    box(uniDoorX + i * 0.62, 0.044, roadS - 7.4, 0.42, 0.012, 11.8, 0xf2f2ee, 'paint-matte');
-    box(uniDoorX + i * 0.62, 0.044, roadS + 7.4, 0.42, 0.012, 11.8, 0xf2f2ee, 'paint-matte');
-  }
-  // Tactile blister strips at crossing thresholds
-  for (const cs of [roadS - kerbS + 0.6, roadS + kerbS - 0.6]) {
-    box(uniDoorX, 0.068, cs, 8.2, 0.014, 0.85, 0xd7b972, 'paint-matte');
+  // Signalised pedestrian crossings at Baker Street Station (x=18) and University of Westminster (x=-24)
+  for (const cx of [stationDoorX, uniDoorX]) {
+    for (let i = -6; i <= 6; i++) {
+      box(cx + i * 0.62, 0.044, roadS - 7.4, 0.42, 0.012, 11.8, 0xf2f2ee, 'paint-matte');
+      box(cx + i * 0.62, 0.044, roadS + 7.4, 0.42, 0.012, 11.8, 0xf2f2ee, 'paint-matte');
+    }
+    for (const cs of [roadS - kerbS + 0.6, roadS + kerbS - 0.6]) {
+      box(cx, 0.068, cs, 8.2, 0.014, 0.85, 0xd7b972, 'paint-matte');
+    }
   }
 
-  // Baker Street north-south carriageway intersecting Marylebone Road at x = 78
+  // Baker Street (A41) north-south carriageway intersecting Marylebone Road at x = 84 (cleanly west of uniX1 = 28)
   box(bakerX, 0.018, (roadS + kerbS + s1) / 2, 12.4, 0.036, s1 - (roadS + kerbS), 0x6b7075, 'asphalt');
   box(bakerX, 0.018, (s0 + roadS - kerbS) / 2, 12.4, 0.036, (roadS - kerbS) - s0, 0x6b7075, 'asphalt');
   for (const side of [-1, 1]) {
     box(bakerX + side * 6.2, 0.045, (roadS + kerbS + s1) / 2, 0.3, 0.055, s1 - roadS - kerbS - 1, 0xffffff, 'stone');
     box(bakerX + side * 6.2, 0.045, (s0 + roadS - kerbS) / 2, 0.3, 0.055, (roadS - kerbS) - s0 - 1, 0xffffff, 'stone');
   }
+  // North-south side streets: Allsop Place (north side), Chiltern Street & Luxborough Street (south side)
+  box(allsopX, 0.018, (s0 + roadS - kerbS) / 2, 10, 0.036, (roadS - kerbS) - s0, 0x6b7075, 'asphalt');
+  for (const side of [-1, 1]) {
+    box(allsopX + side * 5, 0.045, (s0 + roadS - kerbS) / 2, 0.28, 0.055, (roadS - kerbS) - s0 - 1, 0xffffff, 'stone');
+  }
+  for (const sideX of [chilternStX, luxboroughX]) {
+    box(sideX, 0.018, (roadS + kerbS + s1) / 2, 10, 0.036, s1 - (roadS + kerbS), 0x6b7075, 'asphalt');
+    for (const side of [-1, 1]) {
+      box(sideX + side * 5, 0.045, (roadS + kerbS + s1) / 2, 0.28, 0.055, s1 - roadS - kerbS - 1, 0xffffff, 'stone');
+    }
+  }
 
-  // Broad London granite/York flagstone pavements along north & south Marylebone Road + Baker Street
-  box((x0 + bakerX - 6.2) / 2, 0.032, (stationFront - 4 + roadS - kerbS) / 2, (bakerX - 6.2) - x0, 0.044, (roadS - kerbS) - (stationFront - 4), 0xffffff, 'paving');
-  box((bakerX + 6.2 + x1) / 2, 0.032, (stationFront - 4 + roadS - kerbS) / 2, x1 - (bakerX + 6.2), 0.044, (roadS - kerbS) - (stationFront - 4), 0xffffff, 'paving');
-  box((x0 + bakerX - 6.2) / 2, 0.032, (uniFront + 5 + roadS + kerbS) / 2, (bakerX - 6.2) - x0, 0.044, (uniFront + 5) - (roadS + kerbS), 0xffffff, 'paving');
-  box((bakerX + 6.2 + x1) / 2, 0.032, (uniFront + 5 + roadS + kerbS) / 2, x1 - (bakerX + 6.2), 0.044, (uniFront + 5) - (roadS + kerbS), 0xffffff, 'paving');
-  box((bakerX - 6.2 + 96) / 2 - 4, 0.032, (uniFront + s1) / 2, 8.5, 0.044, s1 - uniFront, 0xffffff, 'paving');
-  box(102, 0.032, (roadS + kerbS + s1) / 2, 12, 0.044, s1 - (roadS + kerbS), 0xffffff, 'paving');
+  // Broad London granite/York flagstone pavements along Marylebone Road, Baker Street, and side streets
+  for (const [px0, px1] of [[x0, allsopX - 5], [allsopX + 5, bakerX - 6.2], [bakerX + 6.2, x1]]) {
+    box((px0 + px1) / 2, 0.032, (stationFront - 4 + roadS - kerbS) / 2, px1 - px0, 0.044, (roadS - kerbS) - (stationFront - 4), 0xffffff, 'paving');
+  }
+  for (const [px0, px1] of [[x0, luxboroughX - 5], [luxboroughX + 5, chilternStX - 5], [chilternStX + 5, bakerX - 6.2], [bakerX + 6.2, x1]]) {
+    box((px0 + px1) / 2, 0.032, (uniFront + 5 + roadS + kerbS) / 2, px1 - px0, 0.044, (uniFront + 5) - (roadS + kerbS), 0xffffff, 'paving');
+  }
+  // North-south pavements beside Baker Street, Chiltern Street, and Luxborough Street
+  box(bakerX - 9.4, 0.032, (uniFront + s1) / 2, 6.4, 0.044, s1 - uniFront, 0xffffff, 'paving');
+  box(bakerX + 9.4, 0.032, (roadS + kerbS + s1) / 2, 6.4, 0.044, s1 - (roadS + kerbS), 0xffffff, 'paving');
+  box(chilternStX + 5 + 1.5, 0.032, (uniFront + s1) / 2, 3.0, 0.044, s1 - uniFront, 0xffffff, 'paving');
+  box(chilternStX - 5 - 1.5, 0.032, (uniFront + s1) / 2, 3.0, 0.044, s1 - uniFront, 0xffffff, 'paving');
+  box(luxboroughX + 5 + 1.5, 0.032, (uniFront + s1) / 2, 3.0, 0.044, s1 - uniFront, 0xffffff, 'paving');
+  box(luxboroughX - 5 - 1.5, 0.032, (uniFront + s1) / 2, 3.0, 0.044, s1 - uniFront, 0xffffff, 'paving');
 
   // ------------------------------------------------ 2. Procedural Architecture Compilation
   const writer = new KitMeshWriter();
@@ -203,14 +264,15 @@ export function buildBakerStreetScene(scene, surfaces) {
   }
 
   // A. University of Westminster · Marylebone Campus (35 Marylebone Road)
-  // 142 m frontage (x = -46..96) x 62 m deep (s = 2596..2658), estimated
-  // two-storey concrete podium (0..7.3 m) + five-storey teaching block (7.3..25.05 m).
-  // The reference shows a concrete megastructure, not a Portland-stone base.
+  // 104 m frontage (x = -76..28) x 62 m deep (s = 2596..2658), cleanly east of Chiltern St & Baker St.
+  // Two-storey concrete podium (0..7.3 m) + five-storey teaching block (7.3..25.05 m).
+  const uniW = uniX1 - uniX0;
+  const uniCX = (uniX0 + uniX1) * 0.5;
   addBakerBuilding({
     seed: 3501,
-    x: 25,
+    x: uniCX,
     s: uniFront + 31,
-    width: 142,
+    width: uniW,
     depth: 62,
     ry: 0, // Front faces North (-s = +Z) onto Marylebone Road at s = 2596
     bayWidth: 3.6,
@@ -228,25 +290,24 @@ export function buildBakerStreetScene(scene, surfaces) {
     setback: 1.15,
     balconyDensity: 0,
     roofEquipmentDensity: 0.78,
-    entrancePortal: { side: 'front', centerU: uniDoorX - 25, width: 8.6, depth: 4.8, height: 5.2 }
+    entrancePortal: { side: 'front', centerU: uniDoorX - uniCX, width: 8.6, depth: 4.8, height: 5.2 }
   });
 
   // Signature Marylebone Road concrete frame: deep horizontal overhangs,
   // a covered central court, external escape stairs and roof guardrails.
-  // These are visible reference cues; their dimensions remain estimates.
   const uniBar = 16.12;
-  const courtW = 142 - uniBar * 2;
+  const courtW = uniW - uniBar * 2;
   const courtD = 62 - uniBar * 2;
-  box(25, 7.3, uniFront + 31, courtW, 0.32, courtD, 0xffffff, 'concrete');
-  for (let x = -35; x <= 85; x += 12) {
+  box(uniCX, 7.3, uniFront + 31, courtW, 0.32, courtD, 0xffffff, 'concrete');
+  for (let x = uniX0 + 11; x <= uniX1 - 11; x += 12) {
     box(x, 7.49, uniFront + 31, 0.16, 0.04, courtD - 1.2, 0x8ea4b0, 'glass-dark');
   }
   for (const y of [7.3, 10.85, 14.4, 17.95, 21.5, 25.05]) {
-    box(25, y, uniFront - 0.72, 142, 0.28, 1.44, 0xffffff, 'concrete');
+    box(uniCX, y, uniFront - 0.72, uniW, 0.28, 1.44, 0xffffff, 'concrete');
   }
   box(uniDoorX, 5.2, uniFront - 1.1, 10, 0.22, 2.2, 0xffffff, 'concrete');
 
-  for (const [sx, dir] of [[-42.5, 1], [92.5, -1]]) {
+  for (const [sx, dir] of [[uniX0 + 3.5, 1], [uniX1 - 3.5, -1]]) {
     for (let floor = 0; floor < 7; floor++) {
       const base = floor * 3.55;
       const landingS = uniFront - 1.8;
@@ -265,20 +326,18 @@ export function buildBakerStreetScene(scene, surfaces) {
       }
     }
   }
-  for (const x of [-46, 96]) {
+  for (const x of [uniX0, uniX1]) {
     for (let s = uniFront; s <= uniFront + 62; s += 3) {
       box(x, 25.65, s, 0.055, 1.15, 0.055, 0x465368, 'metal-dark');
     }
   }
-  box(25, 26.2, uniFront, 142, 0.06, 0.06, 0x465368, 'metal-dark');
-  box(25, 26.2, uniFront + 62, 142, 0.06, 0.06, 0x465368, 'metal-dark');
+  box(uniCX, 26.2, uniFront, uniW, 0.06, 0.06, 0x465368, 'metal-dark');
+  box(uniCX, 26.2, uniFront + 62, uniW, 0.06, 0.06, 0x465368, 'metal-dark');
 
-  // Rear student-hostel and Luxborough tower masses visible behind the
-  // Marylebone Road teaching block. Their footprints/heights are estimates,
-  // but the two-tower skyline is documented in the Survey of London.
+  // Rear student-hostel (Marylebone Hall) and Luxborough tower masses behind the campus.
   for (const tower of [
-    { seed: 3511, x: -12, s: 2708, floors: 20 },
-    { seed: 3512, x: 48, s: 2728, floors: 22 }
+    { seed: 3511, x: uniCX - 28, s: 2708, floors: 20 },
+    { seed: 3512, x: uniCX + 26, s: 2728, floors: 22 }
   ]) {
     addBakerBuilding({
       ...tower,
@@ -304,15 +363,15 @@ export function buildBakerStreetScene(scene, surfaces) {
     });
   }
 
-  // B. Baker Street Underground Station (Charles Clark Portland-stone classical Metropolitan frontage)
-  // 60 m wide (x = -8..52) x 28 m deep (s = 2512..2540), facing South (+s) across Marylebone Road.
+  // B. Baker Street Underground Station (Portland-stone classical Metropolitan frontage)
+  // 40 m wide (x = 4..44) x 28 m deep (s = 2512..2540), facing South (+s) across Marylebone Road.
   addBakerBuilding({
     seed: 3502,
-    x: 22,
+    x: 24,
     s: stationFront - 14,
-    width: 60,
+    width: 40,
     depth: 28,
-    ry: Math.PI, // Front faces South (+s = -Z) at s = 2540; centerU = 22 - 18 = +4.0
+    ry: Math.PI, // Front faces South (+s = -Z) at s = 2540; centerU = 24 - 18 = +6.0
     bayWidth: 3.4,
     podiumFloors: 1,
     podiumFloorHeight: 5.3,
@@ -329,16 +388,16 @@ export function buildBakerStreetScene(scene, surfaces) {
     crownSetback: 0.22,
     balconyDensity: 0,
     roofEquipmentDensity: 0.35,
-    entrancePortal: { side: 'front', centerU: 22 - stationDoorX, width: 8.4, depth: 4.4, height: 4.6 }
+    entrancePortal: { side: 'front', centerU: 24 - stationDoorX, width: 8.4, depth: 4.4, height: 4.6 }
   });
 
-  // C. Chiltern Court (1929 Grade II buff-brick & Portland-stone mansion block above Baker St West)
-  // 52 m wide (x = -62..-10) x 34 m deep (s = 2506..2540), 32 m tall with mansard attic crown.
+  // C. Chiltern Court (1929 Grade II Portland-stone mansion block at the Baker St corner)
+  // 27 m wide (x = 44..71) x 34 m deep (s = 2506..2540), 32 m tall with mansard attic crown.
   addBakerBuilding({
     seed: 3503,
-    x: -36,
+    x: 57.5,
     s: stationFront - 17,
-    width: 52,
+    width: 27,
     depth: 34,
     ry: Math.PI,
     bayWidth: 3.35,
@@ -350,7 +409,7 @@ export function buildBakerStreetScene(scene, surfaces) {
     crownFloorHeight: 3.2,
     archetype: 'edwardian-mansion',
     footprintStyle: 'l-shape',
-    wallSlot: 'brick-buff',
+    wallSlot: 'stone',
     podiumSlot: 'stone',
     trimSlot: 'stone',
     setback: 0.35,
@@ -359,12 +418,37 @@ export function buildBakerStreetScene(scene, surfaces) {
     roofEquipmentDensity: 0.45
   });
 
-  // D. NE Baker Street / Marylebone Road Edwardian Corner Mansion Block (x = 86..138, s = 2508..2540)
+  // D. North Marylebone Block east of Allsop Place (Madame Tussauds frontage, opposite 35 Marylebone Rd)
   addBakerBuilding({
     seed: 3504,
-    x: 112,
+    x: -38,
     s: stationFront - 16,
-    width: 52,
+    width: 60,
+    depth: 32,
+    ry: Math.PI,
+    bayWidth: 3.4,
+    podiumFloors: 2,
+    podiumFloorHeight: 3.8,
+    floors: 5,
+    floorHeight: 3.35,
+    crownFloors: 1,
+    crownFloorHeight: 3.0,
+    archetype: 'edwardian-mansion',
+    footprintStyle: 'rectangle',
+    wallSlot: 'stone',
+    podiumSlot: 'stone',
+    trimSlot: 'stone',
+    setback: 0.3,
+    crownSetback: 1.2,
+    balconyDensity: 0.15
+  });
+
+  // E. NW Baker Street / Marylebone Road Edwardian Corner Block (west of Baker St, +x is west)
+  addBakerBuilding({
+    seed: 3505,
+    x: 118,
+    s: stationFront - 16,
+    width: 40,
     depth: 32,
     ry: Math.PI,
     bayWidth: 3.3,
@@ -384,10 +468,35 @@ export function buildBakerStreetScene(scene, surfaces) {
     balconyDensity: 0.25
   });
 
-  // E. SE Baker Street Georgian / Victorian Brick Terrace (x = 108..138, s = 2588..2682)
+  // F. Baker Street / Chiltern Street Corner Block (south of Marylebone Rd, east of Baker St)
   addBakerBuilding({
-    seed: 3505,
-    x: 123,
+    seed: 3506,
+    x: 57,
+    s: uniFront + 33,
+    width: 28,
+    depth: 66,
+    ry: 0,
+    bayWidth: 3.3,
+    podiumFloors: 1,
+    podiumFloorHeight: 4.2,
+    floors: 6,
+    floorHeight: 3.25,
+    crownFloors: 1,
+    crownFloorHeight: 2.9,
+    archetype: 'edwardian-mansion',
+    footprintStyle: 'rectangle',
+    wallSlot: 'brick-buff',
+    podiumSlot: 'stone',
+    trimSlot: 'stone',
+    setback: 0.25,
+    crownSetback: 1.0,
+    balconyDensity: 0.2
+  });
+
+  // G. SW Baker Street Georgian / Victorian Brick Terrace (west of Baker Street south arm, +x is west)
+  addBakerBuilding({
+    seed: 3507,
+    x: 113,
     s: 2635,
     width: 94,
     depth: 30,
@@ -409,14 +518,14 @@ export function buildBakerStreetScene(scene, surfaces) {
     balconyDensity: 0
   });
 
-  // F. West Marylebone Red-Brick Mansion Terrace (x = -74..-58, s = 2586..2680)
+  // H. East Marylebone Red-Brick Mansion Terrace (east of Luxborough Street, -x is east)
   addBakerBuilding({
-    seed: 3506,
-    x: -66,
+    seed: 3508,
+    x: -96,
     s: 2633,
     width: 94,
     depth: 16,
-    ry: Math.PI / 2, // Front faces West (+X) across Westminster courtyard lane
+    ry: Math.PI / 2, // Front faces West (+X) across Luxborough Street toward Westminster campus
     bayWidth: 3.2,
     podiumFloors: 1,
     podiumFloorHeight: 4.1,
@@ -460,7 +569,7 @@ export function buildBakerStreetScene(scene, surfaces) {
     g.strokeStyle = 'rgba(255,255,255,0.25)';
     g.lineWidth = 3;
     g.beginPath(); g.moveTo(28, 196); g.lineTo(w - 28, 196); g.stroke();
-    ['ARCHITECTURE', 'FABRICATION LAB', 'EXHIBITION HALL', 'LIBRARY', 'LECTURE THEATRES'].forEach((line, idx) => {
+    ['ARCHITECTURE', 'FABRICATION LAB', 'AMBIKA P3', 'LIBRARY', 'LECTURE THEATRES'].forEach((line, idx) => {
       fitText(g, line, w / 2, 260 + idx * 62, w - 44, 21, '#f3f6fa', 700);
     });
     fitText(g, '35', w / 2, h - 82, w - 60, 66, '#c8a24a', 900);
@@ -507,7 +616,7 @@ export function buildBakerStreetScene(scene, surfaces) {
     g.strokeRect(8, 8, w - 16, h - 16);
     fitText(g, 'CHILTERN COURT', w / 2, h / 2 + 2, w - 48, 48, '#2b2925', 800);
   });
-  signPlane(chilternTex, -36, 7.95, stationFront + 0.36, 5.4, 0.85, Math.PI);
+  signPlane(chilternTex, 57.5, 7.95, stationFront + 0.36, 5.4, 0.85, Math.PI);
 
   // Westminster / City of London street nameplates & wayfinding blades
   function streetBlade(x, s, heading, sub, ry = 0) {
@@ -528,9 +637,9 @@ export function buildBakerStreetScene(scene, surfaces) {
   }
   streetBlade(uniDoorX - 14.5, uniFront - 3.2, 'MARYLEBONE ROAD', 'CITY OF WESTMINSTER · NW1', 0);
   streetBlade(stationDoorX + 13.5, stationFront + 3.2, 'BAKER STREET', 'UNDERGROUND STATION · NW1', Math.PI);
-  streetBlade(bakerX + 8.2, uniFront + 5.5, 'BAKER STREET', 'MARYLEBONE · W1', -Math.PI / 2);
+  streetBlade(bakerX - 9.2, uniFront + 5.5, 'BAKER STREET', 'MARYLEBONE · W1', -Math.PI / 2);
 
-  // Mature branched London Plane trees in flush cast-iron Silva Cell grilles (replacing old green boxes!)
+  // Mature branched London Plane trees in flush cast-iron Silva Cell grilles
   const barkMat = createBarkMaterial();
   const foliage = {
     palmate: createFoliageMaterial('palmate'),
@@ -538,9 +647,8 @@ export function buildBakerStreetScene(scene, surfaces) {
   };
   const planeTrees = streetTreePrototypes(8);
   const treeCoords = [
-    [-34, uniFront - 5.2], [-10, uniFront - 5.2], [8, uniFront - 5.2],
-    [42, uniFront - 5.2], [64, uniFront - 5.2],
-    [-42, stationFront + 5.2], [-18, stationFront + 5.2], [44, stationFront + 5.2], [96, stationFront + 5.2]
+    [-64, uniFront - 5.2], [-44, uniFront - 5.2], [14, uniFront - 5.2], [56, uniFront - 5.2],
+    [-56, stationFront + 5.2], [-30, stationFront + 5.2], [38, stationFront + 5.2], [62, stationFront + 5.2], [112, stationFront + 5.2]
   ];
   treeCoords.forEach(([tx, ts], idx) => {
     box(tx, 0.04, ts, 1.85, 0.03, 1.85, 0x22262a, 'metal-dark');
@@ -563,8 +671,11 @@ export function buildBakerStreetScene(scene, surfaces) {
   // Westminster street lamp columns (9.6 m dark columns with outreach arms, registered for evening lights!)
   for (const ls of [stationFront + 3.4, uniFront - 3.6]) {
     const dir = ls < roadS ? 1 : -1; // arm reaches toward Marylebone Road carriageway
+    const sideRoadClear = ls < roadS
+      ? lx => Math.abs(lx - bakerX) < 8 || Math.abs(lx - allsopX) < 6.5
+      : lx => Math.abs(lx - bakerX) < 8 || Math.abs(lx - chilternStX) < 6.5 || Math.abs(lx - luxboroughX) < 6.5;
     for (let lx = x0 + 14; lx < x1 - 8; lx += 24) {
-      if (Math.abs(lx - bakerX) < 8) continue;
+      if (sideRoadClear(lx)) continue;
       box(lx, 0.22, ls, 0.34, 0.44, 0.34, 0x232830, 'metal-dark', true);
       box(lx, 4.85, ls, 0.15, 9.3, 0.15, 0x2d3540, 'metal-dark');
       const armMidS = ls + dir * 0.95;
@@ -587,7 +698,7 @@ export function buildBakerStreetScene(scene, surfaces) {
     box(bx, 1.06, bs, 0.48, 0.06, 0.48, 0xc8a24a, 'metal-bright');
   }
   // TfL red-topped bus stop flag & glazed shelter outside University of Westminster
-  const busX = uniDoorX + 23, busS = uniFront - 2.8;
+  const busX = uniDoorX + 20, busS = uniFront - 2.8;
   box(busX, 2.58, busS, 4.6, 0.12, 1.85, 0x2b323b, 'metal-dark');
   for (const sx of [-2.1, 2.1]) box(busX + sx, 1.3, busS + 0.75, 0.1, 2.55, 0.1, 0x2b323b, 'metal-dark', true);
   box(busX, 1.32, busS + 0.75, 4.1, 2.25, 0.06, 0x8ea4b0, 'glass');

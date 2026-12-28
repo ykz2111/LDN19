@@ -79,7 +79,10 @@ export class BootScene extends Scene {
    if(e.code==='KeyF'){if(!e.repeat)this.interact();return}
    if(e.code==='KeyB'){if(!e.repeat&&!this.done)this.toggleBicycle();return}
    if(e.code==='KeyV'){if(!e.repeat&&!this.done)this.toggleScooter();return}
-   if(e.code==='KeyE'&&!e.repeat&&this.interiors?.roomTour){this.enterAccommodationRoom();return}
+   if(e.code==='KeyE'&&!e.repeat){
+    if(this.interiors?.roomTour){this.enterAccommodationRoom();return;}
+    if(this.interiors?.nearLift){this.takeWestminsterLift();return;}
+   }
    if(this.done&&!e.repeat)this.choose(e.code==='KeyE'?1:0);else this.keys.add(e.code)});
   on(window,'keyup',e=>this.keys.delete(e.code));on(window,'blur',()=>this.release());
    on(document,'visibilitychange',()=>{if(document.hidden)this.release()});
@@ -100,6 +103,8 @@ export class BootScene extends Scene {
      this.scooterButton.hidden=true;
    this.doorButton.hidden=true;
   }
+  this.liftButton=addButton({icon:'arrow-up',label:'Use lift',onPress:()=>this.takeWestminsterLift(),style:{position:'absolute',right:'22px',bottom:'calc(env(safe-area-inset-bottom) + 98px)',backgroundColor:'#0f2747ee',boxShadow:'0 5px 16px #091d3970'}});
+  this.liftButton.hidden=true;
   this.evening=false;
   this.timeButton=addButton({icon:'moon',label:'Switch to evening',className:'hud-button time-toggle',onPress:()=>this.toggleEvening()});
   this.weatherIndex=0;
@@ -129,7 +134,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
     {id:'street-arena',group:'STREET & LANDMARKS',kind:'Landmark',name:'Arena Square & OVO Arena',type:'street',x:224,s:562,yaw:Math.PI/2},
     {id:'street-ldo',group:'STREET & LANDMARKS',kind:'Retail',name:'London Designer Outlet',type:'street',x:365,s:663,yaw:Math.PI},
     {id:'street-baker',group:'MARYLEBONE & BAKER STREET',kind:'Station',name:'Baker Street station & Chiltern Ct',type:'street',x:18,s:2544,yaw:Math.PI},
-    {id:'street-westminster',group:'MARYLEBONE & BAKER STREET',kind:'Campus',name:'University of Westminster (35 Marylebone Rd)',type:'street',x:24,s:2592,yaw:0}
+    {id:'street-westminster',group:'MARYLEBONE & BAKER STREET',kind:'Campus',name:'University of Westminster (35 Marylebone Rd)',type:'street',x:BAKER.uniDoorX,s:BAKER.uniFront-4,yaw:0}
    ];
    for(const [id,profile] of Object.entries(COURTYARD_PROFILES)){
     const {label}=door(id);
@@ -144,10 +149,13 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    // Every other walkable interior is reachable in one step from the map-pin
    // directory as well as on foot: station ticket hall, market halls, hotel,
    // shops and the outlet row.
-   const interiorKinds={station:'Station',westminster:'Campus',boxpark:'Food hall',market:'Market',novotel:'Hotel',butlers:'Shop',sainsburys:'Shop'};
+   const interiorKinds={station:'Station',westminster:'Campus · Ground Foyer',boxpark:'Food hall',market:'Market',novotel:'Hotel',butlers:'Shop',sainsburys:'Shop'};
    for(const id of Object.keys(interiorKinds)){
     const item=door(id);if(!item)continue;
     list.push({id:`${id}-interior`,group:'STATION, MARKETS & SHOPS',kind:interiorKinds[id]||'Interior',name:item.label,type:'interior',building:id,door:item});
+   }
+   if(door('westminster')){
+    list.push({id:'westminster-studio-interior',group:'STATION, MARKETS & SHOPS',kind:'Campus · 4F/5F Studio',name:'University of Westminster Studio',type:'interior',building:'westminster-studio',door:door('westminster')});
    }
    for(const item of DOORS.filter(entry=>entry.outlet)){
     list.push({id:`${item.id}-interior`,group:'LONDON DESIGNER OUTLET · 2019',kind:item.address,name:item.label,type:'interior',building:item.id,door:item});
@@ -282,7 +290,16 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    if(this.interiors.active){this.leaveBuilding();return}
   const door=this.interiors.nearDoor(this.x,this.s);
   if(door){soundPosition('doorOpen',door.x,door.s,0);this.enterBuilding(door.id);}
-  if(door)this.enterBuilding(door.id);
+ }
+ takeWestminsterLift(){
+  const lift=this.interiors?.nearLift;
+  if(!lift||this.done||this.bicycle.mounted||this.scooters.mounted)return false;
+  sound('doorOpen');
+  const yaw=this.interiors.takeLift(lift);
+  if(yaw==null)return false;
+  this.yaw=yaw;this.pitch=0.02;this.bob=0;this.release();
+  this.resetView();
+  return true;
  }
  toggleBicycle(){
    if(this.done||this.scooters.mounted)return false;
@@ -375,6 +392,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
   this.tip.textContent=this.touch?'Use the stick to walk · Drag to look':'WASD to walk · Shift to run · Drag to look';
   if(this.pad)this.pad.hidden=false;
   if(this.doorButton)this.doorButton.hidden=true;
+  if(this.liftButton)this.liftButton.hidden=true;
   this.prompt.hidden=true;this.prompt.textContent='';
   this.tube.actions.forEach(a=>a.hidden=true);
   this.tube.update(0,0,0);
@@ -385,6 +403,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
   this.tube.show();
   this.tube.act(0);
   if(this.doorButton)this.doorButton.hidden=true;
+  if(this.liftButton)this.liftButton.hidden=true;
   this.prompt.hidden=true;this.prompt.textContent='';
  }
  setPrompt(inside){
@@ -480,8 +499,13 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    this.bar.querySelector('section').hidden=true;
    const atDescent=!!spec.train&&Math.abs(this.interiors.x)<3.1&&this.interiors.s>spec.depth-2.6;
    const inCourt=!spec.suite&&this.interiors.inCourtyard;
-   this.prompt.hidden=!atDescent;
-   this.prompt.textContent=atDescent?'Take the stairs or lifts down to the platforms':'';
+   const lift=!atDescent&&!inCourt?this.interiors.nearLift:null;
+   this.prompt.hidden=!atDescent&&!lift;
+   this.prompt.textContent=atDescent?'Take the stairs or lifts down to the platforms':lift?(this.touch?lift.label:`${lift.label}  ·  E`):'';
+   if(this.liftButton){
+    this.liftButton.hidden=!lift;
+    if(lift)this.liftButton.setAttribute('aria-label',lift.label);
+   }
    if(this.tourMenu&&!spec.suite)this.tourMenu.hidden=inCourt;
    if(inCourt){
     const court=spec.courtyard;
@@ -564,6 +588,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    this.prompt.hidden=true;
    if(this.doorButton)this.doorButton.hidden=true;
   }
+  if(this.liftButton)this.liftButton.hidden=true;
   this.bar.hidden=false;
   this.tip.hidden=this.free||this.t>4;
   if(!this.bicycle.mounted&&!this.scooters.mounted&&this.bicycle.near(x,s)){
@@ -609,7 +634,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
   const title=bar.querySelector('strong');title.textContent=location;
   title.style.fontSize=location.length>15?'clamp(14px,4.7vw,20px)':'';
   let section=bar.querySelector('section');section.hidden=!!this.free||this.done||!!street;
-  let turn=this.cp===2&&s>=594&&s<=630,dx=turn?SPANISH_STEPS.xBottom-x:0,ds=this.cp===0?230-s:this.cp===1?OLYMPIC_STEPS.sStart-s:turn?0:SPANISH_STEPS.sCenter-s;
+  let turn=this.cp===2&&s>=594&&s<=630,stairSide=x>=0?5.5:-5.5,steerSide=this.cp===2&&s>=OLYMPIC_STEPS.sStart-4&&s<624&&Math.abs(x)<2.2,dx=turn?SPANISH_STEPS.xBottom-x:steerSide?stairSide-x:0,ds=this.cp===0?230-s:this.cp===1?OLYMPIC_STEPS.sStart-s:turn?0:SPANISH_STEPS.sCenter-s;
   section.firstChild.style.transform=`rotate(${Math.atan2(dx,ds)-this.yaw}rad)`;
   section.lastChild.textContent=`${this.cp+1}/3   ${['Fulton Road','Olympic Steps','Spanish Steps / Podium'][this.cp]} · ${Math.ceil(Math.hypot(dx,ds))} m`;
    this.syncNavigation();

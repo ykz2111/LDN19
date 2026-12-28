@@ -9,7 +9,7 @@ import { OUTLET_UNITS, OUTLET_FRONT } from './outletPlan.js';
 import { buildOutletRoom } from './outletInteriors.js';
 import { buildStationHall } from './stationHall.js';
 import { buildReception } from './receptionRooms.js';
-import { buildWestminsterRoom } from './westminsterRoom.js';
+import { buildWestminsterFoyer, buildWestminsterRoom } from './westminsterRoom.js';
 import { BAKER } from './bakerStreet.js';
 
 export const TOURS = { ...ROOM_TOURS };
@@ -46,10 +46,18 @@ const SPECS = {
     lit: 26, train: true
   },
   westminster: {
-    name: 'University of Westminster', tag: 'MARYLEBONE CAMPUS · ARCHITECTURE STUDIO · EST.',
-    origin: [4400, 0], width: 24, depth: 18, height: 8.4, rot: 0,
+    name: 'University of Westminster', tag: '35 MARYLEBONE RD · GROUND FOYER · EST.',
+    origin: [7000, 0], width: 24, depth: 18, height: 4.6, rot: 0,
     entryX: 0, entryS: 1.1, entryYaw: 0, lit: 18, representative: true,
-    note: 'Representative architecture-studio section from published campus photographs; walkable lower floor and visual mezzanine are estimates, not a surveyed plan.'
+    lift: { x: 0, s: 15.6, radius: 3.0, target: 'westminster-studio', label: 'Take lift to 4F/5F Architecture Studio', arrivalX: 0, arrivalS: 1.6, arrivalYaw: 0 },
+    note: 'Representative Marylebone ground foyer; walk to the rear lifts for the 4F/5F Architecture Studio.'
+  },
+  'westminster-studio': {
+    name: 'University of Westminster', tag: 'MARYLEBONE CAMPUS · 4F/5F ARCHITECTURE STUDIO · EST.',
+    origin: [7200, 0], width: 24, depth: 18, height: 8.4, rot: 0,
+    entryX: 0, entryS: 1.6, entryYaw: 0, lit: 18, representative: true,
+    lift: { x: 0, s: 1.5, radius: 2.8, target: 'westminster', label: 'Take lift to Ground Foyer (M35)', arrivalX: 0, arrivalS: 13.8, arrivalYaw: Math.PI },
+    note: 'Representative 4F/5F architecture-studio section; walkable lower floor and visual mezzanine are estimates, not a surveyed plan.'
   },
   felda: {
     name: 'Felda House', tag: 'RECEPTION',
@@ -228,7 +236,8 @@ export class Interiors {
 
   room(id) {
     if (!this.rooms.has(id)) {
-      const built = id === 'westminster' ? buildWestminsterRoom(this.surfaces, SPECS[id])
+      const built = id === 'westminster' ? buildWestminsterFoyer(this.surfaces, SPECS[id])
+        : id === 'westminster-studio' ? buildWestminsterRoom(this.surfaces, SPECS[id])
         : SPECS[id]?.outlet ? buildOutletRoom(id, this.surfaces, SPECS[id])
         : MARKET_SPECS[id] ? buildMarketRoom(id, this.surfaces) : buildRoom(id, this.surfaces);
       built.group.visible = false;
@@ -312,6 +321,27 @@ export class Interiors {
 
   get roomTour() {
     return this.roomTours?.[0].id ?? null;
+  }
+
+  get nearLift() {
+    const lift = this.active?.spec.lift;
+    if (!lift || this.inCourtyard) return null;
+    return Math.hypot(this.x - lift.x, this.s - lift.s) < lift.radius ? lift : null;
+  }
+
+  takeLift(lift = this.nearLift) {
+    if (!lift || !this.active) return null;
+    const next = this.room(lift.target);
+    this.active.group.visible = false;
+    this.active = next;
+    this.activeId = lift.target;
+    this.rot = next.spec.rot;
+    this.origin.copy(next.group.position);
+    this.x = lift.arrivalX ?? next.spec.entryX ?? 0;
+    this.s = lift.arrivalS ?? next.spec.entryS ?? 1.1;
+    this.atTrain = false;
+    this.showRoom(next);
+    return (lift.arrivalYaw ?? next.spec.entryYaw ?? 0) - this.rot;
   }
 
   /// True once the visitor has crossed the glazed rear threshold of a

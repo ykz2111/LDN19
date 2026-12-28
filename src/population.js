@@ -13,8 +13,8 @@ function mulberry32(seed) {
   };
 }
 
-// Waypoint loops & hangout zones across Wembley Park:
-// (x, s) in local world coordinates where groundAt(x, s) gives exact elevation.
+// Waypoint loops & hangout zones across Wembley Park & Baker Street / Marylebone:
+// (x, s) in local world coordinates where Three.js world z = -s and groundAt(x, s) gives exact elevation.
 const ZONES = {
   tube: {
     center: [0, 12],
@@ -65,6 +65,17 @@ const ZONES = {
       [[205, 545], [245, 545], [245, 585], [205, 585]], // Arena Square
       [[345, 645], [385, 645], [385, 680], [345, 680]]  // London Designer Outlet
     ]
+  },
+  bakerAndWestminster: {
+    center: [0, 2568],
+    loops: [
+      [[-54, 2549], [66, 2549], [66, 2546], [-54, 2546]], // North pavement (Station / Chiltern Ct / Tussauds)
+      [[-64, 2589], [22, 2589], [22, 2586], [-64, 2586]], // South pavement (35 Marylebone Rd)
+      [[-24, 2549], [-24, 2589], [18, 2589], [18, 2549]]  // Pedestrian crossings & Marylebone pavements
+    ],
+    spots: [
+      [14, 2545], [22, 2545], [-28, 2591], [-20, 2591]
+    ]
   }
 };
 
@@ -90,8 +101,10 @@ export class WorldPopulation {
     const t = rng();
     const x = THREE.MathUtils.lerp(loop[startIdx][0], loop[nextIdx][0], t) + (rng() - 0.5) * 1.4;
     const s = THREE.MathUtils.lerp(loop[startIdx][1], loop[nextIdx][1], t) + (rng() - 0.5) * 1.4;
+    const yaw = Math.atan2(loop[nextIdx][0] - x, -(loop[nextIdx][1] - s));
 
-    char.group.position.set(x, groundAt(x, s), s);
+    char.group.position.set(x, groundAt(x, s), -s);
+    char.group.rotation.y = yaw;
     this.group.add(char.group);
 
     const agent = {
@@ -102,7 +115,7 @@ export class WorldPopulation {
       targetIdx: nextIdx,
       x,
       s,
-      yaw: 0,
+      yaw,
       speed: speed * (0.88 + rng() * 0.24),
       phase: rng() * Math.PI * 2,
       idleTimer: 0
@@ -118,7 +131,7 @@ export class WorldPopulation {
     const s = spot[1] + (rng() - 0.5) * 2.2;
     const facing = yaw ?? rng() * Math.PI * 2;
 
-    char.group.position.set(x, groundAt(x, s), s);
+    char.group.position.set(x, groundAt(x, s), -s);
     char.group.rotation.y = facing;
     this.group.add(char.group);
 
@@ -140,6 +153,12 @@ export class WorldPopulation {
   _spawnCouple(loop, speed) {
     const a = this._spawnWalker('couple', loop, speed);
     const b = createCharacter('couple', this.rng);
+    const cos = Math.cos(a.yaw);
+    const sin = Math.sin(a.yaw);
+    const px = a.x - cos * 0.65 - sin * 0.05;
+    const ps = a.s - sin * 0.65 + cos * 0.05;
+    b.group.position.set(px, groundAt(px, ps), -ps);
+    b.group.rotation.y = a.yaw;
     this.group.add(b.group);
     // Partner walks 0.65m to the right of `a`
     const partner = {
@@ -149,8 +168,8 @@ export class WorldPopulation {
       leader: a,
       offsetRight: 0.65,
       offsetBack: 0.05,
-      x: a.x + 0.65,
-      s: a.s,
+      x: px,
+      s: ps,
       yaw: a.yaw,
       speed: a.speed,
       phase: a.phase + 0.4
@@ -161,6 +180,12 @@ export class WorldPopulation {
   _spawnParentWithChild(loop, speed) {
     const parent = this._spawnWalker('parent', loop, speed);
     const childChar = createCharacter('parent', this.rng, { child: true });
+    const cos = Math.cos(parent.yaw);
+    const sin = Math.sin(parent.yaw);
+    const cx = parent.x - cos * (-0.58) - sin * 0.12;
+    const cs = parent.s - sin * (-0.58) + cos * 0.12;
+    childChar.group.position.set(cx, groundAt(cx, cs), -cs);
+    childChar.group.rotation.y = parent.yaw;
     this.group.add(childChar.group);
     const child = {
       char: childChar,
@@ -169,8 +194,8 @@ export class WorldPopulation {
       leader: parent,
       offsetRight: -0.58,
       offsetBack: 0.12,
-      x: parent.x - 0.58,
-      s: parent.s,
+      x: cx,
+      s: cs,
       yaw: parent.yaw,
       speed: parent.speed,
       phase: parent.phase + 1.1
@@ -182,7 +207,9 @@ export class WorldPopulation {
     const pet = createPet(kind, this.rng);
     const x = owner ? owner.x + 0.6 : spot[0] + (this.rng() - 0.5) * 2.5;
     const s = owner ? owner.s + 0.3 : spot[1] + (this.rng() - 0.5) * 2.5;
-    pet.group.position.set(x, groundAt(x, s), s);
+    const yaw = owner ? owner.yaw : this.rng() * Math.PI * 2;
+    pet.group.position.set(x, groundAt(x, s), -s);
+    pet.group.rotation.y = yaw;
     this.group.add(pet.group);
 
     this.pets.push({
@@ -190,7 +217,7 @@ export class WorldPopulation {
       owner,
       x,
       s,
-      yaw: this.rng() * Math.PI * 2,
+      yaw,
       phase: this.rng() * Math.PI * 2
     });
   }
@@ -266,6 +293,18 @@ export class WorldPopulation {
     }
     const arenaDogOwner = this._spawnWalker('parent', ZONES.arenaAndLdo.loops[0], 1.1);
     this._spawnPet('dog', arenaDogOwner);
+
+    // 7. Baker Street, Marylebone Road & University of Westminster
+    for (let i = 0; i < 6; i++) {
+      this._spawnWalker('employee', ZONES.bakerAndWestminster.loops[i % 3], 1.38);
+    }
+    for (let i = 0; i < 6; i++) {
+      this._spawnWalker('student', ZONES.bakerAndWestminster.loops[(i + 1) % 3], 1.24);
+    }
+    for (const spot of ZONES.bakerAndWestminster.spots) {
+      this._spawnIdle('student', spot);
+      this._spawnIdle('employee', spot);
+    }
   }
 
   _animateHuman(char, phase, isMoving, dt) {
@@ -294,10 +333,10 @@ export class WorldPopulation {
     const stepDt = Math.min(dt, 0.05);
 
     for (const a of this.agents) {
-      // Distance culling for animation detail
+      // Distance culling for animation detail (Three.js world z = -s)
       if (cameraPos) {
         const dx = a.x - cameraPos.x;
-        const dz = a.s - cameraPos.z;
+        const dz = -a.s - cameraPos.z;
         if (dx * dx + dz * dz > 260 * 260) {
           a.char.group.visible = false;
           continue;
@@ -318,7 +357,7 @@ export class WorldPopulation {
           const vs = (ds / dist) * a.speed;
           a.x += vx * stepDt;
           a.s += vs * stepDt;
-          const desiredYaw = Math.atan2(dx, ds);
+          const desiredYaw = Math.atan2(dx, -ds);
           let diff = desiredYaw - a.yaw;
           while (diff > Math.PI) diff -= Math.PI * 2;
           while (diff < -Math.PI) diff += Math.PI * 2;
@@ -326,20 +365,20 @@ export class WorldPopulation {
         }
 
         a.phase += stepDt * a.speed * 5.2;
-        a.char.group.position.set(a.x, groundAt(a.x, a.s), a.s);
+        a.char.group.position.set(a.x, groundAt(a.x, a.s), -a.s);
         a.char.group.rotation.y = a.yaw;
         this._animateHuman(a.char, a.phase, true, stepDt);
       } else if (a.mode === 'follow' && a.leader) {
         const L = a.leader;
         const cos = Math.cos(L.yaw);
         const sin = Math.sin(L.yaw);
-        const tx = L.x + cos * a.offsetRight - sin * a.offsetBack;
-        const ts = L.s - sin * a.offsetRight - cos * a.offsetBack;
+        const tx = L.x - cos * a.offsetRight - sin * a.offsetBack;
+        const ts = L.s - sin * a.offsetRight + cos * a.offsetBack;
         a.x = THREE.MathUtils.lerp(a.x, tx, Math.min(1, stepDt * 5));
         a.s = THREE.MathUtils.lerp(a.s, ts, Math.min(1, stepDt * 5));
         a.yaw = L.yaw;
         a.phase += stepDt * L.speed * 5.2;
-        a.char.group.position.set(a.x, groundAt(a.x, a.s), a.s);
+        a.char.group.position.set(a.x, groundAt(a.x, a.s), -a.s);
         a.char.group.rotation.y = a.yaw;
         this._animateHuman(a.char, a.phase, L.mode === 'walk', stepDt);
       } else {
@@ -351,7 +390,7 @@ export class WorldPopulation {
     for (const p of this.pets) {
       if (cameraPos) {
         const dx = p.x - cameraPos.x;
-        const dz = p.s - cameraPos.z;
+        const dz = -p.s - cameraPos.z;
         if (dx * dx + dz * dz > 180 * 180) {
           p.pet.group.visible = false;
           continue;
@@ -364,8 +403,8 @@ export class WorldPopulation {
         const o = p.owner;
         const cos = Math.cos(o.yaw);
         const sin = Math.sin(o.yaw);
-        const tx = o.x + cos * 0.65 + sin * 0.45;
-        const ts = o.s - sin * 0.65 + cos * 0.45;
+        const tx = o.x - cos * 0.65 + sin * 0.45;
+        const ts = o.s - sin * 0.65 - cos * 0.45;
         p.x = THREE.MathUtils.lerp(p.x, tx, Math.min(1, stepDt * 5));
         p.s = THREE.MathUtils.lerp(p.s, ts, Math.min(1, stepDt * 5));
         p.yaw = o.yaw;
@@ -378,7 +417,7 @@ export class WorldPopulation {
         legs[3].rotation.x = trot;
         tail.rotation.y = Math.sin(p.phase * 1.6) * 0.45;
 
-        p.pet.group.position.set(p.x, groundAt(p.x, p.s), p.s);
+        p.pet.group.position.set(p.x, groundAt(p.x, p.s), -p.s);
         p.pet.group.rotation.y = p.yaw;
       } else {
         // Idle pet (cat/dog) wagging tail

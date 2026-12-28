@@ -11,6 +11,16 @@ const MAP_PATHS = [
   { name: 'Spanish Steps', width: 14, points: [[0, 624], [48, 604], [78, 604]] }
 ];
 
+// Routing bypasses the central Olympic Steps inclinator (|x| < 1.55 blocked in BootScene.allowed)
+// by guiding pedestrians up the flanking side stairs at x = ±5.5 m.
+const ROUTE_PATHS = [
+  ...MAP_ROADS.map(([name, width, points]) => ({ name, width, points })),
+  { name: 'Olympic Way', width: 28, points: [[0, -3], [0, 230], [0, 474], [0, 574]] },
+  { name: 'Olympic Steps East Stair', width: 10, points: [[0, 574], [-5.5, 574], [-5.5, 624], [0, 624]] },
+  { name: 'Olympic Steps West Stair', width: 10, points: [[0, 574], [5.5, 574], [5.5, 624], [0, 624]] },
+  { name: 'Spanish Steps', width: 14, points: [[0, 624], [48, 604], [78, 604]] }
+];
+
 const MAP = {
   left: 60,
   top: 18,
@@ -43,8 +53,8 @@ function pathData(points) {
 
 function buildNetwork() {
   const segments = [];
-  for (let pathIndex = 0; pathIndex < MAP_PATHS.length; pathIndex++) {
-    const path = MAP_PATHS[pathIndex];
+  for (let pathIndex = 0; pathIndex < ROUTE_PATHS.length; pathIndex++) {
+    const path = ROUTE_PATHS[pathIndex];
     for (let i = 1; i < path.points.length; i++) {
       const a = { x: path.points[i - 1][0], s: path.points[i - 1][1] };
       const b = { x: path.points[i][0], s: path.points[i][1] };

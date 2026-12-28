@@ -139,7 +139,8 @@ export function streets({ face, flush }) {
   frontage([-111, 126], [-84, 89], 22, 0xb39986);
   frontage([-162, 189], [-160, 221], 28, 0xa05f50);
   frontage([-159, 246], [-53, 242], 21, 0xc88568);
-  frontage([162, 216], [48, 217], 23, 0xa26b58);
+  // Trim generic Fulton Rd north frontage well east of Troubadour Wembley Park Theatre (x = 127.2..173.2).
+  frontage([120, 216], [48, 217], 23, 0xa26b58);
   frontage([198, 313], [220, 351], 22, 0xd3c0ae);
   frontage([307, 300], [205, 164], 15, 0xc59e81);
   frontage([250, 328], [297, 297], 21, 0xb2a69e);
