@@ -136,6 +136,7 @@ export class ScooterFleet {
     if (!item) return null;
     this.rider = item;
     this.mounted = true;
+    this.steer = 0;
     item.speed = 0;
     item.group.visible = false;
     this.handlebars.visible = true;
@@ -167,13 +168,14 @@ export class ScooterFleet {
     item.yaw = yaw;
     throttle = Math.max(0, Math.min(1, throttle));
     brake = Math.max(0, Math.min(1, brake));
-    this.steer = Math.max(-1, Math.min(1, steer));
+    steer = Math.max(-1, Math.min(1, steer));
+    this.steer += (steer - this.steer) * (1 - Math.exp(-dt * 16));
 
-    if (brake > 0.06) item.speed = Math.max(0, item.speed - 8.5 * brake * dt);
-    else if (throttle > 0.06) item.speed = Math.min(6.3, item.speed + 2.7 * throttle * dt);
-    else item.speed = Math.max(0, item.speed - 0.38 * dt);
+    if (brake > 0.06) item.speed = Math.max(0, item.speed - 9.5 * brake * dt);
+    else if (throttle > 0.06) item.speed = Math.min(5.8, item.speed + 3.3 * throttle * dt);
+    else item.speed = Math.max(0, item.speed - 0.65 * dt);
 
-    if (item.speed > 0.1) item.yaw += this.steer * dt * (0.22 + item.speed * 0.055);
+    if (item.speed > 0.1) item.yaw += this.steer * dt * (0.28 + item.speed * 0.06);
     this.handlebars.rotation.y = -this.steer * 0.24;
     const distance = item.speed * dt;
     const substeps = Math.max(1, Math.ceil(distance / 0.18));
@@ -182,10 +184,24 @@ export class ScooterFleet {
     for (let i = 0; i < substeps; i++) {
       const x = item.x + Math.sin(item.yaw) * step;
       const s = item.s + Math.cos(item.yaw) * step;
-      if (!canRide(x, s, item.yaw)) { item.speed = 0; break; }
-      item.x = x;
-      item.s = s;
-      travelled += step;
+      if (canRide(x, s, item.yaw)) {
+        item.x = x;
+        item.s = s;
+        travelled += step;
+        continue;
+      }
+      const dx = x - item.x, ds = s - item.s;
+      const canX = canRide(x, item.s, item.yaw), canS = canRide(item.x, s, item.yaw);
+      if (canX && (!canS || Math.abs(dx) >= Math.abs(ds))) {
+        item.x = x;
+        travelled += Math.abs(dx);
+      } else if (canS) {
+        item.s = s;
+        travelled += Math.abs(ds);
+      } else {
+        item.speed = 0;
+        break;
+      }
     }
     this.wheelSpin += travelled / 0.16;
     for (const wheel of [item.group.userData.frontWheel, item.group.userData.rearWheel]) {

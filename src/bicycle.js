@@ -177,13 +177,14 @@ export class Bicycle {
     this.yaw = yaw;
     pedal = Math.max(0, Math.min(1, pedal));
     brake = Math.max(0, Math.min(1, brake));
-    this.steer = Math.max(-1, Math.min(1, steer));
+    steer = Math.max(-1, Math.min(1, steer));
+    this.steer += (steer - this.steer) * (1 - Math.exp(-dt * 14));
 
-    if (pedal > 0.08) this.speed = Math.min(8, this.speed + 3.2 * pedal * dt);
-    else if (brake > 0.08) this.speed = Math.max(0, this.speed - 9 * brake * dt);
-    else this.speed = Math.max(0, this.speed - 0.22 * dt);
+    if (brake > 0.08) this.speed = Math.max(0, this.speed - 9.5 * brake * dt);
+    else if (pedal > 0.08) this.speed = Math.min(7.2, this.speed + 3.6 * pedal * dt);
+    else this.speed = Math.max(0, this.speed - 0.58 * dt);
 
-    if (this.speed > 0.12) this.yaw += this.steer * dt * (0.34 + this.speed * 0.075);
+    if (this.speed > 0.12) this.yaw += this.steer * dt * (0.3 + this.speed * 0.066);
     this.handlebars.rotation.y = -this.steer * 0.28;
     this.frontWheel.rotation.y = this.steer * 0.34;
 
@@ -194,13 +195,24 @@ export class Bicycle {
     for (let i = 0; i < substeps; i++) {
       const nx = this.x + Math.sin(this.yaw) * step;
       const ns = this.s + Math.cos(this.yaw) * step;
-      if (!canRide(nx, ns, this.yaw)) {
+      if (canRide(nx, ns, this.yaw)) {
+        this.x = nx;
+        this.s = ns;
+        travelled += step;
+        continue;
+      }
+      const dx = nx - this.x, ds = ns - this.s;
+      const canX = canRide(nx, this.s, this.yaw), canS = canRide(this.x, ns, this.yaw);
+      if (canX && (!canS || Math.abs(dx) >= Math.abs(ds))) {
+        this.x = nx;
+        travelled += Math.abs(dx);
+      } else if (canS) {
+        this.s = ns;
+        travelled += Math.abs(ds);
+      } else {
         this.speed = 0;
         break;
       }
-      this.x = nx;
-      this.s = ns;
-      travelled += step;
     }
     this.wheelSpin += travelled / 0.34;
     this.frontWheel.rotation.x = this.wheelSpin;

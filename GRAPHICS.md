@@ -1,6 +1,6 @@
 # Wembley graphics pass
 
-The render remains native Three.js r185 with no addons, dependencies or image downloads. `src/postfx.js` adds one small in-project pipeline built from built-in Three.js render targets and two full-screen passes:
+The render remains native Three.js r185 with no addons or dependencies. CC0 Poly Haven surface maps are bundled locally; there are no runtime image downloads. `src/postfx.js` adds one small in-project pipeline built from built-in Three.js render targets and two full-screen passes:
 
 - **Temporal upscaling / DLSS-like path.** The world renders into a linear half-float target at an adaptive internal resolution (0.55–1.0, stepping with frame time), with a Halton sub-pixel projection jitter. A full-resolution history pass reprojects the previous frame, validates depth to reject disocclusions, clamps against the current neighbourhood and fades accumulation with screen-space motion. An output pass applies a light contrast-adaptive-style sharpening kernel, the renderer's AgX tone map (`#include <tonemapping_fragment>`), sRGB transfer (`#include <colorspace_fragment>`) and dithering. If the device cannot render to a half-float target the scene manager falls back to the direct forward render.
 - **Ambient occlusion.** The accumulation pass reconstructs view-space positions from the depth texture, estimates normals from depth derivatives and evaluates a 10-sample rotated hemisphere per pixel inside a 0.8 m radius, faded from 70–170 m. Combined with the existing packed cavity AO maps and static ground-contact strips, it adds contact darkening where walls, kerbs, furniture and reveals meet.
@@ -15,7 +15,8 @@ The render remains native Three.js r185 with no addons, dependencies or image do
 - Separate, cached indoor bounced-light environment; sunlight and distance fog no longer leak into off-street room sets.
 - Metre-scaled, statically merged mineral surfaces; brick courses at a 225 × 75 mm module and paving at a nominal 600 × 900 mm module (authored material sizes, not surveyed measurements).
 - Packed linear cavity-occlusion/roughness maps, corrected tangent-space relief, filtered surface detail and dielectric window reflections. Soft static contact strips ground the existing building footprints.
-- Rain now darkens and smooths photographed paving, asphalt and granite for broader sky reflections, including at night; subtle 64 m-scale damp variation breaks up the repeated promenade surface.
+- Four close-read surfaces use new 2K Poly Haven diffuse maps on desktop (asphalt, red and buff brick, and rainscreen panels); their 1K normal/roughness/height maps remain paired, while coarse-pointer devices use the complete 1K sets.
+- Rain now darkens photographed paving, asphalt and granite and pools preferentially in low points of the height maps for varied wet sheen, including at night; subtle 64 m-scale damp variation breaks up the repeated promenade surface.
 
 Existing mapped footprints, property signs, tour disclosures, estimated dimensions, walking rules and route destinations are retained. This pass is a rendering improvement, not evidence that the scene is a surveyed or photographically exact reconstruction.
 

@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 
 const DATA = THREE.NoColorSpace || THREE.LinearSRGBColorSpace;
+const HIGH_RES_DIFFUSE = new Set(['asphalt', 'brick_red', 'brick_buff', 'panels']);
 
 const SETS = {
   paving: { file: 'paving', metres: 1.8, pom: 0.04, id: 1 },
@@ -51,11 +52,16 @@ function loadImage(url, colorSpace) {
 
 export async function preloadWembleyTextures() {
   const names = [...new Set(Object.values(SETS).map((set) => set.file))];
+  const coarsePointer = window.matchMedia?.('(any-pointer: coarse)').matches ?? false;
   try {
     await Promise.all(names.map(async (name) => {
       const base = `assets/textures/wembley/${name}`;
+      const diffuse = HIGH_RES_DIFFUSE.has(name) && !coarsePointer
+        ? loadImage(`assets/textures/wembley/2k/${name}_diff.jpg`, THREE.SRGBColorSpace)
+          .catch(() => loadImage(`${base}_diff.jpg`, THREE.SRGBColorSpace))
+        : loadImage(`${base}_diff.jpg`, THREE.SRGBColorSpace);
       const [map, normalMap, roughnessMap, height] = await Promise.all([
-        loadImage(`${base}_diff.jpg`, THREE.SRGBColorSpace),
+        diffuse,
         loadImage(`${base}_nor.jpg`, DATA),
         loadImage(`${base}_rough.jpg`, DATA),
         loadImage(`${base}_disp.jpg`, DATA)
@@ -207,14 +213,20 @@ function injectRelief(shader, finish) {
         #endif
         diffuseColor *= sampledDiffuseColor;
       #endif
-      diffuseColor.rgb *= 1.0 - pomPavementMask() * pomWet * 0.12;`)
+      float pomWetPavement = pomPavementMask() * pomWet;
+      float pomPuddle = 0.0;
+      if (pomWetPavement > 0.001) {
+        float pomSurfaceHeight = pomFetch(pomHeight, pomUv).r;
+        pomPuddle = 1.0 - smoothstep(0.24, 0.62, pomSurfaceHeight);
+      }
+      diffuseColor.rgb *= 1.0 - pomWetPavement * (0.04 + 0.08 * pomPuddle);`)
     .replace('#include <roughnessmap_fragment>', `
       float roughnessFactor = roughness;
       #ifdef USE_ROUGHNESSMAP
         roughnessFactor *= texture2D( roughnessMap, pomUv ).g;
       #endif
-      float wetPavement = pomPavementMask() * pomWet;
-      roughnessFactor = mix(roughnessFactor, max(0.22, roughnessFactor * 0.45), wetPavement);`)
+      float puddleWeight = pomWetPavement * mix(0.28, 1.0, pomPuddle);
+      roughnessFactor = mix(roughnessFactor, max(0.14, roughnessFactor * 0.4), puddleWeight);`)
     .replace('#include <normal_fragment_maps>', `
       #ifdef USE_NORMALMAP_OBJECTSPACE
         normal = texture2D( normalMap, pomUv ).xyz * 2.0 - 1.0;

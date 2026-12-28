@@ -54,19 +54,22 @@ export function createCrowdBatches(root, agents, pets) {
   }
 
   const matrix = new THREE.Matrix4();
+  const rootInverse = new THREE.Matrix4();
   return {
     sync() {
       root.updateMatrixWorld(true);
+      rootInverse.copy(root.matrixWorld).invert();
       for (const { mesh, entries } of batches) {
         let count = 0;
         for (const { source, entity, color } of entries) {
           if (!entity.active) continue;
-          matrix.copy(source.matrixWorld);
+          matrix.multiplyMatrices(rootInverse, source.matrixWorld);
           mesh.setMatrixAt(count, matrix);
           mesh.setColorAt(count, color);
           count++;
         }
         mesh.count = count;
+        mesh.visible = count > 0;
         if (count) {
           mesh.instanceMatrix.needsUpdate = true;
           mesh.instanceColor.needsUpdate = true;
