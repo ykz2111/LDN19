@@ -177,7 +177,8 @@ export function roomKit(spec, surfaces) {
     return material;
   }
   function panel(mat, x, y, s, w, h, yaw = 0, pitch = 0) {
-    if (((spec.suite && s > spec.depth) || s < -1) && mat.isMeshBasicMaterial && !mat.transparent) (group.userData.views ??= []).push(mat);
+    const outsideView = spec.suite && (s > spec.depth || s < -1 || (spec.bounds && x > spec.bounds.maxX));
+    if (outsideView && mat.isMeshBasicMaterial && !mat.transparent) (group.userData.views ??= []).push(mat);
     put(mat, plane, x, y, s, w, h, 1, rotate(yaw, 0, pitch));
   }
   const contact = print(64, 64, ctx => {
@@ -199,7 +200,9 @@ export function roomKit(spec, surfaces) {
   // The sleep interaction uses the exact mattress collision footprint.
   function bed(x, s, w, d) {
     solid(x, s, w, d);
-    spec.bed = obstacles[obstacles.length - 1];
+    const entry = obstacles[obstacles.length - 1];
+    spec.bed = entry;
+    (spec.beds ??= []).push(entry);
   }
   function lamp(x, y, s, power, color, range) {
     const light = new THREE.PointLight(color, power, range, 2);

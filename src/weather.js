@@ -68,17 +68,18 @@ function precipitation(clock, snow) {
   geo.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
   geo.setAttribute('tail',new THREE.Float32BufferAttribute(ends,1));
   const mat = new THREE.ShaderMaterial({
-    uniforms:{clock, ground:{value:0}, shade:{value:1}, shelter:{value:new THREE.Vector4()}},
+    uniforms:{clock, wind:{value:new THREE.Vector2(.42,.91)}, ground:{value:0}, shade:{value:1}, coverage:{value:0}, shelter:{value:new THREE.Vector4()}},
     transparent:true, depthWrite:false, defines:snow?{FLAKES:1}:{},
     vertexShader:`
       attribute float tail;
-      uniform float clock, ground, shade;
+      uniform float clock, ground, shade, coverage;
+      uniform vec2 wind;
       uniform vec4 shelter;
       varying float opacity;
       void main(){
         vec3 p=position;
         #ifdef FLAKES
-          p+=vec3(.57,-1.23,.14)*clock;
+          p+=vec3(wind.x*.62,-1.23,wind.y*.62)*clock;
           p.x+=sin(clock*1.55+p.z)*.37;
           p.z+=cos(clock*1.2+position.x)*.23;
         #else
@@ -183,7 +184,8 @@ function groundMotion(clock) {
 
 
 export function createWeather(scene, surfaces, shadows) {
-  const clock={value:0}, deck=cloudDeck(clock), rain=precipitation(clock,false), snow=precipitation(clock,true);
+  const clock={value:0}, wind={value:new THREE.Vector2(.42,.91)}, coverage={value:0};
+  const deck=cloudDeck(clock), rain=precipitation(clock,false), snow=precipitation(clock,true);
   const motion=groundMotion(clock);
   scene.add(deck,rain,snow,motion);
   deck.visible=rain.visible=snow.visible=motion.visible=false;
@@ -195,7 +197,7 @@ export function createWeather(scene, surfaces, shadows) {
     deck.visible=!!mode.fog;
     if (shadows) shadows.visible=!evening&&!mode.fog;
     for(const {mat,color,rough,env} of paving){
-      mat.color.copy(color).multiplyScalar(mode.wet?.78:mode.snow?1.12:1);
+      mat.color.copy(color).multiplyScalar(mode.wet?.78:1);
       mat.roughness=mode.wet?.32:rough;
       mat.envMapIntensity=mode.wet?1.35:env;
       if (mat.normalScale) {
@@ -217,6 +219,18 @@ export function createWeather(scene, surfaces, shadows) {
   }
   function update(dt,mode,place,evening,ground,shelter){
     const outdoors=place==='street'||place==='courtyard';
+    const target=mode.snow&&outdoors?1:0;
+    coverage.value += (target-coverage.value)*(1-Math.exp(-dt/(target?22:50)));
+    coverage.value=THREE.MathUtils.clamp(coverage.value,0,1);
+    for (const {mat,color,rough,env} of paving) {
+      if (mode.wet && coverage.value < .05) {
+        mat.color.copy(color).multiplyScalar(.78); mat.roughness=.32; mat.envMapIntensity=1.35;
+      } else {
+        mat.color.copy(color).lerp(color.clone().multiplyScalar(1.12),coverage.value);
+        mat.roughness=THREE.MathUtils.lerp(rough,.82,coverage.value); mat.envMapIntensity=THREE.MathUtils.lerp(env,.5,coverage.value);
+      }
+      if (mat.normalScale) mat.normalScale.copy(mat.userData.dryNormal || mat.normalScale).multiplyScalar(mode.wet && coverage.value < .05 ? .4 : 1);
+    }
     motion.visible=place==='street'&&!mode.snow&&Math.abs(ground)<6.5;
     motion.count=mode.wet?318:48;
     motion.material.uniforms.rain.value=!!mode.wet;
@@ -230,8 +244,16 @@ export function createWeather(scene, surfaces, shadows) {
     const u=(rain.visible?rain:snow).material.uniforms;
     u.ground.value=ground;
     u.shade.value=evening?.67:1;
+    if(snow.visible){
+      snow.material.uniforms.coverage.value=coverage.value;
+      snow.material.uniforms.wind.value.copy(wind.value);
+    }
+    u.coverage.value=coverage.value;
+    u.wind.value.copy(wind.value);
+    snow.material.uniforms.wind.value.copy(wind.value);
     if(shelter)u.shelter.value.set(...shelter);
     else u.shelter.value.set(0,0,0,0);
   }
-  return {light,update};
+  function restoreCoverage(value){coverage.value=THREE.MathUtils.clamp(Number(value)||0,0,1)}
+  return {light,update,coverage,clock,wind,restoreCoverage};
 }

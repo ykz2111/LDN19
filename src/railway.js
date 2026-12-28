@@ -1,4 +1,5 @@
 import { ballast, ceramic, tactile, terrazzo } from './railFinishes.js';
+import { posterTextures } from './posters.js';
 import * as THREE from 'three';
 import { InteriorKit, canvasTexture, fitText, drawRoundel } from './interiorKit.js';
 import { JUB_STOPS, FINCHLEY, BAKER_INDEX, stationS, islandX, platform, PLATFORM_LENGTH } from './railPlan.js';
@@ -296,15 +297,7 @@ export function buildWorld() {
     return group;
   }
   const motif=tile();
-  const advert=canvasTexture(360,512,(g,w,h)=>{
-    g.fillStyle='#19475c';g.fillRect(0,0,w,h);
-    g.fillStyle='#edb355';g.beginPath();g.arc(180,212,114,0,Math.PI*2);g.fill();
-    g.fillStyle='#143445';g.fillRect(55,219,250,122);
-    for(let i=0;i<6;i++) g.fillRect(79+i*34,155+(i%3)*16,22,82);
-    fitText(g,'LONDON',180,55,320,58,'#fff');
-    fitText(g,'ON FOOT',180,391,315,49,'#fff');
-    fitText(g,'From station to street',180,454,318,27,'#deb675');
-  });
+  const campaigns=posterTextures();
   function station(k,i,met) {
     const s=stationS(i), bakerStop=i===BAKER_INDEX;
     const deep=i>FINCHLEY&&!met;
@@ -322,7 +315,12 @@ export function buildWorld() {
       if (deep || bakerStop) for(const d of [-41,20,47]) {
         const dir=back?-1:1, wall=x+dir*(deep?5.5:6.25);
         k.ibox('metal',steel,wall,1.61,s+d,.1,2.4,1.78);
-        k.sign(advert,wall-dir*.055,1.61,s+d,1.64,2.28,-dir*Math.PI/2);
+        k.sign(campaigns[(i+(d<0?0:d<30?1:2))%campaigns.length],wall-dir*.055,1.61,s+d,1.64,2.28,-dir*Math.PI/2);
+      }
+      if(!deep&&!bakerStop)for(const d of [-32,32]){
+        const wall=x+1.88;
+        k.ibox('metal',steel,wall,1.47,s+d,.12,2.55,1.78);
+        k.sign(campaigns[(i+(d<0?0:1))%campaigns.length],wall-.065,1.52,s+d,1.63,2.24,-Math.PI/2);
       }
       if(!deep) {
         for(const z of [-64,-16,28,69]) {

@@ -100,7 +100,8 @@ function wallArt(k, x, y, s, w, h, ry, draw, frame = 0x2d2a27) {
 
 // ----------------------------------------------------------- Felda House
 
-function feldaReception({ kit: k, spec, S, w, d, h }) {
+function feldaReception({ kit: k, ctx, spec, S, w, d, h }) {
+  ctx.group.userData.daylight = true;
   k.__h = h;
   const bronze = 0x2f2923, oak = 0xb28b58, cream = 0xf1ebe0, teal = 0x466c61, warm = 0xffe2b3;
   frontage(k, spec, 0x292522);

@@ -144,14 +144,16 @@ export function terrainY(x, s) {
   const lateralSlope = -0.35 * smoothstep(24, 180, Math.abs(x)) * Math.exp(-sq((s - 340) / 220));
   y += lateralSlope;
 
-  // Bridge Road (A4089) elevated crossing (s in -20..0) & open-air railway cutting (s < -20)
+  // Bridge Road (A4089) elevated crossing (s in -27..0) & open-air railway cutting (s < -27)
   if (s < 19) {
     const bridgeRamp = s <= 0 ? 1.0 : Math.pow(Math.max(0, 1 - s / 16.5), 1.45);
-    const cutS = smoothstep(-18, -34, s);
+    const cutS = smoothstep(-27, -43, s);
     // Track corridor angles slightly ENE-WSW behind the station (x ~ -15 at s = -81)
     const trackCenter = -0.19 * Math.max(0, -s);
     const cutX = 1 - smoothstep(26, 46, Math.abs(x - trackCenter));
-    const bridgeCorridor = Math.exp(-sq((s + 8) / 7));
+    const bridgeCorridor = s <= 0 && s >= -27
+      ? 1.0
+      : Math.exp(-sq((s < -27 ? s + 27 : s) / 7));
     const bridgeLift = Math.max(bridgeRamp * (1 - smoothstep(28, 72, Math.abs(x))), bridgeCorridor);
     const embankmentY = 5.0 * bridgeLift;
     const cuttingY = -1.5;
@@ -244,7 +246,10 @@ export function inStadiumPodium(x, s) {
 
 // Authoritative walkable floor elevation at any (x, s)
 export function groundAt(x, s) {
-  // Station upper terrace & grand stairs
+  // Station upper terrace & grand stairs + Bridge Road (A4089) overbridge deck
+  if (s >= -26.5 && s <= 0 && Math.abs(x) <= 178) {
+    return 5.0;
+  }
   if (s <= STATION_STEPS_END && Math.abs(x) <= 23) {
     return stationStairsY(s);
   }

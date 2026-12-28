@@ -1,13 +1,15 @@
 import { shower, toilet, mirror } from './roomBathrooms.js';
 import { socket } from './roomFurniture.js';
 import { cloth, pillow, postcards, run } from './tourDetails.js';
+import { buildClusterApartment } from './apartmentKit.js';
 
 // Yugo Felda House, level '5 bed upper floor'.
 // The scan's 3.35 m bedroom span starts beyond the entrance and bathroom.
 export const feldaEnsuite = {
   id: 'felda-ensuite', name: 'Felda House · Upper Floor En-suite', tourTitle: 'Upper Floor En-suite',
-  detail: '5-bed flat · shared kitchen', tag: 'FELDA HOUSE · TOUR 25 JUL 2026',
-  representative: true, note: '5-bed flat · Est. 2.48 × 5.54 m',
+  detail: '5-bed flat · full walkthrough', tag: 'FELDA HOUSE · FLAT 504',
+  apartment: true, flatPrefix: '504',
+  representative: true, note: '5-bed flat · Est. 18.7 × 7.3 m',
   width: 2.48, depth: 5.54, height: 2.45, origin: 4200, carpet: true,
   entry: { x: -.48, s: 1.84, yaw: .135, pitch: -.122, eye: 1.35 },
   door: -.701, window: .06, windowWidth: 1.69,
@@ -17,6 +19,11 @@ export const feldaEnsuite = {
     bathroom(k, spec);
     bed(k, spec);
     study(k, spec);
+    buildClusterApartment(k, spec, {
+      isRaffles: false, flatPrefix: '504',
+      roomW: spec.width, roomD: spec.depth,
+      partyT: 0.12, wallT: 0.14, corridorMinS: -1.78, kitchenW: 5.70
+    });
   }
 };
 
@@ -51,11 +58,20 @@ function bathroom(k, spec) {
   box(0xe9e5db, p, 2.073, (a + b) / 2, .135, .055, b - a);
   box(0x413b36, p, .011, (a + b) / 2, .117, .018, b - a);
   // Pale timber edge to the open white door and two chrome lever handles.
-  run(k, m.white, p - .052, a, -.855, .575, 1.033, 2.05, .041, true);
-  run(k, 0xd5b27d, -.85, .572, -.862, .578, 1.033, 2.05, .044);
-  rod(m.chrome, -.822, 1, .491, -.757, 1, .635, .016);
-  for (const [x, s] of [[-.822, .491], [-.757, .635]]) rod(m.chrome, x, 1, s, x + .097, 1, s - .044, .012);
-  disc(m.steel, -.91, .004, .63, .038, .008);
+  // Angled closer to the bathroom partition so the straight walkway from spawn to the corridor is generous and unobstructed.
+  const d0x = p - .052, d0s = a, d1x = -.42, d1s = .89;
+  const dLen = Math.hypot(d1x - d0x, d1s - d0s);
+  const ddx = (d1x - d0x) / dLen, dds = (d1s - d0s) / dLen;
+  const dnx = -dds, dns = ddx;
+  run(k, m.white, d0x, d0s, d1x, d1s, 1.033, 2.05, .041, true);
+  run(k, 0xd5b27d, d1x + ddx * .002, d1s + dds * .002, d1x - ddx * .01, d1s - dds * .01, 1.033, 2.05, .044);
+  const hPos = dLen - .09, hbx = d0x + ddx * hPos, hbs = d0s + dds * hPos;
+  rod(m.chrome, hbx - dnx * .042, 1, hbs - dns * .042, hbx + dnx * .042, 1, hbs + dns * .042, .015);
+  for (const sgn of [-1, 1]) {
+    rod(m.chrome, hbx + dnx * sgn * .042, 1, hbs + dns * sgn * .042,
+      hbx + dnx * sgn * .042 - ddx * .11, 1, hbs + dns * sgn * .042 - dds * .11, .012);
+  }
+  disc(m.steel, d1x + ddx * .02, .004, d1s + dds * .02, .038, .008);
   box(m.white, -r + .012, 1.09, 1.62, .024, 1.78, .458);
   mirror(k, -r + .026, 1.09, 1.62, .437, 1.75, Math.PI / 2, true);
   solid(-r + .016, 1.62, .032, .458);

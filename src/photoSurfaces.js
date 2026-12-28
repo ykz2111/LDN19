@@ -28,6 +28,9 @@ const files = new Map();
 const sunWorld = new THREE.Vector3(0.2, 0.6, 0.4);
 const wetness = { value: 0 };
 const clock = { value: 0 };
+const snowCoverage = { value: 0 };
+const weatherTime = { value: 0 };
+const weatherWind = { value: new THREE.Vector2(.42,.91) };
 
 function loadImage(url, colorSpace) {
   return new Promise((resolve, reject) => {
@@ -139,12 +142,19 @@ uniform float pomId;
 uniform vec3 pomSun;
 uniform float pomWet;
 uniform float pomTime;
+uniform float pomSnow;
+uniform float pomWeatherTime;
+uniform vec2 pomWind;
 vec4 pomFetch(sampler2D atlas, vec2 coord) {
   #if __VERSION__ >= 300
     return texture(atlas, coord);
   #else
     return texture2D(atlas, coord);
   #endif
+}
+float pomSnowField(vec2 worldXZ) {
+  vec2 p = worldXZ * .19 + pomWind * pomWeatherTime * .001;
+  return sin(p.x*2.7 + sin(p.y*1.3)) * sin(p.y*3.1) * .5 + .5;
 }
 `;
 
@@ -155,9 +165,14 @@ function injectRelief(shader, finish) {
   shader.uniforms.pomSun = { value: sunWorld };
   shader.uniforms.pomWet = wetness;
   shader.uniforms.pomTime = clock;
+  shader.uniforms.pomSnow = snowCoverage;
+  shader.uniforms.pomWeatherTime = weatherTime;
+  shader.uniforms.pomWind = weatherWind;
+
+  shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 pomWorldPosition;');
 
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', `#include <common>\n${RELIEF}`)
+    .replace('#include <common>', `#include <common>\nvarying vec3 pomWorldPosition;\n${RELIEF}`)
     .replace('#include <map_fragment>', `
       vec2 pomUv = vMapUv;
       float pomShadow = 1.0;
@@ -187,6 +202,7 @@ function injectRelief(shader, finish) {
             for (int pomI = 0; pomI < 20; pomI++) {
               if (float(pomI) >= pomLayers) break;
               float pomH = 1.0 - pomFetch(pomHeight, pomCoord).r;
+              pomH += pomSnow * pomSnowField(pomWorldPosition.xz) * .075;
               if (pomRay >= pomH) {
                 float pomA = pomRay - pomH;
                 float pomBn = (pomRay - pomLayer) - pomPrevH;
@@ -220,15 +236,22 @@ function injectRelief(shader, finish) {
           }
         }
       }
+      vec2 snowWorld = pomWorldPosition.xz * .19 + pomWind * pomWeatherTime * .001;
+      float snowHeight = pomSnowField(pomWorldPosition.xz);
+      float snowMask = smoothstep(.24, .72, pomSnow * (.78 + snowHeight*.22));
       #ifdef USE_MAP
         vec4 sampledDiffuseColor = texture2D( map, pomUv );
         #ifdef DECODE_VIDEO_TEXTURE
           sampledDiffuseColor = sRGBTransferEOTF( sampledDiffuseColor );
         #endif
         diffuseColor *= sampledDiffuseColor;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.78,.84,.9), snowMask*.92);
+        float snowSparkle = pow(max(0.0, sin(pomWorldPosition.x*23.0 + pomWorldPosition.z*31.0 + pomWeatherTime*.7)), 28.0);
+        diffuseColor.rgb += snowSparkle * snowMask * .08;
       #endif`)
     .replace('#include <roughnessmap_fragment>', `
       float roughnessFactor = roughness;
+      roughnessFactor = mix(roughnessFactor, .82, snowMask);
       #ifdef USE_ROUGHNESSMAP
         roughnessFactor *= texture2D( roughnessMap, pomUv ).g;
       #endif`)
@@ -248,10 +271,25 @@ function injectRelief(shader, finish) {
         normal = normalize( tbn * mapN );
       #elif defined( USE_BUMPMAP )
         normal = perturbNormalArb( - vViewPosition, normal, dHdxy_fwd(), faceDirection );
-      #endif`)
+      #endif
+      {
+        vec2 snowWorldN = pomWorldPosition.xz * .19 + pomWind * pomWeatherTime * .001;
+        float snowH = sin(snowWorldN.x*2.7 + sin(snowWorldN.y*1.3)) * sin(snowWorldN.y*3.1);
+        vec2 snowDx = vec2(.01, 0.0);
+        float snowHx = sin((snowWorldN.x+snowDx.x)*2.7 + sin(snowWorldN.y*1.3)) * sin(snowWorldN.y*3.1);
+        float snowHy = sin(snowWorldN.x*2.7 + sin((snowWorldN.y+.01)*1.3)) * sin((snowWorldN.y+.01)*3.1);
+        vec2 snowGrad = vec2(snowHx-snowH, snowHy-snowH) * pomSnow * 2.8;
+        normal = normalize(normal + vec3(-snowGrad.x, 0.0, -snowGrad.y));
+      }`)
     .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       reflectedLight.directDiffuse *= pomShadow;
       reflectedLight.directSpecular *= pomShadow;`);
+  shader.vertexShader = shader.vertexShader.replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+  #ifdef USE_INSTANCING
+    pomWorldPosition = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
+  #else
+    pomWorldPosition = (modelMatrix * vec4(transformed, 1.0)).xyz;
+  #endif`);
 }
 
 export function attachRelief(material, finish) {
@@ -269,4 +307,10 @@ export function tickPhotoSurfaces(dt, direction, wet) {
   if (direction) sunWorld.copy(direction).normalize();
   wetness.value = wet;
   clock.value += dt;
+}
+
+export function setPhotoWeather({ coverage = 0, time = 0, wind } = {}) {
+  snowCoverage.value = coverage;
+  weatherTime.value = time;
+  if (wind) weatherWind.value.copy(wind);
 }

@@ -104,10 +104,66 @@ export function buildStationHall(ctx) {
   const wayOut = canvasTexture(768, 192, (g, cw, ch) => {
     g.fillStyle = '#f5c518'; g.fillRect(0, 0, cw, ch);
     g.fillStyle = '#11151a';
-    fitText(g, 'WAY OUT', cw * 0.4, ch * 0.5, cw * 0.62, 92, '#11151a', 900, 'left');
-    g.font = 'bold 124px Arial'; g.textAlign = 'center'; g.fillText('↗', cw * 0.85, ch * 0.6);
+    fitText(g, 'WAY OUT · OLYMPIC WAY & STADIUM', cw * 0.44, ch * 0.48, cw * 0.74, 52, '#11151a', 900);
+    fitText(g, 'Grand Steps to Wembley Stadium & Arena', cw * 0.44, ch * 0.80, cw * 0.70, 24, '#232830', 700);
+    g.font = 'bold 108px Arial'; g.textAlign = 'center'; g.fillText('↗', cw * 0.90, ch * 0.62);
   });
-  kit.sign(wayOut, 0, 3.38, 0.36, 3.5, 0.88, Math.PI);
+  kit.sign(wayOut, 0, 3.38, 0.36, 4.2, 0.92, Math.PI);
+
+  // Daylight exterior backdrop beyond the open south doors (Olympic Way & Wembley Stadium Arch)
+  const olympicBackdrop = canvasTexture(768, 512, (g, cw, ch) => {
+    const sky = g.createLinearGradient(0, 0, 0, ch * 0.62);
+    sky.addColorStop(0, '#a6c8e4'); sky.addColorStop(1, '#eef5fa');
+    g.fillStyle = sky; g.fillRect(0, 0, cw, ch);
+    g.fillStyle = '#c4c7cb'; g.fillRect(0, ch * 0.62, cw, ch * 0.38);
+    // Wembley Stadium Arch straight down Olympic Way
+    g.strokeStyle = '#f8fafc'; g.lineWidth = 8;
+    g.beginPath(); g.arc(cw / 2, ch * 0.63, 148, Math.PI, Math.PI * 2); g.stroke();
+    g.fillStyle = '#8b96a0'; g.fillRect(cw / 2 - 140, ch * 0.54, 280, 44);
+    for (const side of [-1, 1]) {
+      g.fillStyle = side < 0 ? '#a85b43' : '#b7a894';
+      g.fillRect(cw / 2 + side * 230 - 70, ch * 0.28, 140, ch * 0.4);
+    }
+    g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(0, 0, cw, ch);
+  });
+  kit.sign(olympicBackdrop, 0, 1.48, -0.42, 4.2, 2.85, Math.PI);
+
+  // -------------------------------------- Second Real-Life Exit: Bridge Road (A4089) Step-Free Street Portal
+  // Located on the unpaid concourse wing (x = -8.4, s = 0.45) with TfL yellow Way Out lightbox & bus map
+  {
+    const bx = -8.4;
+    for (const side of [-1, 1]) {
+      kit.box(S['metal-bright'], bx + side * 1.65, 1.38, 0.24, 0.12, 2.76, 0.22);
+    }
+    kit.box(S['metal-bright'], bx, 2.78, 0.24, 3.42, 0.12, 0.22);
+    const bridgeBackdrop = canvasTexture(512, 384, (g, cw, ch) => {
+      const sky = g.createLinearGradient(0, 0, 0, ch * 0.54);
+      sky.addColorStop(0, '#9ec2e0'); sky.addColorStop(1, '#eaf2f8');
+      g.fillStyle = sky; g.fillRect(0, 0, cw, ch);
+      g.fillStyle = '#6b7075'; g.fillRect(0, ch * 0.58, cw, ch * 0.42);
+      // Redbrick Bridge Road shopping parade & red London double-decker bus passing outside
+      g.fillStyle = '#9a5443'; g.fillRect(20, ch * 0.24, cw - 40, ch * 0.36);
+      g.fillStyle = '#4b1e52'; g.fillRect(60, ch * 0.42, 180, 26);
+      g.fillStyle = '#d42027'; g.fillRect(260, ch * 0.40, 175, 92);
+      g.fillStyle = '#cbe0ee'; g.fillRect(272, ch * 0.43, 150, 28);
+    });
+    kit.sign(bridgeBackdrop, bx, 1.38, 0.19, 3.16, 2.66, Math.PI);
+    kit.box(S.glass, bx - 0.8, 1.36, 0.26, 1.45, 2.62, 0.04);
+    kit.box(S.glass, bx + 0.8, 1.36, 0.26, 1.45, 2.62, 0.04);
+    const bridgeWayOut = canvasTexture(768, 192, (g, cw, ch) => {
+      g.fillStyle = '#f5c518'; g.fillRect(0, 0, cw, ch);
+      fitText(g, 'WAY OUT · BRIDGE ROAD (A4089)', cw * 0.46, ch * 0.44, cw * 0.78, 46, '#11151a', 900);
+      fitText(g, 'Step-free street level · Buses 83 · 182 · 206 · 223 · 297', cw * 0.46, ch * 0.78, cw * 0.78, 23, '#1c222b', 700);
+      g.font = 'bold 96px Arial'; g.textAlign = 'center'; g.fillText('↖', cw * 0.91, ch * 0.60);
+    });
+    kit.sign(bridgeWayOut, bx, 3.36, 0.36, 3.8, 0.88, Math.PI);
+    const bridgeMat = canvasTexture(512, 160, (g, cw, ch) => {
+      g.fillStyle = '#26313a'; g.fillRect(0, 0, cw, ch);
+      fitText(g, 'BRIDGE ROAD EXIT · STEP-FREE', cw / 2, ch * 0.48, cw - 40, 34, '#ffe28a', 800);
+      fitText(g, 'PRESS E TO STEP OUT ONTO BRIDGE ROAD', cw / 2, ch * 0.78, cw - 40, 20, '#cfdbe3', 700);
+    });
+    kit.decal(bridgeMat, bx, 1.18, 2.4, 0.85, 0.013, 0, { roughness: 0.96 });
+  }
 
   // Entrance mats and an inlaid wayfinding strip on the granite floor.
   const matTex = canvasTexture(512, 192, (g, cw, ch) => {
@@ -139,8 +195,8 @@ export function buildStationHall(ctx) {
       kit.icyl('satin', 0x1d2227, x, 1.138, rs + side * 0.04, 0.065, 0.01);
       kit.ibox('glow', gateGreen, x, 1.14, rs - side * 0.1, 0.14, 0.012, 0.035);
     }
-    // Glass paddle flaps (closed for most lanes, folded back on the wide gate).
-    const leftFlap = i < gateXs.length - 1 && i % 2 === 0;
+    // Glass paddle flaps (open on the central Way Out lane & wide accessible gate!).
+    const leftFlap = i < gateXs.length - 2 && i % 2 === 0 && i !== 4;
     if (leftFlap) {
       const gap = gateXs[i + 1] - x;
       kit.box(S.glass, x + gap * 0.36, 0.78, gateS + 0.5, gap * 0.52, 0.52, 0.035, 0.28);

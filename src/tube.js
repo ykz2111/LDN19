@@ -69,6 +69,7 @@ export class Tube {
   buildRailway() {
     this.layers=buildWorld();
     this.world=this.layers.world;
+    this.festiveGroup=this.p.festive?.attachTo(this.world,'tube');
     this.stock=[buildCar(false),buildCar(true)];
     this.world.add(...this.stock.map(t=>t.car));
     this.p.root.add(this.world);
@@ -176,7 +177,10 @@ export class Tube {
     this.show();
   }
 
-  exitToStreet() {
+  // `viaHall` is the player-facing exit from a Wembley Park platform: up the
+  // stairs or lift into the ticket hall, through the gateline and out. Scripted
+  // resets (teleports, the verification harness) keep the direct return.
+  exitToStreet(viaHall=false) {
     const p=this.p;
     traction(false,0);
     if (this.world) this.world.visible=false;
@@ -193,6 +197,7 @@ export class Tube {
     this.phase('street');
     p.game.postfx?.reset();
     this.update(0,0,0);
+    if (viaHall && !this.baker) p.arriveInStationHall?.();
   }
 
   stand(arriving=false) {
@@ -222,7 +227,7 @@ export class Tube {
       this.stop=this.met?BAKER_INDEX:0;
       this.stand();
     } else if (i===2) {
-      if (!this.baker || this.mode==='exit') return this.exitToStreet();
+      if (!this.baker || this.mode==='exit') return this.exitToStreet(true);
       p.yaw=0; p.pitch=.34;
       this.phase('exit');
       p.game.postfx?.reset();

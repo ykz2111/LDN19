@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { addTheatreEntrance } from './troubadourRoom.js';
 import { createWeather, forecasts } from './weather.js';
-import { tickPhotoSurfaces } from './photoSurfaces.js';
+import { tickPhotoSurfaces, setPhotoWeather } from './photoSurfaces.js';
 import { buildResidences } from './residences.js';
 import { buildOutlet } from './outlet.js';
 import { buildOlympic2019 } from './olympic2019.js';
@@ -256,8 +256,110 @@ export function build(scene, renderer) {
   turretBase.position.set(20.5, terrainY(20.5, -2) - 0.1, -2.0);
   scene.add(turretBase);
 
-  // Bridge Rd overbridge deck flanking left & right of station hall
-  box(0, 4.6, -8, 110, 0.85, 16, 0x6b7075, 'asphalt');
+  // ------------------------------------------------ Bridge Road (A4089) Street Above the Station & Tracks
+  // Full overbridge deck (y = 5.0 m) carrying Bridge Road carriageway & granite pavements
+  box(0, 4.58, -18.2, 340, 0.84, 16.6, 0x6b7075, 'asphalt');
+  // South & north raised granite pavements along Bridge Road
+  box(0, 5.03, -11.9, 340, 0.10, 2.8, 0xcacdd2, 'paving');
+  box(0, 5.03, -24.1, 340, 0.10, 3.2, 0xcacdd2, 'paving');
+  // Side pavements connecting Bridge Road past the station east & west wings to the Olympic Way landing
+  for (const sx of [-26.8, 26.8]) {
+    box(sx, 5.03, -5.2, 5.4, 0.10, 14.8, 0xcacdd2, 'paving');
+  }
+
+  // Main Bridge Road (A4089) Step-Free Station Frontage (north face at s = -11.0, facing -s)
+  // Iconic red-brick & Portland-stone Charles Holden / 2006 booking-hall facade
+  box(0, 8.6, -10.95, 47.6, 7.2, 0.35, 0x9c5544, 'brick-red');
+  box(0, 5.45, -11.08, 47.8, 0.9, 0.32, 0x7c8085, 'granite');
+  box(0, 12.15, -11.12, 48.2, 0.44, 0.52, 0xded8cc, 'stone');
+  // Central double-height glazed booking-hall portal & cantilevered London Underground canopy
+  box(0, 7.05, -11.14, 13.4, 4.1, 0.14, 0x1e3242, 'glass-dark');
+  for (const mx of [-6.6, -4.4, -2.2, 0, 2.2, 4.4, 6.6]) {
+    box(mx, 7.05, -11.2, 0.11, 4.1, 0.12, metal, 'metal');
+  }
+  for (const hx of [-0.24, 0.24]) box(hx, 6.15, -11.28, 0.06, 0.72, 0.09, white, 'metal');
+  // Yellow tactile blister strip at step-free Bridge Road threshold
+  box(0, 5.085, -11.85, 5.6, 0.018, 0.52, 0xe3b92b, 'paint-matte');
+  // Cantilevered Bridge Road canopy & blue Underground fascia facing Bridge Road
+  box(0, 8.65, -12.15, 16.4, 0.48, 2.2, 0x123c91, 'metal-dark');
+  box(0, 8.38, -12.15, 15.8, 0.06, 1.9, 0xfff0cf, 'window-warm');
+  sign(0, 8.68, -13.28, 14.8, 0.42, 'WEMBLEY PARK STATION  ·  STEP-FREE ACCESS', '#123c91', false);
+  sign(0, 10.65, -11.22, 11.5, 0.95, 'UNDERGROUND', '#102d54', false);
+  // Station retail units embedded in the Bridge Road frontage (coffee & newsagent)
+  for (const [rx, labelTxt, bgCol] of [[-14.5, 'STATION COFFEE & BAKERY', '#3b241c'], [14.5, 'BRIDGE NEWS & CONVENIENCE', '#183652']]) {
+    box(rx, 6.65, -11.14, 8.4, 3.1, 0.12, 0x263947, 'glass-dark');
+    box(rx, 6.45, -11.18, 7.6, 2.3, 0.04, 0xffe4b8, 'window-warm');
+    box(rx, 8.28, -11.22, 8.6, 0.56, 0.24, 0x222830, 'metal-dark');
+    sign(rx, 8.28, -11.36, 8.1, 0.44, labelTxt, bgCol, false);
+  }
+
+  // Pelican / Zebra pedestrian crossing on Bridge Road outside the station entrance
+  for (let z = -22.0; z <= -13.2; z += 1.1) {
+    box(-8.5, 5.055, z, 2.4, 0.016, 0.52, 0xf2f0e8, 'paint-matte');
+  }
+  for (const bz of [-12.8, -22.5]) {
+    box(-10.1, 6.55, bz, 0.10, 3.0, 0.10, 0x22262a, 'metal-dark');
+    box(-10.1, 8.15, bz, 0.34, 0.34, 0.34, 0xffae19, 'window-warm');
+  }
+
+  // Brick & Portland-stone railway bridge parapet overlooking the 6-track cutting (x = -46..+30, s = -25.7)
+  // Low enough (1.22 m solid + steel rail at 1.48 m) so pedestrians at 1.66 m eye level look down onto the platforms & trains!
+  box(-8, 5.62, -25.75, 78, 1.24, 0.46, 0x8d4e3f, 'brick-red');
+  box(-8, 6.28, -25.75, 78.4, 0.14, 0.58, 0xdad4c7, 'stone');
+  beam(V(-46.8, 6.52, -25.75), V(30.8, 6.52, -25.75), 0.055, 0x9aa3ab, 'metal-bright');
+  for (let px = -46; px <= 30; px += 3.8) {
+    box(px, 6.40, -25.75, 0.06, 0.26, 0.06, metal, 'metal');
+  }
+  walls.push([-48, 31, -26.25, -25.35]);
+
+  // Opposite Bridge Road Street Parade (north side s = -26.5, flanking the railway bridge)
+  // East parade: Premier Inn Wembley Park & local shops (x = -118..-50)
+  box(-84, 11.4, -31.8, 66, 13.0, 11.2, 0x9e5947, 'brick-red');
+  box(-84, 6.8, -26.1, 65.4, 3.5, 0.25, 0x233442, 'glass-dark');
+  box(-66, 8.8, -25.95, 22, 0.78, 0.28, 0x4b1e52, 'paint-matte');
+  sign(-66, 8.8, -25.78, 20.5, 0.58, 'PREMIER INN  ·  WEMBLEY PARK', '#4b1e52', true);
+  sign(-96, 8.5, -25.88, 11.5, 0.52, 'COSTA COFFEE', '#5c1926', true);
+  sign(-110, 8.5, -25.88, 10.5, 0.52, 'GREGGS', '#00558f', true);
+  for (let wx = -114; wx <= -54; wx += 4.0) {
+    box(wx, 6.55, -25.96, 2.8, 2.4, 0.04, 0xffe4b5, 'window-warm');
+    for (const wy of [9.8, 12.8, 15.8]) {
+      box(wx, wy, -26.12, 1.8, 1.8, 0.08, 0x7d92a0, 'glass');
+    }
+  }
+  walls.push([-118, -50, -37.5, -25.6]);
+
+  // West parade across Bridge Road (x = 33..105): Bridge Road local shops & apartments
+  box(69, 10.6, -31.8, 70, 11.4, 11.0, 0xb48c72, 'brick-buff');
+  box(69, 6.8, -26.1, 69.2, 3.5, 0.25, 0x233442, 'glass-dark');
+  sign(45, 8.5, -25.88, 13.5, 0.52, 'WEMBLEY EXPRESS  ·  GROCER', '#1c5a36', true);
+  sign(64, 8.5, -25.88, 12.5, 0.52, 'BRIDGE PHARMACY', '#146860', true);
+  sign(84, 8.5, -25.88, 14.5, 0.52, 'PARK TRATTORIA & CAFE', '#6e2620', true);
+  for (let wx = 37; wx <= 101; wx += 4.2) {
+    box(wx, 6.55, -25.96, 2.9, 2.4, 0.04, 0xffe4b5, 'window-warm');
+    for (const wy of [9.8, 12.8]) {
+      box(wx, wy, -26.12, 1.9, 1.8, 0.08, 0x7d92a0, 'glass');
+    }
+  }
+  walls.push([33, 105, -37.5, -25.6]);
+
+  // Two TfL Red London Bus Shelters & Stop Flags on Bridge Road (Routes 83, 182, 206, 223, 297)
+  for (const [bx, bs, faceNorth, stopCode, routes] of [
+    [-19.5, -12.3, true, 'STOP M', '83  182  223  N83'],
+    [18.5, -23.6, false, 'STOP N', '83  182  206  297']
+  ]) {
+    const dir = faceNorth ? -1 : 1;
+    box(bx, 7.55, bs, 4.4, 0.10, 1.45, 0x262d34, 'metal-dark');
+    box(bx, 6.28, bs - dir * 0.66, 4.2, 2.44, 0.05, 0x89a4b5, 'glass');
+    for (const px of [-2.05, 0, 2.05]) box(bx + px, 6.28, bs - dir * 0.66, 0.08, 2.48, 0.08, 0x262d34, 'metal-dark');
+    box(bx, 5.52, bs - dir * 0.42, 3.2, 0.08, 0.36, 0xc8242b, 'paint');
+    // TfL Bus Stop Totem Post
+    const tx = bx + (faceNorth ? -2.85 : 2.85);
+    box(tx, 6.65, bs + dir * 0.35, 0.09, 3.2, 0.09, 0x7a8288, 'metal-bright');
+    box(tx, 7.95, bs + dir * 0.35, 0.48, 0.62, 0.08, 0xd8222a, 'paint');
+    sign(tx, 8.06, bs + dir * (0.40), 0.44, 0.22, stopCode, '#d8222a', !faceNorth);
+    sign(tx, 7.78, bs + dir * (0.40), 0.44, 0.20, routes, '#142642', !faceNorth);
+    walls.push([bx - 2.25, bx + 2.25, bs - 0.78, bs + 0.78]);
+  }
 
   // Open-air Wembley Park Station 3 island platforms & 6 tracks in cutting north of Bridge Rd (y = -1.5 m)
   for (const ix of [-14.2, 0, 14.2]) {
@@ -316,6 +418,7 @@ export function build(scene, renderer) {
   const bakerStreet = buildBakerStreetScene(scene, surfaces);
   walls.push(...bakerStreet.walls);
   furniture.lamps.push(...bakerStreet.lamps);
+  const festiveWorld = new THREE.Group(); festiveWorld.name = 'festive-world'; scene.add(festiveWorld);
 
   if (furniture.lamps.length) {
     const quad = new THREE.PlaneGeometry(1, 1);
@@ -353,6 +456,34 @@ export function build(scene, renderer) {
   }
 
   const weather = createWeather(scene, surfaces, furniture.shadows);
+  scene.traverse((object) => {
+    const materials = Array.isArray(object.material) ? object.material : [object.material];
+    for (const material of materials) {
+      if (!material?.isMeshStandardMaterial || !/bark|foliage|palmate|ovate/i.test(material.name)) continue;
+      if (material.userData.snowCapBound) continue;
+      material.userData.snowCapBound = true;
+      const previous = material.onBeforeCompile;
+      const prevKey = material.customProgramCacheKey;
+      material.onBeforeCompile = (shader, renderer) => {
+        previous?.(shader, renderer);
+        shader.uniforms.pomSnowCap = weather.coverage;
+        shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float pomSnowCap;\nvarying float vSnowCap;');
+        shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+          #ifdef USE_INSTANCING
+            vec3 capNormal = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);
+          #else
+            vec3 capNormal = normalize(mat3(modelMatrix) * normal);
+          #endif
+          vSnowCap = smoothstep(.48,.82,capNormal.y);
+          transformed += normal * vSnowCap * pomSnowCap * .045;`);
+        shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float pomSnowCap;\nvarying float vSnowCap;');
+        shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(.79,.85,.92), vSnowCap * pomSnowCap);');
+        shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .84, vSnowCap * pomSnowCap);');
+      };
+      material.customProgramCacheKey = () => `${prevKey ? prevKey.call(material) : material.name}-snow-cap-v1`;
+      material.needsUpdate = true;
+    }
+  });
   let mode = forecasts[0];
   function setWeather(next) {
     mode = next;
@@ -373,7 +504,7 @@ export function build(scene, renderer) {
     sun.position.copy(shadowFocus).addScaledVector(sunDirection, 140);
     sun.target.updateMatrixWorld();
   }
-  function placeLanterns(camera, on) {
+  function placeLanterns(camera, on, snowNight = false) {
     if (!on || !camera || !furniture.lamps.length) {
       for (const light of lanterns) light.intensity = 0;
       return;
@@ -389,7 +520,7 @@ export function build(scene, renderer) {
       light.color.setHex(0xffc98a);
       light.distance = 22;
       light.position.set(lamp.x, lamp.headY - 0.5, -lamp.s);
-      light.intensity = 110;
+      light.intensity = snowNight ? 124 : 110;
     });
   }
   // Reuse the street light pool under the two platform strip lights. Fixed
@@ -430,7 +561,7 @@ export function build(scene, renderer) {
         targetExposure = place === 'suite' ? 1.18 : 1.12;
         night.visible = false;
       } else {
-        const nightEnv = evening ? surfaces.nightEnvironment() : null;
+        const nightEnv = evening ? surfaces.nightEnvironment(mode.snow || weather.coverage.value > .12) : null;
         if (courtyard) night.visible = false;
         scene.background = evening ? nightEnv.sky : surfaces.sky;
         scene.environment = evening ? nightEnv.target.texture : surfaces.environment;
@@ -469,9 +600,15 @@ export function build(scene, renderer) {
     sun.shadow.intensity = mode.wet ? 0.36 : 0.80;
     placeSun(camera);
     if (place==='platform' && camera) platformLights(camera);
-    else placeLanterns(camera, evening && place === 'street');
-    tickPhotoSurfaces(dt, sunDirection, mode.wet && !evening ? 1 : 0);
+    else placeLanterns(camera, evening && place === 'street', evening && (mode.snow || weather.coverage.value > .12));
     weather.update(dt, mode, place, evening, ground, shelter);
+    if (evening && (mode.snow || weather.coverage.value > .12)) {
+      streetFog.color.setHex(0x26374d);
+      streetFog.density = Math.max(streetFog.density, .00086);
+      hemi.groundColor.setHex(0x8c9fb4);
+    }
+    tickPhotoSurfaces(dt, sunDirection, mode.wet && !evening && weather.coverage.value < .05 ? 1 : 0);
+    setPhotoWeather({coverage:weather.coverage.value,time:weather.clock.value,wind:weather.wind.value});
     const exposure = renderer.toneMappingExposure;
     const rate = targetExposure > exposure ? 1.8 : 4;
     renderer.toneMappingExposure += (targetExposure - exposure) * (1 - Math.exp(-dt * rate));
@@ -528,5 +665,5 @@ export function build(scene, renderer) {
   samovarPlaza.castShadow = false;
   updateLighting(0);
 
-  return { walls, furniture, surfaces, setEvening, setWeather, setNightVisible, updateLighting };
+  return { walls, furniture, surfaces, festiveWorld, weatherCoverage:weather.coverage, restoreWeatherCoverage:weather.restoreCoverage, setEvening, setWeather, setNightVisible, updateLighting };
 }

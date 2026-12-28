@@ -430,6 +430,8 @@ const VIEWS = [
   { id: 'm35', label: 'M35 ramp', type: 'street', x: -24, s: 2584, yaw: 0, pitch: 0.19 },
   { id: 'escape', label: 'Westminster east stair', type: 'street', x: -61, s: 2572, yaw: -0.46, pitch: 0.36 },
   { id: 'campus', label: '35 Marylebone Road', type: 'street', x: -24, s: 2555, yaw: 0, pitch: 0.22 },
+  { id: 'traffic-car', label: 'Parked UK car and Marylebone traffic', type: 'street', x: -38, s: 2586, yaw: 2.42, pitch: 0.04 },
+  { id: 'street-posters', label: 'Marylebone street posters', type: 'street', x: -45, s: 2584, yaw: 0, pitch: 0.02 },
   { id: '01-station-landing-day', label: 'Station landing (day)', type: 'street', x: 0, s: 0, yaw: 0, pitch: 0.04, evening: false, compare: true },
   { id: '02-olympic-way-mid-day', label: 'Olympic Way mid (day)', type: 'street', x: 0, s: 230, yaw: 0, pitch: 0.05, evening: false, compare: true },
   { id: '03-olympic-way-mid-evening', label: 'Olympic Way mid (evening)', type: 'street', x: 0, s: 230, yaw: 0, pitch: 0.05, evening: true, compare: true },
@@ -788,6 +790,20 @@ async function main() {
         return true;
       });
       check('podium-route', clear && path.at(-1)?.s === 626, JSON.stringify(path));
+      const streetPosters=s.root.getObjectByName('Street posters and advertising');
+      check('street-posters',streetPosters?.children.length>=10,
+        'Original framed campaigns are present at Wembley and Marylebone.');
+      const parked=s.traffic.items.find(car=>car.parked&&car.s<100);
+      let triangles=0;
+      parked.group.traverse(object=>{if(object.isMesh){const geometry=object.geometry;triangles+=geometry.index?geometry.index.count/3:geometry.attributes.position.count/3;}});
+      s.x=parked.x;s.s=parked.s;s.y=s.groundAt(s.x,s.s);
+      const mounted=s.toggleCar(),start=s.traffic.x;
+      s.traffic.update(1,1,0,0,{x:s.x,s:s.s,car:true});
+      const moved=s.traffic.x>start+.2;
+      const left=s.toggleCar();
+      check('drivable-uk-car',mounted&&moved&&left&&!s.traffic.mounted&&triangles>5000,
+        'Parked car mounted, moved '+(s.traffic.items[0].x-start).toFixed(2)+' m, dismounted; '+Math.round(triangles)+' model triangles.');
+      s.teleportTo('street-station');
       map.update(18,2544,0);
       const failures = [];
       const stops = map.destinations;

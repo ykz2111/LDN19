@@ -907,15 +907,15 @@ function skyTexture(sunAzimuth, sunElevation, includeSun = true) {
 /// the surrounding city lifts the horizon into a warm brown haze, the cloud deck
 /// is lit from beneath by it, and the zenith stays a deep blue with a scatter of
 /// stars between the weather.
-function nightSkyTexture(moonAzimuth, moonElevation, includeMoon = true) {
+function nightSkyTexture(moonAzimuth, moonElevation, includeMoon = true, snow = false) {
   const width = tile(2048), height = Math.round(width / 2), element = canvas(width, height);
   const g = element.getContext('2d');
   const sky = g.createLinearGradient(0, 0, 0, height);
-  sky.addColorStop(0, '#04070f');
-  sky.addColorStop(0.3, '#08111f');
-  sky.addColorStop(0.42, '#111f33');
-  sky.addColorStop(0.48, '#26303f');
-  sky.addColorStop(0.505, '#4a3a2c');
+  sky.addColorStop(0, snow ? '#030914' : '#04070f');
+  sky.addColorStop(0.3, snow ? '#07162a' : '#08111f');
+  sky.addColorStop(0.42, snow ? '#102642' : '#111f33');
+  sky.addColorStop(0.48, snow ? '#263a50' : '#26303f');
+  sky.addColorStop(0.505, snow ? '#303846' : '#4a3a2c');
   sky.addColorStop(0.56, '#1d1b1b');
   sky.addColorStop(1, '#0a0a0c');
   g.fillStyle = sky;
@@ -923,10 +923,10 @@ function nightSkyTexture(moonAzimuth, moonElevation, includeMoon = true) {
 
   const random = rng(409);
   // Stars, thinning out toward the haze of the horizon.
-  for (let i = 0; i < 500; i++) {
+  for (let i = 0; i < (snow ? 720 : 500); i++) {
     const y = height * Math.pow(random(), 1.4) * 0.4;
     const x = random() * width;
-    const brightness = (0.12 + random() * 0.5) * (1 - y / (height * 0.42));
+    const brightness = (0.12 + random() * (snow ? .66 : .5)) * (1 - y / (height * 0.42));
     g.fillStyle = `rgba(226,236,255,${brightness.toFixed(3)})`;
     g.fillRect(x, y, random() < 0.15 ? 2 : 1, random() < 0.15 ? 2 : 1);
   }
@@ -947,8 +947,8 @@ function nightSkyTexture(moonAzimuth, moonElevation, includeMoon = true) {
   // The glow of the city along the horizon.
   const haze = g.createLinearGradient(0, height * 0.44, 0, height * 0.53);
   haze.addColorStop(0, 'rgba(120,84,48,0)');
-  haze.addColorStop(0.7, 'rgba(150,98,52,.30)');
-  haze.addColorStop(1, 'rgba(84,62,44,.12)');
+  haze.addColorStop(0.7, snow ? 'rgba(102,128,160,.20)' : 'rgba(150,98,52,.30)');
+  haze.addColorStop(1, snow ? 'rgba(68,88,116,.10)' : 'rgba(84,62,44,.12)');
   g.fillStyle = haze;
   g.fillRect(0, height * 0.44, width, height * 0.09);
 
@@ -1186,8 +1186,12 @@ export function createSurfaces(renderer) {
   // The night environment is built the first time somebody asks for evening,
   // not at start-up: a second prefiltered sky is a real cost, and most visits to
   // the promenade happen in daylight.
-  let nightEnv = null, indoorTarget = null;
-  function nightEnvironment() {
+  let nightEnv = null, snowNightEnv = null, indoorTarget = null;
+  function nightEnvironment(snow = false) {
+    if (snow) {
+      if (!snowNightEnv) snowNightEnv = createEnvironment(renderer, true, true);
+      return snowNightEnv;
+    }
     if (!nightEnv) nightEnv = createEnvironment(renderer, true);
     return nightEnv;
   }
@@ -1282,16 +1286,16 @@ function createIndoorEnvironment(renderer) {
 /// a roughness-aware specular map. Glass and metal then reflect a real sky and
 /// a real ground instead of a flat colour, and every standard material picks up
 /// a physically plausible ambient term.
-function createEnvironment(renderer, night = false) {
+function createEnvironment(renderer, night = false, snow = false) {
   // Early-November afternoon daylight over Wembley (~13:45 GMT, 51.56° N):
   // ~17.1° elevation from the south-south-west (+X west, -Z south). At night
   // the moon stands high in the south-east and city glow lifts the horizon.
   const azimuth = night ? Math.PI * 1.28 : Math.PI * 0.78;
   const elevation = night ? Math.PI * 0.4 : Math.PI * 0.095;
-  const sky = night ? nightSkyTexture(azimuth, elevation, true) : skyTexture(azimuth, elevation, true);
+  const sky = night ? nightSkyTexture(azimuth, elevation, true, snow) : skyTexture(azimuth, elevation, true);
   // Strip the bright sun/moon disc before PMREM prefiltering so IBL provides
   // sky-fill only and never acts as a shadowless second directional sun.
-  const envSky = night ? nightSkyTexture(azimuth, elevation, false) : skyTexture(azimuth, elevation, false);
+  const envSky = night ? nightSkyTexture(azimuth, elevation, false, snow) : skyTexture(azimuth, elevation, false);
   const pmrem = new THREE.PMREMGenerator(renderer);
   pmrem.compileEquirectangularShader();
   const target = pmrem.fromEquirectangular(envSky);

@@ -1,13 +1,15 @@
 import * as THREE from 'three';
 import { pillow, cloth } from './tourDetails.js';
 import { roomKit } from './roomKit.js';
+import { buildClusterApartment, buildCorridorDoorWall } from './apartmentKit.js';
 
-// One bedroom in the shared flat. See INTERIORS.md for source limits.
+// Full 5-bedroom cluster apartment around the Bronze En-suite.
 export const rafflesRoom = {
-  id: 'raffles-bronze-ensuite', detail: 'Shared kitchen', representative: true,
-  note: 'Representative layout · not measured',
+  id: 'raffles-bronze-ensuite', detail: '5-bed flat · full walkthrough', representative: true,
+  apartment: true, flatPrefix: '8',
+  note: '5-bed flat · Est. 19.2 × 6.4 m',
   name: 'Raffles House · Bronze En-suite', tourTitle: 'Bronze En-suite',
-  tag: 'RAFFLES HOUSE · 6 LAKESIDE WAY', origin: 5200,
+  tag: 'RAFFLES HOUSE · FLAT 8', origin: 5200,
   width: 2.56, depth: 4.69, height: 2.55, window: .09, deskStart: 2.91,
   entry: { x: -.49, s: .91, yaw: .078, pitch: -.148, eye: 1.45 },
   // iQ Bedrooms tour and Bronze gallery: wardrobe on the study side.
@@ -32,6 +34,11 @@ export function buildRafflesRoom(surfaces) {
   wardrobe(kit, spec);
   bed(kit, spec);
   study(kit, spec);
+  buildClusterApartment(kit, spec, {
+    isRaffles: true, flatPrefix: '8',
+    roomW: spec.width, roomD: spec.depth,
+    partyT: 0.12, wallT: 0.14, corridorMinS: -1.74, kitchenW: 5.80
+  });
   return kit.flush();
 }
 
@@ -53,15 +60,14 @@ function shell(k, spec) {
     });
     box(m.white, side * (r - .01), .05, d / 2, .02, .10, d);
   }
-  box(m.white, 0, h / 2, -.05, w, h, .10);
-  box(m.dark, door, 1.06, .025, .97, 2.12, .05);
-  box(m.wood, door, 1.035, .055, .89, 2.07, .035);
-  box(m.steel, door, .11, .075, .87, .19, .01);
-  box(m.chrome, door - .35, 1.01, .10, .06, .22, .05);
-  box(m.chrome, door - .30, 1.04, .14, .15, .023, .04);
-  box(m.white, -r + .014, 1.27, .33, .025, .09, .09);
-  box(m.dark, -r + .03, 1.27, .33, .012, .046, .026);
-  solid(door, .045, .97, .09);
+  buildCorridorDoorWall(k, {
+    x0: -r, x1: r, sFront: 0, wallT: 0.14, h,
+    doorL: door - 0.445, doorR: door + 0.445, doorH: 2.09,
+    wallMat: 0xf5f2e9, frameMat: 0x26282c, leafMat: m.wood,
+    plaqueBg: '#2b322c', accentHex: '#4a7a2e',
+    roomLabel: 'A', flatPrefix: '8',
+    doorAngle: 2.58, hingeRight: true, skirtMat: 0x3b3d3a
+  });
   for (const [x, s] of [[door, 1.22], [0, d - 1.46]]) {
     disc(m.steel, x, h - .014, s, .118, .028);
     disc(m.light, x, h - .032, s, .105, .012);

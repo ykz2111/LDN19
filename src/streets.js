@@ -4,7 +4,9 @@ import { OUTLET_PATH, OUTLET_FRONT, OUTLET_X0, OUTLET_X1 } from './outletPlan.js
 import { terrainY } from './coords.js';
 
 const roads = [
-  ['Bridge Road', 9, [[-180, -7], [-32, -7], [0, -7], [32, -7], [180, -7]]],
+  ['Bridge Road', 10, [[-180, -17.5], [-32, -17.5], [0, -17.5], [32, -17.5], [180, -17.5]], 9.0],
+  ['Bridge Road', 0, [[-26.8, -17.5], [-26.8, 1.5], [-19.5, 6]], 4.0],
+  ['Bridge Road', 0, [[26.8, -17.5], [26.8, 1.5], [19.5, 6]], 4.0],
   ['North End Road', 7, [[-7, 21], [-42, 45], [-92, 77], [-117, 109], [-137, 138], [-144, 149], [-149, 156], [-151, 171], [-174, 179]]],
   ['Albion Way', 6, [[-151, 171], [-149, 190], [-149, 234]]],
   ['Fulton Road', 8, [[-174, 236], [-149, 234], [-102, 230], [0, 230], [169, 229], [186, 226], [230, 202]]],
@@ -154,6 +156,7 @@ export function streets({ face, flush }) {
     f.label(1.65, y0 + 2.85, .068, 3.22, .44, heading, '#163653', '#ffda7c');
     f.label(1.65, y0 + 2.41, .068, 3.22, .44, line, '#163653');
   }
+  blade(-24.8, -12.0, 'BRIDGE ROAD · A4089', '‹  Buses  ·  Station  ›');
   blade(-17.8, 37, 'NORTH END ROAD', '‹   Felda House');
   blade(-17.8, 232, 'FULTON ROAD', '‹   Scape Wembley');
   blade(18.0, 482, 'ENGINEERS WAY', 'Civic Centre  ·  Arena  ›');
