@@ -363,20 +363,21 @@ export function buildBakerStreetScene(scene, surfaces) {
     });
   }
 
-  // B. Baker Street Underground Station (Portland-stone classical Metropolitan frontage)
-  // 40 m wide (x = 4..44) x 28 m deep (s = 2512..2540), facing South (+s) across Marylebone Road.
+  // B–C. Chiltern Court rises over the station. One continuous street wall
+  // avoids a party wall and two sets of corner details at the old x = 44 seam.
+  const courtX = (4 + 71) / 2;
   addBakerBuilding({
     seed: 3502,
-    x: 24,
+    x: courtX,
     s: stationFront - 14,
-    width: 40,
+    width: 67,
     depth: 28,
-    ry: Math.PI, // Front faces South (+s = -Z) at s = 2540; centerU = 24 - 18 = +6.0
-    bayWidth: 3.4,
+    ry: Math.PI,
+    bayWidth: 3.35,
     podiumFloors: 1,
     podiumFloorHeight: 5.3,
-    floors: 3,
-    floorHeight: 3.35,
+    floors: 8,
+    floorHeight: 3.4,
     crownFloors: 1,
     crownFloorHeight: 1.35,
     archetype: 'classical-portland-station',
@@ -384,39 +385,16 @@ export function buildBakerStreetScene(scene, surfaces) {
     wallSlot: 'stone',
     podiumSlot: 'stone',
     trimSlot: 'stone',
-    setback: 0.28,
-    crownSetback: 0.22,
+    setback: 0.35,
+    crownSetback: 0.65,
     balconyDensity: 0,
     roofEquipmentDensity: 0.35,
-    entrancePortal: { side: 'front', centerU: 24 - stationDoorX, width: 8.4, depth: 4.4, height: 4.6 }
+    entrancePortal: { side: 'front', centerU: courtX - stationDoorX, width: 8.4, depth: 4.4, height: 4.6 }
   });
 
-  // C. Chiltern Court (1929 Grade II Portland-stone mansion block at the Baker St corner)
-  // 27 m wide (x = 44..71) x 34 m deep (s = 2506..2540), 32 m tall with mansard attic crown.
-  addBakerBuilding({
-    seed: 3503,
-    x: 57.5,
-    s: stationFront - 17,
-    width: 27,
-    depth: 34,
-    ry: Math.PI,
-    bayWidth: 3.35,
-    podiumFloors: 2,
-    podiumFloorHeight: 3.85,
-    floors: 8,
-    floorHeight: 3.4,
-    crownFloors: 1,
-    crownFloorHeight: 3.2,
-    archetype: 'edwardian-mansion',
-    footprintStyle: 'l-shape',
-    wallSlot: 'stone',
-    podiumSlot: 'stone',
-    trimSlot: 'stone',
-    setback: 0.35,
-    crownSetback: 1.25,
-    balconyDensity: 0.35,
-    roofEquipmentDensity: 0.45
-  });
+  // Preserve the deeper Baker Street return (x = 44..71) at ground level.
+  box(57.5, 2.55, stationFront - 31, 27, 5.1, 6, 0xffffff, 'stone');
+  box(57.5, 5.2, stationFront - 31, 27.3, 0.2, 6.2, 0xffffff, 'stone');
 
   // D. North Marylebone Block east of Allsop Place (Madame Tussauds frontage, opposite 35 Marylebone Rd)
   addBakerBuilding({
@@ -587,8 +565,8 @@ export function buildBakerStreetScene(scene, surfaces) {
     fitText(g, 'BAKER STREET STATION', w / 2, h * 0.44, w - 90, 66, '#ffffff', 900);
     fitText(g, 'UNDERGROUND  ·  BAKERLOO · CIRCLE · HAMMERSMITH & CITY · JUBILEE · METROPOLITAN', w / 2, h * 0.80, w - 90, 24, '#d9e3f2', 700);
   });
-  box(stationDoorX, 4.92, stationFront + 0.36, 11.4, 1.05, 0.22, 0x102952, 'metal-dark');
-  signPlane(bakerFasciaTex, stationDoorX, 4.92, stationFront + 0.48, 11.0, 0.96, Math.PI);
+  box(stationDoorX, 4.92, stationFront + 0.42, 11.4, 1.05, 0.36, 0x102952, 'metal-dark');
+  signPlane(bakerFasciaTex, stationDoorX, 4.92, stationFront + 0.61, 11.0, 0.96, Math.PI);
 
   const roundelTex = makeBannerCanvas(512, 512, (g, w, h) => {
     g.fillStyle = '#f5f3ee';
@@ -607,16 +585,104 @@ export function buildBakerStreetScene(scene, surfaces) {
   signPlane(roundelTex, stationDoorX - 5.8, 3.65, stationFront + 2.58, 1.08, 1.08, Math.PI);
   signPlane(roundelTex, stationDoorX - 5.8, 3.65, stationFront + 2.42, 1.08, 1.08, 0);
 
-  // Chiltern Court Portland-stone crest plaque
-  const chilternTex = makeBannerCanvas(512, 128, (g, w, h) => {
-    g.fillStyle = '#e6dfd0';
+  // Baker Street residential entrance, centred on the two middle west bays.
+  // Canopy and ironwork reference: https://www.geograph.org.uk/photo/4778270
+  // This is a closed frontage, independent of the Underground portal.
+  const courtS = stationFront - 14;
+  const iron = 0x20232b, brass = 0xc3a369;
+  const west = 71;
+  const pavementEnd = stationFront - 4;
+  const pavementWidth = bakerX - 6.2 - west;
+  box(west + pavementWidth / 2, 0.032, (s0 + pavementEnd) / 2,
+    pavementWidth, 0.044, pavementEnd - s0, 0xffffff, 'paving');
+
+  // A stone surround, glazed sidelights and paired doors below the fanlight.
+  box(west + 0.15, 2.45, courtS, 0.3, 4.9, 6.64, 0xffffff, 'stone');
+  box(west + 0.34, 1.53, courtS, 0.1, 3, 1.72, iron, 'metal-dark');
+  for (const side of [-1, 1]) {
+    const leafS = courtS + side * 0.41;
+    box(west + 0.4, 1.32, leafS, 0.04, 1.91, 0.7, 0x38414a, 'glass');
+    box(west + 0.45, 1.16, courtS + side * 0.13, 0.07, 0.45, 0.035, brass);
+    box(west + 0.36, 1.55, courtS + side * 0.99, 0.18, 3.1, 0.23, 0xffffff, 'stone');
+    box(west + 0.33, 1.85, courtS + side * 1.54, 0.08, 1.95, 0.65, 0x303743, 'glass');
+    for (const offset of [-0.18, 0, 0.18]) {
+      box(west + 0.39, 1.85, courtS + side * 1.54 + offset, 0.04, 1.95, 0.03, iron, 'metal-dark');
+    }
+    for (let i = 0; i < 10; i++) {
+      box(west + 0.34, 0.28 + i * 0.46, courtS + side * 2.71, 0.11, 0.43, 1.18, 0xffffff, 'stone');
+    }
+  }
+  box(west + 0.36, 3.08, courtS, 0.21, 0.18, 2.42, 0xffffff, 'stone');
+  const nameplate = makeBannerCanvas(512, 96, (g, w, h) => {
+    g.fillStyle = '#181b21';
     g.fillRect(0, 0, w, h);
-    g.strokeStyle = '#7d7567';
-    g.lineWidth = 6;
-    g.strokeRect(8, 8, w - 16, h - 16);
-    fitText(g, 'CHILTERN COURT', w / 2, h / 2 + 2, w - 48, 48, '#2b2925', 800);
+    fitText(g, 'CHILTERN COURT', w / 2, h / 2, w - 24, 50, '#e2c48e', 600);
   });
-  signPlane(chilternTex, 57.5, 7.95, stationFront + 0.36, 5.4, 0.85, Math.PI);
+  signPlane(nameplate, west + 0.41, 2.52, courtS, 1.56, 0.29, Math.PI / 2);
+
+  const fanlight = makeBannerCanvas(768, 256, (g, w, h) => {
+    g.beginPath();
+    g.ellipse(w / 2, h, w / 2, h, 0, Math.PI, 2 * Math.PI);
+    g.clip();
+    g.fillStyle = '#303d49';
+    g.fillRect(0, 0, w, h);
+    g.lineWidth = 28;
+    g.strokeStyle = '#14181f';
+    g.stroke();
+    for (let i = 1; i < 10; i++) {
+      const thickness = i % 3 ? 5 : 14;
+      g.fillStyle = '#14181f';
+      g.fillRect(i * w / 10 - thickness / 2, 0, thickness, h);
+    }
+    g.fillRect(0, h * 0.53, w, 10);
+  });
+  const arch = signPlane(fanlight, west + 0.32, 4.19, courtS, 4.12, 1.37, Math.PI / 2);
+  arch.material.alphaTest = 0.5;
+  box(west + 0.39, 4.79, courtS, 0.19, 0.47, 0.36, 0xffffff, 'stone');
+
+  // The canopy ribs radiate from a wall plate to an elliptical iron rim.
+  const canopy = new THREE.Shape();
+  canopy.absellipse(0, 0, 2.08, 2.85, -Math.PI / 2, Math.PI / 2, false);
+  canopy.closePath();
+  const roof = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(canopy, { depth: 0.055, bevelEnabled: false, curveSegments: 16 }),
+    new THREE.MeshStandardMaterial({ color: 0x8db5b5, roughness: 0.32 })
+  );
+  roof.rotation.x = -Math.PI / 2;
+  roof.position.set(west + 0.31, 3.48, -courtS);
+  roof.castShadow = true;
+  group.add(roof);
+  function canopyBar(x, s, endX, endS, height) {
+    box((x + endX) / 2, 3.48 - height / 2, (s + endS) / 2,
+      Math.hypot(endX - x, endS - s), height, 0.055, iron, 'metal-dark', false,
+      Math.atan2(endS - s, endX - x));
+  }
+  const hinge = west + 0.31;
+  canopyBar(hinge, courtS - 2.85, hinge, courtS + 2.85, 0.22);
+  let prevX = hinge, prevS = courtS - 2.85;
+  for (let i = 1; i <= 16; i++) {
+    const angle = i * Math.PI / 16;
+    const x = hinge + 1.96 * Math.sin(angle), s = courtS - 2.85 * Math.cos(angle);
+    canopyBar(prevX, prevS, x, s, 0.16);
+    if (i % 2 === 0 && i < 16) canopyBar(hinge, courtS, x, s, 0.08);
+    prevX = x;
+    prevS = s;
+  }
+
+  // Stone balcony on brackets with iron rails returning to the upper wall.
+  box(west + 0.58, 5.42, courtS, 1.54, 0.24, 6.6, 0xffffff, 'stone');
+  for (const offset of [-2.7, -0.9, 0.9, 2.7]) {
+    box(west + 0.7, 5.09, courtS + offset, 1.02, 0.42, 0.27, 0xffffff, 'stone');
+  }
+  for (const y of [5.66, 6.38, 6.54]) {
+    box(west + 1.25, y, courtS, 0.055, 0.055, 6.3, iron, 'metal-dark');
+    for (const side of [-1, 1]) {
+      box(west + 0.55, y, courtS + side * 3.15, 1.4, 0.055, 0.055, iron, 'metal-dark');
+    }
+  }
+  for (let i = -15; i <= 15; i++) {
+    box(west + 1.25, 6.04, courtS + i * 0.21, 0.04, 1, i % 5 ? 0.03 : 0.065, iron, 'metal-dark');
+  }
 
   // Westminster / City of London street nameplates & wayfinding blades
   function streetBlade(x, s, heading, sub, ry = 0) {
