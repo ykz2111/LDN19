@@ -301,6 +301,16 @@ export class WorldPopulation {
     for (let i = 0; i < 6; i++) {
       this._spawnWalker('student', ZONES.bakerAndWestminster.loops[(i + 1) % 3], 1.24);
     }
+    for (const loop of [
+      [[10,2548],[-86,2548],[-86,2546.5],[10,2546.5]],
+      [[74,2548],[74,2465],[94,2465],[94,2548]],
+      [[94,2465],[94,2410],[74,2410],[74,2465]]
+    ]) {
+      for (let i = 0; i < 4; i++) this._spawnWalker('tourist', loop, 1.08);
+    }
+    for (const spot of [[96,2431],[96,2435],[-45,2544],[-49,2544],[10,2545]]) {
+      this._spawnIdle('tourist', spot);
+    }
     for (const spot of ZONES.bakerAndWestminster.spots) {
       this._spawnIdle('student', spot);
       this._spawnIdle('employee', spot);

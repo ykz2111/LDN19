@@ -35,6 +35,7 @@ const HAIR_COLORS = [0x1c1714, 0x3b281e, 0x6b4423, 0xb58545, 0x8c3b23, 0x9aa0a6]
 const PANTS_COLORS = [0x1f2937, 0x2c3e50, 0x374151, 0x1e293b, 0x4b5563, 0x3b2f2f];
 
 const ROLE_PALETTES = {
+  tourist: [0xb44f29, 0x586546, 0xa98149, 0x456183, 0x683747],
   student: [0x2563eb, 0xdc2626, 0x16a34a, 0x9333ea, 0xea580c, 0x0d9488, 0xf59e0b],
   employee: [0x1e293b, 0x334155, 0x1e3a5f, 0x3f3f46, 0x475569, 0x27272a],
   parent: [0x0f766e, 0xb45309, 0x4338ca, 0xbe185d, 0x4d7c0f, 0x6d28d9],
@@ -157,6 +158,14 @@ export function createCharacter(role = 'student', rng = Math.random, opts = {}) 
       cup.position.set(0, -0.50, 0.05);
       rightArm.add(cup);
     }
+  } else if (role === 'tourist') {
+    const camera = new THREE.Mesh(boxGeo(0.17, 0.11, 0.07), mat(0x242729, 0.5));
+    camera.position.set(0, 0.28, 0.17);
+    const lens = new THREE.Mesh(cylGeo(0.045, 0.045, 0.06, 10), mat(0x435768, 0.2));
+    lens.rotation.x = Math.PI / 2;
+    lens.position.z = 0.05;
+    camera.add(lens);
+    torso.add(camera);
   } else if (role === 'employee') {
     // Briefcase or tote in right hand
     const bag = new THREE.Mesh(boxGeo(0.08, 0.24, 0.32), mat(0x27272a, 0.6));

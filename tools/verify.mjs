@@ -425,6 +425,11 @@ function runStaticChecks() {
 }
 
 const VIEWS = [
+  { id: 'marylebone', label: 'Tussauds and Planetarium', type: 'street', x: -40, s: 2589, yaw: Math.PI+0.46, pitch: 0.2 },
+  { id: 'holmes', label: 'Station forecourt', type: 'street', x: 6, s: 2550, yaw: Math.PI-0.39, pitch: 0.12 },
+  { id: 'museum', label: '221B Baker Street', type: 'street', x: 83, s: 2433, yaw: Math.PI/2, pitch: 0.26 },
+  { id: 'park', label: 'Park approach', type: 'street', x: 74, s: 2398, yaw: Math.PI, pitch: 0.09 },
+  { id: 'campus', label: '35 Marylebone Road', type: 'street', x: -24, s: 2555, yaw: 0, pitch: 0.22 },
   { id: '01-station-landing-day', label: 'Station landing (day)', type: 'street', x: 0, s: 0, yaw: 0, pitch: 0.04, evening: false, compare: true },
   { id: '02-olympic-way-mid-day', label: 'Olympic Way mid (day)', type: 'street', x: 0, s: 230, yaw: 0, pitch: 0.05, evening: false, compare: true },
   { id: '03-olympic-way-mid-evening', label: 'Olympic Way mid (evening)', type: 'street', x: 0, s: 230, yaw: 0, pitch: 0.05, evening: true, compare: true },
@@ -763,12 +768,48 @@ async function main() {
         return true;
       });
       check('podium-route', clear && path.at(-1)?.s === 626, JSON.stringify(path));
-      map.destination = map.route = null;
+      map.update(18,2544,0);
+      const failures = [];
+      const stops = map.destinations;
+      if (map.zone && stops.length === 9) {
+        for (const from of stops) {
+          map.update(from.x, from.s, 0);
+          for (const to of stops) {
+            map.selectDestination(to.id);
+            const points = map.route.points;
+            for (let i = 1; i < points.length; i++) {
+              const a = points[i-1], b = points[i];
+              const n = Math.max(1, Math.ceil(Math.hypot(b.x-a.x,b.s-a.s)*4));
+              for (let j = 0; j <= n; j++) {
+                const x = a.x+(b.x-a.x)*j/n, z = a.s+(b.s-a.s)*j/n;
+                if (!s.allowed(x,z) || Math.abs(s.groundAt(x,z)) > 0.5) {
+                  failures.push([from.id,to.id,x,z]);
+                  break;
+                }
+              }
+            }
+          }
+        }
+      } else failures.push('Missing Zone 1 stops');
+      check('marylebone-routes', !failures.length, JSON.stringify(failures.slice(0,5)));
+      const entries = stops.filter(stop => stop.type === 'station');
+      check('baker-entrances', entries.length === 3 && entries.every(entry => {
+        s.x = entry.x; s.s = entry.s; s.tube.update(0,0,0);
+        if (s.tube.actions[0].hidden) return false;
+        s.tube.act(0);
+        const arrived = s.tube.mode === 'platform' && s.tube.back && s.tube.stop > 0;
+        s.tube.act(2);
+        return arrived && s.tube.mode === 'street' && s.x === 18 && s.s === 2544;
+      }), 'All three station approaches offer Tube access.');
+      s.teleportTo('street-station',s.teleport.destination('street-station'));
+      map.update(0,0,0);
+      check('district-switch', !map.zone && !map.destination && !map.route &&
+        map.destinations.some(d => d.id === 'podium'), 'Wembley destinations restored without stale routes.');
       const paving = s.root.getObjectByName('Olympic Way paving')?.material;
       check('paving-uv', ['map','normalMap','roughnessMap','aoMap'].every(slot =>
         paving?.[slot]?.repeat.x === 1 && paving[slot].repeat.y === 1), 'All paving layers share metre UVs.');
       const pop = s.population;
-      const zones = [[0,12],[0,230],[14,266],[-38,215],[224,562],[365,663]];
+      const zones = [[0,12],[0,230],[14,266],[-38,215],[224,562],[365,663],[18,2544],[94,2433]];
       const counts = zones.map(([x,t]) => {
         pop.update(0, {x, z:-t});
         return pop.agents.filter(a => a.char.group.visible && Math.hypot(a.x-x,a.s-t)<50).length;

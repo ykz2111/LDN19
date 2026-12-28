@@ -1,3 +1,4 @@
+import { BAKER_ENTRIES, bakerStreetAt, nearBakerEntry } from './bakerPlan.js';
 import * as THREE from 'three';
 import { addText, addButton } from './hud.js';
 import { registerIcons } from './icons.js';
@@ -566,7 +567,7 @@ export class Tube {
     this.actions[0].hidden = !(street || platform || arrived);
     this.actions[1].hidden = !platform;
     this.actions[2].hidden = !(platform && (home || atBaker));
-    this.actions[0].setAttribute('aria-label', street ? (this.p.s > 2400 ? 'Enter Baker Street Underground platforms' : 'Enter Wembley Park Underground platforms') : arrived ? 'Step onto the platform' : 'Board train');
+    this.actions[0].setAttribute('aria-label', street ? (bakerStreetAt(this.p.x, this.p.s) ? 'Enter Baker Street Underground platforms' : 'Enter Wembley Park Underground platforms') : arrived ? 'Step onto the platform' : 'Board train');
     this.actions[1].setAttribute('aria-label', platform && home && !this.back ? 'Change line' : 'Change platform / direction');
     this.actions[2].setAttribute('aria-label', atBaker ? 'Exit to Baker Street & Marylebone Road' : 'Exit to the street');
     this.info.hidden = street;
@@ -658,9 +659,9 @@ export class Tube {
     p.release();
     if (atBaker) {
       p.free = 1;
-      p.x = 18;
-      p.s = 2544;
-      p.y = p.groundAt(18, 2544);
+      p.x = BAKER_ENTRIES[0].x;
+      p.s = BAKER_ENTRIES[0].s;
+      p.y = p.groundAt(p.x, p.s);
       p.v = 0;
     }
     p.yaw = 0; p.pitch = 0.055;
@@ -690,7 +691,7 @@ export class Tube {
     if (this.mode === 'street') {
       if (i !== 0) return;
       if (!this.world) this.buildRailway();
-      const fromBaker = p.s > 2400;
+      const fromBaker = bakerStreetAt(p.x, p.s);
       this.street.forEach(o => o.visible = false);
       this.world.visible = true;
       if (p.tip) p.tip.hidden = true;
@@ -742,7 +743,8 @@ export class Tube {
   update(dt, a, b) {
     const p = this.p, m = this.mode;
     if (m === 'street') {
-      const nearBakerSubway = Math.abs(p.x - 18) < 6.5 && Math.abs(p.s - 2540.5) < 6.5;
+      const nearBakerSubway = nearBakerEntry(p.x, p.s);
+      if (nearBakerSubway && this.actions[0].hidden) this.actions[0].setAttribute('aria-label', 'Enter Baker Street Underground platforms');
       this.actions[0].hidden = p.done || (p.s > 7 && !nearBakerSubway);
       return false;
     }

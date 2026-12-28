@@ -336,3 +336,7 @@ html, body {
   #hud .teleport-toggle,#hud .time-toggle {top:68px}
   #hud .route,#hud .tube-info {max-width:52vw}
 }
+
+.zone-map .map-street-label {font-size:17px;fill:#414b47;letter-spacing:0}
+.zone-map .map-marker-index {font-size:17px}
+.zone-map .map-route {stroke-width:7}

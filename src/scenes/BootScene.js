@@ -1,3 +1,4 @@
+import { BAKER_STOPS } from '../bakerPlan.js';
 import {forecasts} from '../weather.js';
 import {Scene} from '../scene.js';
 import {addText,addButton,clearHUD} from '../hud.js';
@@ -133,8 +134,11 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
     {id:'street-steps',group:'STREET & LANDMARKS',kind:'Landmark',name:'Spanish Steps',type:'street',x:58,s:604,yaw:-Math.PI/2},
     {id:'street-arena',group:'STREET & LANDMARKS',kind:'Landmark',name:'Arena Square & OVO Arena',type:'street',x:224,s:562,yaw:Math.PI/2},
     {id:'street-ldo',group:'STREET & LANDMARKS',kind:'Retail',name:'London Designer Outlet',type:'street',x:365,s:663,yaw:Math.PI},
-    {id:'street-baker',group:'MARYLEBONE & BAKER STREET',kind:'Station',name:'Baker Street station & Chiltern Ct',type:'street',x:18,s:2544,yaw:Math.PI},
-    {id:'street-westminster',group:'MARYLEBONE & BAKER STREET',kind:'Campus',name:'University of Westminster (35 Marylebone Rd)',type:'street',x:BAKER.uniDoorX,s:BAKER.uniFront-4,yaw:0}
+    ...BAKER_STOPS.slice(0,7).map(({id,name,x,s},i)=>({
+      id:i===0?'street-baker':i===1?'street-westminster':'street-'+id,
+      group:'MARYLEBONE & BAKER STREET',kind:i===0?'Station':i===1?'Campus':'Landmark',
+      name,type:'street',x,s,yaw:i===1?0:id==='museum'?Math.PI/2:Math.PI
+    }))
    ];
    for(const [id,profile] of Object.entries(COURTYARD_PROFILES)){
     const {label}=door(id);
@@ -640,6 +644,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    const bTitle=bar.querySelector('strong');bTitle.textContent=bLoc;
    bTitle.style.fontSize=bLoc.length>15?'clamp(14px,4.7vw,20px)':'';
    bar.querySelector('section').hidden=true;
+   this.syncNavigation();
    return;
   }
   const street=Math.abs(x)>16.5&&!spanish&&!inStadiumPodium(x,s)?streetAt(x,s):'';

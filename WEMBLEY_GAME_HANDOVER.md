@@ -1,7 +1,7 @@
 # Wembley Game Handover & Expansion Master Plan
 
 > **Document role:** Consolidated handover, repository reconciliation, future-step plan (including `903fefc9`, `e2f575f7`, QA stabilisation, and Baker Street / University of Westminster / Tube expansion), plus documented real-world research and fidelity baselines for the November 2019 London target.
-> **Update (resolved on `main`):** All 8 code-audit findings from Section 1.3 items 1–5 and 8–9 are now fixed (`src/bakerStreet.js`, `src/population.js`, `src/streets.js`, `src/tube.js`, `src/interiors.js`, `src/scenes/BootScene.js`, `src/navigation.js`, `src/westminsterRoom.js`): Baker Street carriageway separated from 35 Marylebone Rd and E/W blocks rectified; `WorldPopulation` converted to `z = -s` with Baker Street crowds; Fulton Rd generic frontage trimmed clear of Troubadour; Jubilee southbound routed to Baker Street; Westminster staging moved to `[7000, 0]` / `[7200, 0]` with Ground M35 Foyer + lift link to 4F/5F Studio; duplicate `enterBuilding()` removed; and Olympic Steps routing/guidance steered onto side stairs. Remaining scope: responsive 320 px HUD/CSS, input-mode-aware hints & keyboard `click`, `e2f575f7` Troubadour foyer/posters/`TROUBADOUR.md`, Phase 3–5 expansions, and live WebGL runtime profiling.
+> **Update (resolved on `main`):** All 8 code-audit findings from Section 1.3 items 1–5 and 8–9 are now fixed (`src/bakerStreet.js`, `src/population.js`, `src/streets.js`, `src/tube.js`, `src/interiors.js`, `src/scenes/BootScene.js`, `src/navigation.js`, `src/westminsterRoom.js`): Baker Street carriageway separated from 35 Marylebone Rd and E/W blocks rectified; `WorldPopulation` converted to `z = -s` with Baker Street crowds; Fulton Rd generic frontage trimmed clear of Troubadour; Jubilee southbound routed to Baker Street; Westminster staging moved to `[7000, 0]` / `[7200, 0]` with Ground M35 Foyer + lift link to 4F/5F Studio; duplicate `enterBuilding()` removed; and Olympic Steps routing/guidance steered onto side stairs. Remaining scope: responsive 320 px HUD/CSS, input-mode-aware hints & keyboard `click`, `e2f575f7` Troubadour foyer/posters/`TROUBADOUR.md`, see the phase records below for the current expansion and QA status.
 
 ---
 
@@ -102,6 +102,16 @@ Running `runStaticChecks()` from `tools/verify.mjs` directly against `/Users/ykz
 4. **Live WebGL renderer audit**: Inspect `station` platform view, spawn rear view, `ketley-paving` `aoMap` repeat alignment (`src/way.js`), lighting fill, and active-play draw call/triangle/frame-time telemetry.
 
 ### Phase 3 — Expanding & Fidelising Baker Street / Marylebone Road (`src/bakerStreet.js`)
+
+**Implemented · staged Zone 1** — The map changes district automatically. Use the Marylebone teleport group, or take the Tube to Baker Street. Nine local stops include three Underground approaches. The side entrance and the Chiltern Street subway share the station simulation and return through Marylebone Road. The map uses schematic spacing and reports in-game walking distances.
+
+- `src/bakerPlan.js` owns the bounds, station access points, stops and walk network. `src/bakerStreet.js` and `src/marylebone.js` build the street. Treat the older audit and proposed coordinates in §3.2–3.3 as historical.
+- The park approach, museum terrace and eastern blocks are compressed. The gate represents the park edge. The visitor attractions are exteriors. The bronze figure is a new procedural interpretation. The shelter boards list nearby services from the brief, without assigning 2019 departures to individual stops. The subway is always available in gameplay.
+- References include [Chiltern Court above the station](https://historicengland.org.uk/images-books/photos/item/AA063067), [the south subway](https://davidlewblog.wordpress.com/2023/07/17/least-used-tube-entrances-baker-street-marylebone-road/), [the Georgian museum](https://www.sherlock-holmes.co.uk/about-the-museum/), [Madame Tussauds](https://support.madametussauds.co.uk/hc/en-us/articles/212631145-Where-is-Madame-Tussauds-London-located) and [the two-way bus change record](https://gla.moderngov.co.uk/documents/s109327/MQT%20Jan%202024%20-%20Minutes%20-%20Appendix%203%20-%20Combined%20Appendices.pdf#page=31). Later references inform placement, without establishing exact 2019 signage.
+- The verification harness samples all mapped stop pairs at 25 cm intervals, enters and exits each station approach, checks district reset and includes tourists in crowd checks.
+
+**Original brief**
+
 1. **Fix coordinate intersections & compass alignment**: Separate Baker Street (`A41`) cleanly from University of Westminster's footprint; fix East/West (`-x` / `+x`) block labels and positions; align Chiltern Court directly over Baker Street Station between Baker Street and Allsop Place.
 2. **Reconstruct real West-to-East A501 Marylebone Road corridor**:
    - West of Baker St: Baker Street junction (in **February 2019 two-way configuration**), NW/SW Edwardian & Georgian blocks.

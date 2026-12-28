@@ -1,6 +1,6 @@
 // Baker Street Underground Station, Chiltern Court, Marylebone Road, and the
 // University of Westminster Marylebone Campus (35 Marylebone Road) at 1:1 scale.
-// Staged south of Wembley (s = 2480..2690) on a levelled Zone 1 urban datum (y = 0)
+// Staged south of Wembley (s = 2370..2690) on a levelled Zone 1 urban datum (y = 0)
 // and compiled through the $threejs-procedural-architecture grammar + Poly Haven POM relief.
 // Coordinate convention (coords.js): +x = west, -x = east, +s = south (Three.js z = -s).
 
@@ -14,41 +14,25 @@ import {
   emitCompiledArchitecture
 } from './proceduralArchitecture.js';
 
-export const BAKER = {
-  x0: -104,
-  x1: 140,
-  s0: 2480,
-  s1: 2690,
-  // Marylebone Road (A501): 30 m dual carriageway between kerbs, running east-west.
-  roadS: 2568,
-  roadW: 30,
-  // South pavement: University of Westminster Marylebone Campus frontage (35 Marylebone Rd).
-  uniFront: 2596,
-  uniX0: -76,
-  uniX1: 28,
-  uniDoorX: -24,
-  // North pavement: Baker Street Underground station & Chiltern Court frontage (west to Allsop Pl).
-  stationFront: 2540,
-  stationDoorX: 18,
-  // Baker Street (A41): north-south carriageway west of Chiltern Court (+x is west).
-  bakerX: 84,
-  chilternStX: 36,
-  allsopX: -1,
-  luxboroughX: -82
-};
+import { BAKER, bakerStreetAt, BAKER_STOPS } from './bakerPlan.js';
+import { addMaryleboneDetails } from './marylebone.js';
+export { BAKER, bakerStreetAt };
 
 const {
   x0, x1, s0, s1, roadS, roadW, uniFront, uniX0, uniX1, uniDoorX,
-  stationFront, stationDoorX, bakerX, chilternStX, allsopX, luxboroughX
+  stationFront, stationDoorX, bakerX, chilternStX, allsopX, luxboroughX, nottinghamX
 } = BAKER;
 const kerbS = roadW / 2;
 
-export function bakerStreetAt(x, s) {
-  return x >= x0 + 1.2 && x <= x1 - 1.2 && s >= s0 + 1.2 && s <= s1 - 1.2;
-}
-
 export function bakerPlace(x, s) {
   if (!bakerStreetAt(x, s)) return '';
+  const landmark = BAKER_STOPS.find(p => Math.hypot(p.x - x, p.s - s) < 7);
+  if (landmark) return landmark.name;
+  if (s > roadS + kerbS) {
+    if (Math.abs(x - nottinghamX) < 6) return 'Nottingham Place';
+    if (Math.abs(x - luxboroughX) < 6) return 'Luxborough Street';
+    if (Math.abs(x - chilternStX) < 6) return 'Chiltern Street';
+  } else if (s < stationFront && Math.abs(x - allsopX) < 6) return 'Allsop Place';
   if (Math.abs(s - roadS) < kerbS - 0.4) return 'Marylebone Road';
   if (s > roadS) {
     if (x > bakerX - 6.5) return 'Baker Street';
@@ -61,6 +45,11 @@ export function bakerPlace(x, s) {
 }
 
 export function bakerBlocked(x, s) {
+  if (s < 2373 && x > 9) return true;
+  if (x > 98 && x < 120 && s > 2400 && s < 2508) return true;
+  if (x > 47 && x < 71 && s > 2412 && s < 2506) return true;
+  if (x < -68 && x > -132 && s > 2508 && s < stationFront) return true;
+  if (x < -119 && s > 2596 && s < 2670) return true;
   // University of Westminster (35 Marylebone Rd): four building bars around a covered courtyard.
   // Positioned east of Baker Street & Chiltern Street (x = -76..28), clear of road carriageways.
   if (s > uniFront + 0.35 && s < uniFront + 62 && x > uniX0 && x < uniX1) {
@@ -156,7 +145,7 @@ export function buildBakerStreetScene(scene, surfaces) {
     // South kerb (side = +1) interrupted at Baker St, Chiltern St (x=31..41), and Luxborough St (x=-87..-77).
     const gaps = side < 0
       ? [[allsopX - 5, allsopX + 5], [bakerX - 6.2, bakerX + 6.2]]
-      : [[luxboroughX - 5, luxboroughX + 5], [chilternStX - 5, chilternStX + 5], [bakerX - 6.2, bakerX + 6.2]];
+      : [[nottinghamX - 5, nottinghamX + 5], [luxboroughX - 5, luxboroughX + 5], [chilternStX - 5, chilternStX + 5], [bakerX - 6.2, bakerX + 6.2]];
     let cursor = x0;
     for (const [g0, g1] of gaps) {
       if (g0 > cursor + 0.5) {
@@ -179,8 +168,8 @@ export function buildBakerStreetScene(scene, surfaces) {
   for (const [ix0, ix1] of [
     [x0 + 8, uniDoorX - 5.2],
     [uniDoorX + 5.2, stationDoorX - 5.2],
-    [stationDoorX + 5.2, bakerX - 9],
-    [bakerX + 9, x1 - 8]
+    [stationDoorX + 5.2, bakerX - 13],
+    [bakerX + 13, x1 - 8]
   ]) {
     const iw = ix1 - ix0, icx = (ix0 + ix1) * 0.5;
     if (iw < 3) continue;
@@ -217,7 +206,7 @@ export function buildBakerStreetScene(scene, surfaces) {
   for (const side of [-1, 1]) {
     box(allsopX + side * 5, 0.045, (s0 + roadS - kerbS) / 2, 0.28, 0.055, (roadS - kerbS) - s0 - 1, 0xffffff, 'stone');
   }
-  for (const sideX of [chilternStX, luxboroughX]) {
+  for (const sideX of [chilternStX, luxboroughX, nottinghamX]) {
     box(sideX, 0.018, (roadS + kerbS + s1) / 2, 10, 0.036, s1 - (roadS + kerbS), 0x6b7075, 'asphalt');
     for (const side of [-1, 1]) {
       box(sideX + side * 5, 0.045, (roadS + kerbS + s1) / 2, 0.28, 0.055, s1 - roadS - kerbS - 1, 0xffffff, 'stone');
@@ -228,7 +217,7 @@ export function buildBakerStreetScene(scene, surfaces) {
   for (const [px0, px1] of [[x0, allsopX - 5], [allsopX + 5, bakerX - 6.2], [bakerX + 6.2, x1]]) {
     box((px0 + px1) / 2, 0.032, (stationFront - 4 + roadS - kerbS) / 2, px1 - px0, 0.044, (roadS - kerbS) - (stationFront - 4), 0xffffff, 'paving');
   }
-  for (const [px0, px1] of [[x0, luxboroughX - 5], [luxboroughX + 5, chilternStX - 5], [chilternStX + 5, bakerX - 6.2], [bakerX + 6.2, x1]]) {
+  for (const [px0, px1] of [[x0, nottinghamX - 5], [nottinghamX + 5, luxboroughX - 5], [luxboroughX + 5, chilternStX - 5], [chilternStX + 5, bakerX - 6.2], [bakerX + 6.2, x1]]) {
     box((px0 + px1) / 2, 0.032, (uniFront + 5 + roadS + kerbS) / 2, px1 - px0, 0.044, (uniFront + 5) - (roadS + kerbS), 0xffffff, 'paving');
   }
   // North-south pavements beside Baker Street, Chiltern Street, and Luxborough Street
@@ -519,6 +508,7 @@ export function buildBakerStreetScene(scene, surfaces) {
     balconyDensity: 0
   });
 
+  addMaryleboneDetails({ group, box, addBakerBuilding, signPlane, makeBannerCanvas, fitText });
   emitCompiledArchitecture(group, S, writer);
   group.add(groundContacts(contactRings));
 
@@ -701,6 +691,10 @@ export function buildBakerStreetScene(scene, surfaces) {
     signPlane(tex, x + dx, 2.82, s - ds, 2.75, 0.78, ry);
     signPlane(tex, x - dx, 2.82, s + ds, 2.75, 0.78, ry + Math.PI);
   }
+  streetBlade(-7.3, 2538, 'ALLSOP PLACE', 'MARYLEBONE · NW1', Math.PI);
+  streetBlade(42, 2593, 'CHILTERN STREET', 'MARYLEBONE · W1');
+  streetBlade(-88, 2592, 'LUXBOROUGH STREET', 'MARYLEBONE · W1');
+  streetBlade(-120, 2592, 'NOTTINGHAM PLACE', 'MARYLEBONE · W1');
   streetBlade(uniDoorX - 14.5, uniFront - 3.2, 'MARYLEBONE ROAD', 'CITY OF WESTMINSTER · NW1', 0);
   streetBlade(stationDoorX + 13.5, stationFront + 3.2, 'BAKER STREET', 'UNDERGROUND STATION · NW1', Math.PI);
   streetBlade(bakerX - 9.2, uniFront + 5.5, 'BAKER STREET', 'MARYLEBONE · W1', -Math.PI / 2);
@@ -713,6 +707,8 @@ export function buildBakerStreetScene(scene, surfaces) {
   };
   const planeTrees = streetTreePrototypes(8);
   const treeCoords = [
+    [95.8, 2406], [95.8, 2456], [95.8, 2488], [72, 2456], [72, 2488],
+    [52, 2376], [37, 2382], [25, 2375], [66, 2377], [91, 2377],
     [-64, uniFront - 5.2], [-44, uniFront - 5.2], [14, uniFront - 5.2], [56, uniFront - 5.2],
     [-56, stationFront + 5.2], [-30, stationFront + 5.2], [38, stationFront + 5.2], [62, stationFront + 5.2], [112, stationFront + 5.2]
   ];
@@ -739,7 +735,7 @@ export function buildBakerStreetScene(scene, surfaces) {
     const dir = ls < roadS ? 1 : -1; // arm reaches toward Marylebone Road carriageway
     const sideRoadClear = ls < roadS
       ? lx => Math.abs(lx - bakerX) < 8 || Math.abs(lx - allsopX) < 6.5
-      : lx => Math.abs(lx - bakerX) < 8 || Math.abs(lx - chilternStX) < 6.5 || Math.abs(lx - luxboroughX) < 6.5;
+      : lx => Math.abs(lx - nottinghamX) < 7 || Math.abs(lx - bakerX) < 8 || Math.abs(lx - chilternStX) < 6.5 || Math.abs(lx - luxboroughX) < 6.5;
     for (let lx = x0 + 14; lx < x1 - 8; lx += 24) {
       if (sideRoadClear(lx)) continue;
       box(lx, 0.22, ls, 0.34, 0.44, 0.34, 0x232830, 'metal-dark', true);
@@ -763,15 +759,6 @@ export function buildBakerStreetScene(scene, surfaces) {
     box(bx, 0.56, bs, 0.46, 1.08, 0.46, 0x1b2b24, 'metal-dark', true);
     box(bx, 1.06, bs, 0.48, 0.06, 0.48, 0xc8a24a, 'metal-bright');
   }
-  // TfL red-topped bus stop flag & glazed shelter outside University of Westminster
-  const busX = uniDoorX + 20, busS = uniFront - 2.8;
-  box(busX, 2.58, busS, 4.6, 0.12, 1.85, 0x2b323b, 'metal-dark');
-  for (const sx of [-2.1, 2.1]) box(busX + sx, 1.3, busS + 0.75, 0.1, 2.55, 0.1, 0x2b323b, 'metal-dark', true);
-  box(busX, 1.32, busS + 0.75, 4.1, 2.25, 0.06, 0x8ea4b0, 'glass');
-  box(busX, 0.46, busS + 0.45, 3.2, 0.07, 0.38, 0x8d959d, 'metal');
-  box(busX - 3.2, 1.65, busS - 0.55, 0.12, 3.3, 0.12, 0x8d959d, 'metal', true);
-  box(busX - 3.2, 3.1, busS - 0.55, 0.48, 0.62, 0.08, 0xe1251b, 'paint');
-
   // ------------------------------------------------ 4. Batch Streetscape Meshes (Metric Poly Haven Relief!)
   const unit = new THREE.BoxGeometry(1, 1, 1);
   const grouped = new Map();

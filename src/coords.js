@@ -179,13 +179,11 @@ export function terrainY(x, s) {
     y += farBlend * (harrow + barnHill + Math.max(0, gentleHills) * 0.4);
   }
 
-  // Marylebone Road / Baker Street staged Zone 1 urban datum (x in -150..220, s in 2410..2760):
-  // level smoothly to y = 0 so Marylebone Road, Baker Street Station, and University of Westminster
-  // sit true on their surveyed pavement grade without far-field hill ripple.
-  if (s > 2360 && s < 2820 && x > -220 && x < 290) {
-    const bx = (1 - smoothstep(140, 210, Math.abs(x - 35)));
-    const bs = (1 - smoothstep(125, 195, Math.abs(s - 2585)));
-    y *= (1 - bx * bs);
+  // The entire staged Zone 1 apron, including the park approach, is level.
+  if (s > 2355 && s < 2815 && x > -225 && x < 295) {
+    const bx = smoothstep(-225, -150, x) * (1 - smoothstep(150, 295, x));
+    const bs = smoothstep(2355, 2370, s) * (1 - smoothstep(2740, 2815, s));
+    y *= 1 - bx * bs;
   }
   return y;
 }
