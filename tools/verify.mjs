@@ -429,6 +429,8 @@ const VIEWS = [
   { id: 'holmes', label: 'Station forecourt', type: 'street', x: 6, s: 2550, yaw: Math.PI-0.39, pitch: 0.12 },
   { id: 'museum', label: '221B Baker Street', type: 'street', x: 83, s: 2433, yaw: Math.PI/2, pitch: 0.26 },
   { id: 'park', label: 'Park approach', type: 'street', x: 74, s: 2398, yaw: Math.PI, pitch: 0.09 },
+  { id: 'm35', label: 'M35 ramp', type: 'street', x: -24, s: 2584, yaw: 0, pitch: 0.19 },
+  { id: 'escape', label: 'Westminster east stair', type: 'street', x: -61, s: 2572, yaw: -0.46, pitch: 0.36 },
   { id: 'campus', label: '35 Marylebone Road', type: 'street', x: -24, s: 2555, yaw: 0, pitch: 0.22 },
   { id: '01-station-landing-day', label: 'Station landing (day)', type: 'street', x: 0, s: 0, yaw: 0, pitch: 0.04, evening: false, compare: true },
   { id: '02-olympic-way-mid-day', label: 'Olympic Way mid (day)', type: 'street', x: 0, s: 230, yaw: 0, pitch: 0.05, evening: false, compare: true },
@@ -805,6 +807,21 @@ async function main() {
       map.update(0,0,0);
       check('district-switch', !map.zone && !map.destination && !map.route &&
         map.destinations.some(d => d.id === 'podium'), 'Wembley destinations restored without stale routes.');
+      s.teleportTo('street-westminster');
+      const heights = Array.from({length: 29}, (_, i) => s.groundAt(-24,2589+i/4));
+      check('m35-ramp', heights[0] < 0.06 && heights.at(-1) > 0.4 &&
+        heights.every((y,i) => s.allowed(-24,2589+i/4) &&
+          (!i || (y >= heights[i-1] && y-heights[i-1] < 0.02))), 'Ramp is clear and rises smoothly to foyer level.');
+      s.interact();
+      const rooms = s.interiors;
+      const foyer = rooms.activeId === 'westminster';
+      if (foyer) rooms.walkRoom(0,14);
+      const studio = foyer && s.takeWestminsterLift() && rooms.activeId === 'westminster-studio';
+      const returned = studio && s.takeWestminsterLift() && rooms.activeId === 'westminster';
+      if (rooms.active) s.leaveBuilding();
+      check('m35-return', returned && s.allowed(s.x,s.s) && Math.abs(s.x+24)<1,
+        'Walk the foyer, take the studio lift both ways and return to the ramp.');
+      s.teleportTo('street-station');
       const paving = s.root.getObjectByName('Olympic Way paving')?.material;
       check('paving-uv', ['map','normalMap','roughnessMap','aoMap'].every(slot =>
         paving?.[slot]?.repeat.x === 1 && paving[slot].repeat.y === 1), 'All paving layers share metre UVs.');

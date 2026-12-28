@@ -15,6 +15,7 @@ import {
 } from './proceduralArchitecture.js';
 
 import { BAKER, bakerStreetAt, BAKER_STOPS } from './bakerPlan.js';
+import { buildCampusFront } from './westminsterExterior.js';
 import { addMaryleboneDetails } from './marylebone.js';
 export { BAKER, bakerStreetAt };
 
@@ -272,6 +273,7 @@ export function buildBakerStreetScene(scene, surfaces) {
     crownFloors: 0,
     archetype: 'modernist-civic-campus',
     footprintStyle: 'courtyard-block',
+    shaftFootprintStyle: 't-shape',
     wallSlot: 'concrete',
     podiumSlot: 'concrete',
     trimSlot: 'concrete',
@@ -291,42 +293,28 @@ export function buildBakerStreetScene(scene, surfaces) {
   for (let x = uniX0 + 11; x <= uniX1 - 11; x += 12) {
     box(x, 7.49, uniFront + 31, 0.16, 0.04, courtD - 1.2, 0x8ea4b0, 'glass-dark');
   }
-  for (const y of [7.3, 10.85, 14.4, 17.95, 21.5, 25.05]) {
-    box(uniCX, y, uniFront - 0.72, uniW, 0.28, 1.44, 0xffffff, 'concrete');
+  function slope(x, start, y0, end, y1, width, thickness, color, key) {
+    obj.position.set(x, (y0+y1)/2, -(start+end)/2);
+    obj.scale.set(width, thickness, Math.hypot(end-start, y1-y0));
+    obj.rotation.set(Math.atan((y1-y0)/(end-start)), 0, 0);
+    put(color, key);
   }
-  box(uniDoorX, 5.2, uniFront - 1.1, 10, 0.22, 2.2, 0xffffff, 'concrete');
+  buildCampusFront(box, slope);
+  // Guardrails follow the crossbar and stem of the T-shaped roof.
+  const stem = uniW * 0.24, back = uniFront + 62, turn = uniFront + 62 * 0.42;
+  const rim = [[uniX0,uniFront],[uniX1,uniFront],[uniX1,turn],[uniCX+stem,turn],
+    [uniCX+stem,back],[uniCX-stem,back],[uniCX-stem,turn],[uniX0,turn]];
+  rim.forEach(([x,s],i) => {
+    const [ex,es] = rim[(i+1)%rim.length];
+    const posts = Math.ceil(Math.hypot(ex-x,es-s)/3);
+    box((x+ex)/2,26.2,(s+es)/2,Math.abs(ex-x)||0.06,0.06,Math.abs(es-s)||0.06,0x465368,'metal-dark');
+    for (let j=0;j<posts;j++) box(x+(ex-x)*j/posts,25.65,s+(es-s)*j/posts,0.055,1.15,0.055,0x465368,'metal-dark');
+  });
 
-  for (const [sx, dir] of [[uniX0 + 3.5, 1], [uniX1 - 3.5, -1]]) {
-    for (let floor = 0; floor < 7; floor++) {
-      const base = floor * 3.55;
-      const landingS = uniFront - 1.8;
-      box(sx, base + 0.12, landingS, 3, 0.24, 1.4, 0xffffff, 'concrete');
-      for (let step = 0; step < 12; step++) {
-        const y = base + (step + 1) * (3.55 / 12);
-        const stepS = landingS + dir * (step + 0.5) * 0.28;
-        box(sx, y, stepS, 2.4, 0.16, 0.3, 0xffffff, 'concrete');
-      }
-      for (const railSide of [-1, 1]) {
-        const railX = sx + railSide * 1.25;
-        box(railX, base + 1.72, landingS + dir * 1.7, 0.055, 0.08, 3.8, 0x465368, 'metal-dark');
-        for (let post = 0; post < 4; post++) {
-          box(railX, base + 0.9, landingS + dir * (0.25 + post * 1.05), 0.055, 1.65, 0.055, 0x465368, 'metal-dark');
-        }
-      }
-    }
-  }
-  for (const x of [uniX0, uniX1]) {
-    for (let s = uniFront; s <= uniFront + 62; s += 3) {
-      box(x, 25.65, s, 0.055, 1.15, 0.055, 0x465368, 'metal-dark');
-    }
-  }
-  box(uniCX, 26.2, uniFront, uniW, 0.06, 0.06, 0x465368, 'metal-dark');
-  box(uniCX, 26.2, uniFront + 62, uniW, 0.06, 0.06, 0x465368, 'metal-dark');
-
-  // Rear student-hostel (Marylebone Hall) and Luxborough tower masses behind the campus.
+  // Marylebone Hall and Luxborough Tower. The latter rises 4.2 + 20 × 2.97 + 3.4 = 67 m.
   for (const tower of [
-    { seed: 3511, x: uniCX - 28, s: 2708, floors: 20 },
-    { seed: 3512, x: uniCX + 26, s: 2728, floors: 22 }
+    { seed: 3511, x: uniCX - 28, s: 2708, floors: 21, floorHeight: 3.1 },
+    { seed: 3512, x: uniCX + 26, s: 2728, floors: 22, floorHeight: 2.97 }
   ]) {
     addBakerBuilding({
       ...tower,
@@ -336,7 +324,6 @@ export function buildBakerStreetScene(scene, surfaces) {
       bayWidth: 3.2,
       podiumFloors: 1,
       podiumFloorHeight: 4.2,
-      floorHeight: 3.1,
       crownFloors: 1,
       crownFloorHeight: 3.4,
       archetype: 'wembley-panel-tower',
@@ -522,8 +509,8 @@ export function buildBakerStreetScene(scene, surfaces) {
     fitText(g, 'UNIVERSITY OF WESTMINSTER', w / 2, h * 0.42, w - 70, 62, '#ffffff', 800);
     fitText(g, '35 MARYLEBONE ROAD  ·  ARCHITECTURE & CITIES', w / 2, h * 0.78, w - 120, 26, '#cbd8ea', 700);
   });
-  box(uniDoorX, 6.22, uniFront - 0.36, 15.6, 1.24, 0.22, 0x0f2747, 'metal-dark');
-  signPlane(uniFasciaTex, uniDoorX, 6.22, uniFront - 0.48, 15.2, 1.12, 0);
+  box(uniDoorX, 5.58, uniFront - 3.15, 11.15, 1.02, 0.24, 0x0f2747, 'metal-dark');
+  signPlane(uniFasciaTex, uniDoorX, 5.58, uniFront - 3.28, 11, 0.98, 0);
 
   // Freestanding Westminster campus totem beside entrance forecourt
   const uniTotemTex = makeBannerCanvas(256, 768, (g, w, h) => {

@@ -60,3 +60,16 @@ export const BAKER_WALKS = [
   [[-8,2548],[-8,2500]], [[29,2588],[29,2668]],
   [[-78,2588],[-78,2668]], [[-107,2588],[-107,2668]]
 ].map(points => ({ points, width: 0 }));
+
+// Approximate street-to-foyer transition, shared by collision and rendering.
+export const M35_RAMP = {
+  x: BAKER.uniDoorX, halfWidth: 2.45, start: BAKER.uniFront - 7,
+  landing: BAKER.uniFront - 1, end: BAKER.uniFront + 4.5,
+  base: 0.055, rise: 0.36
+};
+
+export function m35Floor(x, s) {
+  const r = M35_RAMP;
+  if (s < r.start || s > r.end || Math.abs(x - r.x) > r.halfWidth) return null;
+  return r.base + r.rise * Math.min(1, (s - r.start) / (r.landing - r.start));
+}

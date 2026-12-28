@@ -1,3 +1,5 @@
+import { m35Floor } from './bakerPlan.js';
+
 // Authoritative WGS84-to-local projection and surveyed terrain elevations for
 // Wembley Park (contemporary real-world baseline).
 //
@@ -259,7 +261,7 @@ export function groundAt(x, s) {
   if (inStadiumPodium(x, s)) {
     return terrainY(0, OLYMPIC_STEPS.sStart) + OLYMPIC_STEPS.riseTotal;
   }
-  return terrainY(x, s);
+  return m35Floor(x, s) ?? terrainY(x, s);
 }
 
 // Safe minimum foundation Y across a polygon footprint so no corner ever floats.
