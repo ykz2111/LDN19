@@ -1,3 +1,4 @@
+import { fabricationLab, plaque, podium } from './campus.js';
 import * as THREE from 'three';
 import {
   InteriorKit, canvasTexture, fitText, propBox
@@ -69,38 +70,11 @@ export function buildWestminsterFoyer(surfaces, spec) {
 
   // Rear wall: glazed courtyard view flanking the central lift core to 4F/5F Studios.
   const coreHalf = 4.6;
-  const sideSpan = w / 2 - coreHalf;
-  for (const side of [-1, 1]) {
-    const cx = side * (coreHalf + sideSpan / 2);
-    kit.box(wall, cx, 0.35, rearS, sideSpan, 0.7, 0.2);
-    kit.box(glass, cx, 2.2, rearS - 0.08, sideSpan - 0.2, 3.0, 0.06);
-    kit.box(wall, cx, (3.7 + h) / 2, rearS, sideSpan, h - 3.7, 0.2);
-    for (let x = coreHalf + 1.8; x < w / 2; x += 2.6) {
-      kit.ibox('satin', 0x5d6469, side * x, 2.2, rearS - 0.1, 0.1, 3.0, 0.18);
-    }
+  for (const side of [-1,1]) {
+    kit.box(concrete, side*8.3, (3.7+h)/2, rearS, 7.4, h-3.7, .2);
   }
-  kit.box(concrete, 0, h / 2, rearS, coreHalf * 2, h, 0.24);
-
-  // Procedural courtyard vista beyond the rear glazing.
-  const courtVista = canvasTexture(1024, 384, (g, cw, ch) => {
-    const sky = g.createLinearGradient(0, 0, 0, ch);
-    sky.addColorStop(0, '#c6d6e2');
-    sky.addColorStop(0.6, '#e6e8e4');
-    sky.addColorStop(1, '#9ca29d');
-    g.fillStyle = sky;
-    g.fillRect(0, 0, cw, ch);
-    g.fillStyle = '#bcbab2';
-    g.fillRect(40, 80, cw - 80, 190);
-    g.fillStyle = '#6f787d';
-    for (let y = 100; y < 250; y += 44) {
-      for (let x = 75; x < cw - 90; x += 48) g.fillRect(x, y, 28, 22);
-    }
-    g.fillStyle = '#5a744d';
-    for (let x = 110; x < cw - 110; x += 170) {
-      g.beginPath(); g.arc(x, 275, 42, 0, Math.PI * 2); g.fill();
-    }
-  });
-  kit.sign(courtVista, 0, 2.4, rearS + 0.24, w - 1.0, 3.6, 0);
+  kit.box(concrete, 0, h/2, rearS, coreHalf*2, h, .24);
+  podium(kit, spec, concrete, glass);
 
   // Entrance mat and recessed ceiling luminaire grid.
   const matTex = canvasTexture(512, 192, (g, cw, ch) => {
@@ -190,11 +164,14 @@ export function buildWestminsterFoyer(surfaces, spec) {
   }
   kit.solid(0, rearS - 0.35, 2.6, 0.35);
 
+  kit.ibox('satin',0x373f47,-3.4,1.22,rearS-.2,1.6,2.44,.14);
+  kit.ibox('metal',0xaaaeb1,-3,1.1,rearS-.3,.55,.055,.06);
+  plaque(kit,'↓  B1  /  AMBIKA P3',-3.4,2.67,rearS-.26,2,0,'#ef8251');
   const liftHeader = canvasTexture(1024, 160, (g, cw, ch) => {
     g.fillStyle = '#0f2747'; g.fillRect(0, 0, cw, ch);
     g.fillStyle = '#f2c400'; g.fillRect(0, ch - 12, cw, 12);
     fitText(g, 'LIFTS & STAIRS  ↑  4F / 5F ARCHITECTURE STUDIOS', cw / 2, ch * 0.46, cw - 60, 40, '#ffffff', 900);
-    fitText(g, 'Approach lifts and press E (or tap Lift) to visit the studio', cw / 2, ch * 0.80, cw - 80, 22, '#cbd8ea', 700);
+    fitText(g, 'Gallery stairs on left  ·  CAT Lab on right', cw / 2, ch * 0.80, cw - 80, 22, '#cbd8ea', 700);
   });
   kit.sign(liftHeader, 0, 3.12, rearS - 0.26, 5.4, 0.84, 0);
 
@@ -205,9 +182,8 @@ export function buildWestminsterFoyer(surfaces, spec) {
   return { group, obstacles: kit.obstacles.slice(), spec };
 }
 
-// Marylebone Campus 4F/5F architecture-studio section (1966-71 GLC/LCC complex,
-// 2015 Jestico + Whiles open-plan refurbishment). The lower 4F studio is walkable;
-// the rear 5F gallery is a visual mezzanine. Dimensions and positions are estimates.
+// Marylebone Campus 4F/5F architecture-studio section (1966–70 GLC complex,
+// 2015 Jestico + Whiles open-plan refurbishment). A shared stair profile connects both levels. Dimensions and positions are estimates.
 export function buildWestminsterRoom(surfaces, spec) {
   const S = surfaces.materials;
   const group = new THREE.Group();
@@ -297,6 +273,11 @@ export function buildWestminsterRoom(surfaces, spec) {
   for (const side of [-1, 1]) {
     kit.ibox('satin', 0x4c5357, side * doorHalf, 2, 0.12, 0.1, 4, 0.2);
   }
+  kit.ibox('matte', 0x384353,0,2,.1,3.55,4,.16);
+  for (const side of [-1,1]) {
+    kit.ibox('metal',0x989d9e,side*.73,1.35,.2,1.44,2.7,.1);
+    kit.ibox('glow',0xffd200,side*1.6,1.3,.24,.14,.08,.04);
+  }
   const returnSign = canvasTexture(512, 96, (g, cw, ch) => {
     g.fillStyle = '#0f2747'; g.fillRect(0, 0, cw, ch);
     fitText(g, 'LIFT ↓ GROUND FOYER (M35) · E', cw / 2, ch / 2 + 1, cw - 36, 26, '#f2c400', 800);
@@ -329,24 +310,46 @@ export function buildWestminsterRoom(surfaces, spec) {
   });
   kit.sign(view, 0, 4.0, rearS + 0.22, w - 0.8, 6.4, 0);
 
-  // Gallery edge: white solid balustrade, glass upper guard and steel handrail.
-  kit.ibox('satin', 0xf0efe9, 0, galleryY + 0.42, galleryFront, w, 0.84, 0.14);
-  kit.box(glass, 0, galleryY + 1.25, galleryFront - 0.02, w - 0.2, 0.82, 0.04);
-  kit.ibox('metal', 0x777d80, 0, galleryY + 1.7, galleryFront, w, 0.07, 0.09);
-  for (let x = -w / 2 + 0.5; x < w / 2; x += 2.4) {
-    kit.ibox('metal', 0x777d80, x, galleryY + 1.25, galleryFront, 0.045, 0.9, 0.06);
+  // Cut the guard and terminate its rails at the stair strings.
+  const stairX = -10.2, half = 1.15, start = 5.5, run = galleryFront-start;
+  for (const [left,right] of [[-w/2,stairX-half],[stairX+half,w/2]]) {
+    const x = (left+right)/2;
+    kit.ibox('satin',0xf0efe9,x,galleryY+.2,galleryFront,right-left,.4,.14);
+    kit.box(glass,x,galleryY+.74,galleryFront,right-left,.68,.04);
+    kit.ibox('metal',0x777d80,x,galleryY+1.1,galleryFront,right-left,.06,.09);
+    for (let px=left;px<right;px+=2.4) kit.ibox('metal',0x777d80,px,galleryY+.74,galleryFront,.04,.68,.06);
   }
-
-  // A visual stair connects the lower studio to the gallery section.
-  for (let step = 0; step < 12; step++) {
-    const y = (step + 1) * (galleryY / 12);
-    const s = 9.5 + step * 0.16;
-    kit.ibox('matte', 0xd4d1c8, -10.2, y, s, 2.2, 0.16, 0.28);
+  const steps = 20;
+  for (let i=0;i<steps;i++) {
+    const y = galleryY*(i+1)/steps, s = start+run*(i+.5)/steps;
+    kit.ibox('matte',0xd4d1c8,stairX,y/2,s,half*2,y,run/steps);
+    kit.ibox('satin',0x353934,stairX,y+.005,s-.12,half*2,.01,.05);
   }
-  for (const x of [-11.35, -9.05]) {
-    kit.irod('metal', 0x777d80, x, 1.0, 9.5, x, galleryY + 1.0, 11.5, 0.025);
+  for (const side of [-1,1]) {
+    const x = stairX+side*half;
+    kit.irod('metal',0x777d80,x,1.1,start,x,galleryY+1.1,galleryFront,.032);
+    for (let i=0;i<=steps;i+=4) kit.icyl('metal',0x777d80,x,galleryY*i/steps+.55,start+run*i/steps,.024,1.1);
   }
-  kit.solid(-10.2, 10.5, 1.25, 1.25);
+  // The same x/s footprint has two floors. The previous elevation selects
+  // the deck only after crossing the upper landing, in either direction.
+  function floorAt(x,s,previous) {
+    const dx = Math.abs(x-stairX);
+    if (s >= start && s < galleryFront) {
+      if (Math.abs(dx-half) < .19) return NaN;
+      if (dx < half) return (s-start)*galleryY/run;
+    }
+    if (s >= galleryFront && previous > galleryY-.1) {
+      if (s < galleryFront+.25 && dx > half-.19) return NaN;
+      if (s>16.6 && Math.abs(Math.abs(x)%18-9)<.4) return NaN;
+      if (s>15.5 && s<17.3 && galleryDesks.some(cx=>Math.abs(x-cx)<1.86)) return NaN;
+      if (Math.abs(s-13.6)<.92 && Math.abs(Math.abs(x)-7.5)<1.6) return NaN;
+      return galleryY;
+    }
+    if (s>=galleryFront && s<galleryFront+.25 && dx<half+.2) return NaN;
+    return 0;
+  }
+  plaque(kit, '5F  ↑  COMPUTER GALLERY', stairX, galleryY+.23, d-.2, 4.4);
+  fabricationLab(kit);
 
   // Exposed cable trays, linear luminaires and hanging yellow power drops.
   for (const s of [2.4, 7, 11.6, 15.5]) {
@@ -400,15 +403,16 @@ export function buildWestminsterRoom(surfaces, spec) {
   }
 
   // Lower studio worktables, orange task chairs and computer desks.
-  for (const [x, s] of [[-5.3, 4.5], [5.3, 4.5], [-5.3, 8.2], [5.3, 8.2]]) {
+  for (const [x, s] of [[-5.3, 3.65], [5.3, 3.65], [-5.3, 8.2], [5.3, 8.2]]) {
     table(x, s);
     chair(x - 1.05, s - 1.05, 0, Math.PI, 0xd85b28);
     chair(x + 1.05, s + 1.05, 0, 0, 0xd85b28);
   }
   for (const x of [-10.4, 10.4]) {
-    for (const s of [3.2, 6.2]) computerDesk(x, s, 0, x < 0 ? Math.PI / 2 : -Math.PI / 2);
+    for (const s of (x < 0 ? [2.8] : [3.2, 7.2])) computerDesk(x, s, 0, x < 0 ? Math.PI / 2 : -Math.PI / 2);
   }
-  for (const x of [-7, 0, 7]) computerDesk(x, 16.4, galleryY, 0);
+  const galleryDesks = [-49,-43,-38,-32,-24,-18,-13,-7,0,7,13,18,24,32,38,43,49];
+  for (const x of galleryDesks) computerDesk(x, 16.4, galleryY, 0);
 
   // Large pin-up partitions and original procedural architectural drawings.
   function partition(x, s, ry = 0, width = 3.8) {
@@ -421,8 +425,8 @@ export function buildWestminsterRoom(surfaces, spec) {
     }
     kit.solidAt(x, s, ry, width / 2 + 0.1, 0.25);
   }
-  partition(-8.7, 6.7, Math.PI / 2, 4.2);
-  partition(8.7, 6.7, Math.PI / 2, 4.2);
+  partition(-8.4, 7.65, Math.PI / 2, 3.6);
+  partition(8.7, 7.65, Math.PI / 2, 3.6);
   partition(-3.8, 9.7, 0, 3.4);
   partition(3.8, 9.7, 0, 3.4);
 
@@ -450,14 +454,53 @@ export function buildWestminsterRoom(surfaces, spec) {
       }
     }
   });
-  kit.sign(drawing, -8.58, 1.55, 6.7, 3.5, 2.3, Math.PI / 2);
-  kit.sign(drawing, 8.58, 1.55, 6.7, 3.5, 2.3, -Math.PI / 2);
+  kit.sign(drawing, -8.28, 1.55, 7.65, 3.4, 2.3, Math.PI / 2);
+  kit.sign(drawing, 8.58, 1.55, 7.65, 3.4, 2.3, -Math.PI / 2);
   kit.sign(drawing, -3.8, 1.55, 9.62, 2.9, 2.3, 0);
   kit.sign(drawing, 3.8, 1.55, 9.62, 2.9, 2.3, 0);
 
-  // Blue-chair critique area beneath the gallery, with a projection screen.
-  for (const s of [13.0, 14.2, 15.4, 16.6]) {
-    for (const x of [-6, -3, 0, 3, 6]) chair(x, s, 0, 0, 0x174d78);
+  // Six repeated structural bays along a continuous studio floor.
+  const bay = w/6;
+  for (let i=0;i<6;i++) {
+    const x = (i-2.5)*bay;
+    kit.box(concrete,x,h-.55,d/2,.32,.5,d);
+    for (const y of [galleryY-.36,h-.84]) {
+      kit.ibox('glow',0xfff8de,x,y,y>galleryY?6:14.5,.18,.04,y>galleryY?11:5);
+    }
+    for (const s of [2,17]) {
+      kit.box(concrete,x, h/2,s,.38,h,.38);
+      kit.solid(x,s,.4,.4);
+    }
+    plaque(kit,'STUDIO   /   0'+(i+1),x,4.24,d-.17,4.3);
+    if (Math.abs(x)<12) continue;
+    for (const dx of [-5,0,5]) {
+      if (x===27 && dx<0) continue;
+      const tx=x+dx;
+      for (const s of [3.1,10.5,14.4]) {
+        if (x===27 && dx===0 && s===10.5) continue;
+        table(tx,s);
+        chair(tx-1,s-1,0,Math.PI,0xd85b28);
+        kit.ibox('satin',0xd8bc90,tx,.85,s,2.6,.06,.94);
+        for (let j=0;j<7;j++) {
+          const height=.14+((j+i)%4)*.11;
+          kit.ibox('matte',0xf3eddf,tx-1+j*.33,.88+height/2,s+.13*Math.sin(j),.25,height,.42);
+        }
+      }
+      if (x!==27) {
+        partition(tx,8.5,0,3.2);
+        kit.sign(drawing,tx,1.5,8.41,2.9,2.2);
+      }
+    }
+  }
+
+  // Tiered crit seating faces the projection wall. Leave a central aisle.
+  for (let row=0; row<4; row++) {
+    const s = 13+row*1.1, rise=(4-row)*.15;
+    for (const side of [-1,1]) {
+      kit.ibox('matte',0x655a4d,side*3.8,rise/2,s,5.4,rise,1.1);
+      kit.solid(side*3.8,s,2.85,.64);
+      for (let i=0;i<6;i++) chair(side*(1.6+i*.88),s,rise,Math.PI);
+    }
   }
   const projection = canvasTexture(1024, 512, (g, cw, ch) => {
     g.fillStyle = '#e9e7df';
@@ -505,5 +548,5 @@ export function buildWestminsterRoom(surfaces, spec) {
   group.add(kit.group);
   kit.flush(group);
 
-  return { group, obstacles: kit.obstacles.slice(), spec };
+  return { group, floorAt, obstacles: kit.obstacles.slice(), spec };
 }

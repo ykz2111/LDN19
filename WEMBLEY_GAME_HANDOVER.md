@@ -121,11 +121,13 @@ Running `runStaticChecks()` from `tools/verify.mjs` directly against `/Users/ykz
 
 ### Phase 4 — Expanding & Fidelising University of Westminster (`35 Marylebone Road`)
 
-**In progress · exterior pass** — The M35 approach now has a ramp with a shared floor profile, handrails and a raised threshold. The courtyard podium supports a T-shaped upper block with deep floor bands and paired exterior escape stairs. The stairs are visual. The existing ground foyer and studio remain linked by lift. The two rear tower models use 21 and 22 levels respectively, with a 67 m mass for Luxborough Tower. Footprints, heights of individual floors and ramp dimensions are estimates.
+**Implemented · 28 December 2026** — The M35 approach now has a ramp with a shared floor profile, handrails and a raised threshold. The courtyard podium supports a T-shaped upper block with deep floor bands and paired exterior escape stairs. The stairs are visual. The existing ground foyer and studio remain linked by lift. The two rear tower models use 21 and 22 levels respectively, with a 67 m mass for Luxborough Tower. Footprints, heights of individual floors and ramp dimensions are estimates.
 
 The [Survey of London, chapter 32, pp. 21–22](https://www.ucl.ac.uk/bartlett/sites/bartlett/files/chapter32_university_of_westminster.pdf#page=21) distinguishes LCC planning from the GLC Architect’s Department, Education Section, which designed the buildings erected in 1966–70. Ron Ringshall was job architect. The campus opened in 1970.
 
-Remaining work includes the fabrication lab, Ambika P3, interior circulation and refinement against period plans. The verification harness checks the ramp, foyer walk, studio lift and return to the street.
+From M35, walk through either rear opening into the sheltered podium garden. Approach the central lifts for the studios or the stair door on the left for Ambika P3. Use E or the onscreen arrow to travel and F or the exit button to leave from any level. The upper studio has six bays across 108 m, a tiered crit area, a stair to the computer gallery and a glazed CAT Lab on the right. The gallery and lower floor share a footprint. The stair profile controls camera height and the guards prevent dropping off the edge. The lab equipment is static scenery.
+
+The 26 × 50 m P3 hall has guarded testing pits and an original walk-through installation. The courtyard, floor plans, machines and exhibition are interpretations based on §4.1. The routes and placements are estimates, including the stair portal and gallery. No measured period floor plans were available. The verification harness walks all three spaces and checks the street return.
 
 **Original brief**
 

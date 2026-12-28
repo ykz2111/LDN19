@@ -159,6 +159,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
     list.push({id:`${id}-interior`,group:'STATION, MARKETS & SHOPS',kind:interiorKinds[id]||'Interior',name:item.label,type:'interior',building:id,door:item});
    }
    if(door('westminster')){
+    list.push({id:'ambika-interior',group:'MARYLEBONE & BAKER STREET',kind:'Campus · B1',name:'Ambika P3',type:'interior',building:'ambika',door:door('westminster')});
     list.push({id:'westminster-studio-interior',group:'STATION, MARKETS & SHOPS',kind:'Campus · 4F/5F Studio',name:'University of Westminster Studio',type:'interior',building:'westminster-studio',door:door('westminster')});
    }
    for(const item of DOORS.filter(entry=>entry.outlet)){
@@ -303,7 +304,6 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
   const yaw=this.interiors.takeLift(lift);
   if(yaw==null)return false;
   this.yaw=yaw;this.pitch=0.02;this.bob=0;this.release();
-    this.tube.update(0,0,0);
   this.resetView();
   return true;
  }
@@ -495,7 +495,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    // Match the tour tripod height and slow to a walking pace in the narrow aisles.
    const spec=this.interiors.active.spec;
    const position=this.interiors.move(dt,a,b,this.yaw,(spec.pace??(spec.tourTitle?1.48:5))*(running?1.6:1));
-   cam.position.set(position.x,spec.entry?.eye??1.66,position.z);
+   cam.position.set(position.x,position.y+(spec.entry?.eye??1.66),position.z);
    cam.rotation.set(this.pitch,-this.yaw,0,'YXZ');
    this.bob=0;
    if(this.interiors.atTrain){this.descend();return}
@@ -519,8 +519,8 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    if(this.tourMenu&&!spec.suite)this.tourMenu.hidden=inCourt;
    if(inCourt){
     const court=spec.courtyard;
-    this.bar.querySelector('small').textContent='RESIDENT COURTYARD · ESTIMATE';
-    title.textContent=`${spec.name} ${court.space||'courtyard'}`;
+    this.bar.querySelector('small').textContent=court.campus?'M35 · PODIUM GARDEN · EST.':'RESIDENT COURTYARD · ESTIMATE';
+    title.textContent=court.campus?spec.name:`${spec.name} ${court.space||'courtyard'}`;
     title.style.fontSize='clamp(14px,4.5vw,19px)';
     this.bar.querySelector('b').textContent=`Est. ${court.width.toFixed(1)} × ${court.depth.toFixed(1)} m`;
     this.tip.textContent=this.touch?'':'F · Return to the street';

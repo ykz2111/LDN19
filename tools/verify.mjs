@@ -444,6 +444,11 @@ const VIEWS = [
   { id: '10-ldo-row', label: 'London Designer Outlet row', type: 'street', x: 215, s: 576, yaw: 0, pitch: 0.05, evening: false },
   { id: '11-boxpark-interior', label: 'BOXPARK interior', type: 'teleport', dest: 'boxpark-interior', evening: false },
   { id: '12-raffles-court', label: 'Raffles House courtyard', type: 'teleport', dest: 'raffles-court', evening: false },
+  { id: 'garden', type:'teleport', dest:'westminster-interior', pose:[5.8,18.3,-.4,.15] },
+  { id: 'studio', type:'teleport', dest:'westminster-studio-interior', pose:[0,1.8,-.25,.17], compare:true },
+  { id: 'lab', type:'teleport', dest:'westminster-studio-interior', pose:[15,5,.82,-.06] },
+  { id: 'gallery', type:'teleport', dest:'westminster-studio-interior', pose:[-10.2,12.5,1.94,-.24,3.6] },
+  { id: 'p3', type:'teleport', dest:'ambika-interior', pose:[0,3,.04,.16], compare:true },
   { id: '13-tube-platform', label: 'Tube platform', type: 'tube', mode: 'platform', compare: true },
   { id: '14-tube-carriage', label: 'Tube carriage interior', type: 'tube', mode: 'carriage' }
 ];
@@ -821,7 +826,42 @@ async function main() {
         'Entrance stays active through the recessed landing. Only the centre gate is open.');
       if (foyer) rooms.walkRoom(0,14);
       const studio = foyer && s.takeWestminsterLift() && rooms.activeId === 'westminster-studio';
+      if (studio) {
+        rooms.walkRoom(0,3.7);
+        rooms.walkRoom(-10.2,0);
+        rooms.walkRoom(0,7);
+        const up = rooms.cameraPosition().y === 3.6;
+        rooms.walkRoom(6,0);
+        rooms.walkRoom(0,-4);
+        const guard = rooms.s > 11.5 && rooms.floorY === 3.6;
+        rooms.walkRoom(-6,0);
+        rooms.walkRoom(0,5.3-rooms.s);
+        check('gallery-stairs', up && guard && rooms.floorY === 0 && rooms.s < 5.5,
+          JSON.stringify({up,guard,x:rooms.x,s:rooms.s,y:rooms.floorY}));
+        rooms.walkRoom(28,0);
+        rooms.walkRoom(0,5);
+        check('cat-lab', rooms.x>17 && rooms.s>7 && rooms.s<8 && !rooms.walkable(14,9),
+          JSON.stringify({x:rooms.x,s:rooms.s,bench:!rooms.walkable(18,9)}));
+        rooms.walkRoom(0,5.3-rooms.s);
+        rooms.walkRoom(-rooms.x,0);
+        rooms.walkRoom(0,-3.7);
+      }
       const returned = studio && s.takeWestminsterLift() && rooms.activeId === 'westminster';
+      if (returned) {
+        rooms.walkRoom(5.8,0);
+        rooms.walkRoom(0,6.2);
+        const garden = rooms.inCourtyard && !rooms.walkable(8,23) && !rooms.nearLift;
+        rooms.walkRoom(0,-6.2);
+        rooms.walkRoom(-9.2,0);
+        rooms.walkRoom(0,2);
+        check('podium-garden', garden && !rooms.inCourtyard, 'Cross rear threshold and return past planters.');
+        const p3 = s.takeWestminsterLift() && rooms.activeId==='ambika';
+        if (p3) rooms.walkRoom(0,44);
+        const aisle = rooms.s>45 && !rooms.walkable(6.5,20) && !rooms.walkable(-6.5,20);
+        if (p3) rooms.walkRoom(0,-44);
+        check('ambika', p3 && aisle && s.takeWestminsterLift() && rooms.activeId==='westminster',
+          'Cross the exhibition, check guarded pits, return to M35.');
+      }
       if (rooms.active) s.leaveBuilding();
       check('m35-return', returned && s.allowed(s.x,s.s) && Math.abs(s.x+24)<1,
         'Walk the foyer, take the studio lift both ways and return to the ramp.');
@@ -891,6 +931,7 @@ async function main() {
           } else if (v.type === 'teleport') {
             s.setEvening(!!v.evening);
             s.teleportTo(v.dest, s.teleport.destination(v.dest));
+            if (v.pose) [s.interiors.x,s.interiors.s,s.yaw,s.pitch,s.interiors.floorY=0] = v.pose;
           } else if (v.type === 'tube') {
             if (s.interiors?.active) s.leaveBuilding();
             s.setEvening(false);

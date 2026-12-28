@@ -11,6 +11,7 @@ import { OUTLET_UNITS, OUTLET_FRONT } from './outletPlan.js';
 import { buildOutletRoom } from './outletInteriors.js';
 import { buildStationHall } from './stationHall.js';
 import { buildReception } from './receptionRooms.js';
+import { buildAmbika } from './campus.js';
 import { buildWestminsterFoyer, buildWestminsterRoom } from './westminsterRoom.js';
 import { BAKER, M35_RAMP } from './bakerPlan.js';
 
@@ -58,15 +59,24 @@ const SPECS = {
     name: 'University of Westminster', tag: '35 MARYLEBONE RD · GROUND FOYER · EST.',
     origin: [7000, 0], width: 24, depth: 18, height: 4.6, rot: 0,
     entryX: 0, entryS: 1.1, entryYaw: 0, lit: 18, representative: true,
-    lift: { x: 0, s: 15.6, radius: 3.0, target: 'westminster-studio', label: 'Take lift to 4F/5F Architecture Studio', arrivalX: 0, arrivalS: 1.6, arrivalYaw: 0 },
-    note: 'Representative Marylebone ground foyer; walk to the rear lifts for the 4F/5F Architecture Studio.'
+    courtyard: { width: 32, depth: 16, space: 'podium garden', shelter: [7000,-26,16,8], campus: true },
+    stairs: { x: -3.4, s: 16, radius: 2.2, target: 'ambika', label: 'Down to Ambika P3', arrivalS: 2 },
+    lift: { x: 0, s: 15.6, radius: 2.55, target: 'westminster-studio', label: 'Take lift to 4F/5F Architecture Studio', arrivalX: 0, arrivalS: 1.6, arrivalYaw: 0 },
+    note: 'Estimated layout. Rear lifts to studios, left stairs to P3, glass doors to garden.'
   },
   'westminster-studio': {
     name: 'University of Westminster', tag: 'MARYLEBONE CAMPUS · 4F/5F ARCHITECTURE STUDIO · EST.',
-    origin: [7200, 0], width: 24, depth: 18, height: 8.4, rot: 0,
+    origin: [7200, 0], width: 108, depth: 18, height: 8.4, rot: 0,
     entryX: 0, entryS: 1.6, entryYaw: 0, lit: 18, representative: true,
     lift: { x: 0, s: 1.5, radius: 2.8, target: 'westminster', label: 'Take lift to Ground Foyer (M35)', arrivalX: 0, arrivalS: 13.8, arrivalYaw: Math.PI },
-    note: 'Representative 4F/5F architecture-studio section; walkable lower floor and visual mezzanine are estimates, not a surveyed plan.'
+    note: 'Estimated six-bay studio. Stairs on the left, fabrication lab on the right.'
+  },
+  ambika: {
+    name: 'Ambika P3', tag: 'B1 · REPRESENTATIVE EXHIBITION · EST.',
+    origin: [7400, 0], width: 26, depth: 50, height: 12, rot: 0,
+    entryS: 2, representative: true, lit: 16,
+    lift: { x: 0, s: 1.5, radius: 2.5, target: 'westminster', label: 'Up to M35 foyer', arrivalX: -3.4, arrivalS: 14.5, arrivalYaw: Math.PI },
+    note: 'Estimated testing hall with an illustrative installation.'
   },
   felda: {
     name: 'Felda House', tag: 'RECEPTION',
@@ -246,6 +256,7 @@ export class Interiors {
   room(id) {
     if (!this.rooms.has(id)) {
       const built = id === 'troubadour' ? buildTroubadour(this.surfaces, SPECS[id])
+        : id === 'ambika' ? buildAmbika(this.surfaces, SPECS[id])
         : id === 'westminster' ? buildWestminsterFoyer(this.surfaces, SPECS[id])
         : id === 'westminster-studio' ? buildWestminsterRoom(this.surfaces, SPECS[id])
         : SPECS[id]?.outlet ? buildOutletRoom(id, this.surfaces, SPECS[id])
@@ -334,6 +345,8 @@ export class Interiors {
   }
 
   get nearLift() {
+    const stairs = this.active?.spec.stairs;
+    if (stairs && !this.inCourtyard && Math.hypot(this.x-stairs.x, this.s-stairs.s) < stairs.radius) return stairs;
     const lift = this.active?.spec.lift;
     if (!lift || this.inCourtyard) return null;
     return Math.hypot(this.x - lift.x, this.s - lift.s) < lift.radius ? lift : null;
@@ -343,6 +356,7 @@ export class Interiors {
     if (!lift || !this.active) return null;
     const next = this.room(lift.target);
     this.active.group.visible = false;
+    this.floorY = 0;
     this.active = next;
     this.activeId = lift.target;
     this.rot = next.spec.rot;
@@ -412,6 +426,7 @@ export class Interiors {
   enter(id, x, s, yaw) {
     const room = this.room(id);
     this.streetPose = { x, s, yaw };
+    this.floorY = 0;
     this.active = room;
     this.activeId = id;
     this.parentLobby = null;
@@ -481,6 +496,7 @@ export class Interiors {
       if (this.walkable(nx, this.s)) this.x = nx;
       const ns = this.s + ds / count;
       if (this.walkable(this.x, ns)) this.s = ns;
+      if (this.active.floorAt) this.floorY = this.active.floorAt(this.x, this.s, this.floorY);
     }
   }
 
@@ -492,6 +508,11 @@ export class Interiors {
     if (!court) {
       const limitX = spec.width / 2 - margin;
       if (Math.abs(x) > limitX || s <= 0.6 || s >= spec.depth - 0.4) return false;
+      if (this.active.floorAt) {
+        const y = this.active.floorAt(x,s,this.floorY);
+        if (!Number.isFinite(y) || Math.abs(y-this.floorY) > .09) return false;
+        if (y > 0) return true;
+      }
       return !this.blocked(x, s);
     }
     if (s <= 0.6 || s >= spec.depth + court.depth - 0.35) return false;
@@ -540,7 +561,7 @@ export class Interiors {
     const cos = Math.cos(this.rot), sin = Math.sin(this.rot);
     return {
       x: this.origin.x + this.x * cos - this.s * sin,
-      y: 0,
+      y: this.floorY,
       z: this.origin.z - this.x * sin - this.s * cos
     };
   }
