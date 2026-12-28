@@ -516,6 +516,7 @@ export class Tube {
       background: '#0b2041ee', color: 'white', padding: '12px 20px', borderRadius: '16px',
       whiteSpace: 'pre', textAlign: 'center', pointerEvents: 'none'
     });
+    this.info.classList.add('tube-info');
     this.actions = ['train-front', 'arrow-left-right', 'log-out'].map((icon, i) => addButton({
       icon, label: ['Enter Wembley Park platforms', 'Change platform', 'Exit to the street'][i],
       onPress: () => this.act(i),
@@ -571,27 +572,29 @@ export class Tube {
     this.info.hidden = street;
     this.p.bar.hidden = !street;
     if (this.p.pad) this.p.pad.hidden = !street && !platform;
+    if (this.p.sprintButton) this.p.sprintButton.hidden = !street;
     if (street) return;
+    const hint = key => this.p.touch ? '' : key + ' ';
     const line = this.met ? 'Metropolitan' : 'Jubilee';
     const nextName = NAMES[this.nextStationIndex];
     const destinationName = NAMES[this.destinationIndex];
     if (platform) {
       if (home) {
-        this.info.textContent = `${line} line · Southbound\nPlatform ${this.currentPlatform} · Next stop ${nextName}\nT Board   C Change line   X Exit`;
+        this.info.textContent = `${line} line · Southbound\nPlatform ${this.currentPlatform} · Next stop ${nextName}\n${hint('T')}Board · ${hint('C')}Change line · ${hint('X')}Exit`;
       } else if (this.back) {
-        this.info.textContent = `${line} line · ${NAMES[this.stop]}\nNorthbound · Platform ${this.currentPlatform} · T Board to Wembley Park${atBaker ? '   X Exit to Marylebone Rd' : ''}\nC Change platform`;
+        this.info.textContent = `${line} line · ${NAMES[this.stop]}\nNorthbound · Platform ${this.currentPlatform} · ${hint('T')}Board to Wembley Park${atBaker ? ` · ${hint('X')}Exit to Marylebone Rd` : ''}\n${hint('C')}Change platform`;
       } else {
         const platformLabel = atBaker
           ? `Platform ${this.currentPlatform} · ${this.met ? 'Metropolitan' : 'Jubilee'} southbound`
           : `${this.currentPlatform === 4 ? 'Jubilee' : 'Metropolitan'} southbound platform`;
-        this.info.textContent = `${line} line · ${NAMES[this.stop]}\n${platformLabel} · T Board return to Wembley Park${atBaker ? '   X Exit to Marylebone Rd' : ''}\nC Change platform`;
+        this.info.textContent = `${line} line · ${NAMES[this.stop]}\n${platformLabel} · ${hint('T')}Board return to Wembley Park${atBaker ? ` · ${hint('X')}Exit to Marylebone Rd` : ''}\n${hint('C')}Change platform`;
       }
     } else if (m === 'board') {
       this.info.textContent = `${line} line\nBoarding for ${destinationName}…`;
     } else if (m === 'ride') {
       this.info.textContent = `${line} line\nNext stop: ${nextName}\nDrag to look around`;
     } else if (m === 'arrived') {
-      this.info.textContent = `${line} line · ${NAMES[this.stop]}\nArrived · ${this.continuous ? `T Continue to ${nextName}` : 'T Step onto platform'}`;
+      this.info.textContent = `${line} line · ${NAMES[this.stop]}\nArrived · ${this.continuous ? `${hint('T')}Continue to ${nextName}` : `${hint('T')}Step onto platform`}`;
     } else if (m === 'leave') {
       this.info.textContent = `${line} line · ${NAMES[this.stop]}\nStepping onto the platform…`;
     }
@@ -674,7 +677,8 @@ export class Tube {
     this.elapsed = 0;
     this.p.release();
     this.p.pitch = -0.1;
-    this.p.yaw = this.side * 1.38;
+    this.p.yaw = this.side * 0.18;
+    this.p.game.postfx?.reset();
     this.x = 0; this.z = 3;
     this.show();
   }

@@ -46,11 +46,15 @@ export class BootScene extends Scene {
   this.prompt=addText('');this.prompt.className='prompt';this.prompt.hidden=true;
    this.scooterReadout=addText('');this.scooterReadout.className='scooter-speed';this.scooterReadout.innerHTML='<small>SHARED E-SCOOTER</small><strong>0</strong><span>km/h</span>';this.scooterReadout.hidden=true;
   this.result=addText('');this.result.className='result';
-  this.buttons=['rotate-ccw','footprints'].map((icon,i)=>addButton({icon,label:i?'Explore freely':'Replay',onPress:()=>this.choose(i),style:{position:'absolute',top:'55%',left:`calc(50% + ${i?27:-91}px)`,backgroundColor:i?'#315373':'#dc214f'}}));
+  this.buttons=['rotate-ccw','footprints'].map((icon,i)=>addButton({icon,className:'hud-button finish-action',label:i?'Explore freely':'Replay',onPress:()=>this.choose(i),style:{backgroundColor:i?'#315373':'#dc214f'}}));
   this.keys=new Set();this.ctrl=new AbortController();const on=(el,n,f)=>el.addEventListener(n,f,{signal:this.ctrl.signal});
   on(window,'keydown',e=>{
    soundUnlock();
    if(this.sleeping){e.preventDefault();return}
+   if((e.code==='Enter'||e.code==='Space')&&e.target instanceof HTMLButtonElement){
+    if(e.repeat)e.preventDefault();
+    return;
+   }
    if(this.teleport?.isOpen){
     if(e.code==='KeyG'||e.code==='Escape'){e.preventDefault();if(!e.repeat)this.setTeleportOpen(false);return}
     if(e.code==='ArrowDown'||e.code==='ArrowRight'){e.preventDefault();if(!e.repeat)this.teleport.step(1);return}
@@ -68,11 +72,8 @@ export class BootScene extends Scene {
    if(e.code==='KeyQ'&&this.interiors?.roomTours?.[1]){
     e.preventDefault();if(!e.repeat)this.enterAccommodationRoom(this.interiors.roomTours[1].id);return;
    }
-   if((e.code==='Enter'||e.code==='Space')&&this.tourMenu?.contains(e.target)){
-    e.preventDefault();if(!e.repeat)e.target.click();return;
-   }
    if(e.code==='KeyM'){e.preventDefault();if(!e.repeat)this.setMapOpen(true);return}
-   if(e.code==='KeyC'){e.preventDefault();if(!e.repeat)this.cycleWeather();return}
+   if(e.code==='KeyC'&&this.tube?.mode==='street'){e.preventDefault();if(!e.repeat)this.cycleWeather();return}
    if(e.code==='KeyZ'){e.preventDefault();if(!e.repeat)this.sleep();return}
    if(e.code==='KeyN'){e.preventDefault();if(!e.repeat)this.toggleEvening();return}
    if(!/^(Key[WASDFREVB]|Arrow\w+|Enter|Space|ShiftLeft|ShiftRight)$/.test(e.code))return;e.preventDefault();
@@ -96,7 +97,7 @@ export class BootScene extends Scene {
    // Sprint under the thumb that steers, the door action where a thumb reaches
    // on the other side.
    this.sprintButton=addButton({icon:'zap',label:'Run',onPress:()=>this.padSprint=true,onRelease:()=>this.padSprint=false,style:{position:'absolute',left:'24px',bottom:'calc(env(safe-area-inset-bottom) + 158px)',width:'60px',height:'60px',backgroundColor:'#0b20418c'}});
-   this.doorButton=addButton({icon:'door-open',label:'Go through the door',onPress:()=>this.interact(),style:{position:'absolute',left:'50%',transform:'translateX(-50%)',bottom:'calc(env(safe-area-inset-bottom) + 26px)',backgroundColor:'#0b2041d9'}});
+   this.doorButton=addButton({icon:'door-open',className:'hud-button door-action',label:'Go through the door',onPress:()=>this.interact(),style:{position:'absolute',left:'50%',transform:'translateX(-50%)',bottom:'calc(env(safe-area-inset-bottom) + 26px)',backgroundColor:'#0b2041d9'}});
     this.bikeButton=addButton({icon:'bike',label:'Mount bicycle',onPress:()=>this.toggleBicycle(),style:{position:'absolute',right:'22px',bottom:'calc(env(safe-area-inset-bottom) + 98px)',backgroundColor:'#dc214f',boxShadow:'0 5px 16px #091d3970'}});
     this.bikeButton.hidden=true;
      this.scooterButton=addButton({icon:'zap',label:'Mount shared e-scooter',onPress:()=>this.toggleScooter(),style:{position:'absolute',right:'22px',bottom:'calc(env(safe-area-inset-bottom) + 98px)',backgroundColor:'#9acb2c',boxShadow:'0 5px 16px #091d3970'}});
@@ -113,12 +114,11 @@ export class BootScene extends Scene {
   this.sleepButton.hidden=true;
   this.sleepButton.setAttribute('aria-keyshortcuts','Z');
   this.weatherButton.setAttribute('aria-keyshortcuts','C');
-  for(const button of [this.sleepButton,this.weatherButton])on(button,'click',e=>{if(!e.detail)button===this.sleepButton?this.sleep():this.cycleWeather()});
   this.weatherLabel();
   this.restScreen=addText('');this.restScreen.className='rest-screen';this.restScreen.hidden=true;
   this.restScreen.setAttribute('role','status');
   this.best=Infinity;this.bob=0;this.choose(0);this._lastAmbient=null;
-this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,this.bicycle.bike,...this.scooters.items.map(item=>item.group));this.interiors=new Interiors(this.root,this.surfaces,this.tube);this.localMap=new LocalMap(this.bicycle,open=>this.setMapOpen(open));this.teleport=new TeleportMenu(this.teleportDestinations(),touch,open=>this.setTeleportOpen(open),(id,destination)=>this.teleportTo(id,destination));
+this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,this.bicycle.bike,...this.scooters.items.map(item=>item.group));this.interiors=new Interiors(this.root,this.surfaces,this.tube);this.localMap=new LocalMap(this.bicycle,open=>this.setMapOpen(open),touch);this.teleport=new TeleportMenu(this.teleportDestinations(),touch,open=>this.setTeleportOpen(open),(id,destination)=>this.teleportTo(id,destination));
  }
  center(){this.ax=this.az=0;this.id=null;if(this.pad)this.pad.firstChild.style.transform='none'}
  release(){this.center();this.keys.clear();this.look=null;this.padSprint=false}
@@ -180,6 +180,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    if(destination.type==='street'){
     this.x=destination.x;this.s=destination.s;this.y=this.groundAt(this.x,this.s);this.v=0;
     this.yaw=destination.yaw||0;this.pitch=0.02;this.bob=0;this.release();
+    this.tube.update(0,0,0);
     return true;
    }
    if(!destination.door)return false;
@@ -213,7 +214,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    const mode=forecasts[this.weatherIndex],button=this.weatherButton;
    button.textContent=mode.label;
    button.style.backgroundImage=`var(--icon-${mode.icon})`;
-   button.title=`${mode.label} · C to change weather`;
+   button.title=this.touch?`Change weather · ${mode.label}`:`${mode.label} · C to change weather`;
    button.setAttribute('aria-label',button.title);
   }
   cycleWeather(){
@@ -298,6 +299,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
   const yaw=this.interiors.takeLift(lift);
   if(yaw==null)return false;
   this.yaw=yaw;this.pitch=0.02;this.bob=0;this.release();
+    this.tube.update(0,0,0);
   this.resetView();
   return true;
  }
@@ -431,6 +433,9 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    for(const [a,b,c,d] of this.walls)if(x>a&&x<b&&s>c&&s<d)return false;
    return true;
   }
+  // The podium footprint overlaps the upper flights. Keep the lift shaft
+  // blocked even there, leaving the two landing crossings open.
+  if(s>OLYMPIC_STEPS.sStart&&s<OLYMPIC_STEPS.sEnd&&Math.abs(x)<1.55)return false;
   const stationDeck=s>=-8&&s<=STATION_STEPS_END&&Math.abs(x)<=22;
   const promenade=s>=16&&s<=OLYMPIC_STEPS.sStart+0.5&&Math.abs(x)<=16.5;
   const samovar=s>=474&&s<=OLYMPIC_STEPS.sStart+0.5&&Math.abs(x)<=36;
@@ -575,7 +580,19 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
   }
    x=this.x;s=this.s;spanish=isSpanish(x,s);
    if(!this.free){if(!this.cp&&Math.abs(x)<=16.5&&s>=230&&s<245)this.cp=1;if(this.cp===1&&Math.abs(x)<=22&&s>=OLYMPIC_STEPS.sStart){this.cp=2}
-   if(this.cp===2&&((spanish&&x>=SPANISH_STEPS.xBottom-1.5)||(inStadiumPodium(x,s)&&s>=OLYMPIC_STEPS.sEnd))){this.cp=3;this.done=true;sound('complete');this.release();this.best=Math.min(this.best,this.t);this.result.hidden=false;this.result.innerHTML=`<small>3 / 3 · WEMBLEY STADIUM &amp; SPANISH STEPS</small><h2>Walk complete</h2>${time(this.t)} · Best ${time(this.best)}<p>Replay (R)　　　　 Explore (E)</p>`;this.buttons.forEach(b=>b.hidden=false);if(this.pad)this.pad.hidden=true}
+   if(this.cp===2&&((spanish&&x>=SPANISH_STEPS.xBottom-1.5)||(inStadiumPodium(x,s)&&s>=OLYMPIC_STEPS.sEnd))){this.cp=3;this.done=true;sound('complete');this.release();this.best=Math.min(this.best,this.t);
+    this.result.innerHTML=`<small>3 / 3 · WEMBLEY STADIUM &amp; SPANISH STEPS</small>
+     <h2>Walk complete</h2><div>${time(this.t)} · Best ${time(this.best)}</div>
+     <div class="finish-controls"></div>`;
+    const controls=this.result.querySelector('.finish-controls');
+    this.buttons.forEach((button,i)=>{
+     button.hidden=false;
+     const caption=document.createElement('span');
+     caption.textContent=(i?'Explore':'Replay')+(this.touch?'':i?' (E)':' (R)');
+     controls.append(button,caption);
+    });
+    this.result.hidden=false;
+    if(this.pad)this.pad.hidden=true}
   }
   // The door prompt: what is beside you, and whether F would open it.
   }
@@ -635,7 +652,9 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
   const title=bar.querySelector('strong');title.textContent=location;
   title.style.fontSize=location.length>15?'clamp(14px,4.7vw,20px)':'';
   let section=bar.querySelector('section');section.hidden=!!this.free||this.done||!!street;
-  let turn=this.cp===2&&s>=594&&s<=630,stairSide=x>=0?5.5:-5.5,steerSide=this.cp===2&&s>=OLYMPIC_STEPS.sStart-4&&s<624&&Math.abs(x)<2.2,dx=turn?SPANISH_STEPS.xBottom-x:steerSide?stairSide-x:0,ds=this.cp===0?230-s:this.cp===1?OLYMPIC_STEPS.sStart-s:turn?0:SPANISH_STEPS.sCenter-s;
+  const steerSide=this.cp>=1&&s>=OLYMPIC_STEPS.sStart-6&&s<OLYMPIC_STEPS.sEnd&&Math.abs(x)<2.2;
+  const dx=steerSide?(x>=0?5.5:-5.5)-x:0;
+  const ds=this.cp===0?230-s:this.cp===1?OLYMPIC_STEPS.sStart-s:steerSide?0:OLYMPIC_STEPS.sEnd-s;
   section.firstChild.style.transform=`rotate(${Math.atan2(dx,ds)-this.yaw}rad)`;
   section.lastChild.textContent=`${this.cp+1}/3   ${['Fulton Road','Olympic Steps','Spanish Steps / Podium'][this.cp]} · ${Math.ceil(Math.hypot(dx,ds))} m`;
    this.syncNavigation();

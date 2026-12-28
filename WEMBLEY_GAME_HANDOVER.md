@@ -84,6 +84,15 @@ Running `runStaticChecks()` from `tools/verify.mjs` directly against `/Users/ykz
 5. **Documentation (`TROUBADOUR.md`)**: Record sources (Quintain press release, Love London Love Culture 31 Jul 2019, Theatre Weekly 2018 exterior-only caveat) and separate confirmed facts from estimated foyer geometry and illustrative posters.
 
 ### Phase 2 — Core QA Stabilisation & Roadmap `903fefc9` Completion
+
+**QA record · 28 December 2026** — Phase 2 was implemented on top of `e047dde`, which includes the Troubadour foyer. The numbered items below preserve the original scope.
+
+- Both side stairs at x = ±5.5 m reached the podium. The local map now offers the podium as a destination. Its route crosses the centre only on the landings. The crowd checks include all six Wembley areas and re-entry for a child and a dog.
+- Run `node tools/verify.mjs --strict --metal` on macOS, or omit `--metal` for SwiftShader. The 1280 × 720 Chromium run passed 23 checks and captured 18 views including direct and post-processed station and platform views. No shader, page or network errors were recorded.
+- Chromium touch emulation at 320 × 568 covered spawn, map, teleport, Tube, Troubadour, BOXPARK and completion. Keyboard and mouse checks covered single activation, held Run, focus restoration, line changes and teleport selection. Six camera sweeps covered pans, travel, close detail, downward views and turns toward bright surfaces.
+- During a 120-frame Olympic Way walk at 800 × 450 on Apple M1 with ANGLE Metal, median frame interval was 16.7 ms and p95 was 17.6 ms. Median frame totals were 1,358 draw calls and 2,951,624 triangles across passes. These are browser frame intervals with adaptive rendering. Physical phone performance and screen-reader behaviour remain unverified.
+
+
 1. **Population Z-sign & culling fix (`src/population.js`)**: Convert all `char.group.position` and `pet.group.position` assignments to `-s`, fix distance culling sign (`cameraPos.z` vs `-a.s`), verify pedestrians/families/pets appear along Olympic Way, station, BOXPARK, residences, Arena Square, and LDO, and assess reception crowds if specified.
 2. **Olympic Steps routing (`src/navigation.js`, `src/scenes/BootScene.js`)**: Keep central inclinator collision (`|x| < 1.55`), and split/offset `MAP_PATHS` Olympic Steps segments in `src/navigation.js` to route via side stairs (`x = ±6`) so navigation completes smoothly to the podium.
 3. **Responsive HUD & accessibility (`styles/main.css`, `src/hud.js`, `src/navigation.js`, `src/tube.js`)**:

@@ -1,4 +1,4 @@
-import { addButton, addText } from './hud.js';
+import { addButton, addText, setDirectoryOpen } from './hud.js';
 import { registerIcons } from './icons.js';
 import { MAP_ROADS } from './streets.js';
 import { DOORS } from './interiors.js';
@@ -12,7 +12,7 @@ const MAP_PATHS = [
   // Olympic Way is the 33 m pedestrian spine from the station to the Stadium steps.
   { name: 'Olympic Way', width: 28, points: [[0, -3], [0, 230], [0, 474], [0, 574]] },
   { name: 'Olympic Steps', width: 32, points: [[0, 574], [0, 624]] },
-  { name: 'Spanish Steps', width: 14, points: [[0, 624], [48, 604], [78, 604]] }
+  { name: 'Spanish Steps', width: 14, points: [[0, 624], [5.5, 624], [24, 624], [48, 604], [78, 604]] }
 ];
 
 // Routing bypasses the central Olympic Steps inclinator (|x| < 1.55 blocked in BootScene.allowed)
@@ -23,7 +23,9 @@ const ROUTE_PATHS = [
   { name: 'Olympic Way', width: 28, points: [[0, -3], [0, 230], [0, 474], [0, 574]] },
   { name: 'Olympic Steps East Stair', width: 10, points: [[0, 574], [-5.5, 574], [-5.5, 624], [0, 624]] },
   { name: 'Olympic Steps West Stair', width: 10, points: [[0, 574], [5.5, 574], [5.5, 624], [0, 624]] },
-  { name: 'Spanish Steps', width: 14, points: [[0, 624], [48, 604], [78, 604]] }
+  // Join the Spanish Steps beyond the upper flight. A diagonal from the
+  // centre creates a shortcut through the lift shaft below the landing.
+  { name: 'Spanish Steps', width: 14, points: [[5.5, 624], [24, 624], [48, 604], [78, 604]] }
 ];
 
 const MAP = {
@@ -215,7 +217,7 @@ const STREET_LABELS = [
 ];
 
 export class LocalMap {
-  constructor(bicycle, onToggle) {
+  constructor(bicycle, onToggle, touch) {
     this.onToggle = onToggle;
     this.isOpen = false;
     this.player = { x: 0, s: 0, yaw: 0 };
@@ -234,6 +236,7 @@ export class LocalMap {
       ...residences.map(door => ({ id: door.id, name: door.label, type: 'residence', x: door.x, s: door.s })),
       // London Designer Outlet's late-2019 first row: one destination per unit.
       ...outlets.map(door => ({ id: door.id, name: door.label, type: 'outlet', x: door.x, s: door.s })),
+      { id: 'podium', name: 'Wembley Stadium podium', type: 'podium', x: 0, s: 626 },
       // Late-2019 Olympic Way markets, hotel and convenience shops.
       ...shops.map(door => ({ id: door.id, name: door.label, type: 'shop', x: door.x, s: door.s }))
     ];
@@ -246,6 +249,9 @@ export class LocalMap {
     this.panel = addText('', { inset: '0' });
     this.panel.className = 'local-map-overlay';
     this.panel.hidden = true;
+    this.panel.setAttribute('role', 'dialog');
+    this.panel.setAttribute('aria-modal', 'true');
+    this.panel.setAttribute('aria-label', 'Local street map');
     this.panel.innerHTML = `<div class="local-map-card">
       <header class="local-map-head"><div><div class="local-map-kicker">WEMBLEY PARK · HA9</div><h2>Local street map</h2></div></header>
       <div class="local-map-layout">
@@ -267,15 +273,15 @@ export class LocalMap {
             }).join('')}</g>
             <g id="local-map-player" transform="translate(0 0) rotate(180)"><circle class="map-user-ring" r="9"/><path class="map-user-arrow" d="M0 -7 L4.8 5.5 L0 3.3 L-4.8 5.5 Z"/></g>
           </svg>
-          <div class="local-map-legend" aria-hidden="true"><span><i></i>Station</span><span><i class="legend-bike"></i>Bike rack</span><span><i class="legend-home"></i>Residence</span><span><i class="legend-outlet"></i>Outlet</span><span><i class="legend-shop"></i>Shop &amp; market</span><span><i class="legend-theatre"></i>Theatre</span></div>
+          <div class="local-map-legend" aria-hidden="true"><span><i></i>Station</span><span><i class="legend-bike"></i>Bike rack</span><span><i class="legend-home"></i>Residence</span><span><i class="legend-outlet"></i>Outlet</span><span><i class="legend-shop"></i>Shop &amp; market</span><span><i class="legend-theatre"></i>Theatre</span><span><i class="legend-podium"></i>Podium</span></div>
         </div>
         <aside class="local-map-destinations">
-          <div class="local-map-list-title"><span>DESTINATIONS</span><span>TAP · OR PRESS 1–9, 0</span></div>
+          <div class="local-map-list-title"><span>DESTINATIONS</span><span>${touch ? 'TAP TO ROUTE' : 'PRESS 1–9, 0'}</span></div>
           <div class="local-map-list"></div>
           <div class="local-map-route-summary"><span class="local-map-route-label">Choose a destination to plot a route</span><strong class="local-map-distance">—</strong></div>
         </aside>
       </div>
-      <footer class="local-map-foot"><span>NORTH UP · STREET DISTANCES</span><span>M OR ESC TO CLOSE</span></footer>
+      <footer class="local-map-foot"><span>NORTH UP · STREET DISTANCES</span><span>${touch ? 'TAP × TO CLOSE' : 'M OR ESC TO CLOSE'}</span></footer>
     </div>`;
 
     const card = this.panel.querySelector('.local-map-card');
@@ -291,7 +297,7 @@ export class LocalMap {
         label: `Route to ${destination.name}`,
         className: 'map-destination',
         style: { position: 'relative', width: '100%', height: '48px' },
-        onPress: () => this.selectDestination(destination.id)
+        activateOnClick: true, onPress: () => this.selectDestination(destination.id)
       });
       button.innerHTML = `<span class="map-destination-number">${index < 9 ? index + 1 : index === 9 ? 0 : index + 1}</span><span class="map-destination-name">${destination.name}</span>`;
       button.setAttribute('aria-pressed', 'false');
@@ -307,7 +313,7 @@ export class LocalMap {
 
   setOpen(open) {
     this.isOpen = !!open;
-    this.panel.hidden = !this.isOpen;
+    setDirectoryOpen(this.panel, this.toggleButton, this.isOpen, this.closeButton);
     this.toggleButton.setAttribute('aria-label', this.isOpen ? 'Close local map' : 'Open local map');
     if (this.isOpen) this.update(this.player.x, this.player.s, this.player.yaw, true);
   }
@@ -337,7 +343,7 @@ export class LocalMap {
     this.playerMarker.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${(180 + yaw * 180 / Math.PI).toFixed(1)})`);
 
     if (!this.destination) return;
-    const moved = !this.routeOrigin || Math.hypot(x - this.routeOrigin.x, s - this.routeOrigin.s) >= 0.45;
+    const moved = !this.routeOrigin || Math.hypot(x - this.routeOrigin.x, s - this.routeOrigin.s) >= 0.30;
     if (!forceRoute && !moved) return;
     this.routeOrigin = { x, s };
     this.route = routeBetween({ x, s }, this.destination);

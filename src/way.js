@@ -186,20 +186,19 @@ export function build(scene, renderer) {
   // ------------------------------------------------ Olympic Way Promenade & Samovar Space
   // Open 33 m wide Staffordshire blue clay Ketley herringbone promenade following terrainY
   const ketleyMat = S['ketley-paving'].clone();
-  ketleyMat.map = S['ketley-paving'].map.clone();
-  ketleyMat.map.repeat.set(1, 1);
-  ketleyMat.map.needsUpdate = true;
-  if (S['ketley-paving'].normalMap) {
-    ketleyMat.normalMap = S['ketley-paving'].normalMap.clone();
-    ketleyMat.normalMap.repeat.set(1, 1);
-    ketleyMat.normalMap.needsUpdate = true;
-  }
-  if (S['ketley-paving'].roughnessMap) {
-    ketleyMat.roughnessMap = S['ketley-paving'].roughnessMap.clone();
-    ketleyMat.roughnessMap.repeat.set(1, 1);
-    ketleyMat.roughnessMap.needsUpdate = true;
+  // The packed roughness/AO texture shares the draped strip's metre UVs.
+  for (const slot of ['map', 'normalMap', 'roughnessMap', 'aoMap']) {
+    const source = S['ketley-paving'][slot];
+    if (!source) continue;
+    if (slot === 'aoMap' && source === S['ketley-paving'].roughnessMap) {
+      ketleyMat.aoMap = ketleyMat.roughnessMap;
+      continue;
+    }
+    ketleyMat[slot] = source.clone();
+    ketleyMat[slot].repeat.set(1, 1);
   }
   const olympicProm = new THREE.Mesh(drapedStripGeometry(16.5, 17, 575, 5, 2.4, 0.015), ketleyMat);
+  olympicProm.name = "Olympic Way paving";
   olympicProm.receiveShadow = true;
   scene.add(olympicProm);
 
@@ -238,8 +237,13 @@ export function build(scene, renderer) {
     box(bx, 8.55, -2.56, 6.4, 0.16, 0.28, metal, 'metal');
   }
   box(0, 6.85, -2.58, 11.2, 3.3, 0.1, 0x243746, 'glass-dark');
-  box(0, 6.85, -2.66, 4.6, 2.9, 0.08, 0x182b38, 'glass-dark');
-  for (const x of [-2.35, 0, 2.35]) box(x, 6.85, -2.72, 0.12, 3.05, 0.08, metal, 'metal');
+  box(0, 6.85, -2.46, 4.6, 2.9, 0.08, 0x182b38, 'glass-dark');
+  for (const x of [-2.35, 0, 2.35]) box(x, 6.85, -2.36, 0.12, 3.05, 0.08, metal, 'metal');
+  // Put the rails and handles on the public side of the glass.
+  for (const y of [5.36, 7.84, 8.34]) box(0, y, -2.35, 4.8, .10, .1, metal, 'metal');
+  for (const x of [-.22, .22]) box(x, 6.35, -2.26, .055, .66, .08, white, 'metal');
+  sign(0, 7.24, -2.29, 1.65, .25, 'Ticket hall', '#123c91', true);
+  walls.push([-24, 24, -11, -2]);
   box(0, 9.55, -2.55, 23, 0.72, 0.32, 0x123c91, 'metal-dark');
   sign(0, 9.55, -2.36, 19, 0.5, 'WEMBLEY PARK STATION', '#123c91', true);
   sign(0, 12.6, -7, 25, 1.35, 'WEMBLEY PARK', '#102d54', true);

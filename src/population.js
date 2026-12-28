@@ -19,7 +19,7 @@ const ZONES = {
   tube: {
     center: [0, 12],
     loops: [
-      [[-8, -4], [8, -4], [10, 22], [-10, 22]],
+      [[-8, 0], [8, 0], [10, 22], [-10, 22]],
       [[-5, 20], [5, 20], [5, 65], [-5, 65]]
     ]
   },
@@ -52,8 +52,8 @@ const ZONES = {
   uniAndStadium: {
     center: [0, 620],
     loops: [
-      [[-24, 585], [24, 585], [24, 645], [-24, 645]],
-      [[-45, 610], [45, 610], [45, 635], [-45, 635]]
+      [[-5.5, 570], [5.5, 570], [5.5, 638], [-5.5, 638]],
+      [[-45, 627], [45, 627], [45, 645], [-45, 645]]
     ],
     spots: [
       [-12, 625], [14, 622], [0, 638], [55, 604] // Concourse & Spanish Steps
@@ -337,11 +337,10 @@ export class WorldPopulation {
       if (cameraPos) {
         const dx = a.x - cameraPos.x;
         const dz = -a.s - cameraPos.z;
-        if (dx * dx + dz * dz > 260 * 260) {
-          a.char.group.visible = false;
-          continue;
-        }
-        a.char.group.visible = true;
+        // Leaders are updated first. Cull the pair together so a follower
+        // cannot freeze outside the radius as the leader walks back in.
+        a.char.group.visible = a.leader ? a.leader.char.group.visible : dx * dx + dz * dz <= 260 * 260;
+        if (!a.char.group.visible) continue;
       }
 
       if (a.mode === 'walk') {
@@ -391,11 +390,9 @@ export class WorldPopulation {
       if (cameraPos) {
         const dx = p.x - cameraPos.x;
         const dz = -p.s - cameraPos.z;
-        if (dx * dx + dz * dz > 180 * 180) {
-          p.pet.group.visible = false;
-          continue;
-        }
-        p.pet.group.visible = true;
+        p.pet.group.visible = dx * dx + dz * dz <= 180 * 180;
+        // A dog still follows its moving owner beyond the shorter pet radius.
+        if (!p.pet.group.visible && !p.owner?.char.group.visible) continue;
       }
 
       const { tail, legs } = p.pet.parts;

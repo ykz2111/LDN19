@@ -104,9 +104,11 @@ export function addTerrain({ root, textures }) {
   group.add(terrainMesh);
 
   // ----------------------------- Railway cutting brick retaining walls (north of Bridge Rd)
+  const wallMap = textures?.materials?.['brick-grey']?.map?.clone();
+  wallMap?.repeat.set(80, 3);
   const wallBrickMat = new THREE.MeshStandardMaterial({
     color: 0x6b5c52,
-    map: textures?.brick?.(0x705e54, 0x483f3a, 10, 4),
+    map: wallMap ?? null,
     roughness: 0.9,
     metalness: 0.0
   });

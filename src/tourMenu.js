@@ -19,8 +19,6 @@ export function tourMenu(tours, touch, enter) {
       className: 'hud-button tour-action', onPress: visit
     });
     button.setAttribute('aria-keyshortcuts', key);
-    // Keyboard and assistive activation have no preceding pointerdown.
-    button.addEventListener('click', event => { if (!event.detail) visit(); });
     row.appendChild(button);
     menu.appendChild(row);
   });

@@ -1,4 +1,4 @@
-import { addButton, addText } from './hud.js';
+import { addButton, addText, setDirectoryOpen } from './hud.js';
 import { registerIcons } from './icons.js';
 
 // A quick-travel directory for the street, residence receptions and the open
@@ -54,11 +54,11 @@ export class TeleportMenu {
       }
       const button = addButton({
         label: `Teleport to ${destination.name}`, className: 'teleport-destination',
-        style: { position: 'relative', width: '100%' }, onPress: () => this.choose(destination.id)
+        style: { position: 'relative', width: '100%' }, activateOnClick: true, onPress: () => this.choose(destination.id)
       });
       button.innerHTML = `<strong>${destination.name}</strong><span>${destination.kind}</span>`;
       button.setAttribute('aria-pressed', 'false');
-      button.addEventListener('click', event => { if (!event.detail) this.choose(destination.id); });
+      button.addEventListener('focus', () => this.highlight(index));
       this.list.appendChild(button);
       this.buttons.push(button);
     });
@@ -70,7 +70,7 @@ export class TeleportMenu {
 
   setOpen(open) {
     this.isOpen = !!open;
-    this.panel.hidden = !this.isOpen;
+    setDirectoryOpen(this.panel, this.toggleButton, this.isOpen, this.buttons[Math.max(0, this.selected)]);
     this.toggleButton.setAttribute('aria-label', this.isOpen ? 'Close teleport destinations' : 'Open teleport destinations');
     if (this.isOpen) this.highlight(this.selected >= 0 ? this.selected : 0);
   }
@@ -88,6 +88,7 @@ export class TeleportMenu {
       button.classList.toggle('is-selected', selected);
       button.setAttribute('aria-pressed', String(selected));
     });
+    this.buttons[this.selected].focus({ preventScroll: true });
     this.buttons[this.selected].scrollIntoView?.({ block: 'nearest' });
   }
 

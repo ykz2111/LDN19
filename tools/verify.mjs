@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // M0 headless verification harness for LDN19 (zero runtime dependencies).
 // Serves the repo over 127.0.0.1, launches cached Playwright Chromium with
-// SwiftShader WebGL2 via CDP (Node built-in WebSocket), captures a deterministic
+// SwiftShader WebGL2 (or Metal on macOS) via CDP (Node built-in WebSocket), captures a deterministic
 // camera rail, collects multi-pass renderer.info stats, and runs runtime +
 // static geometry/state assertions.
 //
 // Usage:
 //   node tools/verify.mjs [--out /tmp/ldn19-verify] [--mode both|postfx|forward]
 //                         [--width 1280] [--height 720] [--views a,b]
-//                         [--no-screenshots] [--strict] [--chrome /path/to/chrome]
+//                         [--metal] [--no-screenshots] [--strict] [--chrome /path/to/chrome]
 
 import { OUTLET_UNITS } from '../src/outletPlan.js';
 import http from 'node:http';
@@ -57,6 +57,7 @@ function parseArgs(argv) {
     else if (a === '--height') opts.height = Number(argv[++i]);
     else if (a === '--views') opts.views = new Set(argv[++i].split(',').map(s => s.trim()).filter(Boolean));
     else if (a === '--no-screenshots') opts.screenshots = false;
+    else if (a === '--metal') opts.metal = true;
     else if (a === '--strict') opts.strict = true;
     else if (a === '--chrome') opts.chrome = argv[++i];
     else if (a === '--timeout') opts.timeoutMs = Number(argv[++i]);
@@ -193,7 +194,7 @@ class CDPClient {
   }
 }
 
-async function launchBrowser(chromePath, width, height) {
+async function launchBrowser(chromePath, width, height, metal) {
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ldn19-chrome-'));
   const isShell = chromePath.includes('chrome-headless-shell');
   const args = [
@@ -204,8 +205,7 @@ async function launchBrowser(chromePath, width, height) {
     '--disable-gpu-sandbox',
     '--ignore-gpu-blocklist',
     '--use-gl=angle',
-    '--use-angle=swiftshader',
-    '--enable-unsafe-swiftshader',
+    ...(metal ? ['--use-angle=metal'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']),
     '--enable-webgl',
     `--window-size=${width},${height}`,
     `--user-data-dir=${userDataDir}`,
@@ -448,7 +448,7 @@ async function main() {
   const staticChecks = runStaticChecks();
   const chromePath = findChrome(opts.chrome);
   const { server, url } = await startStaticServer(ROOT);
-  const browser = await launchBrowser(chromePath, opts.width, opts.height);
+  const browser = await launchBrowser(chromePath, opts.width, opts.height, opts.metal);
   const consoleErrors = [];
   const pageErrors = [];
   const failedRequests = [];
@@ -744,6 +744,56 @@ async function main() {
       s.tube.exitToStreet();
       s.teleportTo('street-station', s.teleport.destination('street-station'));
 
+      const check = (id, passed, detail) => checks.push({
+        id, kind: 'runtime', status: passed ? 'pass' : 'fail', detail
+      });
+      const flights = Array.from({length: 199}, (_, i) => 574 + (i + 1) / 4);
+      check('olympic-steps', flights.every(t => !s.allowed(0,t) && s.allowed(-5.5,t) && s.allowed(5.5,t)),
+        'Centre blocked and both stair lanes clear at 25 cm intervals.');
+      const map = s.localMap;
+      map.update(0, 560, 0);
+      map.selectDestination('podium');
+      const path = map.route.points;
+      const clear = path.slice(1).every((end, i) => {
+        const start = path[i], dx = end.x - start.x, ds = end.s - start.s;
+        const steps = Math.ceil(Math.hypot(dx, ds) * 4);
+        for (let j = 1; j <= steps; j++) {
+          if (!s.allowed(start.x + dx*j/steps, start.s + ds*j/steps)) return false;
+        }
+        return true;
+      });
+      check('podium-route', clear && path.at(-1)?.s === 626, JSON.stringify(path));
+      map.destination = map.route = null;
+      const paving = s.root.getObjectByName('Olympic Way paving')?.material;
+      check('paving-uv', ['map','normalMap','roughnessMap','aoMap'].every(slot =>
+        paving?.[slot]?.repeat.x === 1 && paving[slot].repeat.y === 1), 'All paving layers share metre UVs.');
+      const pop = s.population;
+      const zones = [[0,12],[0,230],[14,266],[-38,215],[224,562],[365,663]];
+      const counts = zones.map(([x,t]) => {
+        pop.update(0, {x, z:-t});
+        return pop.agents.filter(a => a.char.group.visible && Math.hypot(a.x-x,a.s-t)<50).length;
+      });
+      check('crowd-z', counts.every(n => n > 0) &&
+        pop.agents.every(a => a.char.group.position.z === -a.s) &&
+        pop.pets.every(p => p.pet.group.position.z === -p.s), JSON.stringify(counts));
+      // A follower outside its old radius must move when its leader returns.
+      const dog = pop.pets.find(p => p.owner);
+      const child = pop.agents.find(a => a.role === 'child');
+      const tracks = (actor, leader, group) => {
+        const camera = {x:leader.x, z:-leader.s};
+        actor.x += 300;
+        for (let i=0; i<40; i++) pop.update(.05, camera);
+        return group.visible && Math.hypot(actor.x-leader.x, actor.s-leader.s) < 2;
+      };
+      check('crowd-followers', dog && child && tracks(dog, dog.owner, dog.pet.group) &&
+        tracks(child, child.leader, child.char.group), 'Child and dog rejoin after crossing culling boundaries.');
+      s.teleportTo('troubadour-interior');
+      const theatre = s.interiors.active?.spec;
+      s.leaveBuilding();
+      check('theatre-return', theatre?.representative && !s.interiors.active && s.allowed(s.x,s.s),
+        'Visit the theatre and return to a walkable position on Fulton Road.');
+      s.teleportTo('street-station');
+
       // 7. WebGL postfx capability & active state
       checks.push({
         id: 'postfx-initialized',
@@ -791,11 +841,7 @@ async function main() {
               s.yaw = 1.05;
               s.pitch = 0;
             } else {
-              s.tube.mode = 'platform';
-              s.tube.elapsed = 0;
-              s.tube.x = 0; s.tube.z = 3;
-              s.yaw = -1.38;
-              s.pitch = -0.05;
+              s.tube.stand();
             }
             s.tube.show();
           }
@@ -807,7 +853,7 @@ async function main() {
         const stats = await cdp.eval(`window.__verify.measureFrame()`, 60000);
         let screenshotPath = null;
         if (opts.screenshots) {
-          const shot = await cdp.send('Page.captureScreenshot', { format: 'png' });
+          const shot = await cdp.send('Page.captureScreenshot', { format: 'png' }, 60000);
           const fileName = `${view.id}--${mode}.png`;
           screenshotPath = path.join(opts.out, fileName);
           fs.writeFileSync(screenshotPath, Buffer.from(shot.data, 'base64'));
@@ -826,6 +872,7 @@ async function main() {
       timestamp: new Date().toISOString(),
       root: ROOT,
       chrome: chromePath,
+      requestedBackend: opts.metal ? 'metal' : 'swiftshader',
       viewport: { width: opts.width, height: opts.height },
       bootMs,
       summary,
