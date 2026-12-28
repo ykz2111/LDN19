@@ -191,7 +191,16 @@ export function createWeather(scene, surfaces, shadows) {
     const mat=surfaces.materials[key];
     return {mat,color:mat.color.clone(),rough:mat.roughness,env:mat.envMapIntensity};
   });
+  const seasonalLight={
+    christmas:{sun:.92,sunColor:0xe1eaf3,horizon:0xc3ced8,sky:0x879bab,hemi:.96,environment:.94},
+    autumn:{sun:1,sunColor:0xffd2a2,horizon:0xc5d3dc,sky:0x93a7b7,hemi:1,environment:1},
+    spring:{sun:1.04,sunColor:0xffe1c1,horizon:0xc5d9d1,sky:0x91b0b5,hemi:1.02,environment:1.02},
+    summer:{sun:1.12,sunColor:0xffe6bd,horizon:0xb6cbd2,sky:0x7da8bd,hemi:1.04,environment:1.06}
+  };
+  let season='autumn';
+  function setSeason(next){season=seasonalLight[next]?next:'autumn';}
   function light(mode,evening,fog,sun,hemi) {
+    const seasonLight=seasonalLight[season];
     deck.visible=!!mode.fog;
     if (shadows) shadows.visible=!evening&&!mode.fog;
     for(const {mat,color,rough,env} of paving){
@@ -203,22 +212,23 @@ export function createWeather(scene, surfaces, shadows) {
         mat.normalScale.copy(mat.userData.dryNormal).multiplyScalar(mode.wet ? .4 : 1);
       }
     }
-    if(!mode.fog)return;
-    const u=deck.material.uniforms;
-    fog.color.setHex(mode.horizon);
+    fog.color.setHex(mode.horizon??seasonLight.horizon);
+    if(mode.horizon)fog.color.lerp(new THREE.Color(seasonLight.horizon),.12);
     if(evening) fog.color.lerp(new THREE.Color(0x243249),.968);
-    fog.density=mode.fog;
+    fog.density=mode.fog??.00044;
+    const u=deck.material.uniforms;
     u.horizon.value.copy(fog.color);
-    u.zenith.value.setHex(mode.sky).multiplyScalar(evening?.068:1);
-    sun.intensity*=mode.sun;
-    if (mode.wet && !evening) sun.color.setHex(0xd7e2ec);
-    hemi.intensity=evening?.28:mode.wet?.4:.48;
-    scene.environmentIntensity=evening?.42:mode.wet?.82:.5;
+    u.zenith.value.setHex(mode.sky??seasonLight.sky).multiplyScalar(evening?.068:1);
+    if(!evening) sun.color.setHex(mode.wet?0xd7e2ec:seasonLight.sunColor);
+    sun.intensity*=(mode.sun??1)*seasonLight.sun;
+    hemi.intensity=(evening?.28:mode.wet?.4:.48)*seasonLight.hemi;
+    scene.environmentIntensity=evening?.42:(mode.wet?.82:.5)*seasonLight.environment;
   }
   function update(dt,mode,place,evening,ground,shelter){
     const outdoors=place==='street'||place==='courtyard';
-    motion.visible=place==='street'&&!mode.snow&&Math.abs(ground)<6.5;
-    motion.count=mode.wet?318:48;
+    const autumnLeaves=season==='autumn'&&!mode.snow;
+    motion.visible=place==='street'&&!mode.snow&&(!!mode.wet||autumnLeaves)&&Math.abs(ground)<6.5;
+    motion.count=mode.wet?318:autumnLeaves?48:0;
     motion.material.uniforms.rain.value=!!mode.wet;
     motion.material.uniforms.evening.value=evening;
     motion.material.uniforms.groundY.value=ground;
@@ -233,5 +243,5 @@ export function createWeather(scene, surfaces, shadows) {
     if(shelter)u.shelter.value.set(...shelter);
     else u.shelter.value.set(0,0,0,0);
   }
-  return {light,update};
+  return {light,update,setSeason};
 }

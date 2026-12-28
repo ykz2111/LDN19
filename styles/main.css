@@ -289,3 +289,11 @@ html, body {
   #hud .local-map-toggle {top: 12px}
   #hud .time-toggle {top: 74px}
 }
+
+
+
+/* Seasonal mode: a compact outdoors-only switch in the weather column. */
+#hud .season-toggle{position:absolute;z-index:12;left:max(18px,env(safe-area-inset-left));top:calc(230px + env(safe-area-inset-top));width:auto;height:45px;padding:0 16px 0 43px;border:1px solid #ffffff2b;border-radius:24px;background-color:#173654;background-repeat:no-repeat;background-size:21px;background-position:13px center;color:#fff;box-shadow:0 5px 18px #081c1e55;font:650 13px system-ui,sans-serif}
+#hud .season-toggle[hidden]{display:none!important}
+#hud .season-toggle:focus-visible{outline:2px solid #d7eadb;outline-offset:2px}
+@media(max-height:430px){#hud .season-toggle{top:calc(128px + env(safe-area-inset-top))}}

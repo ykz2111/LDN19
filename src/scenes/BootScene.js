@@ -1,4 +1,7 @@
 import {forecasts} from '../weather.js';
+import {SEASONS,DEFAULT_SEASON,resolveSeason} from '../seasons.js';
+import {createSeasonalDecorations} from '../seasonalDecorations.js';
+import {createSeasonalAudio} from '../seasonalAudio.js';
 import {Scene} from '../scene.js';
 import {addText,addButton,clearHUD} from '../hud.js';
 import {registerIcons} from '../icons.js';
@@ -38,7 +41,7 @@ export class BootScene extends Scene {
    this.bicycleCanRide=(x,s,yaw)=>this.rideAllowed(x,s,yaw,.42,1.05);
     this.scooterCanRide=(x,s,yaw)=>this.rideAllowed(x,s,yaw,.25,.62);
    
-  registerIcons(['rotate-ccw','footprints','arrow-up','door-open','log-out','zap','bike','bed-double','cooking-pot','moon','sun','message-circle',...forecasts.map(f=>f.icon)]);
+  registerIcons(['rotate-ccw','footprints','arrow-up','door-open','log-out','zap','bike','bed-double','cooking-pot','moon','sun','message-circle',...forecasts.map(f=>f.icon),...SEASONS.map(season=>season.icon)]);
   const touch=matchMedia('(any-pointer: coarse)').matches;
   this.touch=touch;
   this.bar=addText('');this.bar.className='route';this.bar.innerHTML='<small>WEMBLEY PARK</small><strong>Olympic Way</strong><b></b><section><i></i><span></span></section>';
@@ -74,6 +77,7 @@ export class BootScene extends Scene {
    }
    if(e.code==='KeyM'){e.preventDefault();if(!e.repeat)this.setMapOpen(true);return}
    if(e.code==='KeyC'){e.preventDefault();if(!e.repeat)this.cycleWeather();return}
+   if(e.code==='KeyX'){e.preventDefault();if(!e.repeat)this.cycleSeason();return}
    if(e.code==='KeyZ'){e.preventDefault();if(!e.repeat)this.sleep();return}
    if(e.code==='KeyN'){e.preventDefault();if(!e.repeat)this.toggleEvening();return}
    if(!/^(Key[WASDFREVB]|Arrow\w+|Enter|Space|ShiftLeft|ShiftRight)$/.test(e.code))return;e.preventDefault();
@@ -104,13 +108,21 @@ export class BootScene extends Scene {
   this.evening=false;
   this.timeButton=addButton({icon:'moon',label:'Switch to evening',className:'hud-button time-toggle',onPress:()=>this.toggleEvening()});
   this.weatherIndex=0;
+   this.season=DEFAULT_SEASON;this.seasonCycleIndex=-1;
+   this.seasonDecorations=createSeasonalDecorations(this.root);this.seasonDecorations.setSeason(this.season);
+   this.seasonAudio=createSeasonalAudio(this.season);
+   this.seasonButton=addButton({className:'hud-button season-toggle',label:'Change season',onPress:()=>this.cycleSeason()});
   this.weatherButton=addButton({className:'hud-button weather-toggle',label:'Change weather',onPress:()=>this.cycleWeather()});
   this.sleepButton=addButton({className:'hud-button sleep-toggle',icon:'bed-double',label:'Sleep',onPress:()=>this.sleep()});
   this.sleepButton.hidden=true;
   this.sleepButton.setAttribute('aria-keyshortcuts','Z');
   this.weatherButton.setAttribute('aria-keyshortcuts','C');
-  for(const button of [this.sleepButton,this.weatherButton])on(button,'click',e=>{if(!e.detail)button===this.sleepButton?this.sleep():this.cycleWeather()});
-  this.weatherLabel();
+   this.seasonButton.setAttribute('aria-keyshortcuts','X');
+  for(const button of [this.sleepButton,this.weatherButton,this.seasonButton])on(button,'click',e=>{
+    if(e.detail)return;
+    if(button===this.sleepButton)this.sleep();else if(button===this.weatherButton)this.cycleWeather();else this.cycleSeason();
+   });
+  this.weatherLabel();this.seasonLabel();
   this.restScreen=addText('');this.restScreen.className='rest-screen';this.restScreen.hidden=true;
   this.restScreen.setAttribute('role','status');
   this.best=Infinity;this.bob=0;this.choose(0);this._lastAmbient=null;
@@ -215,8 +227,32 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    this.weatherIndex=(this.weatherIndex+1)%forecasts.length;
    this.world.setWeather(forecasts[this.weatherIndex]);
    sound('weather');
-   this.weatherLabel();
+   this.weatherLabel();this.seasonLabel();
    this.game.postfx?.reset();
+  }
+  seasonLabel(){
+   const mode=SEASONS.find(entry=>entry.id===this.season)||SEASONS[1],button=this.seasonButton;
+   if(!button)return;
+   button.textContent=mode.label;
+   button.style.backgroundImage=`var(--icon-${mode.icon})`;
+   button.title=`${mode.label} · X to change season`;
+   button.setAttribute('aria-label',button.title);
+  }
+  cycleSeason(){
+   if(this.tube?.mode!=='street'||(this.interiors?.active&&!this.interiors.inCourtyard))return false;
+   this.seasonCycleIndex=(this.seasonCycleIndex+1)%SEASONS.length;
+   const requested=SEASONS[this.seasonCycleIndex].id;
+   const id=resolveSeason(requested,this.seasonDecorations.available);
+   const mode=SEASONS.find(entry=>entry.id===id)||SEASONS[1];
+   this.season=id;
+   this.seasonDecorations.setSeason(id);
+   this.world.setSeason(id);
+   const forecastIndex=forecasts.findIndex(entry=>entry.label===mode.forecast);
+   if(forecastIndex>=0){this.weatherIndex=forecastIndex;this.world.setWeather(forecasts[forecastIndex]);this.weatherLabel();}
+   this.seasonAudio.select(id);
+   this.seasonLabel();
+   this.game.postfx?.reset();
+   return true;
   }
   sleep(){
    if(this.sleeping||!this.interiors.nearBed||this.teleport.isOpen||this.localMap.isOpen)return;
@@ -253,6 +289,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    this.world.setNightVisible(this.evening&&street);
    if(this.timeButton)this.timeButton.hidden=!(street||court);
    this.weatherButton.hidden=!(street||court);
+   this.seasonButton.hidden=!(street||court);
    this.sleepButton.hidden=!this.interiors?.nearBed;
    if(!this.sleepButton.hidden){
     const text=(this.touch?'':'Z · ')+(this.evening?'Sleep until morning':'Sleep until evening');
@@ -467,7 +504,9 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    if(lightContext!==this._lastAmbient){this._lastAmbient=lightContext;soundAmbient(lightContext);}
    this.world.updateLighting(dt,lightContext,room?.spec.rot||0,!!room?.group.userData.daylight,
     courtView?0:this.y,courtView?room.spec.courtyard.shelter:[0,6,23,7],this.game.camera);
-   if(room)this.interiors.localLighting(this.evening,forecasts[this.weatherIndex]);
+   this.seasonAudio.update(dt,streetMode||courtView);
+   this.seasonDecorations.update(dt,this.game.camera,this.y||0,streetMode||courtView);
+    if(room)this.interiors.localLighting(this.evening,forecasts[this.weatherIndex]);
    if(this.sleeping)return;
    if(this.teleport?.isOpen)return;if(this.localMap?.isOpen){this.localMap.update(this.x,this.s,this.yaw);return}if(this.done){this.syncNavigation();return}
   const key=(a,b)=>+(this.keys.has(a)||this.keys.has(b));let a=this.ax+key('KeyD','ArrowRight')-key('KeyA','ArrowLeft'),b=this.az+key('KeyW','ArrowUp')-key('KeyS','ArrowDown');
@@ -639,5 +678,5 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
     bar.querySelector('small').textContent='575 NORTH END ROAD';
    }
  }
- dispose(){this.ctrl.abort();this.population?.dispose();soundStopAmbient();soundStop();this.interiors?.dispose();this.teleport?.dispose();this.localMap?.dispose();this.bicycle?.dispose();this.scooters?.dispose();clearHUD();if(this.surfaces)this.surfaces.dispose()}
+ dispose(){this.ctrl.abort();this.population?.dispose();soundStopAmbient();soundStop();this.interiors?.dispose();this.teleport?.dispose();this.localMap?.dispose();this.bicycle?.dispose();this.scooters?.dispose();this.seasonAudio?.dispose();clearHUD();if(this.surfaces)this.surfaces.dispose()}
 }

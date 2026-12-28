@@ -379,6 +379,10 @@ export function build(scene, renderer) {
     surfaces.dampMaterial.opacity = next.wet ? 0.92 : 0.18;
     lightContext = null;
   }
+  function setSeason(next) {
+    weather.setSeason(next);
+    lightContext = null;
+  }
   let windowLight = false;
   function aimSun(direction) {
     sunDirection.copy(direction).normalize();
@@ -543,5 +547,5 @@ export function build(scene, renderer) {
   samovarPlaza.castShadow = false;
   updateLighting(0);
 
-  return { walls, furniture, surfaces, setEvening, setWeather, setNightVisible, updateLighting };
+  return { walls, furniture, surfaces, setEvening, setWeather, setSeason, setNightVisible, updateLighting };
 }
