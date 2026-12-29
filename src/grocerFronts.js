@@ -134,7 +134,19 @@ export function buildGrocerFronts(root,surfaces,walls) {
     k.group.rotation.y=spec.rot;
     k.group.name=spec.name;
     display(k,spec,glass);
-    civic(k,spec,walls);
+    if(spec.id==='quadrant'){
+      const [x,s]=spec.face;
+      k.box(k.S['brick-red'],0,10,9,24,22,14.6);
+      k.box(k.S['brick-buff'],0,12.85,1,24,16.3,1.9);
+      for(let j=0;j<5;j++)for(let i=-3;i<=3;i++){
+        k.box(k.S['glass-dark'],i*3.1,6.3+j*3,-.03,1.9,1.82,.16);
+        k.ibox('metal',0x44484a,i*3.1,6.3+j*3,-.13,.05,1.82,.08);
+      }
+      k.ibox('satin',0x164481,0,3.8,-.12,spec.width,1.8,.22);
+      k.sign(express(),spec.entryX,3.8,-.25,4.7,1.18);
+      k.sign(board('QUADRANT COURT','#164481','#ffffff'),-2.7,3.8,-.25,5.8,1.18);
+      walls.push([x-12.3,x+12.3,s-16.6,s+.35]);
+    }else civic(k,spec,walls);
     root.add(k.flush());
   }
 }

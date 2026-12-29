@@ -27,6 +27,16 @@ const placements = {
     ...[0,1,2,3].flatMap(row=>[-1,1].map(side=>
       ['student',side*(1.6+.88*((row+(side>0?1:0))%4)),13+row*1.1,Math.PI,.51+(4-row)*.15,'listen']))
   ],
+  'westminster-library':[['student',-5.5,10.4,0,.56],['student',5.5,19.4,0,.56]],
+  'westminster-teaching':[['teacher',-10,10.4,0],['student',8,9.3,0,.56]],
+  'westminster-food':[['student',5,7.3,0,.56],['student',-5,12.3,0,.56]],
+  'westminster-print':[['student',-8,7.6,Math.PI],['teacher',-7.5,18.3,0]],
+  'wembley-arena':[['steward',-7,9,0],['employee',10.8,14.3,0]],
+  'wembley-arena-bowl':[['steward',-1,8,0],['steward',26,30,-half]],
+  'outlet-arcade':[['tourist',4,15,half],['parent',-4,29,-half]],
+  'outlet-gallery':[['tourist',-4,8,-half],['student',4,34,half]],
+  'outlet-dining':[['student',5,8.3,0,.56],['employee',9,40.5,0]],
+  'outlet-cinema':[['employee',-4,5,0]],
   ambika: [
     ['tourist',-3.3,4.32,3.04],['teacher',5.73,10.6,-2.36],
     ['student',6.55,9.97,-1.34],['tourist',-4.6,28,2.23],
@@ -61,7 +71,7 @@ function shoppers({spec,obstacles}) {
 }
 
 export function roomActivity(id,room) {
-  const layout = placements[id] ?? (['sainsburys','outlet-gap','market','butlers'].includes(id) ? shoppers(room) : []);
+  const layout = placements[id] ?? (['sainsburys','quadrant','outlet-gap','market','butlers'].includes(id) ? shoppers(room) : []);
   if (!layout.length) return;
   let seed = 43;
   for (const ch of id) seed = (Math.imul(seed,31)+ch.charCodeAt(0))>>>0;

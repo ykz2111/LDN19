@@ -1,7 +1,10 @@
 // Surveyed & OSM street centerlines for contemporary Wembley Park.
 // Drives 3D terrain-draped surfaces, LocalMap routing, walking limits, and HUD labels.
 import { OUTLET_PATH, OUTLET_FRONT, OUTLET_X0, OUTLET_X1 } from './outletPlan.js';
-import { terrainY } from './coords.js';
+import { SURVEY, terrainY } from './coords.js';
+import { groceryDoors } from './groceryPlan.js';
+const arenaDoorX=SURVEY.ovoArena.x+3.6;
+const quadrant=groceryDoors.find(door=>door.id==='quadrant');
 
 const roads = [
   ['Bridge Road', 10, [[-180, -17.5], [-32, -17.5], [0, -17.5], [32, -17.5], [180, -17.5]], 9.0],
@@ -25,7 +28,11 @@ const roads = [
   ['Scape Wembley', 0, [[-113.3, 227], [-113.3, 225]], 2.55],
   ['Lakeside Way', 0, [[263, 574], [263, 620]]],
   ['Lakeside Way', 0, [[329, 575], [329, 620]]],
-  ['London Designer Outlet', 0, OUTLET_PATH, 10]
+  ['London Designer Outlet', 0, OUTLET_PATH, 10],
+  ['Arena Square · Foyer',0,[[220,566],[arenaDoorX,566],[arenaDoorX,538]],4],
+  ['Raffles House',0,[[293,574],[293,581.6]],2.1],
+  ['Quadrant Court',0,[[336,638],[quadrant.x,638],[quadrant.x,quadrant.s]],4],
+  ['Empire Way · Quadrant Court',0,[[345,575],[394,575],[394,637],[394,663]],4]
 ];
 
 export const MAP_ROADS = roads;
@@ -168,7 +175,9 @@ export function streets({ face, flush }) {
   blade(-17.8, 232, 'FULTON ROAD', '‹   Scape Wembley');
   blade(18.0, 482, 'ENGINEERS WAY', 'Civic Centre  ·  Arena  ›');
   blade(71, 463, 'EXHIBITION WAY', "Sainsbury’s Local", true);
-  blade(160, 566, 'ARENA SQUARE', 'OVO Arena  ·  LDO  ›');
+  blade(160, 566, 'ARENA SQUARE', 'Wembley Arena  ·  LDO  ›');
+  blade(334,582,'LAKESIDE WAY','Quadrant Court  ·  Outlet  ›');
+  blade(390,634,'QUADRANT COURT','Tesco Express  ›');
   for (const [x, s, text] of [[-156, 223, 'ALBION WAY'], [-158, 158, 'NORTH END ROAD'], [219, 219, 'EMPIRE WAY'], [179, 236, 'HARBUTT ROAD'], [205, 565, 'ARENA SQUARE']]) {
     const y0 = terrainY(x, s);
     const f = face([x, s + 1.4], [x, s - 1.4]);

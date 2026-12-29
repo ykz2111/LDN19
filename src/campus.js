@@ -77,7 +77,7 @@ export function podium(kit, spec, concrete, glass, group) {
     kit.box(concrete, cx, .64, start, 5, 1.28, .2);
     kit.solid(cx, start, 2.68, .26);
     kit.ibox('metal', 0x343b40, side*7, 1.8, start, .09, 3.6, .18);
-    plaque(kit, 'Podium garden ↑', side*5.8, 3.15, start-.1, 2.25);
+    plaque(kit, 'Learning Platform ↑', side*5.8, 3.15, start-.1, 2.25);
     plaque(kit, 'M35  ·  Reception ↑', side*5.8, 3.15, start+.2, 2.25, Math.PI);
     plaque(kit, side > 0 ? 'Chiltern wing →' : '← Luxborough wing', side*8, 2.65, end-.18, 5);
     for (const s of [start+5, start+11]) {
@@ -97,6 +97,17 @@ export function podium(kit, spec, concrete, glass, group) {
   for (let x=-14; x<=14; x+=2) {
     kit.ibox('satin', 0x647b83, x, 4.9, end-.18, 1.84, 2.65, .06);
     kit.ibox('metal', 0x343e45, x, 4.9, end-.23, .07, 2.65, .08);
+  }
+  // Shared work bays occupy the sheltered outer edges; the middle remains an
+  // uninterrupted route from both rear openings to the exhibition wall.
+  plaque(kit,'LEARNING PLATFORM  /  OPEN STUDY',0,2.6,end-.18,9);
+  for(const side of [-1,1])for(const offset of [4,10]){
+    const x=side*13.4,s=start+offset;
+    kit.ibox('satin',0xcfa778,x,.77,s,2.1,.07,2.9);
+    for(const delta of [-1,1])kit.ibox('metal',0x425059,x,.38,s+delta,1.7,.76,.08);
+    kit.solid(x,s,1.22,1.64);
+    kit.ibox('matte',0xf3efe4,x,.82,s,1.2,.025,.86);
+    for(let i=0;i<5;i++)kit.ibox('matte',0xddd2bb,x-.46+i*.23,.88+i*.04,s,.18,.1+i*.08,.32);
   }
   leaves.count=idx;
   for(let x=-15;x<=15;x+=3)kit.ibox('satin',0x8e8d88,x,.002,mid,.011,.004,courtyard.depth);

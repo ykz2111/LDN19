@@ -22,7 +22,7 @@ import {
   STATION_FLIGHT_STEPS,
   STATION_FLIGHT_LENGTH,
   STATION_LANDING,
-  STATION_STEPS_END, stationStairsY,
+  SURVEY, STATION_STEPS_END, stationStairsY,
   terrainY
 } from './coords.js';
 import { addTerrain } from './terrain.js';
@@ -201,6 +201,11 @@ export function build(scene, renderer) {
   addTerrain({ root: scene, textures: surfaces });
   const stadium=addStadium({ root: scene, textures: surfaces, registerNight });
   addWestPrecinct({ root: wembleyStatic, textures: surfaces, registerNight });
+  const arenaX=SURVEY.ovoArena.x, arenaY=terrainY(arenaX,534);
+  walls.push([arenaX-36.5,arenaX+36.5,447.5,536.1]);
+  for(let i=-3;i<=3;i++)walls.push([arenaX+i*7.2-1,arenaX+i*7.2+1,534.8,537.5]);
+  sign(arenaX,arenaY+6.97,541.12,23,.72,'WEMBLEY ARENA   ·   ARENA SQUARE','#7f2332',true);
+  sign(arenaX+3.6,arenaY+3.15,536.14,5.3,.57,'FOYER   /   BOX OFFICE','#142847',true);
   const district=addDistrictBuildings({ root: scene, textures: surfaces, registerNight });
 
   buildResidences(wembleyStatic, paint, S);
@@ -227,6 +232,20 @@ export function build(scene, renderer) {
   samovarPlaza.receiveShadow = true;
   wembleyStatic.add(samovarPlaza);
 
+  // Staged Bobby Moore Bridge crossing at the foot of the station stairs.
+  // The actual upper road is represented separately behind the station.
+  box(0,5.48,30,39,.76,16,0xacaba6,'concrete');
+  for(const side of [-1,1]){
+    box(side*16.9,2.4,30,.8,5.6,16,0xe6e1d7,'stone',true);
+    for(let i=0;i<32;i++){
+      const s=22.25+i*.5;
+      for(let j=0;j<7;j++)box(side*16.47,.65+j*.48,s,.04,.47,.49,
+        [0x29435e,0x236b86,0xe0c770,0xdbe7e1][(j+Math.floor(2*Math.sin(i*.27))+4)%4],'paint-matte');
+    }
+    box(side*11,5.04,30,.24,.1,15.8,0xffefd7,'window-warm');
+    box(0,6.42,30+side*7.9,39,1.12,.18,0x535960,'metal-dark');
+    sign(0,5.51,30+side*8.04,14,.62,'BOBBY MOORE BRIDGE','#173c61',side>0);
+  }
   // Light transverse Portuguese granite accent courses across Olympic Way every 12 m
   for (let s = 24; s < 572; s += 12) {
     if (Math.abs(s - 230) < 7) continue;
@@ -664,7 +683,7 @@ export function build(scene, renderer) {
       if (dest === 'ambika') return 'ambika';
       if (dest.startsWith('westminster')) return 'campus';
       if (dest.startsWith('novotel') || dest === 'troubadour' || dest === 'greenwich') return 'hotel';
-      if (dest.startsWith('outlet-') || ['boxpark', 'market', 'butlers', 'sainsburys', 'station'].includes(dest)) return 'retail';
+      if (dest.startsWith('outlet-') || ['boxpark', 'market', 'butlers', 'sainsburys', 'quadrant', 'station'].includes(dest)) return 'retail';
       return 'residence';
     }
     if (env?.zone === 'pitch' && (evening || env?.mode === 'matchday')) return 'stadium-match';

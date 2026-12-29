@@ -1,5 +1,13 @@
 # Greater London expansion · merged implementation review
 
+## Current visitor access (supersedes the historical review below)
+
+- At M35, walk through the open centre gate to the rear lifts. E or the arrow opens the floor directory. P3, P1, ground, library, café, teaching, 4F studios and 5F gallery have separate landings. The gallery shares its physical deck and stair with the studio. The side openings lead to the roofed Learning Platform.
+- At Wembley, use the local map for the Arena Square foyer, Quadrant Court grocery and the main outlet arcade. Enter with F or the door button. Use the foyer directory for the auditorium and outlet lifts for the shopping gallery, dining and Level Four cinema. Escalator landings use the same arrow action to change scenes. F returns outside from any public floor.
+- Jubilee already serves 20 stops through North Greenwich; Metropolitan still ends at Baker Street. Street actions now use the same station lookup as Tube boarding, including Waterloo and Southwark. The Westminster and London Bridge portals are no longer the only river entry actions.
+- These are playable interpretations, not a measured campus footprint, period-verified tenancies or a reconstruction of every public concourse. The bridge is staged, the arena tiers are scenery and the cinema has no screened film. The arch uses a nominal 133 m outer crown above the pitch and 41 structural rings. Independent measurements, clearances and visual review remain open.
+- Added `tools/publicAccess.test.mjs` for floor support, lift returns, deck separation, escalators and mapped approaches. The earlier test results below do not certify these changes. See [the atlas](LONDON_ATLAS.md) for the world records.
+
 **29 December 2026** · Reviewed the *LDN19 — Greater London Expansion & Graphics Overhaul* plan against `main` at `4b194e2866906110e0e2768edb6f022fdfaf335e`, then retested the local fixes below. Git fetched and fast-forwarded from `51925c0`. The expansion plan starts at `f85157e`. Its Roman numerals describe a different scope from the older numbered milestones in the handover. The Tube extension is a separate, unnumbered section of the plan.
 
 **Decision** — Keep I, IV and V as playable checkpoints. Schedule the campus and Wembley reconstructions as outstanding work. No district has the independent route survey, matched photographic comparisons and sustained device results needed to close the whole brief. The [Phase VII graphics guide](PHASE_VII_GRAPHICS.md) proposes two passes, starting with the walk from Reuters Plaza to the B1 shops.

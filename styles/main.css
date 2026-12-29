@@ -716,3 +716,10 @@ html, body {
 }
 #hud:has(.tube-info:not([hidden])) .presentation-toggle,
 #hud:has(.tour-menu:not([hidden])) .presentation-toggle {display:none}
+
+
+/* Lift directory reuses the scrollable, safe-area-aware travel card. */
+#hud .level-directory .level-stop {min-height:46px;padding-right:48px;background-position:right 14px center;background-size:18px;background-repeat:no-repeat;cursor:pointer}
+#hud .level-directory .level-stop:hover {background-color:#25435a}
+#hud .level-directory .teleport-list {touch-action:pan-y;overscroll-behavior:contain}
+#hud .level-directory h2 {font-size:clamp(17px,5vw,24px);overflow-wrap:anywhere}

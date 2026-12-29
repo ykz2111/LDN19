@@ -189,10 +189,10 @@ export function buildWestminsterFoyer(surfaces, spec) {
     g.fillStyle = '#c8a24a'; g.fillRect(0, 0, cw, 16);
     fitText(g, 'MARYLEBONE CAMPUS · DIRECTORY', cw / 2, 58, cw - 60, 36, '#ffffff', 900);
     const levels = [
-      ['4F – 5F', 'Architecture & Cities Studios · Fabrication Lab', '#f2c400'],
-      ['1F – 3F', 'Westminster Business School · Lecture Theatres', '#89b4e3'],
-      ['GF · M35', 'Main Reception · Library · Podium Courtyard', '#dbe6f2'],
-      ['LG · B1', 'Ambika P3 Subterranean Exhibition Hall (1,300 m²)', '#e09f5a']
+      ['4F – 5F', 'Architecture studios · Computer gallery', '#f2c400'],
+      ['1F – 3F', 'Library · Student café · Teaching', '#89b4e3'],
+      ['GF · M35', 'Main reception · Learning Platform', '#dbe6f2'],
+      ['P1 · P3', 'Fabrication & print · Ambika exhibition', '#e09f5a']
     ];
     levels.forEach(([lvl, title, badge], idx) => {
       const y = 128 + idx * 88;
@@ -248,8 +248,8 @@ export function buildWestminsterFoyer(surfaces, spec) {
   const liftHeader = canvasTexture(1024, 160, (g, cw, ch) => {
     g.fillStyle = '#0f2747'; g.fillRect(0, 0, cw, ch);
     g.fillStyle = '#f2c400'; g.fillRect(0, ch - 12, cw, 12);
-    fitText(g, 'LIFTS & STAIRS  ↑  4F / 5F ARCHITECTURE STUDIOS', cw / 2, ch * 0.46, cw - 60, 40, '#ffffff', 900);
-    fitText(g, 'Gallery stairs on left  ·  CAT Lab on right', cw / 2, ch * 0.80, cw - 80, 22, '#cbd8ea', 700);
+    fitText(g, 'LIFTS  ·  P3   P1   G   1   2   3   4   5', cw / 2, ch * 0.46, cw - 60, 40, '#ffffff', 900);
+    fitText(g, 'Step-free to all public levels · Learning Platform through side doors', cw / 2, ch * 0.80, cw - 80, 22, '#cbd8ea', 700);
   });
   kit.sign(liftHeader, 0, 3.12, rearS - 0.26, 5.4, 0.84, 0);
 
@@ -430,6 +430,7 @@ export function buildWestminsterRoom(surfaces, spec) {
     return 0;
   }
   plaque(kit, '5F  ↑  COMPUTER GALLERY', stairX, galleryY+.23, d-.2, 4.4);
+  plaque(kit,'5F · STEP-FREE LIFT',0,galleryY+2.35,d-.21,4.2);
   fabricationLab(kit);
 
   // Exposed cable trays, linear luminaires and hanging yellow power drops.

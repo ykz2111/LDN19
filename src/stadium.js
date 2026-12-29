@@ -775,11 +775,12 @@ export function addStadium({ root, textures, registerNight }) {
   // Real triangular-cross-section 7.4 m dia tubular steel space-frame arch
   // leaning 22 deg north (-s -> +z in Three.js) across the north stand.
   const archHalfSpan = 157.5; // 315 m total span
-  const archApexAboveGround = 129.0; // 133 m above -4 m pitch
   const tilt = (22 * Math.PI) / 180;
-  const segments = 56;
+  const segments = 42; // 41 interior structural diaphragms between abutments
   const chordRadius = 0.62;
-  const trussRadius = 3.7; // 7.4 m outer diameter
+  const trussRadius = 3.7 - chordRadius;
+  // The target is the outer crown after tilting, not the unrotated rise.
+  const archApexAboveGround = (133 - 4 - 3.7) / Math.cos(tilt);
 
   const chordPts = [[], [], []];
   for (let i = 0; i <= segments; i++) {
@@ -788,16 +789,16 @@ export function addStadium({ root, textures, registerNight }) {
     const ax = STADIUM_CX + u * archHalfSpan;
     const ay = Math.max(-0.5, baseH) * Math.cos(tilt);
     const as = STADIUM_CS - 6 - Math.max(-0.5, baseH) * Math.sin(tilt);
-    // Tangent along arch curve -> triangular 3-chord offsets around centerline
-    const nx = -u * 0.25;
-    const ny = Math.cos(tilt), ns = -Math.sin(tilt);
-    const offsets = [
-      [0, trussRadius * 0.92, -trussRadius * 0.35],
-      [-trussRadius * 0.25 * (1 - Math.abs(u) * 0.4), -trussRadius * 0.55, trussRadius * 0.72],
-      [trussRadius * 0.25 * (1 - Math.abs(u) * 0.4), -trussRadius * 0.55, trussRadius * 0.72]
-    ];
-    for (let k = 0; k < 3; k++) {
-      chordPts[k].push(new THREE.Vector3(ax + offsets[k][0] + nx * 0.1, Math.max(0.5, ay + offsets[k][1]), -(as + offsets[k][2] + ns * 0.05)));
+    const gradient=-2.08*archApexAboveGround*Math.sign(u)*Math.abs(u)**1.08;
+    const tangent=new THREE.Vector3(archHalfSpan,gradient*Math.cos(tilt),gradient*Math.sin(tilt)).normalize();
+    const vertical=new THREE.Vector3(0,1,0);
+    vertical.addScaledVector(tangent,-vertical.dot(tangent)).normalize();
+    const side=new THREE.Vector3().crossVectors(tangent,vertical);
+    for(let k=0;k<3;k++){
+      const angle=k*2*Math.PI/3;
+      chordPts[k].push(new THREE.Vector3(ax,ay,-as)
+        .addScaledVector(vertical,trussRadius*Math.cos(angle))
+        .addScaledVector(side,trussRadius*Math.sin(angle)));
     }
   }
   for (let k = 0; k < 3; k++) {
@@ -812,7 +813,7 @@ export function addStadium({ root, textures, registerNight }) {
   const hoopMatrices = [];
   const upVec = new THREE.Vector3(0, 1, 0);
   const tmpDir = new THREE.Vector3(), tmpQ = new THREE.Quaternion(), tmpScale = new THREE.Vector3();
-  const hoopGeo = new THREE.TorusGeometry(3.85, 0.36, 6, 16);
+  const hoopGeo = new THREE.TorusGeometry(3.50, 0.20, 8, 24);
   for (let i = 0; i < segments; i++) {
     for (let k = 0; k < 3; k++) {
       const kNext = (k + 1) % 3;
@@ -833,16 +834,18 @@ export function addStadium({ root, textures, registerNight }) {
         strutMatrices.push(m);
       }
     }
-    if (i > 2 && i < segments - 2 && i % 2 === 0) {
-      const p0 = chordPts[0][i], p1 = chordPts[0][i + 1];
-      tmpDir.subVectors(p1, p0).normalize();
+    if (i > 0) {
+      tmpDir.subVectors(chordPts[0][i],chordPts[1][i]).cross(new THREE.Vector3().subVectors(chordPts[0][i],chordPts[2][i])).normalize();
       tmpQ.setFromUnitVectors(new THREE.Vector3(0, 0, 1), tmpDir);
       const center = chordPts[0][i].clone().add(chordPts[1][i]).add(chordPts[2][i]).multiplyScalar(1 / 3);
       hoopMatrices.push(new THREE.Matrix4().compose(center, tmpQ, tmpScale.set(1, 1, 1)));
     }
   }
   group.add(instanced(strutGeo, archSteelMat, strutMatrices, true, false));
-  const glowHoops = instanced(hoopGeo, archNightGlowMat, hoopMatrices, false, false);
+  const rings=instanced(hoopGeo,archSteelMat,hoopMatrices,true,false);
+  rings.name='Wembley arch · structural diaphragms';
+  group.add(rings);
+  const glowHoops = instanced(new THREE.TorusGeometry(3.50,.205,8,24), archNightGlowMat, hoopMatrices, false, false);
   if (glowHoops) {
     const initTint = new THREE.Color(3.2, 2.95, 3.8);
     for (let i = 0; i < glowHoops.count; i++) glowHoops.setColorAt(i, initTint);

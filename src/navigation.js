@@ -11,7 +11,10 @@ import { DOORS } from './interiors.js';
 // Cross the Fulton Road centreline so the route graph splits at the approach.
 const theatre = DOORS.find(door => door.theatre);
 const theatrePath = { name: 'Theatre approach', width: 0, points: [[theatre.x, 230], [theatre.x, theatre.s]] };
+// The ticket hall is a real transition between decks, not a road through a wall.
+const stationWalk={name:'Bridge Road entrance',width:0,points:[[0,-17.5],[0,-12.3]]};
 const MAP_PATHS = [
+  stationWalk,
   theatrePath,
   ...MAP_ROADS.map(([name, width, points]) => ({ name, width, points })),
   // Olympic Way is the 33 m pedestrian spine from the station to the Stadium steps.
@@ -23,7 +26,7 @@ const MAP_PATHS = [
 // Routing bypasses the central Olympic Steps inclinator (|x| < 1.55 blocked in BootScene.allowed)
 // by guiding pedestrians up the flanking side stairs at x = ±5.5 m.
 const ROUTE_PATHS = [
-  theatrePath,
+  stationWalk, theatrePath,
   ...MAP_ROADS.map(([name, width, points]) => ({ name, width, points })),
   { name: 'Olympic Way', width: 28, points: [[0, -3], [0, 230], [0, 474], [0, 574]] },
   { name: 'Olympic Steps East Stair', width: 10, points: [[0, 574], [-5.5, 574], [-5.5, 624], [0, 624]] },
@@ -223,8 +226,7 @@ function routeBetween(origin, destination, network) {
     }
   }
   if (bestNode < 0 || !Number.isFinite(networkDistance)) {
-    if (network === ZONE_NETWORK) return null;
-    return { points: [origin, destination], distance: distance(origin, destination) };
+    return null; // Never send a walker across an unmapped gap.
   }
 
   const chain = [];
@@ -265,13 +267,14 @@ export class LocalMap {
     this.routeOrigin = null;
 
     const station = DOORS.find(door => door.id === 'station');
-    const residences = DOORS.filter(door => door.id !== 'station' && !door.outlet && !door.shop && !door.theatre);
+    const residences = DOORS.filter(door => door.id !== 'station' && !door.stationBridge && !door.campus && !door.outlet && !door.shop && !door.theatre);
     const outlets = DOORS.filter(door => door.outlet);
     const shops = DOORS.filter(door => door.shop);
     this.destinations = [
       { id: 'station', name: 'Wembley Park station', type: 'station', x: station.x, s: station.s },
       { id: 'bike-rack', name: 'Olympic Way bike rack', type: 'bike', x: bicycle.rackX, s: bicycle.rackS },
       ...DOORS.filter(door => door.theatre).map(door => ({ id: door.id, name: door.label, type: 'theatre', x: door.x, s: door.s })),
+      ...DOORS.filter(door=>door.stationBridge).map(door=>({id:door.id,name:door.label,type:'station',x:door.x,s:door.s})),
       ...residences.map(door => ({ id: door.id, name: door.label, type: 'residence', x: door.x, s: door.s })),
       // London Designer Outlet's late-2019 first row: one destination per unit.
       ...outlets.map(door => ({ id: door.id, name: door.label, type: 'outlet', x: door.x, s: door.s })),
