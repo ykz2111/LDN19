@@ -99,6 +99,36 @@ function drawMotif(g, p, w, h) {
     g.fillStyle = p.bg; g.beginPath(); g.arc(256, 355, 76, 0, Math.PI * 2); g.fill();
     g.fillStyle = p.ink; g.fillRect(102, 335, 308, 40);
   }
+  // Small lino-print details drawn over the original silhouettes. These are
+  // baked into the shared posters, not geometry repeated at every station.
+  g.strokeStyle = p.ink; g.fillStyle = p.ink; g.lineWidth = 3;
+  if (p.motif === 'archGlow') {
+    // Wembley: a lattice arch and its fan of roof stays.
+    for (let i = 0; i < 21; i++) {
+      const a = Math.PI * (1.09 + i * .039);
+      g.beginPath(); g.moveTo(256 + 186 * Math.cos(a), 470 + 186 * Math.sin(a));
+      g.lineTo(256 + 204 * Math.cos(a + .055), 470 + 204 * Math.sin(a + .055)); g.stroke();
+      if (i % 3 === 0) { g.beginPath(); g.moveTo(256 + 187 * Math.cos(a), 470 + 187 * Math.sin(a)); g.lineTo(105 + i * 15, 452); g.stroke(); }
+    }
+    g.fillRect(60, 452, 392, 11);
+  } else if (p.motif === 'blocks') {
+    // Bankside Power Station chimney and the turbine hall's tall lights.
+    g.fillStyle = '#794b40'; g.fillRect(268, 163, 29, 206);
+    g.fillStyle = p.ink; g.fillRect(265, 160, 35, 7);
+    for (let x = 80; x < 198; x += 14) g.fillRect(x, 284, 5, 144);
+  } else if (p.motif === 'arch') {
+    // Riveted roof trusses over the Borough Market stalls.
+    for (let i = 0; i < 3; i++) {
+      const cx = 110 + i * 145;
+      g.strokeRect(cx - 60, 418, 120, 6);
+      for (let j = -2; j <= 2; j++) { g.beginPath(); g.moveTo(cx + j * 20, 417); g.lineTo(cx, 362); g.stroke(); }
+    }
+  } else if (p.motif === 'dome') {
+    // Guy cables on the Greenwich peninsula's yellow masts.
+    for (const dx of [-130, -55, 55, 130]) {
+      for (const foot of [-36, 36]) { g.beginPath(); g.moveTo(256 + dx * 1.15, 205); g.lineTo(256 + dx * .75 + foot, 424); g.stroke(); }
+    }
+  }
   g.restore();
 }
 
