@@ -1,3 +1,4 @@
+import { eastBank, westBank, york, gardenRing } from './regentsPlan.js';
 import * as THREE from 'three';
 import { createCharacter, createPet } from './characters.js';
 import { animatePerson, animatePet, leashes } from './crowdMotion.js';
@@ -396,17 +397,20 @@ export class WorldPopulation {
     for (const loop of [
       [[10,2548],[-86,2548],[-86,2546.5],[10,2546.5]],
       [[74,2548],[74,2465],[94,2465],[94,2548]],
-      [[94,2465],[94,2410],[74,2410],[74,2465]]
+      [[94,2465],[94,2380],[74,2380],[74,2465]]
     ]) {
       for (let i = 0; i < 4; i++) this._spawnWalker('tourist', loop, 1.08);
     }
-    for (const spot of [[96,2431],[96,2435],[-45,2544],[-49,2544],[10,2545]]) {
+    for (const spot of [[96,2391],[96,2395],[-45,2544],[-49,2544],[10,2545]]) {
       this._spawnIdle('tourist', spot);
     }
     for (const spot of ZONES.bakerAndWestminster.spots) {
       this._chat(spot,'student','employee');
     }
 
+    for (const loop of [[...eastBank,...york.slice(1),...westBank.slice(0,-1).reverse()],gardenRing.slice(0,-1)]) {
+      for (let i=0;i<8;i++) this._spawnWalker('tourist',loop,1.08+i*.055);
+    }
     // Shop-window observers at LDO & Olympic Way, plus landmark photographers
     for (const [role, spot, yaw] of [
       ['parent', [356, 665.8], Math.PI],

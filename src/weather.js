@@ -193,12 +193,12 @@ function groundMotion(clock) {
 
 
 export function createWeather(scene, surfaces, shadows) {
-  const clock={value:0}, wind={value:new THREE.Vector2(.42,.91)}, history=createGroundWeather(), coverage=history.snow;
+  const clock={value:0}, rainActive={value:0}, wind={value:new THREE.Vector2(.42,.91)}, history=createGroundWeather(), coverage=history.snow;
   const deck=cloudDeck(clock), rain=precipitation(clock,false), snow=precipitation(clock,true);
   const motion=groundMotion(clock);
   scene.add(deck,rain,snow,motion);
   deck.visible=rain.visible=snow.visible=motion.visible=false;
-  const finish=createOutdoorFinish(history,surfaces.materials);
+  const finish=createOutdoorFinish(history,surfaces.materials,rainActive,clock);
   finish.bind(scene);
   function light(mode,evening,fog,sun,hemi) {
     deck.visible=!!mode.fog;
@@ -218,10 +218,12 @@ export function createWeather(scene, surfaces, shadows) {
   function update(dt,mode,place,evening,ground,shelter,winter){
     const outdoors=place==='street'||place==='courtyard';
     history.advance(dt,mode,evening,winter);
+    rainActive.value=outdoors&&mode.wet?1:0;
     finish.update(outdoors,shelter,ground);
-    motion.visible=place==='street'&&!mode.snow&&Math.abs(ground)<6.5;
-    motion.count=mode.wet?318:48;
-    motion.material.uniforms.rain.value=!!mode.wet;
+    // Shader puddle ripples replace flat-plane rain ring quads; keep autumn leaves.
+    motion.visible=place==='street'&&!mode.snow&&!mode.wet&&Math.abs(ground)<6.5;
+    motion.count=48;
+    motion.material.uniforms.rain.value=false;
     motion.material.uniforms.evening.value=evening;
     motion.material.uniforms.groundY.value=ground;
     clock.value+=dt;

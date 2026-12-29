@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RAIN_RIPPLES_GLSL } from './waterOptics.js';
 
 // A tileable, world-locked height field with two derivative channels. Reuse
 // it across all the outdoor surfaces, including untextured instanced props.
@@ -60,26 +61,43 @@ const surface=/* glsl */`
     float depth = wxSnow * (1.-compact) * catchment;
     float powder = smoothstep(.06,.43,depth + .98*(field-.5)) * smoothstep(.0,.13,depth);
     float frost = min(1.,wxFrost*1.6 + wxSnow*.14)*catchment*(1.-powder);
-    float gloss = max(pool, frost*.84);
-    float close = 1.-smoothstep(4.,24.,length(vViewPosition));
+    float meniscus = smoothstep(.05,.32,pool) * (1.-powder) * (1.-frost*.75);
+    float puddleWater = smoothstep(.22,.58,pool) * (1.-powder) * (1.-frost*.75);
+    float dampHalo = clamp(damp*(1.+.35*pool),.0,1.);
+    float gloss = max(puddleWater, frost*.84);
+    float viewDist = length(vViewPosition);
+    float close = 1.-smoothstep(4.,24.,viewDist);
     vec3 snowy = mix(vec3(.54,.65,.76),vec3(.89,.94,.995),smoothstep(.2,.8,field));
     snowy += (grain.a-.5)*.045*close;
-    diffuseColor.rgb *= 1.-damp*(.32+.22*pool);
+    // Wet porous stone darkens; standing water adds Beer-Lambert film absorption
+    // so mirror reflections read cleanly instead of sparkling over brick joints.
+    diffuseColor.rgb *= 1.-dampHalo*(.34+.22*pool);
+    diffuseColor.rgb *= mix(1.,.46,puddleWater);
     diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.30,.39,.49),frost*.65);
     diffuseColor.rgb = mix(diffuseColor.rgb,snowy,powder*.985);
-    roughnessFactor = mix(roughnessFactor, .31, damp);
-    roughnessFactor = mix(roughnessFactor, .082, gloss);
+    roughnessFactor = mix(roughnessFactor, .42, dampHalo);
+    roughnessFactor = mix(roughnessFactor, .026, gloss);
     roughnessFactor = mix(roughnessFactor, .86, powder);
     metalnessFactor *= 1.-powder;
     vec2 gradient = (wxPatch.gb-.5)*.26 + (grain.gb-.5)*(.09+close*.09);
     vec3 top = normalize(mat3(viewMatrix)*vec3(-gradient.x,1.,-gradient.y));
-    normal = normalize(mix(normal,top,max(powder*.85,gloss*.72)*smoothstep(.74,.97,vUpward)));
+    vec2 puddleSlope = vec2(0.0);
+    if (meniscus > .02 && viewDist < 42.0) {
+      float footprint = max(length(dFdx(p)), length(dFdy(p)));
+      puddleSlope += sampleRainRipples(p, wxClock, wxRain * (1.-underRoof), footprint) * 1.35;
+      float breezeMask = 1.0 - smoothstep(12.0, 36.0, viewDist);
+      puddleSlope += vec2(sin(p.x*2.4+wxClock*1.5), cos(p.y*2.1-wxClock*1.2)) * .007 * breezeMask;
+    }
+    vec3 puddleNormal = normalize(mat3(viewMatrix)*vec3(-puddleSlope.x, 1.0, -puddleSlope.y));
+    normal = normalize(mix(normal, top, max(powder*.85, frost*.72)*smoothstep(.74,.97,vUpward)));
+    normal = normalize(mix(normal, puddleNormal, meniscus));
   }
 `;
 
-export function createOutdoorFinish(ground, materials) {
+export function createOutdoorFinish(ground, materials, rainUniform = { value: 0 }, clockUniform = { value: 0 }) {
   const uniforms={
     wxSnow:ground.snow,wxFilm:ground.film,wxStanding:ground.puddles,wxFrost:ground.ice,
+    wxRain:rainUniform, wxClock:clockUniform,
     wxRelief:{value:reliefTile()}, outdoorMask:{value:0},
     wxShelter:{value:new THREE.Vector4()},wxCeiling:{value:0}
   };
@@ -90,7 +108,7 @@ export function createOutdoorFinish(ground, materials) {
       const list=Array.isArray(object.material)?object.material:[object.material];
       for(const m of list){
         if(!m?.isMeshStandardMaterial || attached.has(m) || m.transparent ||
-            m.roughness<.18 || /bark|foliage|palmate|ovate|glass|window-|interior|sky/i.test(m.name))continue;
+            m.roughness<.18 || /bark|foliage|palmate|ovate|glass|window-|interior|sky|water|puddle/i.test(m.name))continue;
         attached.add(m);
         const walk=m===materials['ketley-paving']||m.name==='ketley-paving';
         const compile=m.onBeforeCompile, key=m.customProgramCacheKey();
@@ -107,13 +125,14 @@ export function createOutdoorFinish(ground, materials) {
             vUpward=inverseTransformDirection(normalize(transformedNormal),viewMatrix).y;
           `);
           shader.fragmentShader=`${varyings}
-            uniform float wxSnow,wxFilm,wxStanding,wxFrost,outdoorMask,wxCeiling;
+            uniform float wxSnow,wxFilm,wxStanding,wxFrost,wxRain,wxClock,outdoorMask,wxCeiling;
             uniform vec4 wxShelter;
             uniform sampler2D wxRelief;
+            ${RAIN_RIPPLES_GLSL}
             ${walk?'#define WX_WALK':''}
           `+shader.fragmentShader.replace('#include <lights_physical_fragment>',surface+'\n#include <lights_physical_fragment>');
         };
-        m.customProgramCacheKey=()=>key+'-outdoor-v2-'+(walk?1:0);
+        m.customProgramCacheKey=()=>key+'-outdoor-v3-'+(walk?1:0);
         m.needsUpdate=true;
       }
     });

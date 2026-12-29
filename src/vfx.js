@@ -5,21 +5,21 @@ import { groundAt } from './coords.js';
 // 1. Rain splash ripple rings on wet ground (normalized lifetime curve).
 // 2. Winter/evening atmospheric sparkle motes around the player.
 // Zero per-frame allocations; all instances live in pre-allocated pools.
-export function createProceduralVfx(scene) {
+export function createProceduralVfx(scene, groundHeight = groundAt) {
   const group = new THREE.Group();
   group.name = 'ProceduralVfx';
   scene.add(group);
 
-  // --- 1. Pooled rain ripple rings ---
+  // --- 1. Pooled rain micro-splash flecks on wet surfaces ---
   const RIPPLE_COUNT = 64;
-  const rippleGeo = new THREE.RingGeometry(0.08, 0.12, 16);
+  const rippleGeo = new THREE.RingGeometry(0.015, 0.032, 12);
   rippleGeo.rotateX(-Math.PI / 2);
   const rippleMat = new THREE.MeshBasicMaterial({
     color: 0xcfe4f7,
     transparent: true,
-    opacity: 0.45,
+    opacity: 0.2,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    blending: THREE.NormalBlending,
   });
   const rippleMesh = new THREE.InstancedMesh(rippleGeo, rippleMat, RIPPLE_COUNT);
   rippleMesh.name = 'RainRipples';
@@ -74,9 +74,9 @@ export function createProceduralVfx(scene) {
     rCursor = (rCursor + 1) % RIPPLE_COUNT;
     rActive[idx] = 1;
     rAge[idx] = 0;
-    rLife[idx] = 0.45 + rand() * 0.35;
+    rLife[idx] = 0.28 + rand() * 0.22;
     rX[idx] = x;
-    rY[idx] = groundAt(x, -z) + 0.025;
+    rY[idx] = groundHeight(x, -z) + 0.018;
     rZ[idx] = z;
   }
 
@@ -92,19 +92,19 @@ export function createProceduralVfx(scene) {
     mVy[idx] = 0.18 + rand() * 0.22;
   }
 
-  function update(dt, playerPos, { rain = 0, winter = false, evening = false, outdoor = true } = {}) {
+  function update(dt, playerPos, { rain = 0, puddles = 0, winter = false, evening = false, outdoor = true } = {}) {
     group.visible = outdoor;
     if (!outdoor || !playerPos) return;
 
     const stepDt = Math.min(dt, 0.05);
 
-    // Spawn rain ripples proportional to rain intensity
-    if (rain > 0.05) {
-      spawnAccum += stepDt * rain * 48;
+    // Subtle ground-splash flecks only where rain strikes wet outdoor ground.
+    if (rain > 0.05 && puddles > 0.08) {
+      spawnAccum += stepDt * rain * 24;
       while (spawnAccum >= 1) {
         spawnAccum -= 1;
         const angle = rand() * Math.PI * 2;
-        const radius = 1.0 + rand() * 13.0;
+        const radius = 1.0 + rand() * 12.0;
         spawnRipple(playerPos.x + Math.cos(angle) * radius, playerPos.z + Math.sin(angle) * radius);
       }
     } else {
@@ -125,7 +125,7 @@ export function createProceduralVfx(scene) {
         rActive[i] = 0;
         dummy.scale.setScalar(0);
       } else {
-        const s = 0.5 + u * 2.4;
+        const s = 0.6 + u * 1.4;
         const fade = Math.sin(u * Math.PI);
         dummy.position.set(rX[i], rY[i], rZ[i]);
         dummy.scale.set(s * fade, 1, s * fade);

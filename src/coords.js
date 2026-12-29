@@ -1,3 +1,4 @@
+import { parkAt, parkFloor } from './regentsPlan.js';
 import { m35Floor } from './bakerPlan.js';
 
 // Authoritative WGS84-to-local projection and surveyed terrain elevations for
@@ -184,6 +185,7 @@ export function terrainY(x, s) {
   }
 
   // The entire staged Zone 1 apron, including the park approach, is level.
+  if (parkAt(x,s)) return 0;
   if (s > 2355 && s < 2815 && x > -225 && x < 295) {
     const bx = smoothstep(-225, -150, x) * (1 - smoothstep(150, 295, x));
     const bs = smoothstep(2355, 2370, s) * (1 - smoothstep(2740, 2815, s));
@@ -250,6 +252,7 @@ export function onPitch(x,s) {
 
 // Authoritative walkable floor elevation at any (x, s)
 export function groundAt(x, s) {
+  if (parkAt(x,s)) return parkFloor(x,s) ?? .055;
   if (onPitch(x,s)) return -3.98;
   // Station upper terrace & grand stairs + Bridge Road (A4089) overbridge deck
   if (s >= -26.5 && s <= 0 && Math.abs(x) <= 178) {

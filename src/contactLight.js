@@ -1,3 +1,4 @@
+import { bakerStreetAt } from './bakerPlan.js';
 // History alpha stores radial distance / far. Reproject the current receiver
 // into that camera, rejecting disocclusions before gathering nearby surfaces.
 const contactShader = /* glsl */`
@@ -75,7 +76,7 @@ export function createContactLight(THREE) {
     materialView(active){uniforms.showMaterial.value=active;},
     begin(scene, history, vp, eye, camera) {
       const current=scene.userData.environment;
-      const key=(current?.destination||current?.zone||'')+':'+(-camera.position.z>1550?1:0);
+      const key=(current?.destination||current?.zone||'')+':'+(bakerStreetAt(camera.position.x,-camera.position.z)?1:0);
       if (root !== scene || key!==destination) { scene.traverseVisible(bind); root=scene; destination=key; }
       uniforms.contactDepth.value = history;
       uniforms.contactVP.value.copy(vp);

@@ -1,3 +1,6 @@
+import {riverside} from './thamesPlan.js';
+import { bakerStreetAt } from './bakerPlan.js';
+import { buildPark } from './regentsPark.js';
 import * as THREE from 'three';
 import { addTheatreEntrance } from './troubadourRoom.js';
 import { createWeather, forecasts } from './weather.js';
@@ -496,6 +499,7 @@ export function build(scene, renderer) {
   walls.push(...furniture.walls);
 
   const bakerStreet = buildBakerStreetScene(scene, surfaces);
+  const park=buildPark(bakerStreet.group, furniture.lamps, renderer);
   walls.push(...bakerStreet.walls);
   furniture.lamps.push(...bakerStreet.lamps);
   addStreetLighting(scene, furniture.lamps, walls);
@@ -590,7 +594,9 @@ export function build(scene, renderer) {
   function placeSun(camera) {
     if (camera) shadowFocus.copy(camera.position);
     else shadowFocus.set(4, 1.6, -430);
-    shadowFocus.y = terrainY(shadowFocus.x, -shadowFocus.z) + 1.4;
+    shadowFocus.y = riverside(shadowFocus.x, -shadowFocus.z)
+      ? Math.min(Math.max((camera ? camera.position.y : 5) - 2.0, 1.5), 6.0)
+      : terrainY(shadowFocus.x, -shadowFocus.z) + 1.4;
     const texel = 76 / sun.shadow.mapSize.x;
     shadowFocus.x = Math.round(shadowFocus.x / texel) * texel;
     shadowFocus.z = Math.round(shadowFocus.z / texel) * texel;
@@ -658,6 +664,18 @@ export function build(scene, renderer) {
     if (env?.zone === 'pitch' && (evening || env?.mode === 'matchday')) return 'stadium-match';
     return 'outdoor';
   }
+  const waterEnv = {
+    sunDir: new THREE.Vector3().copy(sunDirection),
+    sunColor: new THREE.Color().copy(sun.color),
+    sunIntensity: sun.intensity,
+    skyZenith: new THREE.Color(0x2665a4),
+    skyHorizon: new THREE.Color(0xc5d3dc),
+    rain: 0,
+    snow: 0,
+    ice: 0,
+    wind: 1,
+    evening: false
+  };
   function updateLighting(dt, place = 'street', rotation = 0, daylight = false, ground = 0, shelter, camera = null, winter = false) {
     const hadSnow = weather.coverage.value > .12;
     weather.update(dt, mode, place, evening, ground, shelter, winter);
@@ -779,6 +797,17 @@ export function build(scene, renderer) {
       hemi.groundColor.setHex(0x8c9fb4);
     }
     setPhotoSun(sunDirection);
+    waterEnv.sunDir.copy(sunDirection);
+    waterEnv.sunColor.copy(sun.color);
+    waterEnv.sunIntensity = sun.visible ? sun.intensity : 0;
+    waterEnv.skyHorizon.copy(streetFog.color);
+    waterEnv.skyZenith.setHex(mode.fog ? mode.sky : (evening ? 0x07101f : 0x2665a4));
+    if (evening && mode.fog) waterEnv.skyZenith.multiplyScalar(0.068);
+    waterEnv.rain = mode.wet ? 1 : 0;
+    waterEnv.snow = weather.coverage.value;
+    waterEnv.ice = weather.history.ice.value;
+    waterEnv.wind = env?.wind ?? (mode.wet ? 1.7 : mode.snow ? 0.72 : 1.0);
+    waterEnv.evening = evening;
     const exposure = renderer.toneMappingExposure;
     const rate = targetExposure > exposure ? 1.8 : 4;
     renderer.toneMappingExposure += (targetExposure - exposure) * (1 - Math.exp(-dt * rate));
@@ -844,18 +873,25 @@ export function build(scene, renderer) {
     const {quality,zone}=env;
     camera.layers.set(zone==='pitch'?2:0);
     if(zone==='street'||zone==='pitch'){
-      const baker=-camera.position.z>1550;
-      const showWembley=!baker&&zone!=='pitch';
+      const baker=bakerStreetAt(camera.position.x,-camera.position.z);
+      const river=riverside(camera.position.x,-camera.position.z);
+      const showWembley=!river&&!baker&&zone!=='pitch';
       bakerStreet.group.visible=baker;
+      park.update(dt,camera,baker,env,waterEnv);
       wembleyStatic.visible=showWembley;
       district.group.visible=showWembley;
-      stadium.group.visible=!baker;
+      stadium.group.visible=!river&&!baker;
       if(district.group.visible)district.update(camera,quality);
-      if(!baker)stadium.update(dt,camera,env);
+      if(!river&&!baker)stadium.update(dt,camera,env);
     }
     sun.shadow.autoUpdate=false;
     sun.shadow.needsUpdate=lastZone!==zone||frame++%quality.shadowInterval===0;
     lastZone=zone;
+  }
+  const reflectionHidden = weather.skyObjects.slice(1);
+  function renderParkReflection(camera, env, extraHidden = []) {
+    if (!bakerStreet.group.visible) return;
+    park.renderReflection(scene, camera, true, [...reflectionHidden, ...extraHidden], env?.quality);
   }
   function setQuality(q){
     if(sun.shadow.mapSize.x!==q.shadow){
@@ -867,5 +903,5 @@ export function build(scene, renderer) {
     stadium.setQuality(q);
     furniture.setQuality?.(q);
   }
-  return { stadium,updateView,setQuality,walls, furniture, surfaces, festiveWorld, bindWeather:weather.bind, groundWeather:weather.history, weatherCoverage:weather.coverage, restoreWeatherCoverage:weather.restoreCoverage, setEvening, setWeather, setNightVisible, updateLighting };
+  return { stadium,updateView,renderParkReflection,reflectionHidden,waterEnv,setQuality,walls, furniture, surfaces, festiveWorld, bindWeather:weather.bind, groundWeather:weather.history, weatherCoverage:weather.coverage, restoreWeatherCoverage:weather.restoreCoverage, setEvening, setWeather, setNightVisible, updateLighting, dispose(){ park.dispose?.(); } };
 }

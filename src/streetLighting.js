@@ -1,3 +1,4 @@
+import { bakerStreetAt } from './bakerPlan.js';
 import * as THREE from 'three';
 import { MAP_ROADS, dist2, streetAt } from './streets.js';
 import { groundAt } from './coords.js';
@@ -24,7 +25,7 @@ export function addStreetLighting(scene, lamps, walls) {
   function post(x,s,h,dx,ds,steps=false) {
     const y = groundAt(x,s);
     if (!steps) {
-      if (s > 2300 ? bakerBlocked(x,s) : blocked(x,s)) return;
+      if (bakerStreetAt(x,s) ? bakerBlocked(x,s) : blocked(x,s)) return;
       if (walls.some(([l,r,a,b]) => x>l-.35 && x<r+.35 && s>a-.35 && s<b+.35)) return;
       if (traffic.some(e => dist2(e,x,s)<(e.width/2+.24)**2)) return;
       if (lamps.some(([lx,ls]) => (lx-x)**2+(ls-s)**2 < 7**2)) return;

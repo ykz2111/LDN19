@@ -314,3 +314,15 @@ Using `src/coords.js` (`x = (-0.27962 - lon) * 69202` → **`+x` = West, `-x` = 
 - **Existing project docs:** `WEMBLEY_STATION.md`, `INTERIORS.md`, `MARKETS.md`, `OUTLET.md`, `RESIDENCES.md`, `GRAPHICS.md`.
 - **3D model generation constraint:** In Free mode, procedural Three.js geometry and canvas textures must be used for all new architecture, props (including Sherlock Holmes statue, CAT Lab equipment, Troubadour foyer fixtures, and S8/1996 Stock cars), and signage; no external model generation tool calls should be attempted.
 - **Dimensions & authenticity:** All building envelopes, interior room sizes, street cross-sections, platform lengths, and foyer/studio layouts remain **playable estimates** unless directly attributed to a published measurement (e.g., Ambika P3 ~1,300 m², Jestico + Whiles 2,500 m² / 110 m 4th–5th floor studio, Luxborough Tower 67 m, S8 2.92 m width / 306 seats, 1996 Stock 2.63 m width / 234 seats, Troubadour 1,000–2,000 seats).
+
+### Phase IV · Thames Walk blockout
+
+Open quick travel (G or map pin), choose Thames Walk and start at Westminster Underground. M opens local routes. Cross Westminster Bridge, follow the South Bank past the Eye to Bankside and continue east. At Tower Bridge use F or the door button under either tower, follow one of the two glazed lanes and use the opposite lift to return. Engine Rooms are south of the road crossing. Quick travel returns to the original districts. Tube service remains unchanged.
+
+src/thamesPlan.js owns the bank lines, bridge profile, stops, lift volumes and deck collision. src/thames.js builds the district on first entry and reuses it on subsequent visits. Reflections mirror batched architecture under translucent water. Boats follow the inferred channel. The existing ambient bus uses courtyard outside, lobby on the high walkways and station in the engine hall. See docs/LONDON_ATLAS.md and docs/IMPLEMENTATION_PROGRESS.md for limits.
+
+## Phase I · Baker Street to Regent’s Park, 2026-12-29
+
+Use the Tube to Baker Street or open G and choose a Marylebone landmark. From the front door turn west on the north pavement and north by the side entrance. Continue past 221B, across Outer Circle and through Clarence Gate. At the path fork turn towards Clarence Bridge. Walk to Queen Mary’s Gardens, then take the southern route over York Bridge and follow the shore back to Clarence Gate. M plots routes. P or the map’s Pace button switches between 5 and 1.4 m/s in this district. Wembley challenge timing is unchanged.
+
+The old gate wall and station label at the northern boundary have been replaced. src/regentsPlan.js owns paths, water, bridge heights and park props. src/regentsPark.js draws these and updates visible detail. src/bakerPlan.js connects the station graph. The placement data drives both navigation and walkers. Read docs/LONDON_ATLAS.md for ODbL attribution and fidelity limits. Run node tools/regents.mjs and the checks in docs/IMPLEMENTATION_PROGRESS.md after editing either bank.

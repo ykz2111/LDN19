@@ -3,7 +3,7 @@
 // menu, navigation target, entry position and exit share this frame.
 export const groceries = {
   sainsburys: {
-    id: 'sainsburys', name: "Sainsbury's Local", address: '1–3 Exhibition Way',
+    id: 'sainsburys', name: "Sainsbury's Local", address: 'Brent Civic Centre · 1–3 Exhibition Way',
     tag: 'CIVIC CENTRE · 2019 PLAN', note: 'Proposed layout · Fixtures estimated',
     representative: true, width: 30, depth: 19.65, height: 3.42,
     face: [78.4,421.5], rot: -Math.PI/2, entryX: -11.25, exitX: 13.72,

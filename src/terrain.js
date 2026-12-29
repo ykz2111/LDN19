@@ -44,7 +44,7 @@ export function addTerrain({ root, textures }) {
     for (let i = 0; i <= N; i++) {
       const u = (i / N) * 2 - 1;
       const x = centerX + warpCoord(u, halfSpan, 0.26);
-      const y = terrainY(x, s);
+      const y = s>1530 && x>-680 && x<380 ? -.4 : terrainY(x, s);
       const idx = j * (N + 1) + i;
       pos[idx * 3] = x;
       pos[idx * 3 + 1] = y;

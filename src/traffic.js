@@ -1,3 +1,4 @@
+import { bakerStreetAt } from './bakerPlan.js';
 import * as THREE from 'three';
 import { MAP_ROADS, dist2 } from './streets.js';
 import { BAKER } from './bakerPlan.js';
@@ -366,7 +367,7 @@ export class Traffic {
       const group=v.isBus
         ? buildBus(v.route,v.dest)
         : buildUKCar(v.style,colours[i%colours.length],`LN19 ${String.fromCharCode(65+i)}${String.fromCharCode(66+i)}${19+i}`);
-      group.position.set(v.x,v.s>2300?0:terrainY(v.x,v.s),-v.s);group.rotation.y=-v.yaw;group.userData.driver.visible=!v.parked;root.add(group);
+      group.position.set(v.x,bakerStreetAt(v.x,v.s)?0:terrainY(v.x,v.s),-v.s);group.rotation.y=-v.yaw;group.userData.driver.visible=!v.parked;root.add(group);
       this.items.push({...v,group,speed:0,phase:i*3.1});
     });
   }
@@ -394,7 +395,7 @@ export class Traffic {
     for(const car of this.items){
       if(car===this.rider)continue;
       if(!car.parked){
-        const baker=car.s>2300,min=car.min,max=car.max;
+        const baker=bakerStreetAt(car.x,car.s),min=car.min,max=car.max;
         let stop=Math.hypot(player.x-car.x,player.s-car.s)<4.4&&!player.car;
         if(this.rider&&Math.abs(car.s-this.rider.s)<2.3){const gap=(this.rider.x-car.x)*car.dir;if(gap>0&&gap<8)stop=true;}
         for(const other of this.items)if(other!==car&&other.s===car.s&&other.dir===car.dir){
@@ -420,7 +421,7 @@ export class Traffic {
   }
   place(car,dt,turn=0,brake=0){
     const {group,speed}=car;
-    group.position.set(car.x,car.s>2300?0:terrainY(car.x,car.s),-car.s);
+    group.position.set(car.x,bakerStreetAt(car.x,car.s)?0:terrainY(car.x,car.s),-car.s);
     group.rotation.y=-car.yaw;
     const gain=-Math.expm1(-9*dt);
     const decel=dt>0?clamp(((car.lastSpeed??speed)-speed)/dt,-7,9):0;

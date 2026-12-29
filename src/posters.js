@@ -1,3 +1,4 @@
+import { bakerStreetAt } from './bakerPlan.js';
 import * as THREE from 'three';
 import { canvasTexture, fitText } from './interiorKit.js';
 import { terrainY } from './coords.js';
@@ -49,8 +50,8 @@ export function buildStreetPosters(root) {
   for(const bakerRegion of [false,true]){
     const frames=[], posts=[], glazings=[], arts=[[],[],[],[]];
     for(const [x,s,yaw,index] of specs){
-      if((s>1550)!==bakerRegion) continue;
-      stand.position.set(x,s>2300?0:terrainY(x,s),-s);
+      if((bakerStreetAt(x,s))!==bakerRegion) continue;
+      stand.position.set(x,bakerStreetAt(x,s)?0:terrainY(x,s),-s);
       stand.rotation.set(0,yaw,0);
       stand.updateMatrix();
       const push=(target,y,z=0,ry=0)=>{

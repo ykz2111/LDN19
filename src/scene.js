@@ -131,6 +131,7 @@ export class SceneManager {
       const active = post && !this._shaderError ? post : null;
       if (this.scene) {
         this.scene.update(dt);
+        this.scene.preRender?.(this.renderer, this.camera);
         if (active) active.render(this.scene.root, this.camera, dt);
         else this.renderer.render(this.scene.root, this.camera);
       }

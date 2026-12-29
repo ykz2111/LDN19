@@ -185,7 +185,7 @@ class CDPClient {
       this.ws.send(JSON.stringify({ id, method, params }));
     });
   }
-  async eval(expression, timeoutMs = 60000) {
+  async eval(expression, timeoutMs = this.timeoutMs ?? 60000) {
     const res = await this.send('Runtime.evaluate', {
       expression,
       awaitPromise: true,
@@ -426,6 +426,13 @@ function runStaticChecks() {
 }
 
 const VIEWS = [
+  {id:'thames-clock',type:'street',x:-11105,s:6820.32,yaw:1.39,pitch:.28,compare:true},
+  {id:'thames-eye',type:'street',x:-11125,s:6420,yaw:-1.22,pitch:.24},
+  {id:'thames-tower',type:'street',x:-14400,s:6088,yaw:-2.0,pitch:.1},
+  {id:'thames-snow',type:'street',x:-12790,s:5890,yaw:0,pitch:.23,winter:true},
+  {id:'thames-glass',type:'street',x:-14580,s:6051,yaw:Math.PI,pitch:-.5,glass:true},
+  {id:'thames-rain',type:'street',x:-14400,s:6088,yaw:-2,pitch:.1,rain:true},
+  {id:'thames-night',type:'street',x:-14580,s:6145,yaw:Math.PI,pitch:.22,evening:true},
   ...['felda','scape','raffles'].map(id => ({
     id:'night-'+id, type:'teleport', dest:id+'-court', evening:true
   })),
@@ -440,7 +447,15 @@ const VIEWS = [
   { id: 'asset-trial', label: 'Two generated figures at Baker Street', type: 'street', x: -47, s: 2550, yaw: Math.PI, pitch: -.08 },
   { id: 'marylebone', label: 'Tussauds and Planetarium', type: 'street', x: -40, s: 2589, yaw: Math.PI+0.46, pitch: 0.2 },
   { id: 'holmes', label: 'Station forecourt', type: 'street', x: 6, s: 2550, yaw: Math.PI-0.39, pitch: 0.12 },
-  { id: 'museum', label: '221B Baker Street', type: 'street', x: 83, s: 2433, yaw: Math.PI/2, pitch: 0.26 },
+  { id: 'museum', label: '221B Baker Street', type: 'street', x: 83, s: 2393, yaw: Math.PI/2, pitch: 0.26 },
+  { id:'gate',type:'street',x:56,s:2300,yaw:-2.75,pitch:.055,compare:true },
+  { id:'bridge',type:'street',x:8,s:2293,yaw:-2.25,pitch:.10,compare:true },
+  { id:'lake',type:'street',x:-84,s:2336,yaw:.78,pitch:.07 },
+  { id:'roses',type:'street',x:-325,s:1995,yaw:-1.45,pitch:.1 },
+  { id:'terrace',type:'street',x:92,s:2245,yaw:2.13,pitch:.2 },
+  { id:'york',type:'street',x:-277,s:2359,yaw:0,pitch:.04 },
+  { id:'park-rain',type:'street',x:-13,s:2275,yaw:2.5,pitch:.14,rain:true },
+  { id:'park-snow',type:'street',x:8,s:2293,yaw:-2.25,pitch:.1,winter:true,evening:true },
   { id: 'park', label: 'Park approach', type: 'street', x: 74, s: 2398, yaw: Math.PI, pitch: 0.09 },
   { id: 'm35', label: 'M35 ramp', type: 'street', x: -24, s: 2584, yaw: 0, pitch: 0.19 },
   { id: 'escape', label: 'Westminster east stair', type: 'street', x: -61, s: 2572, yaw: -0.46, pitch: 0.36 },
@@ -527,6 +542,7 @@ async function main() {
 
   try {
     const { cdp } = browser;
+    cdp.timeoutMs = opts.timeoutMs;
     await cdp.send('Page.enable');
     await cdp.send('Runtime.enable');
     await cdp.send('Log.enable');
@@ -608,7 +624,7 @@ async function main() {
       r.debug.onShaderError = (...args) => { compilationFailed = true; onError?.(...args); };
       const origAutoReset = r.info.autoReset;
       window.__verify = {
-        frameCalls: 0, frameTriangles: 0, frameLines: 0, framePoints: 0, framePasses: 0,
+        framePasses: 0,
         captureNext: false,
         setRenderMode(mode) {
           // SceneManager.run() closes over "const post = this.postfx" at startup,
@@ -631,7 +647,7 @@ async function main() {
         },
         measureFrame() {
           return new Promise(resolve => {
-            const t0 = performance.now();
+            let t0;
             const groups = {};
             const draw = r.renderBufferDirect;
             if (${!!opts.profile}) {
@@ -649,24 +665,25 @@ async function main() {
                 bucket.triangles += r.info.render.triangles - before;
               };
             }
-            window.__verify.frameCalls = 0;
-            window.__verify.frameTriangles = 0;
-            window.__verify.frameLines = 0;
-            window.__verify.framePoints = 0;
             window.__verify.framePasses = 0;
-            window.__verify.captureNext = true;
             requestAnimationFrame(() => {
+              t0 = performance.now();
+              r.info.autoReset = false;
+              r.info.reset();
+              window.__verify.captureNext = true;
               requestAnimationFrame(() => {
                 const t1 = performance.now();
+                window.__verify.captureNext = false;
+                r.info.autoReset = origAutoReset;
                 r.renderBufferDirect = draw;
                 const sz = g._drawSize ? r.getDrawingBufferSize(g._drawSize) : { x: r.domElement.width, y: r.domElement.height };
                 resolve({
                   profile: ${!!opts.profile} ? groups : undefined,
                   frameMs: +(t1 - t0).toFixed(2),
-                  calls: window.__verify.frameCalls,
-                  triangles: window.__verify.frameTriangles,
-                  lines: window.__verify.frameLines,
-                  points: window.__verify.framePoints,
+                  calls: r.info.render.calls,
+                  triangles: r.info.render.triangles,
+                  lines: r.info.render.lines,
+                  points: r.info.render.points,
                   passes: window.__verify.framePasses,
                   drawW: sz.x, drawH: sz.y,
                   geometries: r.info.memory.geometries,
@@ -680,37 +697,12 @@ async function main() {
           });
         }
       };
-      // Capture strictly one full animation-loop tick by wrapping setAnimationLoop?
-      // Since the loop is already running, track the first frame inside measureFrame
-      // and stop as soon as the second frame's first render call begins.
-      window.__verify.startFrame = 0;
-      r.render = function(scene, camera) {
-        const track = window.__verify.captureNext;
-        if (track && window.__verify.framePasses > 0 && scene === g.scene.root && window.__verify.mode === 'forward') {
-          window.__verify.captureNext = false;
-          return origRender(scene, camera);
-        }
-        if (track) r.info.autoReset = true;
-        const res = origRender(scene, camera);
-        if (track) {
-          window.__verify.frameCalls += r.info.render.calls;
-          window.__verify.frameTriangles += r.info.render.triangles;
-          window.__verify.frameLines += r.info.render.lines;
-          window.__verify.framePoints += r.info.render.points;
-          window.__verify.framePasses += 1;
-          if (window.__verify.mode === 'postfx' && window.__verify.framePasses >= 3) {
-            window.__verify.captureNext = false;
-          }
-        }
-        return res;
+      // Count all renderer invocations between consecutive animation frames,
+      // including optional bloom and resolve passes.
+      r.render = function(...args) {
+        if (window.__verify.captureNext) window.__verify.framePasses++;
+        return origRender(...args);
       };
-      const _origSetMode = window.__verify.setRenderMode;
-      window.__verify.setRenderMode = function(mode) {
-        window.__verify.mode = mode;
-        return _origSetMode(mode);
-      };
-      window.__verify.mode = g.postfx ? 'postfx' : 'forward';
-      r.info.autoReset = origAutoReset;
       return true;
     })()`);
 
@@ -959,7 +951,7 @@ async function main() {
       map.update(18,2544,0);
       const failures = [];
       const stops = map.destinations;
-      if (map.zone && stops.length === 9) {
+      if (map.zone && stops.length === 13) {
         for (const from of stops) {
           map.update(from.x, from.s, 0);
           for (const to of stops) {
@@ -968,18 +960,36 @@ async function main() {
             for (let i = 1; i < points.length; i++) {
               const a = points[i-1], b = points[i];
               const n = Math.max(1, Math.ceil(Math.hypot(b.x-a.x,b.s-a.s)*4));
+              let previousY = s.groundAt(a.x,a.s);
               for (let j = 0; j <= n; j++) {
                 const x = a.x+(b.x-a.x)*j/n, z = a.s+(b.s-a.s)*j/n;
-                if (!s.allowed(x,z) || Math.abs(s.groundAt(x,z)) > 0.5) {
+                const y = s.groundAt(x,z);
+                if (!s.allowed(x,z) || !Number.isFinite(y) || Math.abs(y)>1 || Math.abs(y-previousY)>.06) {
                   failures.push([from.id,to.id,x,z]);
                   break;
                 }
+                previousY=y;
               }
             }
           }
         }
       } else failures.push('Missing Zone 1 stops');
       check('marylebone-routes', !failures.length, JSON.stringify(failures.slice(0,5)));
+      for(const [id,target,from,to] of [['main-gate',354,'baker-main','park'],['side-gate',278,'baker-west','park'],['main-bridge',464,'baker-main','bridge']]){
+        const start=stops.find(p=>p.id===from);
+        map.update(start.x,start.s,0);
+        map.selectDestination(to);
+        const length=map.route.distance;
+        check(id,Math.abs(length/target-1)<=.05,length.toFixed(2)+' m');
+      }
+      check('lake-barrier',!s.allowed(-11,2282)&&s.allowed(-10.5,2277.5)&&s.groundAt(-10.5,2277.5)>.85,'Water blocked, bridge elevated.');
+      for(let visit=0;visit<2;visit++){
+        s.teleportTo('street-gardens');s.update(0);s.update(0);
+        const here=s.allowed(s.x,s.s)&&s.localMap.zone===true&&s.root.getObjectByName('bakerStreetAndWestminsterUni').visible;
+        s.teleportTo('street-station');s.update(0);s.update(0);
+        check('park-return-'+visit,here&&!s.root.getObjectByName('bakerStreetAndWestminsterUni').visible,'Garden streaming and Wembley return');
+      }
+      s.teleportTo('street-baker');
       const entries = stops.filter(stop => stop.type === 'station');
       check('baker-entrances', entries.length === 3 && entries.every(entry => {
         s.x = entry.x; s.s = entry.s; s.tube.update(0,0,0);
@@ -1234,11 +1244,16 @@ async function main() {
         return ray.intersectObject(s.root.getObjectByName(name),false)[0]?.face.normal.y > .95;
       }),'Paving and plaza face up and are visible from the street.');
       const pop = s.population;
-      const zones = [[0,12],[0,230],[14,266],[-38,215],[224,562],[365,663],[18,2544],[94,2433]];
+      const zones = [[0,12],[0,230],[14,266],[-38,215],[224,562],[365,663],[18,2544],[94,2393]];
       const counts = zones.map(([x,t]) => {
         pop.update(0, {x, z:-t});
         return pop.agents.filter(a => a.char.group.visible && Math.hypot(a.x-x,a.s-t)<50).length;
       });
+      pop.setMatchDay(true);
+      const fans=pop.agents.filter(a=>a.event);
+      const visible=fans.filter(a=>a.char.group.visible).length;
+      pop.setMatchDay(false);
+      check('match-day-crowds',visible>0&&fans.every(a=>!a.char.group.visible),'Event crowd toggles independently of park walkers.');
       check('crowd-z', counts.every(n => n > 0) &&
         pop.agents.every(a => a.char.group.position.z === -a.s) &&
         pop.pets.every(p => p.pet.group.position.z === -p.s), JSON.stringify(counts));
@@ -1260,6 +1275,28 @@ async function main() {
         'Visit the theatre and return to a walkable position on Fulton Road.');
       s.teleportTo('street-station');
 
+      s.teleportTo('river-westminster');
+      s.update(0);
+      s.localMap.update(s.x,s.s,s.yaw);
+      const connected=s.localMap.destinations.every(stop=>{
+        s.localMap.selectDestination(stop.id);
+        return s.allowed(stop.x,stop.s) && Number.isFinite(s.localMap.route?.distance);
+      });
+      check('thames-stops',connected && s.localMap.destinations.length===15,'All riverside destinations are routable and walkable.');
+      s.localMap.selectDestination('river-engines');
+      check('thames-route',s.localMap.zone==='river' && s.localMap.route?.distance>3500,
+        'Route from Westminster to the Engine Rooms using the bank and bridge network.');
+      const district=s.thames?.district;
+      for(let visit=0;visit<2;visit++){
+        s.teleportTo('river-tower');s.update(0);s.interact();
+        const above=s.y===42 && s.allowed(s.x,6020) && !s.allowed(-14580,6020);
+        s.s=5989;s.interact();
+        const below=s.y===8.5 && s.allowed(-14580,6020);
+        s.teleportTo('street-station');s.update(0);
+        check('tower-lift-'+visit,above && below && district && district===s.thames.district && !district.visible,
+          'Lift up, upper glass and void collision, lift down and return to Wembley.');
+      }
+
       // 7. WebGL postfx capability & active state
       checks.push({
         id: 'postfx-initialized',
@@ -1269,7 +1306,7 @@ async function main() {
       });
 
       return checks;
-    })()`);
+    })()`,opts.timeoutMs);
 
     // Capture deterministic camera rail
     const selectedViews = VIEWS.filter(v => !opts.views || opts.views.has(v.id));
@@ -1299,10 +1336,11 @@ async function main() {
           // checks above exercise the live clock, including full journeys.
           if (!verify.tubeUpdate) verify.tubeUpdate=s.tube.update.bind(s.tube);
           s.tube.update=verify.tubeUpdate;
-          if (v.winter || verify.winter) {
+          if (v.winter || verify.winter || v.rain || verify.rain) {
             if (s.interiors.active) s.leaveBuilding();
             if (s.tube.mode !== 'street') s.tube.exitToStreet();
-            s.weatherIndex = v.winter ? 3 : 4;
+            verify.rain=v.rain;
+            s.weatherIndex = v.rain ? 1 : v.winter ? 3 : 4;
             s.cycleWeather();
             s.world.restoreWeatherCoverage(v.winter ? .88 : 0);
             verify.winter = v.winter;
@@ -1315,7 +1353,9 @@ async function main() {
             if (s.tube?.mode !== 'street') s.tube.exitToStreet();
             if (s.interiors?.active) s.leaveBuilding();
             s.setEvening(!!v.evening);
+            s.upperBridge=false;
             s.x = v.x; s.s = v.s; s.y = s.groundAt(v.x, v.s); s.v = 0;
+            if(v.glass){s.interact();s.s=6024;}
             s.yaw = v.yaw || 0; s.pitch = v.pitch || 0.02; s.bob = 0;
             s.free = true;
             if (s.tip) s.tip.hidden = true;
@@ -1360,12 +1400,17 @@ async function main() {
           g.postfx?.reset();
           await window.__verify.waitFrames(${opts.screenshots ? 3 : 2});
           return true;
-        })()`, 60000);
+        })()`, opts.timeoutMs);
 
-        const stats = await cdp.eval(`window.__verify.measureFrame()`, 60000);
+        const stats = await cdp.eval(`(async () => {
+          const samples = [];
+          for (let i=0;i<5;i++) samples.push(await window.__verify.measureFrame());
+          samples.sort((a,b)=>a.frameMs-b.frameMs);
+          return {...samples[2], p95Ms:samples.at(-1).frameMs, heapBytes:performance.memory?.usedJSHeapSize};
+        })()`, opts.timeoutMs);
         let screenshotPath = null;
         if (opts.screenshots) {
-          const shot = await cdp.send('Page.captureScreenshot', { format: 'png' }, 60000);
+          const shot = await cdp.send('Page.captureScreenshot', { format: 'png' }, opts.timeoutMs);
           const fileName = `${view.id}--${mode}.png`;
           screenshotPath = path.join(opts.out, fileName);
           fs.writeFileSync(screenshotPath, Buffer.from(shot.data, 'base64'));

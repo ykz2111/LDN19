@@ -1,3 +1,4 @@
+import { parkAt, paths, parkStops } from './regentsPlan.js';
 // Local metres. +x west, +s south, rendered z = -s.
 export const BAKER = {
   x0: -148,
@@ -25,7 +26,7 @@ export const BAKER = {
 
 export function bakerStreetAt(x, s) {
   const { x0, x1, s0, s1 } = BAKER;
-  return x >= x0 + 1.2 && x <= x1 - 1.2 && s >= s0 + 1.2 && s <= s1 - 1.2;
+  return parkAt(x,s) || x >= x0 + 1.2 && x <= x1 - 1.2 && s >= s0 + 1.2 && s <= s1 - 1.2;
 }
 
 export const BAKER_ENTRIES = [
@@ -46,8 +47,8 @@ export const BAKER_STOPS = [
   { id: 'wax', name: 'Madame Tussauds', x: -47, s: 2546, type: 'theatre' },
   { id: 'dome', name: 'Planetarium', x: -84, s: 2546, type: 'theatre' },
   { id: 'holmes', name: 'Sherlock Holmes statue', x: 8, s: 2548, type: 'theatre' },
-  { id: 'museum', name: '221B Baker Street', x: 94, s: 2433, type: 'theatre' },
-  { id: 'park', name: 'Regent’s Park gate', x: 74, s: 2388, type: 'theatre' },
+  { id: 'museum', name: '221B Baker Street', x: 94, s: 2393, type: 'theatre' },
+  ...parkStops,
   ...BAKER_ENTRIES.slice(1)
 ];
 
@@ -55,7 +56,7 @@ export const BAKER_STOPS = [
 export const BAKER_WALKS = [
   [[-136,2548],[131,2548]], [[-136,2588],[96,2588]],
   [[18,2544],[18,2588]], [[-24,2548],[-24,2592]],
-  [[74,2388],[74,2588]], [[94,2388],[94,2588]],
+  [[74,2370],[74,2588]], [[94,2380],[94,2588]], [[74,2380],[94,2380]], ...paths,
   [[74,2410],[94,2410]], [[74,2465],[94,2465]],
   [[-8,2548],[-8,2500]], [[29,2588],[29,2668]],
   [[-78,2588],[-78,2668]], [[-107,2588],[-107,2668]]

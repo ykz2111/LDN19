@@ -32,3 +32,13 @@ To check the surfaces, use the fixed cameras in `tools/verify.mjs`. The paving s
 
 The renderer behaviour relied on here was checked against the official Three.js r185 source: rendering to a render target disables tone mapping and writes linear working-space colour; non-raw `ShaderMaterial` prefixes declare `toneMappingExposure`, `toneMapping()` and `linearToOutputTexel` for the active renderer settings; `DepthTexture` defaults to `UnsignedIntType`/`DepthFormat`/nearest filtering. The preview publisher serves this zero-build game but does not execute its scripts. Chromium captures cover desktop and emulated touch layouts. Physical phone performance and speaker playback still need an on-device check.
 
+
+### Thames Walk
+
+The Phase IV blockout batches box instances in 128 m east-west strips, using the renderer's frustum culling. The reflected instances share transform and colour attributes. The water material animates with simulation delta. Detail is retained in memory after first visit. The district does not yet have distance-based unloading, PBR ground layers, full scene reflections or dedicated lighting for evening.
+
+## Regent’s Park streaming and verification
+
+The lake and joined path strips share the same local metres as collision. Detail batches for trees, reeds, roses, benches and lamps stream by 128 m cell. Cell centres enter at 195 m and leave at 228 m. Unload disposes instance buffers and keeps shared material and primitive resources. A simpler tree stand remains in each inactive cell. The street architecture and bridge assembly remain resident. Water uses scrolling mipmapped height, roughness and colour data. Birds use elapsed simulation time.
+
+tools/verify.mjs now resets renderer.info once per sampled animation interval, disables per-pass resets and counts every render invocation through the next frame boundary. It restores autoReset after sampling. Reports include boot time, median and nearest-rank p95 of five frame intervals, draw calls, triangles, renderer allocations and optional coarse browser JS heap. This sample is a regression smoke check. It cannot establish 1080p GPU throughput, actual GPU memory use or sustained handset performance.

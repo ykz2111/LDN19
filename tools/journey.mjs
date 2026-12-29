@@ -140,6 +140,9 @@ export async function playJourney(cdp, options) {
         assert.match(await read('I.currentZone'), /Hallway/);
         await capture(id+'-threshold');
         const latch = () => options.touch?press('.door-action'):key('KeyE',true);
+        // A slow input round trip can carry us beyond the 1.1 m interaction radius.
+        // Walk back to the jamb and still require the correct door and both latch states.
+        if(await read('!I.localDoor && I.s < -1.05'))await move(1,'I.s >= -.9');
         assert.match(await read('I.localDoor?.name')||'',/fire-door-.*-A/);
         await latch();
         await until('I.localDoor?.value===0');
@@ -156,6 +159,21 @@ export async function playJourney(cdp, options) {
       assert.equal(await read('I.activeId'),id);
       record(id+'-visit','Reception, first bedroom, return, shared facilities, return.');
     }
+    stage='park';
+    await travel('street-park');
+    await press('.local-map-toggle');
+    await press('.local-map-head .map-destination');
+    assert(await read('s.localMap.realPace'));
+    await capture('park-map');
+    await press('.local-map-close');
+    await move(1,'s.s<2282');
+    if(options.touch){
+      await press('.local-map-toggle');
+      await press('.local-map-head .map-destination');
+      await press('.local-map-close');
+    }else await key('KeyP');
+    assert(await read('!s.localMap.realPace'));
+    record('park-walk','Enter Clarence Gate at walking pace and restore normal speed.');
     await travel('street-station');
     assert(await read('!I.active && s.s===0 && !s.teleport.isOpen'));
     record('restart','Return to the starting landing in the same tab.');

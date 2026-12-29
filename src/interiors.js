@@ -24,17 +24,17 @@ export const TOURS = { ...ROOM_TOURS };
 // Each property uses local metres from the entrance, x across and s inward.
 
 export const DOORS = [
-  { id: 'troubadour', x: SURVEY.troubadour.x, s: 218.8, radius: 2.6, label: 'Troubadour Wembley Park Theatre', address: '3 Fulton Road', theatre: true },
+  { id: 'troubadour', x: SURVEY.troubadour.x, s: 218.8, radius: 2.6, label: 'Troubadour Wembley Park Theatre', address: '3 Fulton Road · HA9 0SP', theatre: true },
   { id: 'station', x: 0, s: -1.3, radius: 3.2, label: 'Wembley Park station' },
   { id: 'station-bridge', x: 0, s: -12.3, radius: 3.4, label: 'Wembley Park station (Bridge Road)', address: 'Bridge Road · Step-free', stationBridge: true },
   { id: 'westminster', x: BAKER.uniDoorX, s: BAKER.uniFront - 0.9, radius: 3.2, label: 'University of Westminster', address: '35 Marylebone Road', campus: true },
   { id: 'felda', x: -139.7, s: 155, radius: 3.0, label: 'Felda House', address: '575 North End Road' },
-  { id: 'scape', x: -113.3, s: 225, radius: 3.0, label: 'Scape Wembley' },
-  { id: 'raffles', x: 293, s: 581.6, radius: 3.0, label: 'Raffles House' },
+  { id: 'scape', x: -113.3, s: 225, radius: 3.0, label: 'Scape Wembley', address: 'Fulton Road' },
+  { id: 'raffles', x: 293, s: 581.6, radius: 3.0, label: 'Raffles House', address: '6 Lakeside Way' },
   // Late-2019 Olympic Way markets, hotel and convenience shops (MARKETS.md).
-  { id: 'boxpark', x: 15.9, s: 269.7, radius: 3.4, label: 'BOXPARK Wembley', address: '18 Olympic Way', shop: true },
+  { id: 'boxpark', x: 15.9, s: 269.7, radius: 3.4, label: 'BOXPARK Wembley', address: 'Olympic Way · HA9 0JT', shop: true },
   { id: 'market', x: -15.9, s: 356, radius: 3.0, label: 'Wembley Park Market', address: '27–29 Olympic Way', shop: true },
-  { id: 'novotel', x: -23.35, s: hotelFront.hotel, radius: 3.0, label: 'Novotel London Wembley', address: '5 Olympic Way', shop: true },
+  { id: 'novotel', x: -23.35, s: hotelFront.hotel, radius: 3.0, label: 'Novotel London Wembley', address: '5 Olympic Way · HA9 0NP', shop: true },
   { id: 'butlers', x: -24.4, s: hotelFront.grocery, radius: 2.8, label: 'Butlers Fine Foods', address: '9 Olympic Way', shop: true },
   ...groceryDoors,
   // London Designer Outlet's late-2019 first row. Each door stands on the

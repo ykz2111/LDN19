@@ -1,3 +1,5 @@
+import {buildThames} from '../thames.js';
+import {stops as riverStops, riverside, floor as riverFloor, lift as riverLift, riverPlace} from '../thamesPlan.js';
 import {presentation} from '../presentation.js';
 import { stepWalker } from '../physics.js';
 import { BAKER_STOPS } from '../bakerPlan.js';
@@ -45,7 +47,7 @@ export class BootScene extends Scene {
    this.traffic=new Traffic(this.root);
    this.posters=buildStreetPosters(this.root);
    this.population=new WorldPopulation(this.root,this.world.walls);
-   this.vfx=createProceduralVfx(this.root);
+   this.vfx=createProceduralVfx(this.root,(x,s)=>this.groundAt(x,s));
    this.bicycleCanRide=(x,s,yaw)=>this.rideAllowed(x,s,yaw,.42,1.05);
     this.scooterCanRide=(x,s,yaw)=>this.rideAllowed(x,s,yaw,.25,.62);
    
@@ -97,6 +99,7 @@ export class BootScene extends Scene {
     if(tour){e.preventDefault();if(!e.repeat)this.enterAccommodationRoom(tour.id);return;}
    }
    if(e.code==='KeyM'){e.preventDefault();if(!e.repeat)this.setMapOpen(true);return}
+   if(e.code==='KeyP'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&this.tube?.mode==='street'&&!this.interiors.active)this.localMap.togglePace();
    if(e.code==='KeyC'&&this.tube?.mode==='street'){e.preventDefault();if(!e.repeat)this.cycleWeather();return}
    if(e.code==='KeyZ'){e.preventDefault();if(!e.repeat)this.sleep();return}
    if(e.code==='KeyN'){e.preventDefault();if(!e.repeat)this.toggleEvening();return}
@@ -220,19 +223,20 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
   teleportDestinations(){
    const door=id=>DOORS.find(item=>item.id===id);
    const list=[
-    {id:'street-station',group:'STREET & LANDMARKS',kind:'Station',name:'Wembley Park station',type:'street',x:0,s:0,yaw:0},
+    {id:'street-station',group:'STREET & LANDMARKS',kind:'Station',name:'Wembley Park station · Bridge Road',type:'street',x:0,s:0,yaw:0},
     {id:'street-bridge-road',group:'STREET & LANDMARKS',kind:'Street',name:'Bridge Road (above station)',type:'street',x:10,s:-15.5,yaw:Math.PI},
     {id:'street-olympic',group:'STREET & LANDMARKS',kind:'Street',name:'Olympic Way',type:'street',x:0,s:230,yaw:0},
     {id:'stadium-pitch',group:'STREET & LANDMARKS',kind:'Stadium interior',name:'Wembley Stadium · Pitch',type:'street',x:STADIUM_CX,s:STADIUM_CS-32,yaw:0},
     {id:'street-stadium',group:'STREET & LANDMARKS',kind:'Landmark',name:'Wembley Stadium podium',type:'street',x:0,s:626,yaw:0},
     {id:'street-steps',group:'STREET & LANDMARKS',kind:'Landmark',name:'Spanish Steps',type:'street',x:58,s:604,yaw:-Math.PI/2},
-    {id:'greenwich',group:'STREET & LANDMARKS',kind:'North Greenwich',name:'The O2 · Entrance & arena',type:'venue'},
+    {id:'greenwich',group:'STREET & LANDMARKS',kind:'North Greenwich',name:'The O2 · Peninsula Square',type:'venue'},
     {id:'street-arena',group:'STREET & LANDMARKS',kind:'Landmark',name:'Arena Square & OVO Arena',type:'street',x:224,s:562,yaw:Math.PI/2},
     {id:'street-ldo',group:'STREET & LANDMARKS',kind:'Retail',name:'London Designer Outlet',type:'street',x:365,s:663,yaw:Math.PI},
-    ...BAKER_STOPS.slice(0,7).map(({id,name,x,s},i)=>({
+    ...riverStops.map(stop=>({...stop,group:'THAMES WALK',kind:stop.type==='station'?'Station entrance':'Landmark',type:'street'})),
+    ...BAKER_STOPS.slice(0,-2).map(({id,name,x,s},i)=>({
       id:i===0?'street-baker':i===1?'street-westminster':'street-'+id,
       group:'MARYLEBONE & BAKER STREET',kind:i===0?'Station':i===1?'Campus':'Landmark',
-      name,type:'street',x,s,yaw:i===1?0:id==='museum'?Math.PI/2:Math.PI
+      name,type:'street',x,s,yaw:i===1?0:id==='museum'?Math.PI/2:id==='park'?-2.33:id==='bridge'?.88:Math.PI
     }))
    ];
    for(const [id,profile] of Object.entries(COURTYARD_PROFILES)){
@@ -283,7 +287,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
     return true;
    }
    if(destination.type==='street'){
-    this.x=destination.x;this.s=destination.s;this.y=this.groundAt(this.x,this.s);this.v=0;
+    this.upperBridge=false;this.x=destination.x;this.s=destination.s;this.y=this.groundAt(this.x,this.s);this.v=0;
     this.yaw=destination.yaw||0;this.pitch=0.02;this.bob=0;this.release();
     this.tube.update(0,0,0);
     return true;
@@ -393,6 +397,14 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
  /// Pressing the action control: through a door, out of a room, or down to the
  /// platforms from the ticket hall.
  interact(){
+  if(riverLift(this.x,this.s,this.upperBridge)&&!this.interiors.active){
+   this.upperBridge=!this.upperBridge;
+   this.x=this.x<-14580?-14584:-14576;
+   this.s=this.s<6020?5989:6051;
+   this.y=this.groundAt(this.x,this.s);this.v=0;this.walker=null;
+   this.yaw=this.s<6020?0:Math.PI;
+   this.game.postfx?.reset();sound('doorOpen');return;
+  }
    if(this.bicycle.mounted||this.scooters.mounted||this.traffic.mounted)return;
   if(this.done)return;
   if(this.interiors.active?.spec.suite){
@@ -610,6 +622,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
   c.updateProjectionMatrix();
  }
  allowed(x,s){
+  if(riverside(x,s))return riverFloor(x,s,this.upperBridge)!==null;
   if(bakerStreetAt(x,s)){
    if(bakerBlocked(x,s))return false;
    if(this.bicycle?.blocks(x,s)||this.scooters?.blocks(x,s))return false;
@@ -637,7 +650,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
  }
  moveAllowed(x,s){return this.allowed(x,s)&&!this.traffic?.blocks(x,s)}
  groundAt(x,s){
-  return surveyedGroundAt(x,s);
+  return riverside(x,s)?riverFloor(x,s,this.upperBridge)??5:surveyedGroundAt(x,s);
  }
   rideAllowed(x,s,yaw,halfWidth=.42,halfLength=1.05){
    if(this.traffic?.blocks(x,s))return false;
@@ -660,6 +673,14 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
     this.interiors.mobile=profile.mobile;
   }
   update(dt){
+   const onRiver=riverside(this.x,this.s)&&!this.interiors.active&&this.tube.mode==='street';
+   if(onRiver&&!this.thames){
+    this.thames=buildThames(this.root,this.game.renderer);
+    this.world.bindWeather(this.thames.district);
+   }
+   if(this.thames)this.thames.district.visible=onRiver;
+   if(onRiver)this.thames.update(dt,this.world.waterEnv);
+   else this.upperBridge=false;
    this.showSprint();
    const forecast=forecasts[this.weatherIndex],rainFactor=forecast.wet?1:0;
    const winter=!!forecast.snow||this.festive.enabled;
@@ -668,7 +689,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    this.bicycle.setWeather?.(rainFactor,this.evening);
    if(winter!==this.lastWinter){this.population.setWinter?.(winter);this.lastWinter=winter;}
    if (this.population?.group.visible)this.population.update(dt,this.game.camera.position,rainFactor,this.traffic.items);
-   this.vfx?.update(dt,this.game.camera.position,{rain:rainFactor,winter,evening:this.evening,outdoor:!this.interiors?.active&&this.tube?.mode==='street'});
+   this.vfx?.update(dt,this.game.camera.position,{rain:rainFactor,puddles:this.world.groundWeather.puddles.value,winter,evening:this.evening,outdoor:!this.interiors?.active&&this.tube?.mode==='street'});
    soundTick();
    if(this.sleeping)this.updateSleep(dt);
    this.syncNight();
@@ -685,14 +706,14 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
      destination:this.interiors.activeId});
    this.world.updateView(dt,this.game.camera,env);
    if(zone==='street'||zone==='pitch'){
-    const atBaker=-this.game.camera.position.z>1550;
+    const atBaker=bakerStreetAt(this.game.camera.position.x,-this.game.camera.position.z);
     this.posters?.userData.setDistrict?.(atBaker);
     if(!this.bicycle.mounted){
      this.bicycle.rack.visible=!atBaker&&zone!=='pitch';
      this.bicycle.bike.visible=!atBaker&&zone!=='pitch';
     }
    }
-   const ambient=room?.spec.train?'station':lightContext;
+   const ambient=onRiver?(this.upperBridge?'lobby':this.s>6193&&this.x<-14570?'station':'courtyard'):room?.spec.train?'station':lightContext;
    if(ambient!==this._lastAmbient){this._lastAmbient=ambient;soundAmbient(ambient);}
    const radio=radioContext({
     roomId:this.interiors?.activeId,spec:room?.spec,inCourtyard:this.interiors?.inCourtyard,
@@ -816,7 +837,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
     cam.position.set(x,this.y+1.58,-s);cam.rotation.set(this.pitch,-this.yaw,0,'YXZ');
     this.furniture.update(cam);
    }else{
-   const l=Math.hypot(a,b),speed=5*(running?1.6:1)/Math.max(1,l),u=Math.sin(this.yaw),v=Math.cos(this.yaw);
+   const l=Math.hypot(a,b),speed=(this.localMap.zone===true&&this.localMap.realPace?1.4:5)*(running?1.6:1)/Math.max(1,l),u=Math.sin(this.yaw),v=Math.cos(this.yaw);
    if(!this.free&&(l||this.t))this.t+=dt;
    const oldX=this.x,oldS=this.s;
    if(!this.walker || this.walker.x!==x || this.walker.s!==s)
@@ -836,7 +857,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
   this.furniture.update(cam);
   }
    x=this.x;s=this.s;spanish=isSpanish(x,s);
-   if(!this.free){if(!this.cp&&Math.abs(x)<=16.5&&s>=230&&s<245)this.cp=1;if(this.cp===1&&Math.abs(x)<=22&&s>=OLYMPIC_STEPS.sStart){this.cp=2}
+   if(!this.free&&!riverside(x,s)){if(!this.cp&&Math.abs(x)<=16.5&&s>=230&&s<245)this.cp=1;if(this.cp===1&&Math.abs(x)<=22&&s>=OLYMPIC_STEPS.sStart){this.cp=2}
    if(this.cp===2&&((spanish&&x>=SPANISH_STEPS.xBottom-1.5)||(inStadiumPodium(x,s)&&s>=OLYMPIC_STEPS.sEnd))){this.cp=3;this.done=true;sound('complete');this.release();this.best=Math.min(this.best,this.t);
     this.result.innerHTML=`<small>3 / 3 · WEMBLEY STADIUM &amp; SPANISH STEPS</small>
      <h2>Walk complete</h2><div>${time(this.t)} · Best ${time(this.best)}</div>
@@ -853,8 +874,8 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
   }
   // The door prompt: what is beside you, and whether F would open it.
   }
-   const door=onPitch(x,s)?{label:'Wembley Stadium podium'}:
-    Math.abs(x)<7&&Math.abs(s-655)<4?{label:'Wembley Stadium pitch'}:this.interiors.nearDoor(x,s);
+   const door=riverLift(x,s,this.upperBridge)??(onPitch(x,s)?{label:'Wembley Stadium podium'}:
+    Math.abs(x)<7&&Math.abs(s-655)<4?{label:'Wembley Stadium pitch'}:this.interiors.nearDoor(x,s));
   if(door&&!this.bicycle.mounted&&!this.scooters.mounted&&!this.traffic.mounted){
    this.prompt.hidden=false;
    const place=door.address?`${door.label} · ${door.address}`:door.label;
@@ -895,9 +916,10 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    this.bar.hidden=!!this.scooters.mounted||!!this.traffic.mounted;
    if(this.scooterReadout){this.scooterReadout.hidden=!this.scooters.mounted&&!this.traffic.mounted;if(this.scooters.mounted)this.scooterReadout.innerHTML=`<small>SHARED E-SCOOTER</small><strong>${(this.scooters.speed*3.6).toFixed(0)}</strong><span>km/h</span>`;else if(this.traffic.mounted)this.scooterReadout.innerHTML=`<small>UK CAR</small><strong>${Math.abs(this.traffic.speed*2.23694).toFixed(0)}</strong><span>mph</span>`;}
    const bar=this.bar;bar.querySelector('b').textContent=this.free?'Free walk':time(this.t);
-  if(bakerStreetAt(x,s)){
-   const bLoc=bakerPlace(x,s)||'Marylebone Road';
-   bar.querySelector('small').textContent=bLoc==='University of Westminster'?'35 MARYLEBONE ROAD · NW1':'CITY OF WESTMINSTER · ZONE 1';
+  if(riverside(x,s)||bakerStreetAt(x,s)){
+   const bLoc=riverside(x,s)?(this.upperBridge?'Glass walkways':riverPlace(x,s)):bakerPlace(x,s)||'Marylebone Road';
+   bar.querySelector('small').textContent=riverside(x,s)?'THAMES WALK · CENTRAL LONDON':bLoc==='University of Westminster'?'35 MARYLEBONE ROAD · NW1':'CITY OF WESTMINSTER · ZONE 1';
+   if(this.localMap.zone===true&&this.localMap.realPace)bar.querySelector('b').textContent='1.4 m/s';
    const bTitle=bar.querySelector('strong');bTitle.textContent=bLoc;
    bTitle.style.fontSize=bLoc.length>15?'clamp(14px,4.7vw,20px)':'';
    bar.querySelector('section').hidden=true;
@@ -924,5 +946,14 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
     bar.querySelector('small').textContent='575 NORTH END ROAD';
    }
  }
- dispose(){this.presentation?.dispose();this.world?.stadium.dispose();radioDispose();soundDispose();this.ctrl.abort();this.interiors?.dispose();this.teleport?.dispose();this.localMap?.dispose();this.bicycle?.dispose();this.scooters?.dispose();clearHUD();if(this.surfaces)this.surfaces.dispose()}
+ preRender(renderer,camera){
+  const onRiver=riverside(this.x,this.s)&&!this.interiors.active&&this.tube.mode==='street';
+  const extraHidden=this.vfx?.group?[this.vfx.group]:[];
+  if(onRiver&&this.thames){
+   this.thames.renderReflection(this.root,camera,[...(this.world?.reflectionHidden??[]),...extraHidden],this.game.quality.profile);
+  }else if(!this.interiors.active&&this.tube.mode==='street'){
+   this.world?.renderParkReflection(camera,this.root.userData.environment,extraHidden);
+  }
+ }
+ dispose(){this.presentation?.dispose();this.thames?.dispose();this.world?.dispose?.();this.world?.stadium.dispose();radioDispose();soundDispose();this.ctrl.abort();this.interiors?.dispose();this.teleport?.dispose();this.localMap?.dispose();this.bicycle?.dispose();this.scooters?.dispose();clearHUD();if(this.surfaces)this.surfaces.dispose()}
 }

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BAKER } from './bakerPlan.js';
 
-// The north extension is compressed to fit the flat Zone 1 apron. All box
+// The northern blocks meet the Park Road fork. All box
 // details feed the street's existing material batches, including the railings.
 export function addMaryleboneDetails({ group, box, addBakerBuilding, signPlane, makeBannerCanvas, fitText }) {
   const { stationFront } = BAKER;
@@ -35,89 +35,80 @@ export function addMaryleboneDetails({ group, box, addBakerBuilding, signPlane, 
       balconyDensity: 0, roofEquipmentDensity: 0.1
     });
   }
-  terrace(3521, 109, 2413, 26, 22, east, 5, 'brick-red');
-  terrace(3522, 109, 2433, 14, 22, east, 4, 'brick-buff');
-  terrace(3523, 109, 2474, 68, 22, east, 5, 'brick-red');
+  terrace(3521, 109, 2365.5, 41, 22, east, 5, 'brick-red');
+  terrace(3522, 109, 2393, 14, 22, east, 4, 'brick-buff');
+  terrace(3523, 109, 2454, 108, 22, east, 5, 'brick-red');
   terrace(3524, 59, 2459, 94, 24, west, 6, 'stone');
+  terrace(3527, 59, 2368.5, 87, 24, west, 5, 'brick-buff');
+  terrace(3528, 126, 2224.5, 59, 20, east, 5, 'stone');
   terrace(3525, -133, 2633, 74, 28, west, 5, 'brick-red');
   terrace(3526, -115, 2524, 34, 32, south, 6, 'brick-buff');
 
   // Georgian museum frontage with a narrow black door and flanking shop windows.
-  box(97.78, 2, 2433, 0.48, 4, 12.8, 0x214735);
+  box(97.78, 2, 2393, 0.48, 4, 12.8, 0x214735);
   for (const side of [-1, 1]) {
-    const s = 2433 + side * 3.53;
+    const s = 2393 + side * 3.53;
     box(97.5, 1.86, s, 0.13, 2.45, 4.35, 0x8c9e91, 'glass');
     for (let i = -2; i <= 2; i++) box(97.39, 1.86, s + i, 0.1, 2.5, 0.07, 0x21342c);
     box(97.38, 2.49, s, 0.1, 0.08, 4.44, 0x21342c);
     box(97.31, 0.59, s, 0.48, 0.13, 4.6, cream, 'stone');
-    box(97.46, 1.58, 2433 + side * 0.92, 0.36, 3.16, 0.26, cream, 'stone');
+    box(97.46, 1.58, 2393 + side * 0.92, 0.36, 3.16, 0.26, cream, 'stone');
   }
-  box(97.46, 1.57, 2433, 0.2, 3.12, 1.6, 0x15181b);
-  box(97.33, 1.02, 2433, 0.08, 0.1, 0.42, gold);
-  label(97.34, 2.35, 2433, 1.18, 0.49, east, '221B', '', '#13191a', '#f8d385');
-  label(97.48, 3.6, 2433, 11.6, 0.8, east, 'THE SHERLOCK HOLMES MUSEUM', '', '#163c31', '#f2d89b');
+  box(97.46, 1.57, 2393, 0.2, 3.12, 1.6, 0x15181b);
+  box(97.33, 1.02, 2393, 0.08, 0.1, 0.42, gold);
+  label(97.34, 2.35, 2393, 1.18, 0.49, east, '221B', '', '#13191a', '#f8d385');
+  label(97.48, 3.6, 2393, 11.6, 0.8, east, 'THE SHERLOCK HOLMES MUSEUM', '', '#163c31', '#f2d89b');
 
   // The door has a brass knocker, a stone step and a glazed transom.
-  box(97.13, 0.12, 2433, 0.73, 0.19, 1.98, cream, 'stone', true);
-  box(97.32, 1.67, 2433, 0.08, 0.18, 0.11, gold);
-  box(97.33, 2.88, 2433, 0.06, 0.33, 1.51, 0x97aaa7, 'glass');
-  for (const s of [2430,2436]) {
+  box(97.13, 0.12, 2393, 0.73, 0.19, 1.98, cream, 'stone', true);
+  box(97.32, 1.67, 2393, 0.08, 0.18, 0.11, gold);
+  box(97.33, 2.88, 2393, 0.06, 0.33, 1.51, 0x97aaa7, 'glass');
+  for (const s of [2390,2396]) {
     box(97.23, 0.86, s, 0.54, 0.35, 2.65, 0x355135);
     for (let i = -4; i <= 4; i++) {
       box(97.08, 1.04 + Math.cos(i)*0.06, s+i*0.27, 0.16, 0.14, 0.18, i%2 ? 0xb43038 : 0xe9bda1);
     }
   }
 
-  // Park edge and gated pedestrian approach. Leave the centre walk clear.
-  // A planted backdrop screens the much more distant Wembley scene.
-  const crown = new THREE.IcosahedronGeometry(1, 5);
-  const vertices = crown.attributes.position;
-  const colours = [];
-  for (let i = 0; i < vertices.count; i++) {
-    const x = vertices.getX(i), y = vertices.getY(i), z = vertices.getZ(i);
-    const noise = Math.sin(17*x + 11*y) * Math.cos(13*z - 8*y) + 0.6 * Math.sin(33*y - 15*x);
-    const r = 1 + 0.13 * noise;
-    vertices.setXYZ(i, r*x, r*y, r*z);
-    const light = 0.6 + 0.23*y + 0.15*noise;
-    colours.push(light, light, light);
+  // Recessed shop glazing behind projected fascias, pilasters and canopies.
+  for(const [i,title] of ['BAKER STREET BOOKS','THE CORNER CAFÉ','NEWS & TOBACCO','LONDON GIFTS','CHEMIST'].entries()){
+    const s=2410+i*13, colour=['#27384a','#773731','#434e42','#33485d','#275244'][i];
+    box(97.84,1.7,s,.36,3.4,12.9,Number('0x'+colour.slice(1)));
+    for(const side of [-1,1]){
+      box(97.62,1.56,s+side*3.48,.14,2.4,4.9,0x839497,'glass');
+      for(let j=0;j<4;j++)box(97.5,1.56,s+side*(1+j*1.67),.2,2.55,.09,iron);
+      box(97.47,1.6,s+side*6.2,.43,3.2,.34,cream,'stone');
+    }
+    box(97.55,1.4,s,.26,2.8,1.7,0x242829);
+    box(97.32,3.32,s,.76,.83,12.8,iron);
+    label(96.92,3.32,s,9,.78,east,title,'',colour,'#fff2d6');
+    box(97.14,3.8,s,1.85,.13,12.9,cream,'stone');
   }
-  crown.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
-  crown.computeVertexNormals();
-  const grove = new THREE.InstancedMesh(crown,
-    new THREE.MeshStandardMaterial({ roughness: 1, vertexColors: true }), 65);
-  const shrub = new THREE.Object3D();
-  const palette = [0x495934, 0x626f3d, 0x875732, 0x7d7336, 0x3c5637];
-  for (let i = 0; i < grove.count; i++) {
-    const row = Math.floor(i / 13);
-    const x = 25 + i%13 * 8 + Math.sin(i)*2;
-    const s = 2369 - row*5 + Math.sin(i)*2;
-    const height = row < 2 ? 0.7 : 6 + 3*Math.sin(i);
-    if (row >= 2) box(x, height/2, s, 0.54, height, 0.55, 0x524634, 'timber');
-    shrub.position.set(x, height, -s);
-    shrub.scale.set(6 + Math.cos(i), row < 2 ? 1.65 : 4.8 + Math.sin(i), 4.5);
-    shrub.rotation.y = i * 2.4;
-    shrub.updateMatrix();
-    grove.setMatrixAt(i, shrub.matrix);
-    grove.setColorAt(i, new THREE.Color(palette[row < 2 ? 0 : (i*7+row)%palette.length]));
+  for(const [x,s,title,sub,angle] of [
+    [72,2331,'BAKER STREET','Clarence Gate ↑',west],
+    [55,2278.5,'CLARENCE GATE','The Regent’s Park',2.45],
+    [22,2258,'CLARENCE BRIDGE','Queen Mary’s Gardens',2.45],
+    [-320,1999,'QUEEN MARY’S GARDENS','Rose garden',west],
+    [-271,2345,'YORK BRIDGE','Baker Street via lakeside',0]
+  ]){
+    box(x,1.36,s,.11,2.72,.11,iron,'metal-dark',true);
+    box(x,2.48,s,2.65,.78,.12,0x214735,'paint',false,angle);
+    for(const a of [angle,angle+Math.PI])label(x+.07*Math.sin(a),2.48,s-.07*Math.cos(a),2.62,.76,a,title,sub,'#17352b','#f2dfb6');
   }
-  group.add(grove);
-  box(40, 0.025, 2390, 74, 0.05, 40, 0x59744b);
-  box(74, 0.038, 2380, 5.2, 0.05, 20, 0xcaba98);
-  box(58, 0.039, 2376, 30, 0.05, 4, 0xcaba98);
-  for (const x of [68, 80]) {
-    box(x, 0.3, 2382, 4, 0.6, 1, 0x4a613b);
+
+  // Two ranks of raised rustication, projecting belvederes and a balustrade.
+  for(let i=0;i<15;i++){
+    const s=2197.5+3.86*i;
+    const projected=i<3 || i>11 || Math.abs(i-7)<2;
+    const x=projected?114.52:115.62;
+    box(x,3.76,s,.85,.39,3.84,cream,'stone');
+    box(x,10.38,s,.74,.34,3.84,cream,'stone');
+    box(x,7.06,s,.47,6.32,.5,cream,'stone');
+    for(const y of [4.08,10.08])box(x,y,s,.78,.28,.84,cream,'stone');
+    for(let j=-3;j<=3;j++)box(x-.42,4.52,s+j*.53,.09,1,.08,iron,'metal-dark');
+    box(x-.42,5,s,.1,.085,3.86,iron,'metal-dark');
+    if(projected)for(const y of [3.76,10.38])box(115.46,y,s,1.12,.34,3.84,cream,'stone');
   }
-  for (const [left, right] of [[6, 71], [77, 78]]) {
-    for (const y of [0.35, 1.85]) box((left + right) / 2, y, 2385, right - left, 0.07, 0.08, iron, 'metal-dark');
-    for (let x = left; x < right; x += 0.35) box(x, 1.05, 2385, 0.045, 2.1, 0.045, iron, 'metal-dark', true);
-  }
-  for (const x of [70.8, 77.2]) {
-    box(x, 1.6, 2385, 0.94, 3.2, 0.94, cream, 'stone', true);
-    box(x, 3.24, 2385, 1.19, 0.21, 1.19, cream, 'stone');
-    box(x, 3.53, 2385, 0.68, 0.38, 0.68, iron);
-  }
-  box(74, 3.05, 2385, 6, 0.7, 0.16, iron);
-  label(74, 3.05, 2385.09, 5.8, 0.65, south, 'THE REGENT’S PARK', '', '#183e32', '#ffe1a3');
 
   // The former Planetarium drum and a segmented, weathered copper dome.
   const copper = new THREE.MeshStandardMaterial({ color: 0x67a79a, roughness: 0.58, metalness: 0.22, flatShading: true });
@@ -200,7 +191,7 @@ function addStreetFurniture({ box, label }) {
   for (let s = s0 + 5; s < s1; s += 6) {
     if (Math.abs(s - roadS) > 24) box(bakerX, 0.044, s, 0.11, 0.01, 2.8, white);
   }
-  for (const s of [2410,2465,2548,2588]) {
+  for (const s of [2380,2410,2465,2548,2588]) {
     for (const side of [-1,1]) {
       for (let i = -6; i <= 6; i++) box(bakerX + i, 0.05, s + side * 2, 0.22, 0.014, 0.19, white);
       box(bakerX + side * 6.8, 0.069, s, 1, 0.024, 3.9, 0xe7be74);

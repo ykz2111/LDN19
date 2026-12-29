@@ -1,3 +1,4 @@
+import { parkAt, parkBlocked, parkFloor, roads, nearLine, garden, lake } from './regentsPlan.js';
 import { districtWear } from './maryleboneFinishes.js';
 // Baker Street Underground Station, Chiltern Court, Marylebone Road, and the
 // University of Westminster Marylebone Campus (35 Marylebone Road) at 1:1 scale.
@@ -30,6 +31,16 @@ export function bakerPlace(x, s) {
   if (!bakerStreetAt(x, s)) return '';
   const landmark = BAKER_STOPS.find(p => Math.hypot(p.x - x, p.s - s) < 7);
   if (landmark) return landmark.name;
+  if (parkAt(x,s)) {
+    if (s>=2350 && x>46) return 'Baker Street North';
+    if (nearLine(x,s,roads[3],16)) return 'Clarence Terrace';
+    if (nearLine(x,s,roads[2],8)) return 'Outer Circle';
+    if (nearLine(x,s,roads[1],7)) return 'Park Road';
+    if (x>65 && s>2280) return 'Baker Street North';
+    if (parkFloor(x,s)!=null) return x < -200 ? 'York Bridge' : 'Clarence Bridge';
+    if (Math.hypot(x-garden[0],s-garden[1])<75) return 'Queen Mary’s Gardens';
+    return nearLine(x,s,lake,26) ? 'Boating Lake' : 'Regent’s Park';
+  }
   if (s > roadS + kerbS) {
     if (Math.abs(x - nottinghamX) < 6) return 'Nottingham Place';
     if (Math.abs(x - luxboroughX) < 6) return 'Luxborough Street';
@@ -41,15 +52,15 @@ export function bakerPlace(x, s) {
     if (x >= uniX0 && x <= uniX1) return 'University of Westminster';
     return 'Marylebone Road';
   }
-  if (x > bakerX - 6.5) return 'Baker Street North';
+  if (x > 70) return 'Baker Street North';
   if (x < -6) return 'Marylebone Road';
   return 'Baker Street station';
 }
 
 export function bakerBlocked(x, s) {
-  if (s < 2373 && x > 9) return true;
-  if (x > 98 && x < 120 && s > 2400 && s < 2508) return true;
-  if (x > 47 && x < 71 && s > 2412 && s < 2506) return true;
+  if (parkAt(x,s) && parkBlocked(x,s)) return true;
+  if (x > 98 && x < 120 && s > 2345 && s < 2508) return true;
+  if (x > 47 && x < 71 && s > 2325 && s < 2506) return true;
   if (x < -68 && x > -132 && s > 2508 && s < stationFront) return true;
   if (x < -119 && s > 2596 && s < 2670) return true;
   // University of Westminster (35 Marylebone Rd): four building bars around a covered courtyard.
@@ -696,7 +707,7 @@ export function buildBakerStreetScene(scene, surfaces) {
   const planeTrees = streetTreePrototypes(8);
   const treeCoords = [
     [95.8, 2406], [95.8, 2456], [95.8, 2488], [72, 2456], [72, 2488],
-    [52, 2376], [37, 2382], [25, 2375], [66, 2377], [91, 2377],
+    [52, 2376], [37, 2382], [25, 2375], [66, 2377], [92, 2377],
     [-64, uniFront - 5.2], [-44, uniFront - 5.2], [14, uniFront - 5.2], [56, uniFront - 5.2],
     [-56, stationFront + 5.2], [-30, stationFront + 5.2], [38, stationFront + 5.2], [62, stationFront + 5.2], [112, stationFront + 5.2]
   ];
