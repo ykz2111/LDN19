@@ -25,20 +25,15 @@ export class Tube {
     this.back=this.met=false;
     const icons=['train-front','arrow-left-right','log-out','landmark'];
     registerIcons(icons);
-    this.info=addText('',{
-      top:'calc(env(safe-area-inset-top) + 18px)',left:'50%',transform:'translateX(-50%)',
-      background:'#0b2041ee',color:'white',padding:'12px 20px',borderRadius:'16px',
-      textAlign:'center',pointerEvents:'none'
-    });
+    this.info=addText('');
     this.info.classList.add('tube-info');
     this.run=new InterchangeRun();
     this.info.innerHTML='<div aria-live="polite"></div><div class="rail-meter"><i></i></div><div class="rail-goal" role="status"></div><button type="button" class="rail-run" aria-keyshortcuts="J"></button>';
     [this.message,this.meter,this.goal,this.runButton]=this.info.children;
     this.runButton.addEventListener('click',()=>this.toggleRun());
     this.actions=icons.map((icon,i)=>{
-      const button=addButton({icon,label:icon,onPress:()=>this.act(i),className:'hud-button tube-action',
-        style:{position:'absolute',right:'20px',bottom:'calc(env(safe-area-inset-bottom) + '+(26+i*64)+'px)',
-          width:'54px',height:'54px',backgroundColor:i===0?'#ce1743':'#213551'}});
+      const button=addButton({icon,label:icon,onPress:()=>this.act(i),
+        className:`hud-button tube-action tube-action-${i}${i===0?' tube-action--primary':''}`});
       button.setAttribute('aria-keyshortcuts',keys[i].slice(-1));
       return button;
     });

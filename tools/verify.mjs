@@ -43,6 +43,7 @@ const MIME = {
 
 function parseArgs(argv) {
   const opts = {
+    lenses: new Map(),
     out: path.join(os.tmpdir(), 'ldn19-verify'),
     mode: 'both',
     width: 1280,
@@ -61,6 +62,14 @@ function parseArgs(argv) {
     else if (a === '--height') opts.height = Number(argv[++i]);
     else if (a === '--views') opts.views = new Set(argv[++i].split(',').map(s => s.trim()).filter(Boolean));
     else if (a === '--no-screenshots') opts.screenshots = false;
+    else if (a === '--motion') opts.motion=true;
+    else if (a === '--cinematic-fov') {
+      const [id,value,...extra]=(argv[++i]??'').split('=');
+      const fov=Number(value);
+      if(extra.length || !VIEWS.some(v=>v.id===id) || !(fov>0 && fov<180))
+        throw Error('Expected --cinematic-fov VIEW=DEGREES (0 < degrees < 180)');
+      opts.lenses.set(id,fov);
+    }
     else if (a === '--profile') opts.profile = true;
     else if (a === '--journey') opts.journey = true;
     else if (a === '--inspect') opts.inspect = true;
@@ -72,6 +81,12 @@ function parseArgs(argv) {
   }
   if (!['both', 'postfx', 'forward'].includes(opts.mode)) {
     throw new Error(`Invalid --mode "${opts.mode}" (expected both|postfx|forward)`);
+  }
+  if(opts.motion && (opts.inspect || opts.mode==='forward' || !opts.screenshots))
+    throw Error('--motion requires postfx and screenshots');
+  for(const id of opts.lenses.keys()){
+    if((opts.views && !opts.views.has(id)) || (!opts.motion && VIEWS.find(v=>v.id===id).motionOnly))
+      throw Error('Cinematic lens targets an inactive view: '+id);
   }
   return opts;
 }
@@ -426,6 +441,8 @@ function runStaticChecks() {
 }
 
 const VIEWS = [
+  {id:'pom-paving',motionOnly:true,type:'street',x:0,s:230,yaw:0,pitch:-.42},
+  {id:'cloud-deck',motionOnly:true,type:'street',x:0,s:230,yaw:0,pitch:.85,overcast:true},
   {id:'thames-clock',type:'street',x:-11105,s:6820.32,yaw:1.39,pitch:.28,compare:true},
   {id:'thames-eye',type:'street',x:-11125,s:6420,yaw:-1.22,pitch:.24},
   {id:'thames-tower',type:'street',x:-14400,s:6088,yaw:-2.0,pitch:.1,compare:true},
@@ -1371,14 +1388,16 @@ async function main() {
     })()`,opts.timeoutMs);
 
     // Capture deterministic camera rail
-    const selectedViews = VIEWS.filter(v => !opts.views || opts.views.has(v.id));
+    const selectedViews = VIEWS.filter(v => (!v.motionOnly || opts.motion) && (!opts.views || opts.views.has(v.id)));
     const modesToRun = opts.inspect ? ['forward','nudge','clay'] : opts.mode === 'both' ? ['postfx', 'forward'] : [opts.mode];
     const captures = [];
 
     for (const view of selectedViews) {
       for (const mode of modesToRun) {
         if (!opts.inspect && opts.mode === 'both' && mode === 'forward' && !view.compare) continue;
-        await cdp.eval(`(async () => {
+        const lens=opts.lenses.get(view.id);
+        const stem=view.id+'--'+mode+(lens?'--cinematic-'+lens:'');
+        const cameraInfo=await cdp.eval(`(async () => {
           const g = window.game;
           const s = g.scene;
           const v = ${JSON.stringify(view)};
@@ -1398,11 +1417,12 @@ async function main() {
           // checks above exercise the live clock, including full journeys.
           if (!verify.tubeUpdate) verify.tubeUpdate=s.tube.update.bind(s.tube);
           s.tube.update=verify.tubeUpdate;
-          if (v.winter || verify.winter || v.rain || verify.rain) {
+          if (v.winter || verify.winter || v.rain || verify.rain || v.overcast || verify.overcast) {
             if (s.interiors.active) s.leaveBuilding();
             if (s.tube.mode !== 'street') s.tube.exitToStreet();
+            verify.overcast=v.overcast;
             verify.rain=v.rain;
-            s.weatherIndex = v.rain ? 1 : v.winter ? 3 : 4;
+            s.weatherIndex = v.overcast ? 0 : v.rain ? 1 : v.winter ? 3 : 4;
             s.cycleWeather();
             s.world.restoreWeatherCoverage(v.winter ? .88 : 0);
             verify.winter = v.winter;
@@ -1458,10 +1478,14 @@ async function main() {
               obj.instanceColor=null;
             });
           }
+          s.resize(g.stage.clientWidth,g.stage.clientHeight);
+          const gameplayFov=g.camera.fov;
+          g.camera.fov=${lens??'gameplayFov'};
+          g.camera.updateProjectionMatrix();
           if (inspectMode==='nudge') s.yaw+=.6*Math.tan(g.camera.fov*Math.PI/360)/innerHeight;
           g.postfx?.reset();
           await window.__verify.waitFrames(${opts.screenshots ? 3 : 2});
-          return true;
+          return {gameplayFov,fov:g.camera.fov};
         })()`, opts.timeoutMs);
 
         const stats = await cdp.eval(`(async () => {
@@ -1473,11 +1497,23 @@ async function main() {
         let screenshotPath = null;
         if (opts.screenshots) {
           const shot = await cdp.send('Page.captureScreenshot', { format: 'png' }, opts.timeoutMs);
-          const fileName = `${view.id}--${mode}.png`;
+          const fileName = `${stem}.png`;
           screenshotPath = path.join(opts.out, fileName);
           fs.writeFileSync(screenshotPath, Buffer.from(shot.data, 'base64'));
         }
-        captures.push({ id: view.id, view, mode, screenshot: screenshotPath, ...stats });
+        let motion;
+        if(opts.motion && mode==='postfx'){
+          const {images,flicker,...report}=await cdp.eval(
+            "import('/tools/visual.mjs').then(m=>m.sequence(window.game,8))",opts.timeoutMs);
+          const save=(data,name)=>{
+            const file=path.join(opts.out,stem+'--'+name+'.png');
+            fs.writeFileSync(file,Buffer.from(data.split(',')[1],'base64'));
+            return file;
+          };
+          motion={...report,frames:images.map((data,i)=>save(data,'step-'+i)),flicker:save(flicker,'flicker')};
+        }
+        if(lens) await cdp.eval('window.game.scene.resetView()');
+        captures.push({ id: view.id, view, mode, cameraInfo, motion, screenshot: screenshotPath, ...stats });
       }
     }
 

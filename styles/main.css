@@ -68,6 +68,34 @@ html, body {
 
 .hud-button:active { transform: scale(0.94); }
 
+#hud .door-action {
+  position:absolute;
+  left:50%;
+  transform:translateX(-50%);
+  bottom:calc(env(safe-area-inset-bottom) + 26px);
+  background-color:#0b2041d9;
+}
+#hud .sprint-action {
+  position:absolute;
+  left:24px;
+  bottom:calc(env(safe-area-inset-bottom) + 158px);
+  width:60px;
+  height:60px;
+  background-color:#0b20418c;
+}
+#hud .vehicle-action {
+  position:absolute;
+  right:22px;
+  bottom:calc(env(safe-area-inset-bottom) + 98px);
+  box-shadow:0 5px 16px #091d3970;
+}
+#hud .bike-action {background-color:#dc214f}
+#hud .scooter-action {background-color:#9acb2c}
+#hud .car-action {background-color:#315373}
+#hud .lift-action {background-color:#0f2747ee}
+#hud .finish-action--explore {background-color:#315373}
+#hud .finish-action--replay {background-color:#dc214f}
+
 .hud-text {
   font-variant-numeric: tabular-nums;
   font-weight: 600;
@@ -75,21 +103,53 @@ html, body {
 }
 
 
-#hud .route,#hud .tip,#hud .result{pointer-events:none;color:white;background:#091d39ee;border-radius:18px;box-shadow:0 6px 24px #09244030;padding:14px 18px;left:50%;transform:translateX(-50%);white-space:nowrap;font-variant-numeric:tabular-nums}
+#hud .route,
+#hud .tip,
+#hud .result {
+  pointer-events:none;
+  color:white;
+  background:#091d39ee;
+  border-radius:18px;
+  box-shadow:0 6px 24px #09244030;
+  padding:14px 18px;
+  left:50%;
+  transform:translateX(-50%);
+  white-space:nowrap;
+  font-variant-numeric:tabular-nums;
+}
 /* Keep room provenance in the existing heading, clear of the map and walking controls. */
-#hud .route.suite{padding:10px 15px;width:min(93vw,365px)}
-.route.suite small{letter-spacing:1.1px;font-size:clamp(9px,2.7vw,11px);margin-bottom:3px}
-.route.suite b{font-size:clamp(11px,3.3vw,13px);font-weight:550;color:#d4e4f2;line-height:26px}
+#hud .route.suite {padding:10px 15px;width:min(93vw,365px)}
+#hud .route.suite small {letter-spacing:1.1px;font-size:clamp(9px,2.7vw,11px);margin-bottom:3px}
+#hud .route.suite b {font-size:clamp(11px,3.3vw,13px);font-weight:550;color:#d4e4f2;line-height:26px}
 /* The layout qualification needs its own line, including on narrow phones. */
-#hud .route.suite.representative,#hud .route.representative{padding-block:8px;white-space:normal}
-.route.suite.representative strong,.route.representative strong{display:block;line-height:1.2}
-.route.suite.representative b,.route.representative b{display:block;float:none;margin-top:2px;line-height:1.35;font-size:12px}
-#hud .tip.suite{bottom:calc(22px + env(safe-area-inset-bottom));padding:8px 13px;font-size:12px;left:50%}
-@media (any-pointer:coarse){#hud .tip.suite{display:none}}
+#hud .route.suite.representative,
+#hud .route.representative {padding-block:8px;white-space:normal}
+#hud .route.suite.representative strong,
+#hud .route.representative strong {display:block;line-height:1.2}
+#hud .route.suite.representative b,
+#hud .route.representative b {display:block;float:none;margin-top:2px;line-height:1.35;font-size:12px}
+#hud .tip.suite {bottom:calc(22px + env(safe-area-inset-bottom));padding:8px 13px;font-size:12px;left:50%}
+@media (any-pointer:coarse) {#hud .tip.suite {display:none}}
 /* The door prompt sits just above the action button, and disappears the moment
    the player steps away from a frontage. */
-#hud .prompt{left:50%;transform:translateX(-50%);bottom:calc(102px + env(safe-area-inset-bottom));font-size:13px;font-weight:650;padding:8px 14px;border-radius:999px;background:#091d39d9;color:#fff;pointer-events:none;white-space:nowrap}
-.route{top:calc(16px + env(safe-area-inset-top));width:min(92vw,365px)}small{display:block;color:#ff7798;font-size:10px;font-weight:850;letter-spacing:2px}.route strong{font-size:23px;letter-spacing:-.7px}.route b{float:right;font-size:20px}.route section{border-top:1px solid #ffffff36;margin-top:8px;padding-top:9px;font-size:14px;font-weight:650}.route i{display:inline-block;width:19px;height:19px;background:var(--icon-arrow-up) center/contain;vertical-align:middle;margin-right:8px}.route span{white-space:pre}.tip{bottom:calc(165px + env(safe-area-inset-bottom));font-size:13px}.pad{bottom:calc(26px + env(safe-area-inset-bottom));left:24px;width:120px;height:120px;border:2px solid #fff9;border-radius:50%;background:#10284966;touch-action:none}.pad div{margin:34px;background:#fff;border-radius:50%;width:48px;height:48px;box-shadow:0 4px 10px #11274455}.result h2{margin:6px 0}@media(max-height:550px){.route{zoom:.8}.tip{bottom:18px;left:65%!important}}
+#hud .prompt {left:50%;transform:translateX(-50%);bottom:calc(102px + env(safe-area-inset-bottom));font-size:13px;font-weight:650;padding:8px 14px;border-radius:999px;background:#091d39d9;color:#fff;pointer-events:none;white-space:nowrap}
+#hud .route {top:calc(16px + env(safe-area-inset-top));width:min(92vw,365px)}
+#hud .route small,
+#hud .result small,
+#hud .scooter-speed small {display:block;color:#ff7798;font-size:10px;font-weight:850;letter-spacing:2px}
+#hud .route strong {font-size:23px;letter-spacing:-.7px}
+#hud .route b {float:right;font-size:20px}
+#hud .route section {border-top:1px solid #ffffff36;margin-top:8px;padding-top:9px;font-size:14px;font-weight:650}
+#hud .route i {display:inline-block;width:19px;height:19px;background:var(--icon-arrow-up) center/contain;vertical-align:middle;margin-right:8px}
+#hud .route span {white-space:pre}
+#hud .tip {bottom:calc(165px + env(safe-area-inset-bottom));font-size:13px}
+#hud .pad {bottom:calc(26px + env(safe-area-inset-bottom));left:24px;width:120px;height:120px;border:2px solid #fff9;border-radius:50%;background:#10284966;touch-action:none}
+#hud .pad div {margin:34px;background:#fff;border-radius:50%;width:48px;height:48px;box-shadow:0 4px 10px #11274455}
+#hud .result h2 {margin:6px 0}
+@media(max-height:550px) {
+  #hud .route {zoom:.8}
+  #hud .tip {bottom:18px;left:65%}
+}
 
 
 
@@ -104,7 +164,7 @@ html, body {
 /* Day and evening: the same column as the map toggle, one button lower. */
 #hud .time-toggle{position:absolute;right:18px;top:calc(170px + env(safe-area-inset-top));width:54px;height:54px;background-color:#173654;box-shadow:0 5px 18px #081c2e70;z-index:12}
 #hud .local-map-overlay{inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left));background:#071625b8;backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);touch-action:pan-y}
-#hud .local-map-overlay[hidden]{display:none!important}
+#hud .local-map-overlay[hidden]{display:none}
 .local-map-card{width:min(540px,100%);height:min(920px,100%);display:flex;flex-direction:column;gap:10px;padding:16px;background:#0c2033;border:1px solid #ffffff27;border-radius:22px;color:#f4f0e7;box-shadow:0 24px 70px #020a14a8;overflow:hidden}
 .local-map-head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px}
 .local-map-kicker,.local-map-list-title,.local-map-foot{font-size:9px;font-weight:850;letter-spacing:1.8px;color:#a9bdc4}
@@ -151,6 +211,7 @@ html, body {
 #hud .map-destination{position:relative;width:100%;height:48px;display:flex;align-items:center;gap:9px;padding:0 10px;border:1px solid #ffffff16;border-radius:11px;background:#142d43;color:#f4f0e7;text-align:left;font:650 11px/1.2 -apple-system,system-ui,sans-serif;box-shadow:none;transition:background .16s,border-color .16s,transform .16s}
 #hud .map-destination:active{transform:scale(.98)}
 #hud .map-destination[aria-pressed="true"]{background:#25435a;border-color:#e36c57;box-shadow:inset 0 0 0 1px #e36c5733}
+#hud .map-destination.map-pace {width:auto;min-height:44px;padding:0 10px;font-size:12px}
 .map-destination-number{display:grid;place-items:center;flex:none;width:25px;height:25px;border-radius:50%;background:#30495b;color:#fff;font-size:11px;font-variant-numeric:tabular-nums}
 .map-destination-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .map-destination-type{display:none}
@@ -201,7 +262,7 @@ html, body {
 }
 @media (any-pointer:coarse) and (max-width:480px) {
   #hud .suite-return {padding:0 11px 0 31px;background-size:17px;background-position:9px center; font-size:12px}
-  #hud:has(.suite-return:not([hidden])) .door-action {left:calc(50% + 15px)!important;width:50px;height:50px}
+  #hud:has(.suite-return:not([hidden])) .door-action {left:calc(50% + 15px);width:50px;height:50px}
 }
 @media (any-pointer:coarse) and (max-width:365px) {
   #hud .suite-return {bottom:calc(90px + env(safe-area-inset-bottom))}
@@ -247,7 +308,7 @@ html, body {
   #hud .route.suite strong, #hud .route.suite b {display: block; float: none; line-height: 1.28}
 }
 @media (max-width: 790px) and (pointer: fine) {
-  #hud:has(.tour-menu:not([hidden])) .tip {bottom: 194px; left: 50% !important}
+  #hud:has(.tour-menu:not([hidden])) .tip {bottom: 194px; left: 50%}
 }
 
 
@@ -255,7 +316,7 @@ html, body {
 /* Quick-travel directory: top-left control, matching the map/time column. */
 #hud .teleport-toggle{position:absolute;left:max(18px,env(safe-area-inset-left));top:calc(170px + env(safe-area-inset-top));width:54px;height:54px;background-color:#173654;box-shadow:0 5px 18px #081c2e70;z-index:12}
 #hud .teleport-overlay{position:absolute;inset:0;z-index:31;display:flex;align-items:center;justify-content:center;padding:calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left));background:#071625b8;backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
-#hud .teleport-overlay[hidden]{display:none!important}
+#hud .teleport-overlay[hidden]{display:none}
 .teleport-card{width:min(430px,100%);max-height:min(760px,100%);display:flex;flex-direction:column;gap:10px;padding:16px;background:#0c2033;border:1px solid #ffffff27;border-radius:22px;color:#f4f0e7;box-shadow:0 24px 70px #020a14a8;overflow:hidden}
 .teleport-head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px}
 .teleport-kicker{font-size:9px;font-weight:850;letter-spacing:1.8px;color:#a9bdc4}
@@ -321,7 +382,19 @@ html, body {
 .local-map-svg {min-height:0;flex:1}
 .local-map-legend {position:static;max-width:100%;justify-content:center;gap:5px 10px}
 .local-map-foot,.teleport-foot {white-space:normal;flex-wrap:wrap}
-#hud .tube-info {white-space:pre-line!important;width:min(92vw,460px)}
+#hud .tube-info {
+  top:calc(env(safe-area-inset-top) + 18px);
+  left:50%;
+  transform:translateX(-50%);
+  background:#0b2041ee;
+  color:white;
+  padding:12px 20px;
+  border-radius:16px;
+  text-align:center;
+  pointer-events:none;
+  white-space:pre-line;
+  width:min(92vw,460px);
+}
 #hud .prompt,#hud .tip,#hud .result {white-space:normal;text-align:center;max-width:94vw;width:max-content}
 #hud .result {top:50%;transform:translate(-50%,-50%);width:min(330px,94vw);font-weight:600}
 .finish-controls {display:grid;grid-template-rows:auto auto;grid-auto-flow:column;justify-items:center;gap:8px;margin-top:18px;font-size:13px}
@@ -331,21 +404,21 @@ html, body {
 .teleport-destination span {max-width:42%;white-space:normal;text-align:right}
 #hud:has(.result:not([hidden])) > :not(.result,.local-map-overlay,.teleport-overlay) {display:none}
 #hud .route {white-space:normal}
-.route span {white-space:normal}
+#hud .route span {white-space:normal}
 @media (max-width:420px) {
   .local-map-list {grid-template-columns:minmax(0,1fr)}
   .local-map-card,.teleport-card {padding:10px;gap:6px}
   .local-map-stage {height:clamp(150px,38dvh,310px);min-height:0}
   .local-map-foot,.teleport-foot {letter-spacing:.35px;font-size:8px;gap:4px}
-  #hud .tube-info {font-size:13px;padding:8px!important}
+  #hud .tube-info {font-size:13px;padding:8px}
 }
 @media (max-width:600px) {
   #hud .route {top:calc(6px + env(safe-area-inset-top));padding:8px 12px}
-  .route strong,.route b {font-size:17px}
-  .route section {font-size:12px;padding-top:4px;margin-top:4px}
+  #hud .route strong,#hud .route b {font-size:17px}
+  #hud .route section {font-size:12px;padding-top:4px;margin-top:4px}
   #hud .weather-toggle,#hud .local-map-toggle {top:calc(112px + env(safe-area-inset-top))}
   #hud .teleport-toggle,#hud .time-toggle {top:calc(171px + env(safe-area-inset-top))}
-  #hud .door-action {left:56%!important}
+  #hud .door-action {left:56%}
 }
 @media (any-pointer:coarse) {
   #hud .tip {bottom:calc(228px + env(safe-area-inset-bottom));padding:7px 10px}
@@ -353,7 +426,7 @@ html, body {
 }
 #hud:has(.prompt:not([hidden])) .tip {display:none}
 @media (max-height:550px) and (orientation:landscape) {
-  #hud .tip {left:50%!important;bottom:110px;max-width:48vw}
+  #hud .tip {left:50%;bottom:110px;max-width:48vw}
   #hud .prompt {bottom:98px;left:50%;transform:translateX(-50%);width:46vw}
   #hud .weather-toggle,#hud .local-map-toggle {top:8px}
   #hud .teleport-toggle,#hud .time-toggle {top:68px}
@@ -363,21 +436,36 @@ html, body {
 .zone-map .map-street-label {font-size:17px;fill:#414b47;letter-spacing:0}
 .zone-map .map-marker-index {font-size:17px}
 .zone-map .map-route {stroke-width:7}
+.zone-map--baker .map-street-label {font-size:23px}
+.zone-map--baker .map-marker-index {font-size:23px}
 
 /* The map follows street coordinates. Keep the teleport directory available
    underground and reserve the right edge for train actions. */
 #hud:has(.tube-info:not([hidden])) .local-map-toggle {display:none}
 @media (max-width:600px) and (orientation:portrait) {
-  #hud .tube-info {top:calc(6px + env(safe-area-inset-top))!important}
+  #hud .tube-info {top:calc(6px + env(safe-area-inset-top))}
   #hud:has(.tube-info:not([hidden])) .teleport-toggle {top:calc(138px + env(safe-area-inset-top))}
 }
+#hud .tube-action {
+  position:absolute;
+  right:20px;
+  bottom:calc(env(safe-area-inset-bottom) + var(--tube-offset));
+  width:54px;
+  height:54px;
+  background-color:#213551;
+}
+#hud .tube-action-0 {--tube-offset:26px}
+#hud .tube-action-1 {--tube-offset:90px}
+#hud .tube-action-2 {--tube-offset:154px}
+#hud .tube-action-3 {--tube-offset:218px}
+#hud .tube-action--primary {background-color:#ce1743}
 @media (max-height:480px) and (orientation:landscape) {
-  #hud .tube-action {right:10px!important;width:46px!important;height:46px!important}
+  #hud .tube-action {right:10px;width:46px;height:46px}
 }
 @media (max-height:380px) and (orientation:landscape) {
   #hud .teleport-toggle {left:calc(94px + env(safe-area-inset-left));top:62px;width:46px;height:46px}
   #hud:has(.tube-info:not([hidden])) .teleport-toggle {left:max(16px,env(safe-area-inset-left));top:10px}
-  #hud .tube-info {font-size:13px;top:8px!important;padding:8px!important;max-width:65vw}
+  #hud .tube-info {font-size:13px;top:8px;padding:8px;max-width:65vw}
 }
 
 .tube-action.rail-target {outline:3px solid #ffda8d;outline-offset:2px}
@@ -405,20 +493,20 @@ html, body {
 @media (any-pointer:coarse) and (orientation:landscape) and (max-height:430px) {
   #hud .festive-toggle {top:calc(66px + env(safe-area-inset-top));left:calc(88px + env(safe-area-inset-left))}
   #hud .teleport-toggle {top:calc(66px + env(safe-area-inset-top));left:max(16px,env(safe-area-inset-left))}
-  #hud .sprint-action {left:calc(20px + env(safe-area-inset-left))!important;width:50px!important;height:50px!important}
+  #hud .sprint-action {left:calc(20px + env(safe-area-inset-left));width:50px;height:50px}
   #hud .pad {left:calc(16px + env(safe-area-inset-left))}
   #hud:has(.tour-menu:not([hidden])) .local-map-toggle {top:calc(8px + env(safe-area-inset-top))}
   #hud:has(.tour-menu:not([hidden])) .tip {display:none}
 }
 @media (any-pointer:coarse) and (orientation:landscape) and (max-height:350px) {
-  #hud .sprint-action {left:calc(112px + env(safe-area-inset-left))!important;bottom:calc(136px + env(safe-area-inset-bottom))!important}
+  #hud .sprint-action {left:calc(112px + env(safe-area-inset-left));bottom:calc(136px + env(safe-area-inset-bottom))}
 }
 @media (any-pointer:coarse) and (orientation:portrait) {
   #hud .tour-menu {max-height:calc(100dvh - 290px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
 }
 
 #hud .sprint-action[aria-pressed="true"] {
-  background-color:#c71949!important;
+  background-color:#c71949;
   box-shadow:0 0 0 2px #fff,0 3px 14px #4e0a2680;
 }
 #hud .sprint-action[aria-pressed="true"]::after {

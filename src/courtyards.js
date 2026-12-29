@@ -23,7 +23,8 @@ export const COURTYARD_PROFILES = {
   },
   raffles: {
     width: 25, depth: 40, portalX: 3.8, portalWidth: 1.9,
-    shelter: [3200 - 2.36, -(6.3 + 7.96), .94, 2.08],
+    // The bus-shelter roof is 2.5 m, not the 2.85 m reception ceiling.
+    shelter: [3200 - 2.36, -(6.3 + 7.96), .94, 2.08], coverHeight: 2.5,
     space: 'courtyard', treatment: 'lawn-and-table-tennis',
     entryAccent: 0x55574f, stone: 0xc6c4bc, mortar: 0xaaa8a0,
     pavers: [0xc9c8c2, 0xd2d1cb, 0xbebdb7], header: 0xe0dbd0, trim: 0x474d50,

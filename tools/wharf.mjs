@@ -56,9 +56,11 @@ assert.equal(dry.film,0);
 const storm=estate.updateWeather({film:.95,puddles:.7,snow:0,rain:1,evening:true});
 assert.equal(storm.puddles,.7);
 assert.equal(storm.rain,1);
+assert.equal(estate.group.getObjectByName('Wharf tower windows').visible,true);
 const snow=estate.updateWeather({film:.2,puddles:.1,snow:.85,rain:0});
 assert.equal(snow.snow,.85);
 assert.equal(snow.evening,false);
+assert.equal(estate.group.getObjectByName('Wharf tower windows').visible,false);
 estate.updateWeather({film:0,puddles:0,snow:0,rain:0});
 estate.group.updateMatrixWorld(true);
 estate.group.traverse(object=>{
@@ -73,20 +75,25 @@ const deck=estate.group.children.filter(o=>o.isInstancedMesh);
 const ray=new T.Raycaster(new T.Vector3(),new T.Vector3(0,-1,0),0,1.1);
 const structure=estate.group.getObjectByName('Wharf structure');
 const ribs=estate.group.getObjectByName('Wharf canopy ribs');
+const streetPaving=estate.group.getObjectByName('Wharf street paving');
+const mallPaving=estate.group.getObjectByName('Wharf mall paving');
 assert(structure.castShadow && structure.receiveShadow && structure.count<=64);
+assert(streetPaving?.isMesh && streetPaving.castShadow && streetPaving.receiveShadow);
+assert(mallPaving?.isMesh && !mallPaving.castShadow && mallPaving.receiveShadow);
+assert(streetPaving.material.vertexColors && Math.max(...streetPaving.geometry.attributes.uv.array)>1);
 assert(ribs.castShadow && ribs.count===7*gates.length);
 assert.deepEqual(deck.filter(o=>o.castShadow).map(o=>o.name).sort(),['Wharf canopy ribs','Wharf structure']);
 for(const [x,z] of gates){
   ray.ray.origin.set(x,1,-origin-z-10);
-  assert.equal(ray.intersectObject(structure).length,0,'Deck caster closes an escalator well');
+  assert.equal(ray.intersectObjects([structure,streetPaving]).length,0,'Deck caster closes an escalator well');
   ray.ray.origin.x-=4;
-  assert(ray.intersectObject(structure).length,'Missing deck caster beside escalator');
+  assert(ray.intersectObjects([structure,streetPaving]).length,'Missing deck caster beside escalator');
 }
 for(const [x,z] of gates)for(const lane of [-1,1]){
   for(const offset of [17.375,17.625,17.875,18.125]){
     const s=origin+z+offset;
     ray.ray.origin.set(x+lane,1,-s);
-    assert(ray.intersectObjects(deck,false).some(hit=>Math.abs(hit.point.y-floor(x+lane,s,0))<.06),
+    assert(ray.intersectObjects([...deck,streetPaving],false).some(hit=>Math.abs(hit.point.y-floor(x+lane,s,0))<.06),
       'Missing escalator landing at '+[x+lane,s]);
   }
 }
@@ -102,3 +109,23 @@ estate.updateWeather({film:.95,puddles:.7,rain:1});
 const pool=estate.details.children.find(o=>o.geometry?.type==='CircleGeometry'&&o.position.x===91);
 assert.equal(pool.position.z,52,'Wet paving must surround the Cabot Square fountain');
 assert(pool.scale.x>10 && pool.scale.y>10,'Rain must preserve the authored puddle footprint');
+
+const details=estate.details.children;
+assert.equal(details.filter(o=>o.name==='Wharf florist wet stone').length,4);
+assert.equal(details.filter(o=>o.name==='Wharf florist wrapping').length,12);
+assert.equal(details.filter(o=>o.name==='Wharf tailor rail').length,4);
+assert.equal(details.filter(o=>o.name==='Wharf tailor jacket').length,4);
+assert.equal(details.filter(o=>o.name==='Wharf fitting mirror').length,4);
+assert.equal(details.filter(o=>o.name==='Wharf tailor warm window').length,5);
+assert(details.filter(o=>o.name==='Wharf florist wrapping'||o.name==='Wharf fitting mirror').every(o=>!o.castShadow));
+
+const sharedPaving=new T.MeshStandardMaterial({color:0x123456});
+const sharedGranite=new T.MeshStandardMaterial({color:0x654321});
+const sharedWarm=new T.MeshBasicMaterial({color:0xffdb94});
+const sharedEstate=buildWharf({materials:{paving:sharedPaving,granite:sharedGranite,'window-warm':sharedWarm}});
+assert.equal(sharedEstate.group.getObjectByName('Wharf tower windows').material,sharedWarm);
+assert.equal(sharedEstate.group.getObjectByName('Wharf street paving').material.color.getHex(),sharedPaving.color.getHex());
+assert.equal(sharedEstate.group.getObjectByName('Wharf mall paving').material.color.getHex(),sharedGranite.color.getHex());
+sharedEstate.updateWeather({evening:true});
+assert.equal(sharedEstate.group.getObjectByName('Wharf tower windows').visible,true);
+console.log('Wharf metric surfaces, evening windows and shop identities passed');

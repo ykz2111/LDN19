@@ -74,7 +74,7 @@ Use **threejs-lighting-and-gi**, **threejs-shadow-systems** and **threejs-gamepl
 
 ## Pass B · Push the same walk towards AAA quality
 
-The art direction is a cold November afternoon turning into blue hour. Use cool silver and slate on the skyline, warm interiors behind dark frames, and a few strong red transport cues. The light nearest the player should explain where to go. Preserve Wembley’s brick warmth, the river’s open sky and the park’s softer colours.
+The art direction is a cold November transition from day to evening. Use cool silver and slate on the skyline, warm interiors behind dark frames, and a few strong red transport cues. The light nearest the player should explain where to go. Preserve Wembley’s brick warmth, the river’s open sky and the park’s softer colours.
 
 ### B1 · Detail the places a player can touch
 
@@ -176,3 +176,23 @@ Inspection produces forward, slightly rotated and single-sided clay frames. Clay
 - [ ] Check the mall and street for light leaking through the ceiling. Test the direct Wembley-to-Wharf visit as well as a return via Baker Street.
 - [ ] Run the seven Node checks in [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md) and the strict browser suite. Inspect the screenshots even when assertions pass.
 - [ ] Attach sustained target-device measurements and document remaining compromises before extending the visual treatment to the rest of the city.
+
+### Capture contract and validation
+
+Use the [Wharf photo register](LONDON_ATLAS.md#wharf-photographic-reference-and-reuse-register--checked-2026-12-29) for external references. Parity uses the gameplay lens, including suite exceptions. For cinematic framing only, append a repeatable option such as `--cinematic-fov wharf=42 --cinematic-fov wharf-mall=58`. Angles are vertical degrees. Each overridden filename includes its lens. Compare `cameraInfo.gameplayFov` and `cameraInfo.fov` in report.json. Cinematic depth of field, motion blur, god rays and the full volumetric chain each remain a separate future pass.
+
+```sh
+node tools/verify.mjs --strict --timeout 360000 --mode postfx --motion \
+  --views wharf,wharf-landing,pom-paving,cloud-deck --out /tmp/wharf-motion
+node --test tools/visual.test.mjs
+```
+
+The optional motion run resets history once per sequence, warms four frames, then renders eight consecutive 1/60 s resolves with local yaw increments of about 0.3 output pixels at centre. Scene updates pause during the sweep. The visible cloud deck's shared weather clock steps from zero at 60 Hz, including precipitation. The starting crowd and adaptive scale can vary between runs. Check the recorded scale before comparing. Inspect mullions, oblique Olympic Way paving and clouds in the numbered PNGs. The flicker PNG shows the largest absolute consecutive display-luma difference at each pixel, amplified 8× and clipped to white. The report retains unscaled peak-delta percentiles. Moving edges and rain also register, so review the sequence before attributing shimmer.
+
+Frame zero supplies two half-float readbacks of the same visible crop after sharpening and bloom. Pre-tonemap is scene-linear before exposure. Pregrade is linear after AgX and exposure, before grading, sRGB and dither. Both report Rec. 709 luminance and local RMS contrast (population standard deviation within non-overlapping 8×8 tiles, including partial edges) at p1, p5, p50, p95 and p99. Check shadow crush, highlight loss and flat patches against a matched baseline. Readback cost is outside the frame benchmark.
+
+### Physical phone gate
+
+On a physical handset open the game from a trusted server including the tools directory with `?phoneCheck=MODEL` (supply the actual model). Record OS, browser, build, thermal state and cold first visit separately. Select a quality profile and tap **Start phone walk** at the clocks. Warm up for 30 seconds, then repeat the A1 loop once per minute for three minutes. Keep the tab visible and orientation fixed. Save the JSON and repeat per profile. Reject idle runs by checking sampled positions and floor changes. Record stalls and inspect the slowest descent with platform profiling tools when available.
+
+The recorder logs one-second position, buffer, scale and quality samples, navigation timing and per-walk animation intervals. Its conservative check requires mean ≥30 FPS and p95 ≤33⅓ ms on each walk. Stalls exceed 100 ms. These intervals include scheduling and do not measure GPU time. Model is operator supplied. Touch emulation and synthetic tests cannot certify hardware. Physical results pending.

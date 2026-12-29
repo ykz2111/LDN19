@@ -22,7 +22,7 @@ export class TeleportMenu {
     this.toggleButton.title = 'Teleport destinations (G)';
     this.toggleButton.setAttribute('aria-keyshortcuts', 'G');
 
-    this.panel = addText('', { inset: '0' });
+    this.panel = addText('');
     this.panel.className = 'teleport-overlay';
     this.panel.hidden = true;
     this.panel.setAttribute('role', 'dialog');
@@ -54,7 +54,7 @@ export class TeleportMenu {
       }
       const button = addButton({
         label: `Teleport to ${destination.name}`, className: 'teleport-destination',
-        style: { position: 'relative', width: '100%' }, activateOnClick: true, onPress: () => this.choose(destination.id)
+        activateOnClick: true, onPress: () => this.choose(destination.id)
       });
       button.innerHTML = `<strong>${destination.name}</strong><span>${destination.kind}</span>`;
       button.setAttribute('aria-pressed', 'false');

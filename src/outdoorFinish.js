@@ -99,7 +99,7 @@ export function createOutdoorFinish(ground, materials, rainUniform = { value: 0 
     wxSnow:ground.snow,wxFilm:ground.film,wxStanding:ground.puddles,wxFrost:ground.ice,
     wxRain:rainUniform, wxClock:clockUniform,
     wxRelief:{value:reliefTile()}, outdoorMask:{value:0},
-    wxShelter:{value:new THREE.Vector4()},wxCeiling:{value:0}
+    wxShelter:{value:new THREE.Vector4()},wxCeiling:{value:1e6}
   };
   const attached=new WeakSet();
   function bind(root) {
@@ -137,11 +137,11 @@ export function createOutdoorFinish(ground, materials, rainUniform = { value: 0 
       }
     });
   }
-  function update(outdoors,shelter,level){
+  function update(outdoors,shelter,coverHeight=1e6){
     uniforms.outdoorMask.value=outdoors && Math.max(ground.snow.value,ground.film.value,ground.ice.value)>.0005?1:0;
     if(shelter)uniforms.wxShelter.value.set(...shelter);
     else uniforms.wxShelter.value.set(0,0,0,0);
-    uniforms.wxCeiling.value=level+3.4;
+    uniforms.wxCeiling.value=coverHeight;
   }
   return {bind,update,dispose:()=>uniforms.wxRelief.value.dispose()};
 }

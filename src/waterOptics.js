@@ -375,6 +375,7 @@ void main() {
   float pierD = uPierCount > 0 ? pierDistance(xz) : 999.0;
   float edgeDist = min(max(0.0, vShoreDist), max(0.0, pierD));
   float shoreDamp = smoothstep(0.0, max(uShoreFade, 0.1), edgeDist);
+  float snowCalm = 1.0 - 0.55 * smoothstep(0.1, 0.9, uSnow);
 
   vec3 viewVec = cameraPosition - vWorldPos;
   float viewDist = length(viewVec);
@@ -385,7 +386,7 @@ void main() {
   footprint = max(footprint, viewDist * 0.0008);
 
   // 1. Re-evaluate shared macro waves + add derivative-filtered micro capillary waves.
-  float macroDamp = shoreDamp * (1.0 - smoothstep(260.0, 720.0, viewDist)) * uMacroAmpScale;
+  float macroDamp = shoreDamp * (1.0 - smoothstep(260.0, 720.0, viewDist)) * uMacroAmpScale * snowCalm;
   vec3 accN = vec3(0.0);
   float macroSlopeEnergy = 0.0;
   float curvature = 0.0;
@@ -407,7 +408,7 @@ void main() {
     curvature += k * ka * s;
   }
 
-  float microScale = (0.45 + 0.55 * shoreDamp) * uMicroAmpScale * (0.65 + 0.35 * uWind + 0.45 * uRain);
+  float microScale = (0.45 + 0.55 * shoreDamp) * uMicroAmpScale * (0.65 + 0.35 * uWind + 0.45 * uRain) * snowCalm;
   float unresolvedVar = 0.0;
   vec2 advectedXZ = xz - uFlow * uTime;
 
@@ -606,6 +607,7 @@ void main() {
   float foamNoise = waterFbm(xz * 0.85 - uFlow * uTime * 0.65) * 0.65 + waterNoise(xz * 3.4 + uTime * 0.2) * 0.35;
   float foam = smoothstep(uFoamThreshold, uFoamThreshold + 0.42, crestMetric * (0.45 + 0.85 * foamNoise));
   foam *= (1.0 - smoothstep(180.0, 650.0, viewDist));
+  foam *= 1.0 - 0.85 * smoothstep(0.1, 0.8, uSnow);
   vec3 foamLit = mix(vec3(0.55, 0.62, 0.68), vec3(0.92, 0.95, 0.97), 0.5 + 0.5 * surfaceShadow)
     * (mix(uSkyHorizon, vec3(1.0), 0.35) * (uEvening > 0.5 ? 0.35 : 0.85) + uSunColor * uSunIntensity * 0.14 * surfaceShadow);
   waterColor = mix(waterColor, foamLit, clamp(foam * 0.78, 0.0, 0.85));

@@ -2,9 +2,12 @@ import * as T from 'three';
 import {origin,gates,towers,trees,tiles,clocks} from './wharfPlan.js';
 import {streetTreePrototypes,createFoliageMaterial,createBarkMaterial} from './vegetation.js';
 import {createCharacter} from './characters.js';
+import {metricBoxes} from './surfaceBoxes.js';
 
-export function buildWharf(){
-  const group=new T.Group(), blocks=[], structure=[], lights=[], details=new T.Group();
+export function buildWharf(surfaces=null){
+  const S=surfaces?.materials??{};
+  const group=new T.Group(), blocks=[], structure=[], lights=[], towerWindows=[], streetPaving=[], mallPaving=[], details=new T.Group();
+  let towerWindowBatch=null;
   group.name='Canary Wharf';
   details.name='Canary Wharf sculpted detail';group.add(details);
   group.position.z=-origin;
@@ -12,10 +15,16 @@ export function buildWharf(){
   function box(x,y,z,w,h,d,color,lit=false){
     (lit?lights:blocks).push([x,y,-z,w,h,d,color]);
   }
+  function towerBox(x,y,z,w,h,d,color){
+    towerWindows.push([x,y,-z,w,h,d,color]);
+  }
   // One extra draw per pass for opaque architecture. Keep detail and glass out
   // of this shadow batch and use the actual split deck to preserve the wells.
   function structuralBox(x,y,z,w,h,d,color){
     structure.push([x,y,-z,w,h,d,color]);
+  }
+  function pavingBox(list,x,y,z,w,h,d,color){
+    list.push([new T.Matrix4().makeScale(w,h,d).setPosition(x,y,-z),color]);
   }
   function sign(text,x,y,z,w,back=false){
     const c=document.createElement('canvas');c.width=768;c.height=96;
@@ -31,6 +40,12 @@ export function buildWharf(){
   function mesh(geo,material,x,y,z,opts={}){
     const m=new T.Mesh(geo,material);m.position.set(x,y,-z);m.castShadow=opts.castShadow??true;m.receiveShadow=true;details.add(m);return m;
   }
+  const pavingMaterial=S.paving??mat(0xffffff,.86),mallPavingMaterial=S.granite??S.paving??mat(0xffffff,.82);
+  const towerWindowMaterial=S['window-warm']??new T.MeshBasicMaterial({color:gold});
+  const tailorWarm=mat(0x6b4a32,.48,0,{emissive:0xffc98a,emissiveIntensity:.22}),
+    tailorFabric=mat(0x273b4a,.82),mirror=mat(0x9fb5bd,.08,.75,{envMapIntensity:1.2}),
+    floristWrap=mat(0xe7d9bd,.75,0,{transparent:true,opacity:.58,side:T.DoubleSide,depthWrite:false}),
+    wetStone=mat(0x53656b,.18,.08);
   const bronze=mat(0x65584b,.3,.78),warmMetal=mat(0xb9a77f,.25,.8),darkStone=mat(0x465451,.88),
     leafMats=[0x526d42,0x687a48,0x77865a,0x9a8b5a].map(c=>mat(c,.82)),
     planterMat=mat(0xaaa79a,.72),bark=createBarkMaterial(),
@@ -98,7 +113,7 @@ export function buildWharf(){
     seat.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
   }
   // Split the deck around each escalator well.
-  function deck(l,r,n,s){structuralBox((l+r)/2,-.18,(n+s)/2,r-l,.36,s-n,stone)}
+  function deck(l,r,n,s){pavingBox(streetPaving,(l+r)/2,-.18,(n+s)/2,r-l,.36,s-n,stone)}
   deck(-180,180,-110,-35);deck(-180,180,-22,55);deck(-180,180,68,113);
   for(const z of [-40,50]){
     let left=-180;
@@ -130,7 +145,7 @@ export function buildWharf(){
     for(let i=4;i<H;i+=4){
       box(x,i,z,w+.45,.47,d+.45,silver);
       for(let j=-18;j<18;j+=3)if((i*7+j*11+200)%17<4)
-        box(x+j,i-1.6,z+d/2+.03,2.7,2,.05,gold,true);
+        towerBox(x+j,i-1.6,z+d/2+.03,2.7,2,.05,gold);
     }
     for(const k of [-1,1])for(let i=-18;i<=18;i+=3){
       box(x+i,H/2,z+k*d/2,.22,H,.45,silver);
@@ -252,6 +267,7 @@ export function buildWharf(){
     weather.snow=T.MathUtils.clamp(state.snow??0,0,1);weather.evening=!!state.evening;
     weather.rain=T.MathUtils.clamp(state.rain??0,0,1);
     const wet=weather.film,snow=weather.snow,night=weather.evening;
+    if(towerWindowBatch)towerWindowBatch.visible=night;
     wetPaving.roughness=T.MathUtils.lerp(.76,.19,wet);wetPaving.metalness=.025+wet*.18;
     wetPaving.color.setRGB(.74-.08*wet,.72-.04*wet,.67+.08*wet);
     puddleMat.opacity=.08+weather.puddles*.54;puddleMat.roughness=.3-weather.puddles*.23;
@@ -325,6 +341,33 @@ export function buildWharf(){
       sign('Jubilee line',x,3.54,z+18.6,6,true);
     }
   }
+  function floristDisplay(u,v,a){
+    const px=u-a*.58,pz=v;
+    const stonePatch=mesh(new T.BoxGeometry(.86,.018,.86),wetStone,px,-4.985,pz,{castShadow:false});
+    stonePatch.name='Wharf florist wet stone';
+    box(px,-4.72,pz,.42,.45,.42,0x59666a);
+    box(px,-4.48,pz,.46,.06,.46,0xa7b0aa);
+    for(let k=-1;k<=1;k++){
+      const fx=px+k*.055,fz=pz+k*.13;
+      box(fx,-4.25,fz,.055,.5,.055,0x4f7048);
+      box(fx,-3.98,fz,.16,.14,.16,[0xa44230,0xeed494,0x9b5b86][Math.abs(k+1)]);
+      const wrap=mesh(new T.CylinderGeometry(.11,.2,.46,8,1,true),floristWrap,fx,-4.18,fz,{castShadow:false});
+      wrap.name='Wharf florist wrapping';
+    }
+  }
+  function tailorDisplay(u,v,a){
+    const px=u-a*.62,pz=v;
+    const rail=mesh(new T.CylinderGeometry(.025,.025,1.5,8),warmMetal,px,-2.25,pz,{castShadow:false});
+    rail.name='Wharf tailor rail';rail.rotation.x=Math.PI/2;
+    const jacket=mesh(new T.BoxGeometry(.22,.72,.42),tailorFabric,px,-3.02,pz+.25);
+    jacket.name='Wharf tailor jacket';
+    mesh(new T.BoxGeometry(.18,.58,.16),tailorFabric,px,-3.12,pz-.02);
+    mesh(new T.BoxGeometry(.18,.58,.16),tailorFabric,px,-3.12,pz+.52);
+    box(px,-4.55,pz-.55,.5,.8,.5,0x6b4a32);
+    box(px,-4.12,pz-.55,.56,.08,.56,0xb9a77f);
+    const fitting=mesh(new T.PlaneGeometry(.62,1.55),mirror,px-a*.18,-3.55,pz-.62,{castShadow:false});
+    fitting.name='Wharf fitting mirror';fitting.rotation.y=a*Math.PI/2;
+  }
   const shops=['BOOKS','FLORIST','CAFÉ','TAILOR','DELI','OPTICIANS','JEWELLERY'];
   for(const [x,z] of tiles){
     for(let i=-4;i<=4;i+=2){
@@ -332,27 +375,33 @@ export function buildWharf(){
       box(x,-4.999,z+i,10,.002,.022,0x948679);
     }
     for(const k of [-1,1])box(x+k*2.7,-4.996,z,.09,.003,10,0x76614c);
-    box(x,-5.1,z,10,.2,10,0xddd4c4);
+    pavingBox(mallPaving,x,-5.1,z,10,.2,10,0xddd4c4);
     for(const k of [-1,1])box(x+3*k,-.45,z,.34,.08,10,0xffefd0,true);
     for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){
       if(tiles.some(([u,v])=>u===x+a*10&&v===z+b*10))continue;
       const gate=b===1&&gates.some(([u,v])=>x===u&&z===v);
+      const index=Math.abs(x/10+z/10+2*a+b)%shops.length,shop=shops[index];
+      const florist=x===-40&&z===30&&a===1,tailor=x===-40&&z===30&&a===-1;
       if(!gate && (x!==0||z!==50)){
-        const index=Math.abs(x/10+z/10+2*a+b)%shops.length;
-        const fascia=sign(shops[index],x+a*4.76,-.94,z+b*4.76,5,b===-1);
+        const fascia=sign(shop,x+a*4.76,-.94,z+b*4.76,5,b===-1);
         if(a)fascia.rotation.y=-a*Math.PI/2;
       }
       for(let j=-4;j<=4;j+=2){
         if(gate&&j>=-2)continue;
         const u=x+a*5+b*j,v=z+b*5+a*j;
         box(u,-2.7,v,a?.12:2,4.6,b?.12:2,steel);
-        box(u-a*.1,-3,v-b*.1,a?.1:1.88,3,b?.1:1.88,j%4?0x6792a0:0xc2986c);
+        if(tailor){
+          const pane=mesh(new T.BoxGeometry(a ? .1 : 1.88,3,b ? .1 : 1.88),tailorWarm,u-a*.1,-3,v,{castShadow:false});
+          pane.name='Wharf tailor warm window';
+        }else box(u-a*.1,-3,v-b*.1,a?.1:1.88,3,b?.1:1.88,j%4?0x6792a0:0xc2986c);
         if(x===0&&z===50){
           box(u-a*.18,-2.72,v-b*.18,a?.18:1.9,4.4,b?.18:1.9,0x939fa1);
           continue;
         }
         if(j && !gate){
-          for(let row=0;row<3;row++){
+          if(florist)floristDisplay(u,v,a);
+          else if(tailor)tailorDisplay(u,v,a);
+          else for(let row=0;row<3;row++){
             const h=-4.06+row*.74;
             box(u-a*.23,h,v-b*.23,a?.29:1.88,.07,b?.29:1.88,silver);
             for(let k=-2;k<=2;k++){
@@ -383,6 +432,18 @@ export function buildWharf(){
     batch.castShadow=items===structure;
     if(batch.castShadow)batch.name='Wharf structure';
     batch.receiveShadow=true;group.add(batch);
+  }
+  const unit=new T.BoxGeometry();
+  const streetPavingMesh=metricBoxes(unit,pavingMaterial,streetPaving);
+  streetPavingMesh.name='Wharf street paving';streetPavingMesh.castShadow=true;streetPavingMesh.receiveShadow=true;group.add(streetPavingMesh);
+  const mallPavingMesh=metricBoxes(unit,mallPavingMaterial,mallPaving);
+  mallPavingMesh.name='Wharf mall paving';mallPavingMesh.castShadow=false;mallPavingMesh.receiveShadow=true;group.add(mallPavingMesh);
+  unit.dispose();
+  if(towerWindows.length){
+    towerWindowBatch=new T.InstancedMesh(new T.BoxGeometry(),towerWindowMaterial,towerWindows.length);
+    towerWindows.forEach(([x,y,z,w,h,d],i)=>towerWindowBatch.setMatrixAt(i,new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z)));
+    towerWindowBatch.instanceMatrix.setUsage(T.StaticDrawUsage);towerWindowBatch.computeBoundingSphere();
+    towerWindowBatch.name='Wharf tower windows';towerWindowBatch.castShadow=false;towerWindowBatch.receiveShadow=false;towerWindowBatch.visible=false;group.add(towerWindowBatch);
   }
   const people=[];
   const rng=(()=>{let seed=20191119;return()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return(seed>>>0)/4294967296;};})();

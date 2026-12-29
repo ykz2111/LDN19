@@ -40,3 +40,6 @@ camera.lookAt(0, 0, 0);
 window.game = new SceneManager(renderer, camera, stage);
 window.game.start(BootScene);
 window.game.run();
+
+const phoneModel=new URLSearchParams(location.search).get('phoneCheck');
+if(phoneModel) import('../tools/phone.mjs').then(m=>m.install(window.game,phoneModel));

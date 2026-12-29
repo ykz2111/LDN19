@@ -12,10 +12,10 @@ export const forecasts = [
 
 // Directional cloud cover over a moving observer. Two wind speeds keep the
 // lower layer moving against the brighter high cloud. No sky texture uploads.
-function cloudDeck(clock) {
+function cloudDeck(clock, wind) {
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false,
-    uniforms: { clock, zenith: {value:new THREE.Color()}, horizon: {value:new THREE.Color()} },
+    uniforms: { clock, wind, cloudHeight: {value:900}, zenith: {value:new THREE.Color()}, horizon: {value:new THREE.Color()} },
     vertexShader: `
       varying vec3 ray;
       void main(){
@@ -26,7 +26,8 @@ function cloudDeck(clock) {
     fragmentShader: `
       varying vec3 ray;
       uniform vec3 zenith, horizon;
-      uniform float clock;
+      uniform float clock, cloudHeight;
+      uniform vec2 wind;
       float hash(vec2 p){
         vec3 a = fract(p.xyx * vec3(.1031,.103,.0973));
         a += dot(a,a.yzx+33.33);
@@ -40,10 +41,23 @@ function cloudDeck(clock) {
       }
       void main(){
         vec3 v=normalize(ray);
-        vec2 p=v.xz*1.72/(max(v.y,0.)+.12);
-        p.x+=clock*.018;
-        float n=noise(p)*.51+noise(p*2.15+clock*.009)*.26+noise(p*4.4)*.15+noise(p*9.1)*.08;
-        gl_FragColor=vec4(mix(horizon,zenith*(.62+n*.96),smoothstep(.0,.53,v.y)),1.);
+        float planeHeight=max(cloudHeight-cameraPosition.y,1.);
+        // One noise cell is 180 m, so the world-space projection keeps cloud
+        // masses readable instead of turning each metre into a noise sample.
+        vec2 p=(cameraPosition.xz+v.xz*planeHeight/max(v.y,.035))/180.;
+        float footprint=max(length(dFdx(p)),length(dFdy(p)));
+        vec2 lowP=p+wind*clock*.018;
+        vec2 highP=p+vec2(-wind.y,wind.x)*clock*.009;
+        float f0=1.-smoothstep(.35,1.4,footprint);
+        float f1=1.-smoothstep(.35,1.4,footprint*2.15);
+        float f2=1.-smoothstep(.35,1.4,footprint*4.4);
+        float f3=1.-smoothstep(.35,1.4,footprint*9.1);
+        float w0=.51*f0,w1=.26*f1,w2=.15*f2,w3=.08*f3;
+        float weight=w0+w1+w2+w3;
+        float n=(noise(lowP)*w0+noise(lowP*2.15)*w1+noise(highP*4.4)*w2+noise(highP*9.1)*w3)/max(weight,.001);
+        n=mix(.5,n,smoothstep(.001,.08,weight));
+        float horizonFade=smoothstep(0.,.53,v.y);
+        gl_FragColor=vec4(mix(horizon,zenith*(.62+n*.96),horizonFade),1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`
@@ -70,11 +84,11 @@ function precipitation(clock, snow) {
   geo.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
   geo.setAttribute('tail',new THREE.Float32BufferAttribute(ends,1));
   const mat = new THREE.ShaderMaterial({
-    uniforms:{clock, wind:{value:new THREE.Vector2(.42,.91)}, ground:{value:0}, shade:{value:1}, coverage:{value:0}, shelter:{value:new THREE.Vector4()}},
+    uniforms:{clock, wind:{value:new THREE.Vector2(.42,.91)}, ground:{value:0}, shade:{value:1}, shelterHeight:{value:1e6}, shelter:{value:new THREE.Vector4()}},
     transparent:true, depthWrite:false, defines:snow?{FLAKES:1}:{},
     vertexShader:`
       attribute float tail;
-      uniform float clock, ground, shade, coverage;
+      uniform float clock, ground, shade, shelterHeight;
       uniform vec2 wind;
       uniform vec4 shelter;
       varying float opacity;
@@ -98,7 +112,7 @@ function precipitation(clock, snow) {
         vec4 eye=vec4(mat3(viewMatrix)*offset,1.);
         float d=length(offset);
         opacity=shade*smoothstep(.35,1.8,d)*(1.-smoothstep(7.,12.,d))*step(ground,world.y);
-        if(all(lessThan(abs(world.xz-shelter.xy),shelter.zw)) && world.y<ground+2.7) opacity=0.;
+        if(all(lessThan(abs(world.xz-shelter.xy),shelter.zw)) && world.y<shelterHeight) opacity=0.;
         gl_Position=projectionMatrix*eye;
         #ifdef FLAKES
           gl_PointSize=clamp((6.+grain*14.)/max(.1,-eye.z),1.1,10.);
@@ -194,7 +208,7 @@ function groundMotion(clock) {
 
 export function createWeather(scene, surfaces, shadows) {
   const clock={value:0}, rainActive={value:0}, wind={value:new THREE.Vector2(.42,.91)}, history=createGroundWeather(), coverage=history.snow;
-  const deck=cloudDeck(clock), rain=precipitation(clock,false), snow=precipitation(clock,true);
+  const deck=cloudDeck(clock,wind), rain=precipitation(clock,false), snow=precipitation(clock,true);
   const motion=groundMotion(clock);
   scene.add(deck,rain,snow,motion);
   deck.visible=rain.visible=snow.visible=motion.visible=false;
@@ -215,11 +229,11 @@ export function createWeather(scene, surfaces, shadows) {
     hemi.intensity=evening?.28:mode.wet?.4:.48;
     scene.environmentIntensity=evening?.42:mode.wet?.82:.5;
   }
-  function update(dt,mode,place,evening,ground,shelter,winter){
+  function update(dt,mode,place,evening,ground,shelter,winter,coverHeight=1e6){
     const outdoors=place==='street'||place==='courtyard';
     history.advance(dt,mode,evening,winter);
     rainActive.value=outdoors&&mode.wet?1:0;
-    finish.update(outdoors,shelter,ground);
+    finish.update(outdoors,shelter,coverHeight);
     // Shader puddle ripples replace flat-plane rain ring quads; keep autumn leaves.
     motion.visible=place==='street'&&!mode.snow&&!mode.wet&&Math.abs(ground)<6.5;
     motion.count=48;
@@ -234,8 +248,8 @@ export function createWeather(scene, surfaces, shadows) {
     const u=(rain.visible?rain:snow).material.uniforms;
     u.ground.value=ground;
     u.shade.value=evening?.67:1;
-    u.coverage.value=coverage.value;
     u.wind.value.copy(wind.value);
+    u.shelterHeight.value=coverHeight;
     if(shelter)u.shelter.value.set(...shelter);
     else u.shelter.value.set(0,0,0,0);
   }

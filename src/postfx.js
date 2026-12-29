@@ -107,7 +107,7 @@ void main() {
   gl_FragColor=vec4(c*.125,1.);
 }`;
 
-const OUTPUT_FRAGMENT = /* glsl */`
+const LINEAR_OUTPUT = /* glsl */`
 uniform sampler2D tColor,tBloom,tWide,tHistory,tRaw;
 uniform vec2 uResolution;
 uniform vec3 uGrade;
@@ -138,6 +138,8 @@ void main(){
   if(uView==3)c=glow;
   if(uView==4)c=c/(1.+c); // compressed linear signal for the diagnostic
   gl_FragColor=vec4(max(c,vec3(0.)),1.);
+`;
+const OUTPUT_FRAGMENT = LINEAR_OUTPUT + /* glsl */`
   if(uView!=4 && uView!=5){
     #include <tonemapping_fragment>
   }
@@ -443,6 +445,11 @@ export function createPostFX(renderer) {
 
   const pipeline = {
     views,setQuality,
+    // Inspect the resolved frame without advancing jitter or history.
+    inspectOutput(read) {
+      if (!state.hasHistory) throw Error('Render before inspecting output');
+      return read(quadScene,quadCamera,quadMesh,LINEAR_OUTPUT);
+    },
     refreshContacts() { contacts.refresh(); },
     setView(name){
       outputMaterial.uniforms.uView.value=Math.max(0,views.indexOf(name));

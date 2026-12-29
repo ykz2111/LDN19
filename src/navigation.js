@@ -285,7 +285,7 @@ export class LocalMap {
       icon: 'map', label: 'Open local map', className: 'hud-button local-map-toggle',
       onPress: () => this.onToggle(!this.isOpen)
     });
-    this.panel = addText('', { inset: '0' });
+    this.panel = addText('');
     this.panel.className = 'local-map-overlay';
     this.panel.hidden = true;
     this.panel.setAttribute('role', 'dialog');
@@ -320,13 +320,13 @@ export class LocalMap {
       <header class="local-map-head"><div><div class="local-map-kicker">${district.toUpperCase()}</div><h2>Local street map</h2></div></header>
       <div class="local-map-layout">
         <div class="local-map-stage">
-          <svg class="local-map-svg ${zone ? 'zone-map' : ''}" viewBox="${river ? '0 0 1000 430' : zone ? '0 0 1000 1000' : '0 0 548 650'}" role="img" aria-label="Local street map of ${district} with your heading and destination markers">
+          <svg class="local-map-svg ${zone ? 'zone-map'+(zone===true?' zone-map--baker':'') : ''}" viewBox="${river ? '0 0 1000 430' : zone ? '0 0 1000 1000' : '0 0 548 650'}" role="img" aria-label="Local street map of ${district} with your heading and destination markers">
             <rect class="local-map-canvas" x="0" y="0" width="100%" height="100%" rx="12"/>
             ${estate ? '' : river ? `<path fill="#316681" d="${pathData([...walks[0].points,...walks[1].points.slice().reverse()].map(([x,s])=>({x,s})),map)}Z"/>` : zone ? `<path fill="#316681" d="${pathData(lake.map(([x,s])=>({x,s})),map)}Z"/>` : `<ellipse cx="${mapPoint(-1.4, 786.6).x.toFixed(1)}" cy="${mapPoint(-1.4, 786.6).y.toFixed(1)}" rx="${(151 * MAP.scale).toFixed(1)}" ry="${(128 * MAP.scale).toFixed(1)}" fill="rgba(166,29,36,0.12)" stroke="rgba(230,234,239,0.42)" stroke-width="2" aria-hidden="true"/>`}
             <g aria-hidden="true">${streetSvg(estate ? (zone==='mall'?mallPaths:estatePaths) : river ? walks : zone ? ZONE_ROADS : MAP_PATHS, map)}</g>
             <g class="map-street-names" aria-hidden="true">${(estate ? [] : river ? [['THAMES',-13000,5820]] : zone ? ZONE_LABELS : STREET_LABELS).map(([name, x, s]) => {
               const p = mapPoint(x, s, this.map);
-              return `<text class="map-street-label" ${zone===true?'style="font-size:23px"':''} x="${p.x.toFixed(1)}" y="${p.y.toFixed(1)}">${name}</text>`;
+              return `<text class="map-street-label" x="${p.x.toFixed(1)}" y="${p.y.toFixed(1)}">${name}</text>`;
             }).join('')}</g>
             <path class="map-route" id="local-map-route" d=""/>
             <g class="local-map-markers" aria-hidden="true">${this.destinations.map((destination, index) => {
@@ -339,7 +339,7 @@ export class LocalMap {
               if(baker && destination.id==='holmes')p.x+=16;
               const small = destination.type === 'outlet' || destination.type === 'shop';
               const key = index < 9 ? index + 1 : index === 9 ? 0 : index + 1;
-              return `<g class="map-marker map-marker--${destination.type}" data-destination="${destination.id}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})"><circle class="map-marker-halo" r="${baker ? 20 : zone ? 15 : small ? 6.4 : 10}"/><circle class="map-marker-dot" r="${baker ? 18 : zone ? 13 : small ? 5 : 8}"/><text class="map-marker-index" ${baker ? 'style="font-size:23px"' : ''} y=".5">${key}</text></g>`;
+              return `<g class="map-marker map-marker--${destination.type}" data-destination="${destination.id}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})"><circle class="map-marker-halo" r="${baker ? 20 : zone ? 15 : small ? 6.4 : 10}"/><circle class="map-marker-dot" r="${baker ? 18 : zone ? 13 : small ? 5 : 8}"/><text class="map-marker-index" y=".5">${key}</text></g>`;
             }).join('')}</g>
             <g id="local-map-player" transform="translate(0 0) rotate(180)"><circle class="map-user-ring" r="9"/><path class="map-user-arrow" d="M0 -7 L4.8 5.5 L0 3.3 L-4.8 5.5 Z"/></g>
           </svg>
@@ -363,8 +363,7 @@ export class LocalMap {
 
     if(zone===true){
       this.paceButton=document.createElement('button');
-      this.paceButton.className='map-destination';
-      this.paceButton.style.cssText='width:auto;min-height:44px;padding:0 10px;font-size:12px';
+      this.paceButton.className='map-destination map-pace';
       this.paceButton.onclick=()=>this.togglePace();
       this.updatePaceLabel();
       this.closeButton.before(this.paceButton);
@@ -374,7 +373,6 @@ export class LocalMap {
       const button = addButton({
         label: `Route to ${destination.name}`,
         className: 'map-destination',
-        style: { position: 'relative', width: '100%', height: '48px' },
         activateOnClick: true, onPress: () => this.selectDestination(destination.id)
       });
       button.innerHTML = `<span class="map-destination-number">${index < 9 ? index + 1 : index === 9 ? 0 : index + 1}</span><span class="map-destination-name">${destination.name}</span>`;

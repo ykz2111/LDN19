@@ -683,8 +683,8 @@ export function build(scene, renderer) {
     const env = scene.userData.environment;
     if (place === 'street' && env?.covered) place = 'wharf-b1';
     const exposurePlace = place === 'wharf-b1' ? 'covered' : place;
-    weather.update(dt, mode, exposurePlace, evening, ground, shelter, winter);
-    snowOverlay.visible = exposurePlace === 'street' && (!!mode.snow || weather.coverage.value > .18);
+    weather.update(dt, mode, exposurePlace, evening, ground, shelter, winter, env?.coverHeight);
+    snowOverlay.visible = exposurePlace === 'street' && weather.coverage.value > .18;
     if (evening && hadSnow !== (weather.coverage.value > .12)) lightContext = null;
     const probe = probeIdentity(place, env);
     const lowCache = !!(env?.quality?.mobile || env?.quality?.preference === 'performance');

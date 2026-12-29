@@ -65,7 +65,8 @@ const SPECS = {
     name: 'University of Westminster', tag: '35 MARYLEBONE RD · GROUND FOYER · EST.',
     origin: [7000, 0], width: 24, depth: 18, height: 4.6, rot: 0,
     entryX: 0, entryS: 1.1, entryYaw: 0, lit: 18, representative: true,
-    courtyard: { width: 32, depth: 16, space: 'podium garden', shelter: [7000,-26,16,8], campus: true },
+    // The podium roof underside is 7 m, independent of the 4.6 m lobby ceiling.
+    courtyard: { width: 32, depth: 16, space: 'podium garden', shelter: [7000,-26,16,8], coverHeight: 7, campus: true },
     stairs: { x: -3.4, s: 16, radius: 2.2, target: 'ambika', label: 'Down to Ambika P3', arrivalS: 2 },
     lift: { x: 0, s: 15.6, radius: 2.55, target: 'westminster-studio', label: 'Take lift to 4F/5F Architecture Studio', arrivalX: 0, arrivalS: 1.6, arrivalYaw: 0 },
     note: 'Estimated layout. Rear lifts to studios, left stairs to P3, glass doors to garden.'

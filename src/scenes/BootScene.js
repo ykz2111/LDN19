@@ -61,7 +61,7 @@ export class BootScene extends Scene {
   this.prompt=addText('');this.prompt.className='prompt';this.prompt.hidden=true;
    this.scooterReadout=addText('');this.scooterReadout.className='scooter-speed';this.scooterReadout.innerHTML='<small>SHARED E-SCOOTER</small><strong>0</strong><span>km/h</span>';this.scooterReadout.hidden=true;
   this.result=addText('');this.result.className='result';
-  this.buttons=['rotate-ccw','footprints'].map((icon,i)=>addButton({icon,className:'hud-button finish-action',label:i?'Explore freely':'Replay',onPress:()=>this.choose(i),style:{backgroundColor:i?'#315373':'#dc214f'}}));
+  this.buttons=['rotate-ccw','footprints'].map((icon,i)=>addButton({icon,className:`hud-button finish-action ${i?'finish-action--explore':'finish-action--replay'}`,label:i?'Explore freely':'Replay',onPress:()=>this.choose(i)}));
   this.keys=new Set();this.ctrl=new AbortController();const on=(el,n,f)=>el.addEventListener(n,f,{signal:this.ctrl.signal});
   on(window,'keydown',radioUnlock);
   on(window,'pointerdown',radioUnlock);
@@ -133,13 +133,13 @@ export class BootScene extends Scene {
    on(pad,'pointerdown',e=>{if(this.id!=null)return;this.id=e.pointerId;pad.setPointerCapture(this.id);move(e)});on(pad,'pointermove',move);on(pad,'lostpointercapture',()=>this.center());
    // Sprint under the thumb that steers, the door action where a thumb reaches
    // on the other side.
-   this.sprintButton=addButton({className:'hud-button sprint-action',icon:'zap',label:'Sprint',activateOnClick:false,onPress:()=>this.setSprint(!this.sprinting),style:{position:'absolute',left:'24px',bottom:'calc(env(safe-area-inset-bottom) + 158px)',width:'60px',height:'60px',backgroundColor:'#0b20418c'}});
-   this.doorButton=addButton({icon:'door-open',className:'hud-button door-action',activateOnClick:true,label:'Go through the door',onPress:()=>this.interact(),style:{position:'absolute',left:'50%',transform:'translateX(-50%)',bottom:'calc(env(safe-area-inset-bottom) + 26px)',backgroundColor:'#0b2041d9'}});
-    this.bikeButton=addButton({icon:'bike',label:'Mount bicycle',onPress:()=>this.toggleBicycle(),style:{position:'absolute',right:'22px',bottom:'calc(env(safe-area-inset-bottom) + 98px)',backgroundColor:'#dc214f',boxShadow:'0 5px 16px #091d3970'}});
+   this.sprintButton=addButton({className:'hud-button sprint-action',icon:'zap',label:'Sprint',activateOnClick:false,onPress:()=>this.setSprint(!this.sprinting)});
+   this.doorButton=addButton({icon:'door-open',className:'hud-button door-action',activateOnClick:true,label:'Go through the door',onPress:()=>this.interact()});
+    this.bikeButton=addButton({icon:'bike',label:'Mount bicycle',className:'hud-button vehicle-action bike-action',onPress:()=>this.toggleBicycle()});
     this.bikeButton.hidden=true;
-     this.scooterButton=addButton({icon:'zap',label:'Mount shared e-scooter',onPress:()=>this.toggleScooter(),style:{position:'absolute',right:'22px',bottom:'calc(env(safe-area-inset-bottom) + 98px)',backgroundColor:'#9acb2c',boxShadow:'0 5px 16px #091d3970'}});
+     this.scooterButton=addButton({icon:'zap',label:'Mount shared e-scooter',className:'hud-button vehicle-action scooter-action',onPress:()=>this.toggleScooter()});
      this.scooterButton.hidden=true;
-     this.carButton=addButton({icon:'car-front',label:'Drive car',onPress:()=>this.toggleCar(),style:{position:'absolute',right:'22px',bottom:'calc(env(safe-area-inset-bottom) + 98px)',backgroundColor:'#315373',boxShadow:'0 5px 16px #091d3970'}});
+     this.carButton=addButton({icon:'car-front',label:'Drive car',className:'hud-button vehicle-action car-action',onPress:()=>this.toggleCar()});
      this.carButton.hidden=true;
    this.doorButton.hidden=true;
   }
@@ -149,11 +149,11 @@ export class BootScene extends Scene {
    onPress:()=>{if(!this.sleeping&&this.interiors?.active?.spec.suite)this.leaveAccommodationRoom()}});
   this.suiteReturn.setAttribute('aria-keyshortcuts','Escape');
   this.suiteReturn.hidden=true;
-  this.liftButton=addButton({icon:'arrow-up',label:'Use lift',activateOnClick:true,onPress:()=>{
+  this.liftButton=addButton({icon:'arrow-up',label:'Use lift',className:'hud-button vehicle-action lift-action',activateOnClick:true,onPress:()=>{
    if(this.interiors?.nearCourtyardDoor)this.enterCourtyardWing();
    else if(this.interiors?.nearBridgeExit)this.exitToBridgeRoad();
    else this.takeWestminsterLift();
-  },style:{position:'absolute',right:'22px',bottom:'calc(env(safe-area-inset-bottom) + 98px)',backgroundColor:'#0f2747ee',boxShadow:'0 5px 16px #091d3970'}});
+  }});
   this.liftButton.hidden=true;
   this.evening=false;
   if(this.sprintButton)this.sprintButton.setAttribute('aria-keyshortcuts','Shift');
@@ -729,11 +729,15 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    const zone=room?(plaza?'plaza':lightContext):lightContext==='street'&&onPitch(this.x,this.s)?'pitch':lightContext;
    const env=this.root.userData.environment??={};
    if(env.zone!==zone||env.covered!==covered)this.game.postfx?.reset();
+   const shelter=courtView?room.spec.courtyard.shelter:[0,6,23,7];
+   // Absolute shelter underside heights in world metres: the station barrel
+   // vault is about 12.2 m, Wharf ribs reach 6 m, and its B1 deck underside is -0.36 m.
+   const coverHeight=courtView?(room.spec.courtyard.coverHeight??1e6):covered?-.36:inEstate?6:12.2;
    Object.assign(env,{zone,covered,evening:this.evening,film:this.world.groundWeather.film.value,rain:rainFactor,
      winter,wind:forecast.wet?1.7:forecast.snow?.72:1,mode:this.stadiumMode,quality:this.game.quality.profile,
-     destination:this.interiors.activeId});
+     destination:this.interiors.activeId,coverHeight});
    if(inEstate&&!this.estate){
-    this.estate=buildWharf();this.root.add(this.estate.group);
+    this.estate=buildWharf(this.world?.surfaces);this.root.add(this.estate.group);
     this.world.bindWeather(this.estate.group);
     districtDirty=true;
    }
@@ -771,7 +775,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
     room.weatherBound=true;
    }
    this.world.updateLighting(dt,lightContext,room?.spec.rot||0,!!room?.group.userData.daylight,
-    courtView?0:this.y,courtView?room.spec.courtyard.shelter:[0,6,23,7],this.game.camera,this.festive.enabled);
+    courtView?0:this.y,shelter,this.game.camera,this.festive.enabled);
    if(room)this.interiors.localLighting(this.evening,forecasts[this.weatherIndex]);
    if(this.sleeping)return;
    if(room || this.tube?.mode!=='street' || this.traffic.mounted || this.scooters.mounted || this.bicycle.mounted)this.walker=null;
