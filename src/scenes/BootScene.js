@@ -1,3 +1,5 @@
+import {atWharf,stops,surfaceStops,walkable,floor,wharfAction,beltSpeed} from '../wharfPlan.js';
+import {buildWharf} from '../wharf.js';
 import {presentation} from '../presentation.js';
 import { stepWalker } from '../physics.js';
 import { BAKER_STOPS } from '../bakerPlan.js';
@@ -229,6 +231,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
     {id:'greenwich',group:'STREET & LANDMARKS',kind:'North Greenwich',name:'The O2 · Entrance & arena',type:'venue'},
     {id:'street-arena',group:'STREET & LANDMARKS',kind:'Landmark',name:'Arena Square & OVO Arena',type:'street',x:224,s:562,yaw:Math.PI/2},
     {id:'street-ldo',group:'STREET & LANDMARKS',kind:'Retail',name:'London Designer Outlet',type:'street',x:365,s:663,yaw:Math.PI},
+    ...surfaceStops.map(point=>({...point,type:'street',group:'CANARY WHARF',kind:'Isle of Dogs'})),
     ...BAKER_STOPS.slice(0,7).map(({id,name,x,s},i)=>({
       id:i===0?'street-baker':i===1?'street-westminster':'street-'+id,
       group:'MARYLEBONE & BAKER STREET',kind:i===0?'Station':i===1?'Campus':'Landmark',
@@ -283,7 +286,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
     return true;
    }
    if(destination.type==='street'){
-    this.x=destination.x;this.s=destination.s;this.y=this.groundAt(this.x,this.s);this.v=0;
+    this.x=destination.x;this.s=destination.s;this.y=atWharf(this.s)?0:this.groundAt(this.x,this.s);this.v=0;
     this.yaw=destination.yaw||0;this.pitch=0.02;this.bob=0;this.release();
     this.tube.update(0,0,0);
     return true;
@@ -377,7 +380,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
   }
   syncNavigation(){
    if(!this.localMap||!this.bar)return;
-   this.localMap.update(this.x,this.s,this.yaw);
+   this.localMap.update(this.x,this.s,this.yaw,false,this.y);
    const guide=this.localMap.guidance;if(!guide)return;
    const section=this.bar.querySelector('section'),title=this.bar.querySelector('strong');
    this.bar.querySelector('small').textContent='NAVIGATION';
@@ -392,9 +395,22 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
  }
  /// Pressing the action control: through a door, out of a room, or down to the
  /// platforms from the ticket hall.
+ estateAction(){
+   if(atWharf(this.s))return wharfAction(this.x,this.s,this.y);
+   if(Math.hypot(this.x-BAKER_STOPS[0].x,this.s-BAKER_STOPS[0].s)<3)return {label:'Jubilee · Fast travel to Canary Wharf',dest:'wharf-0'};
+ }
  interact(){
    if(this.bicycle.mounted||this.scooters.mounted||this.traffic.mounted)return;
   if(this.done)return;
+  if(!this.interiors.active&&this.tube.mode==='street'){
+    const action=this.estateAction();
+    if(action){
+      if(action.dest)return this.teleportTo(action.dest);
+      Object.assign(this,{x:action.x,s:action.s,y:action.y,v:0,walker:null,yaw:Math.PI});
+      this.game.postfx?.reset();
+      return;
+    }
+  }
   if(this.interiors.active?.spec.suite){
    if(this.interiors.nearFlatExit){this.leaveAccommodationRoom();return}
    const door=this.interiors.localDoor;
@@ -610,6 +626,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
   c.updateProjectionMatrix();
  }
  allowed(x,s){
+  if(atWharf(s))return walkable(x,s,this.y);
   if(bakerStreetAt(x,s)){
    if(bakerBlocked(x,s))return false;
    if(this.bicycle?.blocks(x,s)||this.scooters?.blocks(x,s))return false;
@@ -637,6 +654,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
  }
  moveAllowed(x,s){return this.allowed(x,s)&&!this.traffic?.blocks(x,s)}
  groundAt(x,s){
+  if(atWharf(s))return floor(x,s,this.y);
   return surveyedGroundAt(x,s);
  }
   rideAllowed(x,s,yaw,halfWidth=.42,halfLength=1.05){
@@ -668,7 +686,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    this.bicycle.setWeather?.(rainFactor,this.evening);
    if(winter!==this.lastWinter){this.population.setWinter?.(winter);this.lastWinter=winter;}
    if (this.population?.group.visible)this.population.update(dt,this.game.camera.position,rainFactor,this.traffic.items);
-   this.vfx?.update(dt,this.game.camera.position,{rain:rainFactor,winter,evening:this.evening,outdoor:!this.interiors?.active&&this.tube?.mode==='street'});
+   this.vfx?.update(dt,this.game.camera.position,{rain:rainFactor,winter,evening:this.evening,outdoor:!(atWharf(this.s)&&this.y<-1)&&!this.interiors?.active&&this.tube?.mode==='street'});
    soundTick();
    if(this.sleeping)this.updateSleep(dt);
    this.syncNight();
@@ -683,6 +701,9 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    Object.assign(env,{zone,evening:this.evening,film:this.world.groundWeather.film.value,rain:rainFactor,
      winter,wind:forecast.wet?1.7:forecast.snow?.72:1,mode:this.stadiumMode,quality:this.game.quality.profile,
      destination:this.interiors.activeId});
+   const inEstate=zone==='street'&&atWharf(this.s);
+   if(inEstate&&!this.estate){this.estate=buildWharf();this.root.add(this.estate)}
+   if(this.estate)this.estate.visible=inEstate;
    this.world.updateView(dt,this.game.camera,env);
    if(zone==='street'||zone==='pitch'){
     const atBaker=-this.game.camera.position.z>1550;
@@ -712,7 +733,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    const driveA=this.ax+driveKey('KeyD','ArrowRight')-driveKey('KeyA','ArrowLeft');
    const driveB=this.az+driveKey('KeyW','ArrowUp')-driveKey('KeyS','ArrowDown');
    this.traffic.update(dt,Math.max(0,driveB),Math.max(0,-driveB),driveA,{x:this.x,s:this.s,car:this.traffic.mounted});
-   if(this.teleport?.isOpen)return;if(this.localMap?.isOpen){this.localMap.update(this.x,this.s,this.yaw);return}if(this.done){this.syncNavigation();return}
+   if(this.teleport?.isOpen)return;if(this.localMap?.isOpen){this.localMap.update(this.x,this.s,this.yaw,false,this.y);return}if(this.done){this.syncNavigation();return}
   const key=(a,b)=>+(this.keys.has(a)||this.keys.has(b));let a=this.ax+key('KeyD','ArrowRight')-key('KeyA','ArrowLeft'),b=this.az+key('KeyW','ArrowUp')-key('KeyS','ArrowDown');
   const running=this.sprinting;
   const inside=!!this.interiors.active;
@@ -822,7 +843,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    if(!this.walker || this.walker.x!==x || this.walker.s!==s)
     this.walker={x,s,vx:0,vs:0};
    Object.assign(this.walker,{y:this.y,v:this.v});
-   stepWalker(this.walker,dt,(a*v+b*u)*speed,(b*v-a*u)*speed,
+   stepWalker(this.walker,dt,(a*v+b*u)*speed,(b*v-a*u)*speed+(atWharf(s)?beltSpeed(x,s):0),
     this.world.groundWeather.slip,(px,ps)=>this.moveAllowed(px,ps),(px,ps)=>this.groundAt(px,ps));
    ({x:this.x,s:this.s,y:this.y,v:this.v}=this.walker);
    x=this.x;s=this.s;spanish=isSpanish(x,s);
@@ -853,8 +874,8 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
   }
   // The door prompt: what is beside you, and whether F would open it.
   }
-   const door=onPitch(x,s)?{label:'Wembley Stadium podium'}:
-    Math.abs(x)<7&&Math.abs(s-655)<4?{label:'Wembley Stadium pitch'}:this.interiors.nearDoor(x,s);
+   const door=this.estateAction() || (onPitch(x,s)?{label:'Wembley Stadium podium'}:
+    Math.abs(x)<7&&Math.abs(s-655)<4?{label:'Wembley Stadium pitch'}:this.interiors.nearDoor(x,s));
   if(door&&!this.bicycle.mounted&&!this.scooters.mounted&&!this.traffic.mounted){
    this.prompt.hidden=false;
    const place=door.address?`${door.label} · ${door.address}`:door.label;
@@ -895,6 +916,14 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    this.bar.hidden=!!this.scooters.mounted||!!this.traffic.mounted;
    if(this.scooterReadout){this.scooterReadout.hidden=!this.scooters.mounted&&!this.traffic.mounted;if(this.scooters.mounted)this.scooterReadout.innerHTML=`<small>SHARED E-SCOOTER</small><strong>${(this.scooters.speed*3.6).toFixed(0)}</strong><span>km/h</span>`;else if(this.traffic.mounted)this.scooterReadout.innerHTML=`<small>UK CAR</small><strong>${Math.abs(this.traffic.speed*2.23694).toFixed(0)}</strong><span>mph</span>`;}
    const bar=this.bar;bar.querySelector('b').textContent=this.free?'Free walk':time(this.t);
+  if(atWharf(s)){
+   const nearest=stops.reduce((a,b)=>Math.hypot(x-a.x,s-a.s)<Math.hypot(x-b.x,s-b.s)?a:b);
+   bar.querySelector('small').textContent=this.y<-4?'CANARY WHARF · B1':'ISLE OF DOGS · E14';
+   bar.querySelector('strong').textContent=nearest.name;
+   bar.querySelector('section').hidden=true;
+   this.syncNavigation();
+   return;
+  }
   if(bakerStreetAt(x,s)){
    const bLoc=bakerPlace(x,s)||'Marylebone Road';
    bar.querySelector('small').textContent=bLoc==='University of Westminster'?'35 MARYLEBONE ROAD · NW1':'CITY OF WESTMINSTER · ZONE 1';

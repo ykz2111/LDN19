@@ -100,3 +100,7 @@ The **2019 public realm** remains the dated baseline for street-facing exteriors
 - **Raffles House:** the court now follows the real Sterling Court arrangement: bright artificial lawn, blue-top white outdoor table-tennis table, dark steel shade canopy with pale fabric panels and a bench beneath, dark planters with small trees and pink flowers, and enclosing cream/grey facades with regular window bays. The 2017 courtyard sheets remain massing context only.
 
 Every reception/courtyard width and depth is an **inferred playable scale**, not a measured survey. The moving view through the glazing, open door leaves, continuous floor threshold, planting, privacy screens, furniture footprints and facades are authored geometry; the quick-travel directory (map-pin button, or **G**) moves between street landmarks, receptions and courtyards while keeping the current day/evening setting.
+
+### Canary Wharf B1
+
+B1 uses the outdoor walker at y = −5 m. The floor above remains visible through the four escalator wells. The shopfronts are displays along continuous public corridors. Each gate shares a footprint with its surface entrance. Keep the 10 m tiles, deck cuts, escalator landing and lift action radius aligned when editing the plan. Test both directions with node tools/wharf.mjs.

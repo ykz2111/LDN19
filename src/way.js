@@ -1,3 +1,4 @@
+import {atWharf} from "./wharfPlan.js";
 import * as THREE from 'three';
 import { addTheatreEntrance } from './troubadourRoom.js';
 import { createWeather, forecasts } from './weather.js';
@@ -844,14 +845,15 @@ export function build(scene, renderer) {
     const {quality,zone}=env;
     camera.layers.set(zone==='pitch'?2:0);
     if(zone==='street'||zone==='pitch'){
-      const baker=-camera.position.z>1550;
-      const showWembley=!baker&&zone!=='pitch';
+      const estate=atWharf(-camera.position.z);
+      const baker=!estate&&-camera.position.z>1550;
+      const showWembley=!estate&&!baker&&zone!=='pitch';
       bakerStreet.group.visible=baker;
       wembleyStatic.visible=showWembley;
       district.group.visible=showWembley;
-      stadium.group.visible=!baker;
+      stadium.group.visible=!estate&&!baker;
       if(district.group.visible)district.update(camera,quality);
-      if(!baker)stadium.update(dt,camera,env);
+      if(!estate&&!baker)stadium.update(dt,camera,env);
     }
     sun.shadow.autoUpdate=false;
     sun.shadow.needsUpdate=lastZone!==zone||frame++%quality.shadowInterval===0;

@@ -434,6 +434,8 @@ const VIEWS = [
   { id:'night-fulton', type:'street', x:0, s:230, yaw:Math.PI/2, pitch:.04, evening:true },
   { id:'night-arena', type:'street', x:86, s:574, yaw:-Math.PI/2, pitch:.04, evening:true },
   { id:'night-outlet', type:'street', x:342, s:662, yaw:-Math.PI/2, pitch:.08, evening:true },
+  { id:'wharf', type:'street', x:0,s:4085,yaw:Math.PI,pitch:.24,level:0 },
+  { id:'wharf-mall', type:'street', x:-40,s:4040,yaw:Math.PI,level:-5 },
   { id:'night-baker', type:'street', x:84, s:2460, yaw:Math.PI, pitch:.1, evening:true },
   { id:'night-station', type:'street', x:6, s:2550, yaw:Math.PI-.39, pitch:.1, evening:true },
   { id: 'bollard-pair', label: 'Olympic Way crossing bollard pair', type: 'street', x: 15.7, s: 227, yaw: Math.PI, pitch: -.18 },
@@ -631,7 +633,7 @@ async function main() {
         },
         measureFrame() {
           return new Promise(resolve => {
-            const t0 = performance.now();
+            let t0;
             const groups = {};
             const draw = r.renderBufferDirect;
             if (${!!opts.profile}) {
@@ -654,10 +656,12 @@ async function main() {
             window.__verify.frameLines = 0;
             window.__verify.framePoints = 0;
             window.__verify.framePasses = 0;
-            window.__verify.captureNext = true;
             requestAnimationFrame(() => {
+              t0 = performance.now();
+              window.__verify.captureNext = true;
               requestAnimationFrame(() => {
                 const t1 = performance.now();
+                window.__verify.captureNext = false;
                 r.renderBufferDirect = draw;
                 const sz = g._drawSize ? r.getDrawingBufferSize(g._drawSize) : { x: r.domElement.width, y: r.domElement.height };
                 resolve({
@@ -680,29 +684,26 @@ async function main() {
           });
         }
       };
-      // Capture strictly one full animation-loop tick by wrapping setAnimationLoop?
-      // Since the loop is already running, track the first frame inside measureFrame
-      // and stop as soon as the second frame's first render call begins.
-      window.__verify.startFrame = 0;
+      // Count all renderer passes between successive animation callbacks,
+      // including optional effects. Nested draws belong to the outer pass.
+      let rendering = false;
       r.render = function(scene, camera) {
-        const track = window.__verify.captureNext;
-        if (track && window.__verify.framePasses > 0 && scene === g.scene.root && window.__verify.mode === 'forward') {
-          window.__verify.captureNext = false;
+        const stats = window.__verify;
+        if (!stats.captureNext || rendering) return origRender(scene, camera);
+        rendering = true;
+        const reset = r.info.autoReset;
+        r.info.autoReset = false;
+        const before = {...r.info.render};
+        try {
           return origRender(scene, camera);
-        }
-        if (track) r.info.autoReset = true;
-        const res = origRender(scene, camera);
-        if (track) {
-          window.__verify.frameCalls += r.info.render.calls;
-          window.__verify.frameTriangles += r.info.render.triangles;
-          window.__verify.frameLines += r.info.render.lines;
-          window.__verify.framePoints += r.info.render.points;
-          window.__verify.framePasses += 1;
-          if (window.__verify.mode === 'postfx' && window.__verify.framePasses >= 3) {
-            window.__verify.captureNext = false;
+        } finally {
+          for (const key of ['calls','triangles','lines','points']) {
+            stats['frame'+key[0].toUpperCase()+key.slice(1)] += r.info.render[key]-before[key];
           }
+          stats.framePasses++;
+          r.info.autoReset = reset;
+          rendering = false;
         }
-        return res;
       };
       const _origSetMode = window.__verify.setRenderMode;
       window.__verify.setRenderMode = function(mode) {
@@ -712,7 +713,7 @@ async function main() {
       window.__verify.mode = g.postfx ? 'postfx' : 'forward';
       r.info.autoReset = origAutoReset;
       return true;
-    })()`);
+    })()`, opts.timeoutMs);
 
     const journeyChecks = opts.journey ? await playJourney(cdp, opts) : [];
     // Runtime geometry & state checks
@@ -1260,6 +1261,17 @@ async function main() {
         'Visit the theatre and return to a walkable position on Fulton Road.');
       s.teleportTo('street-station');
 
+      s.teleportTo('street-baker');
+      s.interact();
+      check('wharf-arrival',s.s===4073 && s.allowed(s.x,s.s),'Baker Street to Canary Wharf entrance.');
+      s.x=4;s.s=4053;
+      s.interact();
+      check('wharf-lift',s.y===-5 && s.allowed(s.x,s.s),'Lift to Jubilee concourse.');
+      s.x=0;s.s=4050;
+      s.interact();
+      check('wharf-return',s.s===2544 && s.allowed(s.x,s.s),'Return to Baker Street.');
+      s.teleportTo('street-station');
+
       // 7. WebGL postfx capability & active state
       checks.push({
         id: 'postfx-initialized',
@@ -1269,7 +1281,7 @@ async function main() {
       });
 
       return checks;
-    })()`);
+    })()`, opts.timeoutMs);
 
     // Capture deterministic camera rail
     const selectedViews = VIEWS.filter(v => !opts.views || opts.views.has(v.id));
@@ -1315,7 +1327,7 @@ async function main() {
             if (s.tube?.mode !== 'street') s.tube.exitToStreet();
             if (s.interiors?.active) s.leaveBuilding();
             s.setEvening(!!v.evening);
-            s.x = v.x; s.s = v.s; s.y = s.groundAt(v.x, v.s); s.v = 0;
+            s.x = v.x; s.s = v.s; s.y = v.level ?? s.groundAt(v.x, v.s); s.v = 0;
             s.yaw = v.yaw || 0; s.pitch = v.pitch || 0.02; s.bob = 0;
             s.free = true;
             if (s.tip) s.tip.hidden = true;
@@ -1360,9 +1372,9 @@ async function main() {
           g.postfx?.reset();
           await window.__verify.waitFrames(${opts.screenshots ? 3 : 2});
           return true;
-        })()`, 60000);
+        })()`, opts.timeoutMs);
 
-        const stats = await cdp.eval(`window.__verify.measureFrame()`, 60000);
+        const stats = await cdp.eval(`window.__verify.measureFrame()`, opts.timeoutMs);
         let screenshotPath = null;
         if (opts.screenshots) {
           const shot = await cdp.send('Page.captureScreenshot', { format: 'png' }, 60000);

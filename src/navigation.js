@@ -1,3 +1,4 @@
+import {atWharf,stops,surfaceStops,paths,mallPaths} from './wharfPlan.js';
 import { BAKER, BAKER_STOPS, BAKER_WALKS, bakerStreetAt } from './bakerPlan.js';
 import { addButton, addText, setDirectoryOpen } from './hud.js';
 import { registerIcons } from './icons.js';
@@ -137,6 +138,7 @@ function buildNetwork(paths) {
 }
 
 const NETWORK = buildNetwork(ROUTE_PATHS);
+const estateNetwork=buildNetwork(paths),mallNetwork=buildNetwork(mallPaths);
 const ZONE_NETWORK = buildNetwork(BAKER_WALKS);
 
 function nearestEdge(point, network) {
@@ -276,11 +278,12 @@ export class LocalMap {
 
   renderDistrict(zone) {
     this.zone = zone;
+    const estate=zone==='estate'||zone==='mall';
     this.destination = this.route = this.routeOrigin = null;
-    this.destinations = zone ? BAKER_STOPS : this.wembleyStops;
-    const map = this.map = zone ? ZONE_MAP : MAP;
+    this.destinations = zone==='mall' ? stops.slice(0,4) : estate ? surfaceStops : zone ? BAKER_STOPS : this.wembleyStops;
+    const map = this.map = estate ? {left:20,top:15,west:180,north:3840,scale:1.85,scaleX:2.6} : zone ? ZONE_MAP : MAP;
     const touch = this.touch;
-    const district = zone ? 'Marylebone · Zone 1' : 'Wembley Park · HA9';
+    const district = estate ? 'Canary Wharf · '+(zone==='mall'?'B1':'E14') : zone ? 'Marylebone · Zone 1' : 'Wembley Park · HA9';
     this.panel.innerHTML = `<div class="local-map-card">
       <header class="local-map-head"><div><div class="local-map-kicker">${district.toUpperCase()}</div><h2>Local street map</h2></div></header>
       <div class="local-map-layout">
@@ -288,8 +291,8 @@ export class LocalMap {
           <svg class="local-map-svg ${zone ? 'zone-map' : ''}" viewBox="${zone ? '0 0 1000 550' : '0 0 548 650'}" role="img" aria-label="Local street map of ${district} with your heading and destination markers">
             <rect class="local-map-canvas" x="0" y="0" width="100%" height="100%" rx="12"/>
             ${zone ? '' : `<ellipse cx="${mapPoint(-1.4, 786.6).x.toFixed(1)}" cy="${mapPoint(-1.4, 786.6).y.toFixed(1)}" rx="${(151 * MAP.scale).toFixed(1)}" ry="${(128 * MAP.scale).toFixed(1)}" fill="rgba(166,29,36,0.12)" stroke="rgba(230,234,239,0.42)" stroke-width="2" aria-hidden="true"/>`}
-            <g aria-hidden="true">${streetSvg(zone ? ZONE_ROADS : MAP_PATHS, map)}</g>
-            <g class="map-street-names" aria-hidden="true">${(zone ? ZONE_LABELS : STREET_LABELS).map(([name, x, s]) => {
+            <g aria-hidden="true">${streetSvg(estate ? (zone==='mall'?mallPaths:paths) : zone ? ZONE_ROADS : MAP_PATHS, map)}</g>
+            <g class="map-street-names" aria-hidden="true">${(estate ? [] : zone ? ZONE_LABELS : STREET_LABELS).map(([name, x, s]) => {
               const p = mapPoint(x, s, this.map);
               return `<text class="map-street-label" x="${p.x.toFixed(1)}" y="${p.y.toFixed(1)}">${name}</text>`;
             }).join('')}</g>
@@ -364,8 +367,9 @@ export class LocalMap {
     this.update(this.player.x, this.player.s, this.player.yaw, true);
   }
 
-  update(x, s, yaw, forceRoute = false) {
-    const zone = bakerStreetAt(x, s);
+  update(x, s, yaw, forceRoute = false, y=this.level??0) {
+    this.level=y;
+    const zone = atWharf(s)?(y<-4?'mall':'estate'):bakerStreetAt(x, s);
     if (zone !== this.zone) this.renderDistrict(zone);
     this.player.x = x;
     this.player.s = s;
@@ -377,7 +381,7 @@ export class LocalMap {
     const moved = !this.routeOrigin || Math.hypot(x - this.routeOrigin.x, s - this.routeOrigin.s) >= 0.30;
     if (!forceRoute && !moved) return;
     this.routeOrigin = { x, s };
-    this.route = routeBetween({ x, s }, this.destination, zone ? ZONE_NETWORK : NETWORK);
+    this.route = routeBetween({ x, s }, this.destination, zone==='mall'?mallNetwork:zone==='estate'?estateNetwork:zone ? ZONE_NETWORK : NETWORK);
     this.routePath.setAttribute('d', pathData(this.route.points, this.map));
     this.distanceLabel.textContent = `${Math.ceil(this.route.distance)} m`;
     this.routeLabel.textContent = `ROUTE TO ${this.destination.name.toUpperCase()}`;

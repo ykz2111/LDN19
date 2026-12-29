@@ -314,3 +314,9 @@ Using `src/coords.js` (`x = (-0.27962 - lon) * 69202` → **`+x` = West, `-x` = 
 - **Existing project docs:** `WEMBLEY_STATION.md`, `INTERIORS.md`, `MARKETS.md`, `OUTLET.md`, `RESIDENCES.md`, `GRAPHICS.md`.
 - **3D model generation constraint:** In Free mode, procedural Three.js geometry and canvas textures must be used for all new architecture, props (including Sherlock Holmes statue, CAT Lab equipment, Troubadour foyer fixtures, and S8/1996 Stock cars), and signage; no external model generation tool calls should be attempted.
 - **Dimensions & authenticity:** All building envelopes, interior room sizes, street cross-sections, platform lengths, and foyer/studio layouts remain **playable estimates** unless directly attributed to a published measurement (e.g., Ambika P3 ~1,300 m², Jestico + Whiles 2,500 m² / 110 m 4th–5th floor studio, Luxborough Tower 67 m, S8 2.92 m width / 306 seats, 1996 Stock 2.63 m width / 234 seats, Troubadour 1,000–2,000 seats).
+
+## Phase V checkpoint — Canary Wharf
+
+Use G and choose Canary Wharf, or use F at the Baker Street main entrance. The opposing escalator lanes carry the walker between the street and B1. Stand by a lift door and use F or the touch door button to change floors. At the B1 station sign F returns to Baker Street. Normal rail boarding remains on the existing Tube controls. M selects routes on the current level.
+
+The district is built once on first use and hidden outside the estate. See src/wharfPlan.js for coordinates, paths and collisions, src/wharf.js for geometry and src/scenes/BootScene.js for movement and actions. Run node tools/wharf.mjs after changing any entrance. The compressed model and outstanding work are documented in docs/LONDON_ATLAS.md and docs/IMPLEMENTATION_PROGRESS.md.
