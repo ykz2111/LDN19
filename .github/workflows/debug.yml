@@ -1,0 +1,21 @@
+name: Test suite and Pages build
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Run all Node verification scripts
+        run: |
+          for f in tools/ai.mjs tools/physics.mjs tools/weather.mjs tools/flats.mjs tools/regents.mjs tools/thames.mjs tools/wharf.mjs tools/tube.mjs tools/photoSurfaces.mjs; do
+            echo "=== $f ==="
+            node "$f"
+          done
+          node --test tools/districtCells.test.mjs tools/visual.test.mjs
