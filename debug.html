@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>debug</title>
+<style>#log{white-space:pre-wrap;font:11px/1.35 monospace;color:#fff;background:#000;position:fixed;inset:0;z-index:99999;overflow:auto;margin:0;padding:8px}</style>
+<pre id="log">boot</pre>
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three/three.module.min.js",
+    "three/webgpu": "./vendor/three/three.webgpu.min.js",
+    "three/tsl": "./vendor/three/three.tsl.min.js",
+    "three/addons/": "./vendor/three/addons/"
+  }
+}
+</script>
+<script type="module">
+const lines = [];
+window.__dbg = lines;
+const log = (...a) => {
+  const line = performance.now().toFixed(1) + ' ' + a.map(x => typeof x === 'string' ? x : String(x?.stack || x)).join(' ');
+  lines.push(line);
+  document.getElementById('log').textContent = lines.slice(-200).join('\n');
+};
+window.addEventListener('error', e => log('ERROR', e.message, e.filename + ':' + e.lineno));
+window.addEventListener('unhandledrejection', e => log('REJECTION', String(e.reason?.stack || e.reason)));
+document.addEventListener('visibilitychange', () => log('visibility', document.visibilityState, String(document.hidden)));
+const warn = console.warn.bind(console);
+console.warn = (...a) => { log('WARN', a.map(x => String(x?.message || x)).join(' ')); warn(...a); };
+const error = console.error.bind(console);
+console.error = (...a) => { log('CONSOLE.ERROR', a.map(x => String(x?.message || x)).join(' ')); error(...a); };
+const origReqDev = GPUAdapter.prototype.requestDevice;
+GPUAdapter.prototype.requestDevice = async function(...args) {
+  log('requestDevice');
+  const dev = await origReqDev.apply(this, args);
+  const origDestroy = dev.destroy.bind(dev);
+  dev.destroy = function() { log('DEVICE.DESTROY', new Error().stack); return origDestroy(); };
+  dev.lost.then(i => log('DEVICE.LOST', i.reason, i.message));
+  dev.addEventListener('uncapturederror', e => log('UNCAPTURED', e.error?.message || String(e.error)));
+  log('device created');
+  return dev;
+};
+const T = await import('three/webgpu');
+const origDispose = T.WebGPURenderer.prototype.dispose;
+T.WebGPURenderer.prototype.dispose = function(...a) { log('RENDERER.DISPOSE', new Error().stack); return origDispose.apply(this, a); };
+log('importing main');
+try { await import('./src/main.js'); log('main done'); } catch (e) { log('MAIN FAIL', e.stack || String(e)); }
+</script>
+</html>
