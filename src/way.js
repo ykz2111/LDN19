@@ -32,6 +32,7 @@ import { addWestPrecinct } from './westPrecinct.js';
 import { addDistrictBuildings } from './buildings.js';
 import { buildBakerStreetScene } from './bakerStreet.js';
 import { addBakerLandmarks } from './bakerLandmarks.js';
+import { BOBBY_MOORE_MOSAIC_PALETTE, createBobbyMooreMosaic } from './bobbyMooreBridge.js';
 
 export function stationGround(s) {
   return stationStairsY(s);
@@ -237,16 +238,63 @@ export function build(scene, renderer) {
   // Staged Bobby Moore Bridge crossing at the foot of the station stairs.
   // The actual upper road is represented separately behind the station.
   box(0,5.48,30,39,.76,16,0xacaba6,'concrete');
+  box(0,5.06,30,37.3,.12,15.1,0x35424b,'metal-dark');
+  for(let rib=0;rib<7;rib++){
+    const s=23.4+rib*2.2;
+    box(0,4.98,s,36.8,.16,.18,0x879098,'metal-bright');
+  }
+  for(const x of [-7.5,0,7.5])box(x,4.96,30,.075,.035,14.4,0xffefd7,'window-warm');
+
+  const mosaicPattern=createBobbyMooreMosaic(128,28);
+  const bridgeMosaic=paint(2048,448,g=>{
+    const tileW=2048/mosaicPattern.columns,tileH=448/mosaicPattern.rows;
+    g.fillStyle='#172630';g.fillRect(0,0,2048,448);
+    for(let row=0;row<mosaicPattern.rows;row++){
+      for(let column=0;column<mosaicPattern.columns;column++){
+        const x=column*tileW,y=row*tileH;
+        g.fillStyle=BOBBY_MOORE_MOSAIC_PALETTE[mosaicPattern.tiles[row*mosaicPattern.columns+column]];
+        g.fillRect(x+0.8,y+0.8,tileW-1.6,tileH-1.6);
+        g.fillStyle='rgba(255,255,255,.14)';g.fillRect(x+2,y+2,tileW-4,1.3);
+        g.fillStyle='rgba(8,18,26,.24)';g.fillRect(x+2,y+tileH-2.4,tileW-4,1.2);
+      }
+    }
+    g.fillStyle='rgba(12,25,34,.46)';
+    for(let column=16;column<mosaicPattern.columns;column+=16)g.fillRect(column*tileW-0.8,0,1.6,448);
+  });
+  const bridgeMosaicMaterial=new THREE.MeshStandardMaterial({
+    map:bridgeMosaic,roughness:.72,metalness:.015,side:THREE.DoubleSide
+  });
+  bridgeMosaicMaterial.name='bobby-moore-original-ceramic-mosaic';
+
   for(const side of [-1,1]){
     box(side*16.9,2.4,30,.8,5.6,16,0xe6e1d7,'stone',true);
-    for(let i=0;i<32;i++){
-      const s=22.25+i*.5;
-      for(let j=0;j<7;j++)box(side*16.47,.65+j*.48,s,.04,.47,.49,
-        [0x29435e,0x236b86,0xe0c770,0xdbe7e1][(j+Math.floor(2*Math.sin(i*.27))+4)%4],'paint-matte');
+    box(side*16.9,.02,30,1.14,.36,16.25,0x72787a,'granite');
+    box(side*16.9,4.82,30,1.08,.32,16.18,0xd3cbbb,'stone');
+    box(side*16.9,5.03,30,1.12,.12,16.12,0x45535d,'metal-dark');
+    box(side*16.4,.56,30,.16,.18,15.55,0xd0c8b9,'stone');
+    box(side*16.4,4.78,30,.16,.18,15.55,0xd0c8b9,'stone');
+
+    const mosaic=new THREE.Mesh(new THREE.PlaneGeometry(15.35,3.98),bridgeMosaicMaterial);
+    mosaic.name=`Bobby Moore Bridge ${side<0?'west':'east'} original tilework`;
+    mosaic.position.set(side*16.39,2.67,-30);
+    mosaic.rotation.y=-side*Math.PI/2;
+    if(side<0)mosaic.scale.x=-1;
+    wembleyStatic.add(mosaic);
+
+    for(const s of [22.38,37.62]){
+      box(side*16.39,2.67,s,.14,4.18,.18,0x707b80,'metal-bright');
     }
     box(side*11,5.04,30,.24,.1,15.8,0xffefd7,'window-warm');
     box(0,6.42,30+side*7.9,39,1.12,.18,0x535960,'metal-dark');
-    sign(0,5.51,30+side*8.04,14,.62,'BOBBY MOORE BRIDGE','#173c61',side>0);
+    box(0,7.02,30+side*7.9,39.3,.14,.24,0xd3cbbb,'stone');
+    box(0,5.98,30+side*7.9,39.1,.10,.22,0xb39a69,'metal-bright');
+    for(const x of [-15,-11.25,-7.5,-3.75,0,3.75,7.5,11.25,15]){
+      box(x,6.42,30+side*7.94,.045,.88,.04,0x78838a,'metal-bright');
+    }
+    const signS=30+side*8.14;
+    box(0,5.51,30+side*7.94,14.8,.84,.24,0x29343b,'metal-dark');
+    box(0,5.51,30+side*8.07,14.36,.68,.10,0xb39a69,'metal-bright');
+    sign(0,5.51,signS,14,.62,'BOBBY MOORE BRIDGE','#173c61',side>0);
   }
   // Light transverse Portuguese granite accent courses across Olympic Way every 12 m
   for (let s = 24; s < 572; s += 12) {
