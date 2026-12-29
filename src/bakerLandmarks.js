@@ -279,8 +279,25 @@ export function addBakerLandmarks(scene, S, walls) {
     signPlane(bannerTex, bx, 3.6, 2540.68, 0.78, 3.2, Math.PI);
   }
   // Ticket window and queue rail on the pavement.
-  box(tussauds.x - 6.4, 1.3, 2543.1, 1.5, 2.0, 0.5, 0x0e0e10, 'metal-dark', true);
-  box(tussauds.x - 6.4, 1.72, 2543.36, 1.1, 0.8, 0.05, 0x93a6ad, 'glass');
+  const boothX = tussauds.x - 6.4;
+  box(boothX, 1.12, 2543.1, 1.5, 2.24, 0.5, 0x27342e, 'paint-matte', true);
+  box(boothX, 1.59, 2543.36, 1.33, 0.93, 0.045, 0x78959a, 'glass');
+  for (const dx of [-0.67, -0.31, 0.31, 0.67]) {
+    box(boothX + dx, 1.6, 2543.39, 0.035, 0.94, 0.035, 0xa58451, 'metal-bright');
+  }
+  for (const dx of [-0.46, 0, 0.46]) {
+    box(boothX + dx, 0.55, 2543.36, 0.41, 0.73, 0.045, 0x504537, 'paint-matte');
+    box(boothX + dx, 0.55, 2543.39, 0.35, 0.65, 0.034, 0x24352e, 'paint-matte');
+  }
+  box(boothX, 1.06, 2543.41, 1.54, 0.065, 0.25, 0xac8952, 'metal-bright');
+  box(boothX, 1.19, 2543.39, 0.55, 0.085, 0.03, 0x141815, 'metal-dark');
+  box(boothX, 2.26, 2543.1, 1.62, 0.08, 0.64, 0x26312b, 'paint-matte');
+  const boothSign = makeCanvas(512, 64, (g, w, h) => {
+    g.fillStyle = '#26372e'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#a58955'; g.lineWidth = 3; g.strokeRect(4, 4, w - 8, h - 8);
+    fitText(g, 'T I C K E T S', w / 2, h / 2, w - 50, 36, '#dfcca1', 700, 'Georgia');
+  });
+  signPlane(boothSign, boothX, 2.145, 2543.36, 1.3, 0.165, Math.PI);
   for (let i = 0; i < 6; i++) {
     box(tussauds.x - 3.6 + i * 1.7, 0.5, 2545.2, 0.06, 1.0, 0.06, 0xc4c8cc, 'metal-bright');
   }
