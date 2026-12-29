@@ -49,6 +49,7 @@ export class TeleportMenu {
         const heading = document.createElement('div');
         heading.className = 'teleport-group';
         heading.textContent = destination.group;
+        heading.style.setProperty('--i', String(Math.min(index, 12)));
         this.list.appendChild(heading);
         lastGroup = destination.group;
       }
@@ -56,6 +57,7 @@ export class TeleportMenu {
         label: `Teleport to ${destination.name}`, className: 'teleport-destination',
         style: { position: 'relative', width: '100%' }, onPress: () => this.choose(destination.id)
       });
+      button.style.setProperty('--i', String(Math.min(index, 12)));
       button.innerHTML = `<strong>${destination.name}</strong><span>${destination.kind}</span>`;
       button.setAttribute('aria-pressed', 'false');
       button.addEventListener('click', event => { if (!event.detail) this.choose(destination.id); });

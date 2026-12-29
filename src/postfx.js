@@ -170,7 +170,13 @@ const OUTPUT_FRAGMENT = /* glsl */`
 uniform sampler2D tColor;
 uniform vec2 uResolution;
 uniform float uSharpen;
+uniform float uTime;
+uniform float uVignette;
+uniform float uGrain;
 varying vec2 vUv;
+float outputHash(vec2 p) {
+  return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+}
 void main() {
   vec2 texel = 1.0 / uResolution;
   vec3 c = max(texture2D(tColor, vUv).rgb, vec3(0.0));
@@ -196,10 +202,17 @@ void main() {
   vec3 lo = min(tc, min(min(tn, ts), min(te, tw)));
   vec3 hi = max(tc, max(max(tn, ts), max(te, tw)));
   vec3 sharp = clamp(tc + (tc * 4.0 - tn - ts - te - tw) * (uSharpen * 0.2), lo, hi);
+  // A soft lens vignette: only the far corners fall off, the centre is untouched.
+  vec2 frame = vUv - 0.5;
+  float corner = smoothstep(0.18, 0.72, dot(frame, frame) * 1.9);
+  sharp *= 1.0 - uVignette * corner;
   gl_FragColor = vec4(sharp, 1.0);
   #include <colorspace_fragment>
-  float dither = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+  float dither = outputHash(gl_FragCoord.xy) - 0.5;
   gl_FragColor.rgb += vec3(dither / 255.0);
+  // Fine animated grain in display space, re-seeded every frame.
+  float grain = outputHash(gl_FragCoord.xy + vec2(uTime * 61.7, uTime * 37.3)) - 0.5;
+  gl_FragColor.rgb += vec3(grain * uGrain);
 }`;
 
 function halton(index, base) {
@@ -291,6 +304,9 @@ export function createPostFX(renderer) {
       tColor: { value: null },
       uResolution: { value: new THREE.Vector2(1, 1) },
       uSharpen: { value: 0.5 },
+      uTime: { value: 0 },
+      uVignette: { value: 0.16 },
+      uGrain: { value: 0.02 },
       toneMappingExposure: { value: 1 }
     },
     vertexShader: QUAD_VERTEX,
@@ -307,7 +323,7 @@ export function createPostFX(renderer) {
     outW: 0, outH: 0, scale: 1, rtW: 0, rtH: 0,
     sceneTarget: null, historyA: null, historyB: null,
     historyRead: null, historyWrite: null,
-    hasHistory: false, frame: 0
+    hasHistory: false, frame: 0, time: 0
   };
 
   function disposeTargets() {
@@ -417,6 +433,9 @@ export function createPostFX(renderer) {
     out.tColor.value = state.historyWrite.texture;
     out.uResolution.value.set(state.outW, state.outH);
     out.uSharpen.value = interior ? .18 + (1 - state.scale) * .32 : .45 + (1 - state.scale) * .55;
+    out.uTime.value = state.time;
+    out.uVignette.value = interior ? .08 : .16;
+    out.uGrain.value = interior ? .012 : .02;
     out.toneMappingExposure.value = renderer.toneMappingExposure;
 
     quadMesh.material = outputMaterial;
@@ -430,6 +449,7 @@ export function createPostFX(renderer) {
     prevCameraPosition.setFromMatrixPosition(camera.matrixWorld);
     state.hasHistory = true;
     state.frame++;
+    state.time += dt;
   }
 
   const pipeline = {

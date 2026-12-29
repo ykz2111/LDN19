@@ -7,8 +7,10 @@ export function createCrowdBatches(root, agents, pets) {
   const pools = new Map();
   const finishMaterials = new Map();
   const batches = [];
+  const actorGroups = new Set();
 
   function collect(character, entity) {
+    actorGroups.add(character.group);
     character.group.traverse(object => {
       if (!object.isMesh || !object.geometry || !object.material?.isMeshStandardMaterial) return;
 
@@ -57,8 +59,11 @@ export function createCrowdBatches(root, agents, pets) {
   const rootInverse = new THREE.Matrix4();
   return {
     sync() {
-      root.updateMatrixWorld(true);
+      root.updateWorldMatrix(true, false);
       rootInverse.copy(root.matrixWorld).invert();
+      for (const group of actorGroups) {
+        if (group.visible) group.updateWorldMatrix(false, true);
+      }
       for (const { mesh, entries } of batches) {
         let count = 0;
         for (const { source, entity, color } of entries) {

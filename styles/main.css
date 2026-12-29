@@ -297,3 +297,357 @@ html, body {
 #hud .season-toggle[hidden]{display:none!important}
 #hud .season-toggle:focus-visible{outline:2px solid #d7eadb;outline-offset:2px}
 @media(max-height:430px){#hud .season-toggle{top:calc(128px + env(safe-area-inset-top))}}
+
+
+
+/* Keep touch HUD controls in dedicated lanes instead of over the route card,
+   prompts, movement stick, or action buttons. */
+@media (any-pointer: coarse) {
+  #hud .weather-toggle, #hud .local-map-toggle {top: calc(146px + env(safe-area-inset-top))}
+  #hud .teleport-toggle, #hud .time-toggle {top: calc(208px + env(safe-area-inset-top))}
+  #hud .season-toggle {top: calc(270px + env(safe-area-inset-top))}
+  #hud .tip:not(.suite) {
+    left: 50% !important;
+    bottom: calc(232px + env(safe-area-inset-bottom));
+    width: min(126px, calc(100vw - 168px));
+    white-space: normal;
+    text-align: center;
+    line-height: 1.2;
+  }
+  #hud .prompt {
+    bottom: calc(221px + env(safe-area-inset-bottom));
+    width: min(220px, calc(100vw - 144px));
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #hud:has(.prompt:not([hidden])) .tip {display: none !important}
+}
+
+/* A narrow, short portrait view has no room for the transient instructions.
+   Keep the seasonal action as an icon between the upper controls and stick. */
+@media (any-pointer: coarse) and (max-height: 500px) and (orientation: portrait) {
+  #hud .tip {display: none !important}
+  #hud .season-toggle {
+    left: 50%;
+    right: auto;
+    top: calc(242px + env(safe-area-inset-top));
+    width: 45px;
+    height: 45px;
+    padding: 0;
+    border-radius: 50%;
+    background-position: center;
+    font-size: 0;
+  }
+}
+
+/* Landscape keeps the route card on the left and stacks utility controls on
+   the right, leaving the bottom corners clear for movement and interaction. */
+@media (max-height: 560px) and (orientation: landscape) {
+  #hud .route {
+    left: max(14px, env(safe-area-inset-left));
+    top: calc(12px + env(safe-area-inset-top));
+    width: min(280px, calc(100vw - 250px));
+    padding: 8px 12px;
+    transform: none;
+    zoom: .82;
+  }
+  #hud .weather-toggle {
+    left: auto;
+    right: max(14px, env(safe-area-inset-right));
+    top: calc(12px + env(safe-area-inset-top));
+  }
+  #hud .local-map-toggle {
+    right: max(14px, env(safe-area-inset-right));
+    top: calc(68px + env(safe-area-inset-top));
+  }
+  #hud .time-toggle {
+    right: max(14px, env(safe-area-inset-right));
+    top: calc(126px + env(safe-area-inset-top));
+  }
+  #hud .teleport-toggle {
+    left: auto;
+    right: calc(76px + env(safe-area-inset-right));
+    top: calc(68px + env(safe-area-inset-top));
+  }
+  #hud .season-toggle {
+    left: auto;
+    right: calc(76px + env(safe-area-inset-right));
+    top: calc(126px + env(safe-area-inset-top));
+  }
+  #hud .tip:not(.suite) {
+    left: 50% !important;
+    bottom: calc(166px + env(safe-area-inset-bottom));
+    width: min(180px, calc(100vw - 200px));
+  }
+  #hud .prompt {
+    bottom: calc(50vh - 18px + env(safe-area-inset-bottom));
+  }
+}
+
+/* ── Motion & finish pass ────────────────────────────────────────────
+   Shared easing tokens, restrained spring entrances and press feedback.
+   Only opacity and transforms (or individual scale/translate) animate, so
+   nothing reflows mid-motion and interrupted animations restart cleanly.
+   The entire block collapses under prefers-reduced-motion. */
+:root {
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
+  --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
+  --dur-fast: 140ms;
+  --dur-base: 240ms;
+  --dur-slow: 420ms;
+  --panel-edge: #ffffff26;
+}
+
+@keyframes hud-fade { from { opacity: 0 } }
+@keyframes hud-card-in { from { opacity: 0; transform: translate3d(0, 18px, 0) scale(.965) } }
+@keyframes hud-row-in { from { opacity: 0; transform: translate3d(0, 10px, 0) } }
+@keyframes hud-pop-in { from { opacity: 0; scale: .6 } }
+@keyframes hud-rise { from { opacity: 0; translate: 0 8px } }
+@keyframes hud-result-in { from { opacity: 0; scale: .92; translate: 0 12px } }
+@keyframes hud-marker-pop { from { scale: 1.9 } }
+
+/* Shared panel finish: a faint glass blur and a consistent hairline edge. */
+#hud .route, #hud .tip, #hud .result, #hud .prompt, #hud .npc-speech, #hud .scooter-speed {
+  border: 1px solid var(--panel-edge);
+  -webkit-backdrop-filter: blur(14px) saturate(1.15);
+  backdrop-filter: blur(14px) saturate(1.15);
+}
+#hud .route strong, #hud .route b { text-shadow: 0 1px 10px #04101f66; }
+
+/* Press, hover and keyboard focus feedback for every HUD control. */
+.hud-button {
+  transition: transform var(--dur-fast) var(--ease-out),
+              background-color var(--dur-fast) linear,
+              filter var(--dur-fast) linear,
+              box-shadow var(--dur-fast) var(--ease-out);
+}
+#hud button { -webkit-tap-highlight-color: transparent; }
+#hud button:active { transform: scale(.93); }
+#hud .tour-action:active { transform: none; }
+#hud button:focus-visible { outline: 2px solid #ffd47a; outline-offset: 3px; }
+@media (hover: hover) and (pointer: fine) {
+  #hud button:hover { filter: brightness(1.14); }
+  #hud button:active { filter: brightness(.96); }
+}
+
+/* Overlays: backdrop fades in, the card lifts with a short spring, and
+   list rows stagger behind it. Each replay happens when [hidden] clears. */
+#hud .local-map-overlay, #hud .teleport-overlay { animation: hud-fade var(--dur-fast) linear both; }
+#hud .local-map-card, .teleport-card { animation: hud-card-in var(--dur-base) var(--ease-out) both; }
+#hud .map-destination, #hud .teleport-destination, .teleport-group {
+  animation: hud-row-in var(--dur-base) var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 22ms);
+}
+#hud .local-map-overlay .local-map-legend { animation: hud-fade var(--dur-base) var(--ease-out) both; }
+.map-marker.is-selected { animation: hud-marker-pop var(--dur-base) var(--ease-spring) both; }
+
+/* Route path draw: pathLength="1" normalises the dash so one key stroke
+   works for any route length. */
+@keyframes hud-route-draw { from { stroke-dashoffset: 1 } }
+.map-route { stroke-dasharray: 1; }
+.map-route.is-drawing { animation: hud-route-draw 520ms var(--ease-out) both; }
+
+/* Transient messages rise into place when they appear. */
+#hud .prompt:not([hidden]), #hud .npc-speech:not([hidden]) {
+  animation: hud-rise var(--dur-fast) var(--ease-out) both;
+}
+
+/* Walk-complete card and its replay/explore actions. */
+#hud .result:not([hidden]) { animation: hud-result-in var(--dur-slow) var(--ease-spring) both; }
+#hud .result-action:not([hidden]) { animation: hud-pop-in var(--dur-base) var(--ease-spring) both; }
+
+/* Movement stick: a layered glass disc with a brighter thumb. */
+#hud .pad {
+  background: radial-gradient(circle at 50% 40%, #17375acc, #0b1d3699 68%, #081a30e6);
+  border-color: #ffffffb0;
+  box-shadow: 0 10px 26px #04101f66, inset 0 1px 0 #ffffff2e;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+#hud .pad div { background: radial-gradient(circle at 38% 32%, #ffffff, #dbe8f5); box-shadow: 0 6px 14px #03101f80; }
+
+/* Slim scrollbars inside the two directory overlays. */
+.teleport-list, .local-map-list { scrollbar-width: thin; scrollbar-color: #3b5b74 transparent; }
+.teleport-list::-webkit-scrollbar, .local-map-list::-webkit-scrollbar { width: 4px; }
+.teleport-list::-webkit-scrollbar-thumb, .local-map-list::-webkit-scrollbar-thumb { background: #3b5b74; border-radius: 4px; }
+
+@media (prefers-reduced-motion: reduce) {
+  #hud *, #hud *::before, #hud *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+
+/* Keep the direct platform shortcut below the ticket hall entrance. */
+#hud .hud-button[aria-label^="Enter "][aria-label$="Underground platforms"] {bottom:calc(102px + env(safe-area-inset-bottom)) !important}
+@media (any-pointer:coarse) and (orientation:portrait) and (min-height:600px) {
+  #hud .prompt {width:max-content;max-width:92vw;white-space:normal;text-align:center;line-height:1.2}
+}
+@media(max-width:350px){
+  .local-map-list{grid-template-columns:minmax(0,1fr)}
+  .local-map-foot,.teleport-foot{white-space:normal;letter-spacing:.4px}
+}
+
+
+
+/* Reflow the final narrow-phone control lanes after checking 320×693, 284×447
+   portrait, and 447×284 landscape. */
+@media (any-pointer: coarse) {
+  #hud .sprint-toggle {left: 24px}
+  #hud .prompt {font-size: 12px; padding: 7px 10px}
+}
+@media (any-pointer: coarse) and (max-height: 500px) and (orientation: portrait) {
+  #hud .teleport-toggle {top: calc(92px + env(safe-area-inset-top))}
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  #hud .route {
+    width: min(220px, calc(100vw - 230px));
+    padding: 8px 10px;
+    white-space: normal;
+  }
+  #hud .route strong {
+    display: block;
+    font-size: clamp(14px, 3.6vw, 18px);
+    line-height: 1.1;
+    letter-spacing: 0;
+  }
+  #hud .route b {
+    display: block;
+    float: none;
+    margin-top: 2px;
+    font-size: 14px;
+    line-height: 1.2;
+  }
+  #hud .route section {
+    margin-top: 5px;
+    padding-top: 5px;
+    font-size: 11px;
+    line-height: 1.2;
+  }
+  #hud .route span {white-space: normal}
+  #hud .tip {display: none !important}
+  #hud .sprint-toggle {left: calc(50% - 30px) !important}
+  #hud .prompt {
+    left: calc(50% - 78px);
+    bottom: calc(50vh - 18px + env(safe-area-inset-bottom));
+    width: min(112px, calc(100vw - 336px));
+    transform: none;
+  }
+}
+
+
+
+/* Narrow navigation overlays must wrap their footer copy and constrain grid
+   items instead of making the whole panel scroll sideways. */
+@media (max-width: 350px) {
+  .local-map-list {grid-template-columns: minmax(0, 1fr); overflow-x: hidden}
+  .local-map-list-title {gap: 6px; align-items: flex-start}
+  .local-map-list-title span:last-child {max-width: 55%; text-align: right; white-space: normal; line-height: 1.2}
+  .local-map-foot, .teleport-foot {justify-content: flex-start; flex-wrap: wrap; gap: 4px 10px; white-space: normal; line-height: 1.25}
+  .local-map-foot span, .teleport-foot span {min-width: 0; max-width: 100%; overflow-wrap: anywhere}
+  .teleport-head > div, .local-map-head > div {min-width: 0; flex: 1}
+  .teleport-kicker {white-space: normal; overflow-wrap: anywhere; line-height: 1.2}
+  .teleport-list {overflow-x: hidden}
+  #hud .teleport-destination {min-width: 0}
+  .teleport-destination strong {min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap}
+}
+
+
+
+/* The Underground shortcut shares its corner with bike/exit controls; keep it
+   on the bottom row now that the door action occupies the open center lane. */
+#hud .hud-button[aria-label^="Enter "][aria-label$="Underground platforms"] {
+  bottom: calc(30px + env(safe-area-inset-bottom)) !important;
+}
+
+
+
+/* Short-height touch layouts reserve the left and right columns for controls;
+   place sprint, prompts, and the seasonal toggle only in the remaining lanes. */
+@media (any-pointer: coarse) and (max-height: 500px) and (orientation: portrait) {
+  #hud .sprint-toggle {left: calc(50% - 27px) !important}
+  #hud .prompt {bottom: calc(245px + env(safe-area-inset-bottom))}
+  #hud .season-toggle {
+    left: calc(50% + 4px);
+    top: calc(240px + env(safe-area-inset-top));
+  }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  #hud .route {padding: 6px 8px}
+  #hud .route small {font-size: 8px; line-height: 1.1; letter-spacing: 1.2px}
+  #hud .route strong {
+    display: inline-block;
+    max-width: calc(100% - 66px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: middle;
+    font-size: 15px;
+    line-height: 1.1;
+  }
+  #hud .route b {display: inline-block; float: right; margin-top: 0; font-size: 12px; line-height: 1.2}
+  #hud .route section {margin-top: 3px; padding-top: 3px; font-size: 10px; line-height: 1.15}
+  #hud .route i {width: 15px; height: 15px; margin-right: 4px}
+  #hud .sprint-toggle {left: calc(50% - 30px) !important}
+  #hud .context-action {left: calc(50% - 78px) !important}
+  #hud .hud-button[aria-label^="Enter "][aria-label$="Underground platforms"] {
+    left: calc(50% - 78px) !important;
+    right: auto !important;
+    bottom: calc(90px + env(safe-area-inset-bottom)) !important;
+  }
+  #hud .prompt {display: none !important}
+}
+
+/* Keep the scrollable destination list usable in the constrained map modal. */
+@media (max-width: 350px) {
+  .teleport-destination strong {
+    overflow: visible;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+    white-space: normal;
+  }
+  #hud .teleport-destination {align-items: flex-start}
+  .teleport-destination span {align-self: center; flex: none}
+}
+@media (max-height: 500px) and (max-width: 350px) and (orientation: portrait) {
+  .local-map-card {padding: 10px; gap: 6px}
+  .local-map-head {min-height: 38px}
+  .local-map-layout {gap: 6px}
+  .local-map-stage {height: 90px; min-height: 90px}
+  .local-map-destinations {min-height: 0}
+  .local-map-list {min-height: 48px; flex: 1 1 48px}
+  .local-map-route-summary {min-height: 34px; padding: 5px 8px}
+}
+@media (max-height: 560px) and (max-width: 600px) and (orientation: landscape) {
+  .local-map-card {padding: 8px; gap: 4px}
+  .local-map-head {min-height: 34px}
+  .local-map-layout {gap: 4px}
+  .local-map-destinations {justify-content: flex-start}
+  .local-map-list {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 48px;
+    flex: 1 1 48px;
+    overflow-x: hidden;
+  }
+  .local-map-list-title {gap: 6px; align-items: flex-start}
+  .local-map-list-title span:last-child {max-width: 52%; text-align: right; white-space: normal; line-height: 1.1}
+  #hud .map-destination {min-width: 0}
+  .local-map-route-summary {min-height: 30px; padding: 4px 7px}
+  .local-map-foot {font-size: 6px; line-height: 1.1}
+}
+
+#hud .webgl-fallback {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  color: #f4f0e7;
+  background: #091d39ee;
+  text-align: center;
+  font-size: 15px;
+  line-height: 1.5;
+  pointer-events: auto;
+}

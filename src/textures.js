@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { attachRelief, configurePhotoAnisotropy, photoFinish } from './photoSurfaces.js';
+import { setCanvasAnisotropy } from './interiorKit.js';
 
 // Surfaces for the city.
 //
@@ -56,6 +57,9 @@ function fbm(size, seed, octaves = 4) {
 /// lowers it on a touch device before any canvas is drawn, so a phone pays for
 /// the smaller bitmap instead of drawing 1024 px and then discarding most of it.
 let RES = 1;
+// Raised from the 4x default to the renderer's own limit once the device is
+// known, so paving and sky horizons stay sharp at grazing angles.
+let MAX_ANISO = 4;
 
 function tile(px) {
   return Math.max(64, Math.round(px * RES));
@@ -79,7 +83,7 @@ function texture(element, repeat = 1, srgb = true) {
   map.generateMipmaps = true;
   map.minFilter = THREE.LinearMipmapLinearFilter;
   map.magFilter = THREE.LinearFilter;
-  map.anisotropy = 4;
+  map.anisotropy = MAX_ANISO;
   return map;
 }
 
@@ -991,6 +995,8 @@ function nightSkyTexture(moonAzimuth, moonElevation, includeMoon = true) {
 export function createSurfaces(renderer) {
   const anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy());
   configurePhotoAnisotropy(anisotropy);
+  MAX_ANISO = Math.max(4, anisotropy);
+  setCanvasAnisotropy(anisotropy);
   // A phone pays for every texel twice: once in memory and once per sample. The
   // pattern survives half resolution at arm's length, so a touch device draws
   // every tile at half size — a quarter of the pixels to move, a quarter of the

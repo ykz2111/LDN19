@@ -61,3 +61,30 @@ export function addText(text, style = {}) {
 export function clearHUD() {
   hud().replaceChildren();
 }
+
+const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+
+/// Short spring-style animation through the Web Animations API. Skips itself
+/// when the system asks for reduced motion, and only animates opacity or
+/// transforms so a restart never disturbs layout.
+export function animate(element, keyframes, options = {}) {
+  if (!element?.animate || reducedMotion()) return null;
+  try {
+    return element.animate(keyframes, {
+      duration: 240,
+      easing: 'cubic-bezier(.22, 1, .36, 1)',
+      fill: 'none',
+      ...options
+    });
+  } catch {
+    return null;
+  }
+}
+
+/// A brief scale bump for a readout that just changed value or name.
+export function pulse(element, { scale = 1.05, duration = 240 } = {}) {
+  return animate(element, [{ scale: '1' }, { scale: String(scale) }, { scale: '1' }], {
+    duration,
+    easing: 'cubic-bezier(.34, 1.56, .64, 1)'
+  });
+}

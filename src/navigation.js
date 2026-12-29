@@ -242,7 +242,7 @@ export class LocalMap {
               const p = mapPoint(x, s);
               return `<text class="map-street-label" x="${p.x.toFixed(1)}" y="${p.y.toFixed(1)}">${name}</text>`;
             }).join('')}</g>
-            <path class="map-route" id="local-map-route" d=""/>
+            <path class="map-route" id="local-map-route" pathLength="1" d=""/>
             <g class="local-map-markers" aria-hidden="true">${this.destinations.map((destination, index) => {
               const p = mapPoint(destination.x, destination.s);
               const small = destination.type === 'outlet' || destination.type === 'shop';
@@ -278,6 +278,7 @@ export class LocalMap {
         onPress: () => this.selectDestination(destination.id)
       });
       button.innerHTML = `<span class="map-destination-number">${index < 9 ? index + 1 : index === 9 ? 0 : index + 1}</span><span class="map-destination-name">${destination.name}</span>`;
+      button.style.setProperty('--i', String(Math.min(index, 12)));
       button.setAttribute('aria-pressed', 'false');
       list.appendChild(button);
       return button;
@@ -311,6 +312,10 @@ export class LocalMap {
     }
     this.routeOrigin = null;
     this.update(this.player.x, this.player.s, this.player.yaw, true);
+    // Replay the stroke draw every time a new destination is chosen.
+    this.routePath.classList.remove('is-drawing');
+    void this.routePath.getBoundingClientRect();
+    this.routePath.classList.add('is-drawing');
   }
 
   update(x, s, yaw, forceRoute = false) {
