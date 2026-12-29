@@ -1,10 +1,10 @@
-// Temporal super-sampling, screen-space ambient occlusion and ground mist.
+// Temporal super-sampling and screen-space ambient occlusion.
 //
 // A deliberately small, self-contained pipeline built on the vendored Three.js:
 //   1. the world renders into a linear half-float target at an adaptive
 //      internal resolution with projection jitter and indirect contact shading;
-//   2. a full-resolution accumulation pass adds height mist
-//      and reprojects the previous frame (with a disocclusion depth test);
+//   2. a full-resolution accumulation pass reprojects the previous frame
+//      (with a disocclusion depth test); scene.fog remains the atmosphere owner;
 //   3. an output pass sharpens, applies the renderer's AgX tone map and sRGB
 //      transfer, and dithers to the canvas.
 // HDR highlights are isolated at quarter resolution before output.
@@ -12,6 +12,9 @@
 import * as THREE from 'three';
 
 import { createContactLight } from './contactLight.js';
+
+// Preserve the previous 0.9 history weight at 60 Hz, then make it time-based.
+const HISTORY_TAU = -1 / 60 / Math.log(0.9);
 
 const QUAD_VERTEX = /* glsl */`
 varying vec2 vUv;
@@ -33,10 +36,6 @@ uniform vec2 uTexel;
 uniform float uFar;
 uniform float uHistoryWeight;
 uniform float uHasHistory;
-uniform vec3 uFogColor;
-uniform float uFogDensity;
-uniform float uMistHeight;
-uniform float uMistStrength;
 varying vec2 vUv;
 
 vec3 viewPosition(vec2 uv, float depth) {
@@ -55,11 +54,6 @@ void main() {
 
   vec3 color = texture2D(tColor, jitterUv).rgb;
   vec3 world = (uCameraWorld * vec4(p0, 1.0)).xyz;
-  if (!sky && uFogDensity > 0.0) {
-    float ground = exp(-max(world.y, 0.0) / uMistHeight);
-    float mist = 1.0 - exp(-uFogDensity * uMistStrength * ground * viewDist);
-    color = mix(color, uFogColor, mist);
-  }
 
   vec3 result = color;
   if (uHasHistory > 0.5 && !sky) {
@@ -233,11 +227,7 @@ export function createPostFX(renderer) {
       uTexel: { value: new THREE.Vector2(1, 1) },
       uFar: { value: 3200 },
       uHistoryWeight: { value: 0.9 },
-      uHasHistory: { value: 0 },
-      uFogColor: { value: new THREE.Color(0.8, 0.86, 0.9) },
-      uFogDensity: { value: 0 },
-      uMistHeight: { value: 5.5 },
-      uMistStrength: { value: 1.15 }
+      uHasHistory: { value: 0 }
     },
     vertexShader: QUAD_VERTEX,
     fragmentShader: ACCUM_FRAGMENT,
@@ -348,6 +338,8 @@ export function createPostFX(renderer) {
     if (!state.sceneTarget || state.outW < 1) return;
     const u = accumMaterial.uniforms;
     const out = outputMaterial.uniforms;
+    const frameDt = Number.isFinite(dt) && dt > 0 ? dt : 1 / 60;
+    u.uHistoryWeight.value = Math.exp(-frameDt / HISTORY_TAU);
 
     // Sub-pixel jitter for the temporal resolve. The base projection is
     // rebuilt from the camera's own fov/aspect/near/far each frame.
@@ -384,14 +376,6 @@ export function createPostFX(renderer) {
     const interior = scene.userData.closeInterior;
     u.uFar.value = camera.far;
     u.uHasHistory.value = state.hasHistory ? 1 : 0;
-
-    const fog = scene.fog;
-    if (fog && fog.isFogExp2) {
-      u.uFogDensity.value = fog.density;
-      u.uFogColor.value.copy(fog.color);
-    } else {
-      u.uFogDensity.value = 0;
-    }
 
     quadMesh.material = accumMaterial;
     renderer.setRenderTarget(state.historyWrite);
@@ -459,6 +443,7 @@ export function createPostFX(renderer) {
 
   const pipeline = {
     views,setQuality,
+    refreshContacts() { contacts.refresh(); },
     setView(name){
       outputMaterial.uniforms.uView.value=Math.max(0,views.indexOf(name));
       contacts.materialView(name==='materials');

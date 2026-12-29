@@ -42,7 +42,7 @@ export class SceneManager {
     this.clock = new THREE.Timer();
     this.scene = null;
     this._drawSize = new THREE.Vector2();
-    // Adaptive-resolution temporal pipeline (AO, height mist, upscaling). It
+    // Adaptive-resolution temporal pipeline (AO and upscaling). It
     // returns null when the device cannot render to a half-float target, in
     // which case the loop falls back to the plain forward render.
     this.quality=new AdaptiveQuality(matchMedia('(any-pointer: coarse)').matches,readPreference('quality'));
@@ -136,7 +136,7 @@ export class SceneManager {
         else this.renderer.render(this.scene.root, this.camera);
       }
 
-      if(this.quality.sample(this.clock.getDelta()))this.applyQuality();
+      if(this.quality.sample(dt))this.applyQuality();
     });
   }
 }

@@ -47,7 +47,7 @@ export function createContactLight(THREE) {
     contactParams:{value:new THREE.Vector4(1,1,0,1)}
   };
   const bound = new Map();
-  let root, destination;
+  let root, destination, needsBind = true;
   function bind(obj) {
     for (const mat of Array.isArray(obj.material) ? obj.material : [obj.material]) {
       if (!mat?.isMeshStandardMaterial || mat.transparent || mat.emissiveMap ||
@@ -73,11 +73,14 @@ export function createContactLight(THREE) {
     }
   }
   return {
+    refresh() { needsBind = true; },
     materialView(active){uniforms.showMaterial.value=active;},
     begin(scene, history, vp, eye, camera) {
       const current=scene.userData.environment;
       const key=(current?.destination||current?.zone||'')+':'+(bakerStreetAt(camera.position.x,-camera.position.z)?1:0);
-      if (root !== scene || key!==destination) { scene.traverseVisible(bind); root=scene; destination=key; }
+      if (root !== scene || key!==destination || needsBind) {
+        scene.traverseVisible(bind); root=scene; destination=key; needsBind=false;
+      }
       uniforms.contactDepth.value = history;
       uniforms.contactVP.value.copy(vp);
       uniforms.contactInverse.value.copy(vp).invert();

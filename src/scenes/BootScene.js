@@ -179,6 +179,7 @@ export class BootScene extends Scene {
    this.weatherIndex=winter?forecasts.findIndex(mode=>mode.snow):0;
    this.world.setWeather(forecasts[this.weatherIndex]);
    this.weatherLabel();
+   this.game.postfx?.reset();
   }});
   this.sleepButton=addButton({className:'hud-button sleep-toggle',icon:'bed-double',label:'Sleep',onPress:()=>this.sleep()});
   this.sleepButton.hidden=true;
@@ -321,6 +322,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
     this.timeButton.setAttribute('aria-label',this.evening?'Switch to daytime':'Switch to evening');
    }
    this.syncNight();
+   this.game.postfx?.reset();
   }
   weatherLabel(){
    const mode=forecasts[this.weatherIndex],button=this.weatherButton;
@@ -691,12 +693,17 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
     this.interiors.mobile=profile.mobile;
   }
   update(dt){
+   let districtDirty=false;
    const onRiver=riverside(this.x,this.s)&&!this.interiors.active&&this.tube.mode==='street';
    if(onRiver&&!this.thames){
     this.thames=buildThames(this.root,this.game.renderer);
     this.world.bindWeather(this.thames.district);
+    districtDirty=true;
    }
-   if(this.thames)this.thames.district.visible=onRiver;
+   if(this.thames){
+    if(this.thames.district.visible!==onRiver)districtDirty=true;
+    this.thames.district.visible=onRiver;
+   }
    if(onRiver)this.thames.update(dt,this.world.waterEnv);
    else this.upperBridge=false;
    this.showSprint();
@@ -725,12 +732,21 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    Object.assign(env,{zone,covered,evening:this.evening,film:this.world.groundWeather.film.value,rain:rainFactor,
      winter,wind:forecast.wet?1.7:forecast.snow?.72:1,mode:this.stadiumMode,quality:this.game.quality.profile,
      destination:this.interiors.activeId});
-   if(inEstate&&!this.estate){this.estate=buildWharf();this.root.add(this.estate.group)}
+   if(inEstate&&!this.estate){
+    this.estate=buildWharf();this.root.add(this.estate.group);
+    this.world.bindWeather(this.estate.group);
+    districtDirty=true;
+   }
    if(this.estate){
+    if(this.estate.group.visible!==inEstate)districtDirty=true;
     this.estate.group.visible=inEstate;
     if(inEstate)this.estate.update(dt,{film:this.world.groundWeather.film.value,
       puddles:this.world.groundWeather.puddles.value,snow:this.world.groundWeather.snow.value,
       rain:rainFactor,evening:this.evening});
+   }
+   if(districtDirty){
+    this.game.postfx?.refreshContacts?.();
+    this.game.postfx?.reset();
    }
    this.world.updateView(dt,this.game.camera,env);
    if(zone==='street'||zone==='pitch'){
@@ -750,6 +766,8 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    if(radio!==this._lastRadio){this._lastRadio=radio;radioPlayback(radio);}
    if(courtView && !room.weatherBound){
     this.world.bindWeather(room.group.getObjectByName(this.interiors.activeId+'-resident-courtyard'));
+    this.game.postfx?.refreshContacts?.();
+    this.game.postfx?.reset();
     room.weatherBound=true;
    }
    this.world.updateLighting(dt,lightContext,room?.spec.rot||0,!!room?.group.userData.daylight,
