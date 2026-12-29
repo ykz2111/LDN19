@@ -11,10 +11,20 @@ import { initCityTextures } from './cityTextures.js';
 
 const stage = document.getElementById('stage');
 
-const renderer = new THREE.WebGLRenderer({
-  antialias: true,
-  powerPreference: 'high-performance'
-});
+const options = { antialias: true, powerPreference: 'high-performance' };
+const backend = new URLSearchParams(location.search).get('backend');
+async function createRenderer() {
+  if (backend !== 'webgl' && navigator.gpu) {
+    try {
+      const { createNativeRenderer } = await import('./nativeRenderer.js');
+      return await createNativeRenderer(options);
+    } catch (error) {
+      console.warn('WebGPU initialization failed; using WebGL2', error);
+    }
+  }
+  return new THREE.WebGLRenderer(options);
+}
+const renderer = await createRenderer();
 
 initCityTextures(renderer);
 await preloadWembleyTextures();

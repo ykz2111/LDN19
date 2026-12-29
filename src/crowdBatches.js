@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
 import {textileMap} from '../assets/meshes/textiles.js';
+import {crowdSkin} from './crowdSkin.js';
 
 // Pose skeletons in root space and submit their parts together. Group
 // visibility matters too (e.g. a folded umbrella and its shaft).
@@ -41,6 +42,8 @@ export function crowdBatches(root) {
     });
     return {rig, parts};
   });
+  const clothed = rigs.filter(rig => rig.garment);
+  const skin = clothed.length ? crowdSkin(root, clothed) : null;
   const batches = [], matrix = new THREE.Matrix4();
   for (const entry of buckets.values()) {
     const mesh = entry.mesh = new THREE.InstancedMesh(entry.geometry,entry.surface,entry.capacity);
@@ -58,11 +61,13 @@ export function crowdBatches(root) {
   return camera => {
     for (const batch of batches) batch.count = 0;
     for (const {rig,parts} of actors) {
+      if (rig.garment) rig.garment.visible = false;
       if (!rig.visible || rig.userData.lod>=2) continue;
       const p=rig.position;
       const d2=camera?(p.x-camera.x)**2+(p.z-camera.z)**2:1;
       if (d2 < .42**2) continue;
       rig.updateMatrixWorld(true);
+      if (rig.garment) rig.garment.visible = true;
       for (const {object, bucket, scale, cutoff} of parts) {
         if (d2 > cutoff || !object.visible) continue;
         let ancestor=object.parent;
@@ -74,6 +79,7 @@ export function crowdBatches(root) {
         batch.setColorAt(i,object.material.color);
       }
     }
+    skin?.();
     for (const mesh of batches) {
       mesh.visible = mesh.count > 0;
       if (!mesh.visible) continue;

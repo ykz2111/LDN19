@@ -6,7 +6,7 @@
 
 import * as THREE from 'three';
 
-import { albedo, trackAlbedo } from './cityTextures.js';
+import { cloneCityMap, loadCityScan } from './cityTextures.js';
 const DATA = THREE.NoColorSpace;
 
 const SETS = {
@@ -52,13 +52,16 @@ export async function preloadWembleyTextures() {
   await Promise.all(names.map(async (name) => {
     const base = `assets/textures/wembley/${name}`;
     try {
-      const [map, normalMap, roughnessMap, height] = await Promise.all([
-        albedo(name, () => loadImage(`${base}_diff.jpg`, THREE.SRGBColorSpace)),
-        loadImage(`${base}_nor.jpg`, DATA),
-        loadImage(`${base}_rough.jpg`, DATA),
-        loadImage(`${base}_disp.jpg`, DATA)
-      ]);
-      files.set(name, { map, normalMap, roughnessMap, height });
+      const pack = await loadCityScan(name, async () => {
+        const [map, normalMap, roughnessMap, height] = await Promise.all([
+          loadImage(`${base}_diff.jpg`, THREE.SRGBColorSpace),
+          loadImage(`${base}_nor.jpg`, DATA),
+          loadImage(`${base}_rough.jpg`, DATA),
+          loadImage(`${base}_disp.jpg`, DATA)
+        ]);
+        return { map, normalMap, roughnessMap, height };
+      });
+      files.set(name, pack);
     } catch (error) {
       console.warn('Using authored tile for', name, error);
     }
@@ -74,19 +77,22 @@ export function transitFinish(name, fallback, tint, metres = 2, relief = 1) {
   transit.set(name, material);
   const base = `assets/textures/transit/${name}_`;
   const lite = window.matchMedia('(any-pointer: coarse)').matches;
-  Promise.all(['diff', 'nor_gl', 'rough'].map(async suffix => {
-    const texture = await loadImage(base + suffix + '_1k.jpg', suffix === 'diff' ? THREE.SRGBColorSpace : DATA);
-    if (lite) {
-      const canvas = document.createElement('canvas');
-      canvas.width = canvas.height = 512;
-      canvas.getContext('2d').drawImage(texture.image, 0, 0, 512, 512);
-      texture.image = canvas;
-      texture.anisotropy = 4;
-    }
-    texture.repeat.setScalar(1 / metres);
-    return texture;
-  })).then(([map, normalMap, roughnessMap]) => {
-    material.setValues({ map, normalMap, roughnessMap, color: tint, roughness: 1 });
+  loadCityScan(name, async () => {
+    const [map, normalMap, roughnessMap] = await Promise.all(['diff', 'nor_gl', 'rough'].map(async suffix => {
+      const texture = await loadImage(base + suffix + '_1k.jpg', suffix === 'diff' ? THREE.SRGBColorSpace : DATA);
+      if (lite) {
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 512;
+        canvas.getContext('2d').drawImage(texture.image, 0, 0, 512, 512);
+        texture.image = canvas;
+        texture.anisotropy = 4;
+      }
+      return texture;
+    }));
+    return { map, normalMap, roughnessMap };
+  }).then(pack => {
+    for (const texture of Object.values(pack)) texture.repeat.setScalar(1 / metres);
+    material.setValues({ ...materialMaps(pack), color: tint, roughness: 1 });
     material.normalScale.setScalar(relief);
     material.needsUpdate = true;
   }).catch(error => console.warn('Using solid finish for', name, error));
@@ -104,11 +110,10 @@ export function configurePhotoAnisotropy(max) {
   }
 }
 
-function cloneMap(source, repeat) {
-  const map = source.clone();
-  map.repeat.set(repeat, repeat);
-  map.needsUpdate = true;
-  return map;
+function materialMaps({ map, normalMap, roughnessMap, orm }) {
+  return orm
+    ? { map, normalMap, aoMap: orm, roughnessMap: orm, metalnessMap: orm, metalness: 1 }
+    : { map, normalMap, roughnessMap };
 }
 
 /// Independent repeats per material. Null when the scans did not load.
@@ -118,17 +123,19 @@ export function photoFinish(key) {
   const pack = files.get(set.file);
   if (!pack) return null;
   const repeat = 1 / set.metres;
+  const orm = pack.orm && cloneCityMap(pack.orm, repeat);
   return {
-    file: set.file,
     id: set.id,
     pom: set.pom,
     metres: set.metres,
-    maps: {
-      map: cloneMap(pack.map, repeat),
-      normalMap: cloneMap(pack.normalMap, repeat),
-      roughnessMap: cloneMap(pack.roughnessMap, repeat)
-    },
-    height: pack.height
+    maps: materialMaps({
+      map: cloneCityMap(pack.map, repeat),
+      normalMap: cloneCityMap(pack.normalMap, repeat),
+      roughnessMap: orm || cloneCityMap(pack.roughnessMap, repeat),
+      orm
+    }),
+    packed: !!orm,
+    height: orm || pack.height
   };
 }
 
@@ -160,7 +167,8 @@ uniform int pomDiagnostic;
 uniform vec3 pomSun;
 `;
 
-function injectRelief(shader, finish) {
+function injectRelief(shader, finish, sharedAO) {
+  const heightChannel = finish.packed ? 'a' : 'r';
   shader.uniforms.pomHeight = { value: finish.height };
   shader.uniforms.pomRange = reliefRange;
   shader.uniforms.pomScale = { value: finish.pom };
@@ -205,7 +213,7 @@ function injectRelief(shader, finish) {
             float pomPrevH = 0.0;
             for (int pomI = 0; pomI < 20; pomI++) {
               if (float(pomI) >= pomLayers) break;
-              float pomH = 1.0 - textureLod(pomHeight, pomCoord, pomLod).r;
+              float pomH = 1.0 - textureLod(pomHeight, pomCoord, pomLod).${heightChannel};
               if (pomRay >= pomH) {
                 pomIntersected = true;
                 float pomA = pomRay - pomH;
@@ -221,7 +229,7 @@ function injectRelief(shader, finish) {
             pomUv = pomCoord;
             vec3 pomLight = normalize(vec3(dot(pomSunView, pomT), dot(pomSunView, pomB), dot(pomSunView, pomN)));
             if (pomLight.z > 0.05 && pomFade > 0.02) {
-              float pomRise = textureLod(pomHeight, pomUv, pomLod).r + 0.035;
+              float pomRise = textureLod(pomHeight, pomUv, pomLod).${heightChannel} + 0.035;
               float pomStepH = (1.0 - pomRise) / 12.0;
               vec2 pomStep = pomLight.xy / max(pomLight.z, 0.12) * pomScale * pomStepH;
               vec2 pomShadowUv = pomUv;
@@ -231,7 +239,7 @@ function injectRelief(shader, finish) {
                 pomShadowUv += pomStep;
                 pomRise += pomStepH;
                 pomNear -= 1.0 / 12.0;
-                pomOcc = max(pomOcc, (textureLod(pomHeight, pomShadowUv, pomLod).r - pomRise) * pomNear);
+                pomOcc = max(pomOcc, (textureLod(pomHeight, pomShadowUv, pomLod).${heightChannel} - pomRise) * pomNear);
               }
               float pomHit = clamp(1.0 - pomOcc * 7.0, 0.45, 1.0);
               pomShadow = mix(1.0, pomHit, 0.7 * pomFade * clamp(pomLight.z * 8.0, 0.0, 1.0));
@@ -245,7 +253,7 @@ function injectRelief(shader, finish) {
           sampledDiffuseColor = sRGBTransferEOTF( sampledDiffuseColor );
         #endif
         diffuseColor *= sampledDiffuseColor;
-        ${finish.id >= 4 && finish.id <= 6 ? `
+        ${!finish.packed && finish.id >= 4 && finish.id <= 6 ? `
         // Occlude mortar recesses only inside the resolved relief range.
         if(pomCoverage>0.) diffuseColor.rgb *= 1.0 - .17 * pomCoverage *
           (1.0 - smoothstep(.08,.44,textureGrad(pomHeight,pomUv,pomDu1,pomDu2).r));` : ''}
@@ -253,8 +261,16 @@ function injectRelief(shader, finish) {
     .replace('#include <roughnessmap_fragment>', `
       float roughnessFactor = roughness;
       #ifdef USE_ROUGHNESSMAP
-        roughnessFactor *= textureGrad( roughnessMap, pomUv, pomDu1, pomDu2 ).g;
+        vec4 pomData = textureGrad( roughnessMap, pomUv, pomDu1, pomDu2 );
+        roughnessFactor *= pomData.g;
       #endif`)
+    .replace('#include <metalnessmap_fragment>', finish.packed
+      ? 'float metalnessFactor = metalness * pomData.b;'
+      : '#include <metalnessmap_fragment>')
+    // District wear may override aoMap with a separate world-projected UV set.
+    .replace('#include <aomap_fragment>', sharedAO
+      ? THREE.ShaderChunk.aomap_fragment.replace('texture2D( aoMap, vAoMapUv )', 'pomData')
+      : '#include <aomap_fragment>')
     .replace('#include <normal_fragment_maps>', `
       #ifdef USE_NORMALMAP_OBJECTSPACE
         normal = textureGrad( normalMap, pomUv, pomDu1, pomDu2 ).xyz * 2.0 - 1.0;
@@ -278,7 +294,7 @@ function injectRelief(shader, finish) {
       #include <opaque_fragment>
       if (pomDiagnostic != 0) {
         vec3 debugColor = vec3(pomShadow);
-        if (pomDiagnostic == 1) debugColor = vec3(textureLod(pomHeight, pomUv, pomLod).r);
+        if (pomDiagnostic == 1) debugColor = vec3(textureLod(pomHeight, pomUv, pomLod).${heightChannel});
         if (pomDiagnostic == 2) debugColor = vec3(fract(pomUv), 0.0);
         if (pomDiagnostic == 3) debugColor = pomCoverage == 0.0 ? vec3(0.0)
           : (pomIntersected ? vec3(0,1,0) : vec3(1,0,0));
@@ -293,9 +309,10 @@ function injectRelief(shader, finish) {
 export function attachRelief(material, finish) {
   const bind = (target) => {
     target.userData.photo = true;
-    trackAlbedo(finish.file,files.get(finish.file),target);
-    target.onBeforeCompile = (shader) => injectRelief(shader, finish);
-    target.customProgramCacheKey = () => `wembley-pom-${finish.id}`;
+    if (finish.packed) target.metalness = 1;
+    const sharedAO = () => finish.packed && target.aoMap === target.roughnessMap;
+    target.onBeforeCompile = (shader) => injectRelief(shader, finish, sharedAO());
+    target.customProgramCacheKey = () => `wembley-pom-${finish.id}-${finish.packed}-${sharedAO()}`;
     target.needsUpdate = true;
   };
   bind(material);

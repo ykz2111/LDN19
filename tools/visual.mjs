@@ -26,7 +26,7 @@ function exposure(T,r,scene,camera,mesh,prefix) {
   const {width,height}=r.domElement;
   const target=new T.WebGLRenderTarget(width,height,{type:T.HalfFloatType,depthBuffer:false});
   const data=new Uint16Array(width*height*4);
-  const result={exposure:r.toneMappingExposure};
+  const result={exposure:output.uniforms.toneMappingExposure.value};
   if(r.toneMapping!==T.AgXToneMapping) throw Error('Unexpected output transform');
   try {
     for(const stage of ['preTonemap','pregrade']){
@@ -90,7 +90,8 @@ export async function sequence(g,count) {
         (.2126*pixels[4*j]+.7152*pixels[4*j+1]+.0722*pixels[4*j+2])/255);
       if(previous) accumulate(map,previous,y);
       previous=y;
-      if(!i) metrics=post.inspectOutput((...args)=>exposure(T,r,...args));
+      if(!i) metrics=r.isWebGPURenderer ? {...post.finish.diagnostics}
+        : post.inspectOutput((...args)=>exposure(T,r,...args));
     }
     const heat=ctx.createImageData(width,height);
     map.forEach((v,i)=>heat.data.set([v*255*8,v*255*8,v*255*8,255],4*i));

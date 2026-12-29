@@ -58,6 +58,7 @@ function parseArgs(argv) {
     const a = argv[i];
     if (a === '--out') opts.out = path.resolve(argv[++i]);
     else if (a === '--mode') opts.mode = argv[++i];
+    else if (a === '--backend') opts.backend = argv[++i];
     else if (a === '--width') opts.width = Number(argv[++i]);
     else if (a === '--height') opts.height = Number(argv[++i]);
     else if (a === '--views') opts.views = new Set(argv[++i].split(',').map(s => s.trim()).filter(Boolean));
@@ -79,6 +80,7 @@ function parseArgs(argv) {
     else if (a === '--chrome') opts.chrome = argv[++i];
     else if (a === '--timeout') opts.timeoutMs = Number(argv[++i]);
   }
+  if (opts.backend && !['webgpu','webgl'].includes(opts.backend)) throw Error('Expected --backend webgpu|webgl');
   if (!['both', 'postfx', 'forward'].includes(opts.mode)) {
     throw new Error(`Invalid --mode "${opts.mode}" (expected both|postfx|forward)`);
   }
@@ -630,7 +632,7 @@ async function main() {
       } });
     ` });
     if (opts.touch) await cdp.send('Emulation.setTouchEmulationEnabled', {enabled:true, maxTouchPoints:5});
-    await cdp.send('Page.navigate', { url });
+    await cdp.send('Page.navigate', { url: opts.backend ? `${url}?backend=${opts.backend}` : url });
 
     // Wait for game scene initialization
     const bootStart = Date.now();
@@ -690,7 +692,7 @@ async function main() {
             let t0;
             const groups = {};
             const draw = r.renderBufferDirect;
-            if (${!!opts.profile}) {
+            if (${!!opts.profile} && draw) {
               r.renderBufferDirect = function(camera, scene, geo, mat, object, group) {
                 if (!window.__verify.captureNext) return draw.call(this,camera,scene,geo,mat,object,group);
                 let root=object;
@@ -720,7 +722,7 @@ async function main() {
                 resolve({
                   profile: ${!!opts.profile} ? groups : undefined,
                   frameMs: +(t1 - t0).toFixed(2),
-                  calls: r.info.render.calls,
+                  calls: r.info.render.drawCalls ?? r.info.render.calls,
                   triangles: r.info.render.triangles,
                   lines: r.info.render.lines,
                   points: r.info.render.points,
@@ -728,7 +730,7 @@ async function main() {
                   drawW: sz.x, drawH: sz.y,
                   geometries: r.info.memory.geometries,
                   textures: r.info.memory.textures,
-                  programs: r.info.programs?.length ?? 0,
+                  programs: r.info.programs?.length ?? r.info.memory.programs ?? 0,
                   shaderError: compilationFailed,
                   postfxActive: !!g.postfx && !g._shaderError
                 });
@@ -1504,12 +1506,15 @@ async function main() {
       Object.assign(s,priorWalk);
       s.teleportTo('street-station');
 
-      // 7. WebGL postfx capability & active state
+      // Verify the requested backend actually rendered, not just its fallback.
+      const backend = g.renderer.backend?.isWebGPUBackend ? 'webgpu' : 'webgl';
+      const requested = new URLSearchParams(location.search).get('backend');
+      if (requested) check('renderer-backend',backend === requested, 'Active renderer: '+backend);
       checks.push({
         id: 'postfx-initialized',
         kind: 'runtime',
         status: g.postfx ? 'pass' : 'warn',
-        detail: g.postfx ? 'Half-float WebGL2 postfx pipeline initialized.' : 'postfx returned null (using direct forward fallback).'
+        detail: g.postfx ? 'Half-float '+backend+' postfx pipeline initialized.' : 'postfx returned null (using direct forward fallback).'
       });
 
       return checks;

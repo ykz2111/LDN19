@@ -30,8 +30,21 @@ console.log('Photo relief sampling, directional light and diagnostics passed');
 
 const {qualityProfile,AdaptiveQuality}=await import('../src/quality.js');
 const {configureRelief}=await import('../src/photoSurfaces.js');
-const {albedo}=await import('../src/cityTextures.js');
-assert.equal(await albedo('paving',()=>42),42,'without Worker the JPEG path is used');
+const {loadCityScan}=await import('../src/cityTextures.js');
+assert.equal(await loadCityScan('paving',()=>42),42,'without Worker the JPEG path is used');
+const packed = new T.Texture();
+const tile = new T.MeshStandardMaterial({aoMap:packed,roughnessMap:packed,metalnessMap:packed});
+attachRelief(tile,{id:5,height:packed,packed:true,pom:.04});
+function compileTile(){
+  const shader={uniforms:{},fragmentShader:T.ShaderLib.standard.fragmentShader};
+  tile.onBeforeCompile(shader);
+  return shader.fragmentShader;
+}
+const packedFrag=compileTile();
+assert(packedFrag.includes('textureLod(pomHeight, pomCoord, pomLod).a'));
+assert(packedFrag.includes('pomData.r') && packedFrag.includes('pomData.g') && packedFrag.includes('pomData.b'));
+tile.aoMap=new T.Texture();
+assert(compileTile().includes('#include <aomap_fragment>'),'independent district wear must keep its own UVs');
 for(const [mobile,name,range] of [[true,'auto',0],[false,'performance',0],[false,'auto',38],[false,'cinematic',52]]){
   configureRelief(qualityProfile(mobile,name));
   assert.equal(shader.uniforms.pomRange.value,range);

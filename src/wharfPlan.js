@@ -74,9 +74,10 @@ export function wharfAction(x,s,y){
 }
 
 // Split the flights into opposing moving lanes. Walking overrides the belt.
+export const beltRate = .75;
 export function beltSpeed(x,s){
   const g=ramp(x,s-origin);
-  return g ? (x > g[0] ? .75 : -.75) : 0;
+  return g ? (x > g[0] ? beltRate : -beltRate) : 0;
 }
 
 // Closed lanes stay inside the clear aisle. Cross the divider only beyond
@@ -88,7 +89,9 @@ export const mallLoops = [
 ].map(loop=>loop.map(([x,z])=>[x,z+origin]));
 export function riderLoop([x,z]) {
   const bottom=origin+z+2, top=origin+z+20;
-  return [[x+1.4,bottom],[x+1.4,top],[x-1.4,top],[x-1.4,bottom]];
+  // Leave the central aisle free and ride within reach of the outer rail.
+  const lane=2.47;
+  return [[x+lane,bottom],[x+lane,top],[x-lane,top],[x-lane,bottom]];
 }
 export const mallFloor=()=>-5;
 export function riderFloor([,z]){

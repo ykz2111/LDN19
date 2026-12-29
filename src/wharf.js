@@ -1,7 +1,8 @@
 import { displayKit, finishes } from './mallDisplays.js';
 import { canopyRib } from '../assets/meshes/city.js';
 import * as T from 'three';
-import { origin, gates, towers, trees, tiles, clocks } from './wharfPlan.js';
+import { origin, gates, towers, trees, tiles, clocks, beltRate } from './wharfPlan.js';
+import { stepsPerLane, treadPitch, treadOffset, treadTop, handrail, railOffset, railSegments, advanceEscalators } from './wharfEscalator.js';
 import { streetTreePrototypes, createFoliageMaterial, createBarkMaterial } from './vegetation.js';
 import { metricBoxes, groundContacts } from './surfaceBoxes.js';
 import { KitMeshWriter, emitCompiledArchitecture } from './proceduralArchitecture.js';
@@ -774,9 +775,7 @@ export function buildWharf(surfaces = null, renderer = null) {
   const redStopMat = new T.MeshBasicMaterial({ map: makeLaneIndicatorTexture(false) });
 
   // Animated escalator treads: 4 gates x 2 lanes x 34 steps = 272 treads!
-  const STEPS_PER_LANE = 34;
-  const STEP_PITCH = 12.6 / STEPS_PER_LANE; // spans z+5.0 to z+17.6
-  const totalTreads = gates.length * 2 * STEPS_PER_LANE;
+  const totalTreads = gates.length * 2 * stepsPerLane;
   const treadGeo = new T.BoxGeometry(2.42, 0.16, 0.34);
   const noseGeo = new T.BoxGeometry(2.40, 0.035, 0.055);
   const treadMesh = new T.InstancedMesh(treadGeo, treadAlu, totalTreads);
@@ -856,7 +855,7 @@ export function buildWharf(surfaces = null, renderer = null) {
     // Central divider balustrade + outer glass balustrades + continuous curved rubber handrails
     const slopeAngle = Math.atan2(5.0, 12.5);
     const slopeLen = Math.hypot(12.5, 5.0);
-    for (const bx of [x - 2.86, x, x + 2.86]) {
+    for (const bx of [x - railOffset, x, x + railOffset]) {
       const isCenter = bx === x;
       // Sloped lower stainless skirting + warm toe-kick skirt LED
       plazaBatch.add(unitBoxGeo, brushedSteel, bx, -2.35, z + 11.25, isCenter ? 0.34 : 0.18, 0.52, slopeLen + 0.4, slopeAngle, 0, 0, null, false);
@@ -867,15 +866,7 @@ export function buildWharf(surfaces = null, renderer = null) {
       // Tempered glass balustrade panel
       plazaBatch.add(unitBoxGeo, balustradeGlass, bx, -1.78, z + 11.25, 0.05, 0.88, slopeLen - 0.2, slopeAngle, 0, 0, null, false);
       // Vulcanized rubber handrail following the exact tread profile with top/bottom newel returns
-      const railPts = [
-        new T.Vector3(bx, -4.18, -(z + 4.55)),
-        new T.Vector3(bx, -3.96, -(z + 4.85)),
-        new T.Vector3(bx, -3.92, -(z + 5.20)),
-        new T.Vector3(bx, 0.92, -(z + 17.30)),
-        new T.Vector3(bx, 0.96, -(z + 17.75)),
-        new T.Vector3(bx, 0.72, -(z + 18.02))
-      ];
-      const railTube = new T.TubeGeometry(new T.CatmullRomCurve3(railPts), 36, 0.052, 8, false);
+      const railTube = new T.TubeGeometry(handrail(bx, z), railSegments, 0.052, 8, false);
       mesh(railTube, rubberMat, 0, 0, 0, { castShadow: false });
       // Top & bottom brushed-steel newel housings
       plazaBatch.add(unitBoxGeo, brushedSteel, bx, 0.46, z + 17.78, isCenter ? 0.36 : 0.20, 0.92, 0.52, 0, 0, 0, null, false);
@@ -1255,18 +1246,16 @@ export function buildWharf(surfaces = null, renderer = null) {
   let leafSnow = null;
 
   function updateEscalators(t) {
-    const span = 12.6;
     let idx = 0;
     for (let g = 0; g < gates.length; g++) {
       const [gx, gz] = gates[g];
       // East lane (-1.40) moves DOWN (-0.75 m/s along +s), West lane (+1.40) moves UP (+0.75 m/s along +s)
       for (const [laneX, dir] of [[-1.40, -1], [1.40, 1]]) {
-        const travel = ((t * 0.75 * dir) % STEP_PITCH + STEP_PITCH) % STEP_PITCH;
-        for (let s = 0; s < STEPS_PER_LANE; s++) {
-          let dist = s * STEP_PITCH + travel;
-          if (dist >= span) dist -= span;
+        const travel = treadOffset(t, beltRate * dir);
+        for (let s = 0; s < stepsPerLane; s++) {
+          const dist = s * treadPitch + travel;
           const localS = gz + 5.0 + dist;
-          const y = Math.min(-0.08, -5.0 + dist * 0.4);
+          const y = treadTop(dist) - .08;
           stepMat.makeTranslation(gx + laneX, y, -localS);
           treadMesh.setMatrixAt(idx, stepMat);
           // Yellow safety demarcation sits cleanly along the exposed top-north step nosing on both lanes
@@ -1382,8 +1371,9 @@ export function buildWharf(surfaces = null, renderer = null) {
     details,
     dockWaterMesh,
     get generation() { return cellStreamer.generation; },
+    get elapsed() { return simTime; },
     update(dt = 0, state = {}, envState = null, camera = null, active = true) {
-      const stepDt = Number.isFinite(dt) && dt > 0 ? Math.min(dt, 0.1) : 0;
+      const stepDt = Number.isFinite(dt) ? advanceEscalators(dt) : 0;
       simTime += stepDt;
       if (envState) lastEnv = envState;
       // The slab occludes window props from the plaza. Keep the four

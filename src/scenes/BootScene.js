@@ -747,7 +747,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    const lightContext=plaza?'street':room?(room.spec.suite?'suite':courtView?'courtyard':'lobby'):this.tube?.mode==='street'?'street':this.tube?.onPlatform?'platform':'train';
    const zone=room?(plaza?'plaza':lightContext):lightContext==='street'&&onPitch(this.x,this.s)?'pitch':lightContext;
    this.population.group.visible=zone==='street';
-   if(this.population.group.visible)this.population.update(dt,this.game.camera.position,rainFactor,this.traffic.items,this.game.camera,inEstate?this.y:0);
+   if(this.population.group.visible)this.population.update(dt,this.game.camera.position,rainFactor,this.traffic.items,this.game.camera,inEstate?this.y:0,this.estate?.elapsed??0);
    const env=this.root.userData.environment??={};
    if(env.zone!==zone||env.covered!==covered)this.game.postfx?.reset();
    const autoShelter=courtView?null:nearestOverheadShelter(this.x,this.s,this.y);

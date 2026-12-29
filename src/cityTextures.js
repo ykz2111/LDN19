@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { KTX2Loader } from '../vendor/three/loaders/KTX2Loader.js';
 
-// Shared by all material clones, including weather and merged facade batches.
-const scans = new Set(['paving','asphalt','brick_red','brick_buff','brick_grey']);
-const bindings = new Map();
+// One transcoder pool serves the metric scans and KHR_texture_basisu in local GLBs.
 let loader, size = 512, generation = 0;
+const scans = new Map();
+const clones = new WeakMap();
 
 export function initCityTextures(renderer) {
   if (typeof Worker === 'undefined' || typeof WebAssembly === 'undefined') return;
@@ -12,53 +12,84 @@ export function initCityTextures(renderer) {
     .setWorkerLimit(2).detectSupport(renderer);
 }
 
-async function decode(name, resolution) {
-  const texture = await loader.loadAsync(`assets/textures/city/${name}-${resolution}.ktx2`);
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.minFilter = THREE.LinearMipmapLinearFilter;
-  texture.anisotropy = 4;
-  return texture;
+export function cityTextureLoader() { return loader; }
+
+const resolution = name => name === 'paving' ? size : Math.min(size, 1024);
+
+async function decode(name, width) {
+  const [map, normalMap, orm] = await Promise.all(['', '-nor', '-orm'].map(async suffix => {
+    const texture = await loader.loadAsync(`assets/textures/city/${name}${suffix}-${width}.ktx2`);
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.colorSpace = suffix ? THREE.NoColorSpace : THREE.SRGBColorSpace;
+    texture.anisotropy = 4;
+    return texture;
+  }));
+  return { map, normalMap, orm };
 }
 
-export async function albedo(name, fallback) {
-  if (loader && scans.has(name)) {
-    try { return await decode(name, 512); }
-    catch (error) { console.warn('Using JPEG for', name, error); }
+export async function loadCityScan(name, fallback) {
+  if (loader) {
+    try {
+      const pack = await decode(name, resolution(name));
+      scans.set(name, pack);
+      // A lazy transit load can span a change of quality.
+      if (pack.map.image.width !== resolution(name)) upgrade(name, pack, generation);
+      return pack;
+    } catch (error) { console.warn('Using JPEG for', name, error); }
   }
   return fallback();
 }
 
-export function trackAlbedo(name, pack, material) {
-  if (!loader || !scans.has(name)) return;
-  if (!bindings.has(name)) bindings.set(name, {pack, maps:new Set()});
-  bindings.get(name).maps.add(material.map);
+// The material library owns independent UV transforms. Its tinted/weather
+// material clones already share the same textures, so register only here.
+export function cloneCityMap(source, repeat) {
+  const texture = source.clone();
+  texture.repeat.setScalar(repeat);
+  if (source.isCompressedTexture) {
+    if (!clones.has(source)) clones.set(source, new Set());
+    clones.get(source).add(new WeakRef(texture));
+  }
+  return texture;
 }
 
-// Stagger replacement across separate tasks. Keep each clone's UV transform and the
-// previous image until its replacement has successfully transcoded.
+function replace(texture, next) {
+  texture.dispose();
+  texture.source = next.source;
+  texture.mipmaps = next.mipmaps;
+  texture.format = next.format;
+  texture.needsUpdate = true;
+}
+
+async function upgrade(name, pack, token) {
+  const width = resolution(name);
+  if (pack.map.image.width === width) return;
+  try {
+    const replacement = await decode(name, width);
+    if (token !== generation) return;
+    // Change all three channels together, never mixing resolutions mid-frame.
+    for (const key of ['map', 'normalMap', 'orm']) {
+      const source = pack[key], next = replacement[key];
+      replace(source, next);
+      const copies = clones.get(source);
+      if (!copies) continue;
+      for (const ref of copies) {
+        const map = ref.deref();
+        if (map) replace(map, next);
+        else copies.delete(ref);
+      }
+    }
+  } catch (error) { console.warn('Keeping current scan for', name, error); }
+}
+
 export async function streamCityTextures(profile) {
   const next = profile.mobile || profile.preference === 'performance' ? 512
     : profile.preference === 'cinematic' ? 2048 : 1024;
   if (next === size || !loader) return;
   size = next;
   const token = ++generation;
-  for (const [name,{pack,maps}] of bindings) {
+  for (const [name, pack] of scans) {
     await new Promise(resolve => setTimeout(resolve, 32));
     if (token !== generation) return;
-    const resolution = name==='paving' ? next : Math.min(next,1024);
-    if (!pack.map.isCompressedTexture || pack.map.image.width === resolution) continue;
-    try {
-      const replacement = await decode(name,resolution);
-      if (token !== generation) { replacement.dispose(); return; }
-      for (const map of [pack.map,...maps]) {
-        if (!map.isCompressedTexture || !replacement.isCompressedTexture) continue;
-        map.dispose();
-        map.source = replacement.source;
-        map.mipmaps = replacement.mipmaps;
-        map.format = replacement.format;
-        map.needsUpdate = true;
-      }
-    } catch (error) { console.warn('Keeping current scan for',name,error); }
+    await upgrade(name, pack, token);
   }
 }

@@ -524,6 +524,9 @@ void main() {
   float surfaceShadow = 1.0;
   #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
     if (directionalLightShadows[0].shadowIntensity > 0.0 && viewDist < 95.0) {
+      #ifdef LDN_CSM
+      surfaceShadow = cityShadow(vWorldPos, N, -(viewMatrix * vec4(vWorldPos, 1.)).z, vDirectionalShadowCoord[0]);
+      #else
       surfaceShadow = getShadow(
         directionalShadowMap[0],
         directionalLightShadows[0].shadowMapSize,
@@ -532,6 +535,7 @@ void main() {
         directionalLightShadows[0].shadowRadius,
         vDirectionalShadowCoord[0]
       );
+      #endif
     }
   #endif
 
@@ -554,6 +558,9 @@ void main() {
     if (directionalLightShadows[0].shadowIntensity > 0.0 && viewDist < 95.0) {
       vec3 bedWorld = vec3(bedXZ.x, vWorldPos.y - bedDepth, bedXZ.y);
       vec4 bedShadowCoord = directionalShadowMatrix[0] * vec4(bedWorld, 1.0);
+      #ifdef LDN_CSM
+      bedShadow = cityShadow(bedWorld, vec3(0., 1., 0.), -(viewMatrix * vec4(bedWorld, 1.)).z, bedShadowCoord);
+      #else
       bedShadow = getShadow(
         directionalShadowMap[0],
         directionalLightShadows[0].shadowMapSize,
@@ -562,6 +569,7 @@ void main() {
         directionalLightShadows[0].shadowRadius,
         bedShadowCoord
       );
+      #endif
     }
   #endif
 
@@ -771,7 +779,8 @@ export function createPlanarReflector(renderer, {
   guardScale = 1.18,
   maxSize = 768
 } = {}) {
-  if (!renderer) return null;
+  // The oblique near-plane equation below assumes OpenGL clip depth.
+  if (!renderer || renderer.isWebGPURenderer) return null;
 
   const canHalfFloat = renderer.capabilities?.isWebGL2 && (
     renderer.extensions?.has('EXT_color_buffer_float') ||

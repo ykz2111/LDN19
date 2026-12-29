@@ -47,7 +47,7 @@ export class SceneManager {
     // returns null when the device cannot render to a half-float target, in
     // which case the loop falls back to the plain forward render.
     this.quality=new AdaptiveQuality(matchMedia('(any-pointer: coarse)').matches,readPreference('quality'));
-    this.postfx = createPostFX(renderer);
+    this.postfx = renderer.isWebGPURenderer ? renderer.createPipeline() : createPostFX(renderer);
     this.applyQuality();
     renderer.domElement.addEventListener('webglcontextrestored',()=>{
       this._shaderError=false;

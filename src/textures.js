@@ -983,7 +983,8 @@ function nightSkyTexture(moonAzimuth, moonElevation, includeMoon = true, snow = 
 /// instances, so the hundreds of boxes in the world sort into a couple of dozen
 /// draw calls, and a restart disposes them exactly once through the scene graph.
 export function createSurfaces(renderer) {
-  const anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy());
+  const anisotropy = Math.min(16, renderer.isWebGPURenderer ?
+    renderer.getMaxAnisotropy() : renderer.capabilities.getMaxAnisotropy());
   configurePhotoAnisotropy(anisotropy);
   // A phone pays for every texel twice: once in memory and once per sample. The
   // pattern survives half resolution at arm's length, so a touch device draws
@@ -1351,7 +1352,7 @@ function createLocalProbe(renderer, kind = 'residence') {
     else card.rotation.y = ry;
     room.add(card);
   }
-  const pmrem = new THREE.PMREMGenerator(renderer);
+  const pmrem = new (renderer.EnvironmentGenerator ?? THREE.PMREMGenerator)(renderer);
   const size = window.matchMedia?.('(any-pointer: coarse)').matches ? 128 : 256;
   const target = pmrem.fromScene(room, .035, .1, 30, { size });
   pmrem.dispose();
@@ -1377,8 +1378,8 @@ function createEnvironment(renderer, night = false, snow = false) {
   // Strip the bright sun/moon disc before PMREM prefiltering so IBL provides
   // sky-fill only and never acts as a shadowless second directional sun.
   const envSky = night ? nightSkyTexture(azimuth, elevation, false, snow) : skyTexture(azimuth, elevation, false);
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  pmrem.compileEquirectangularShader();
+  const pmrem = new (renderer.EnvironmentGenerator ?? THREE.PMREMGenerator)(renderer);
+  if (!renderer.isWebGPURenderer) pmrem.compileEquirectangularShader();
   const target = pmrem.fromEquirectangular(envSky);
   envSky.dispose();
   const sunDirection = new THREE.Vector3(

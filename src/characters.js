@@ -87,7 +87,8 @@ export function createCharacter(role = 'student', rng = Math.random, opts = {}) 
   group.scale.z *= .94 + style * .013;
   // Apartment builders position static seated figures by their existing hip
   // children. Only opt-in articulated rigs need a second joint.
-  const articulated = opts.outdoor || opts.seated;
+  const skinned = opts.outdoor || opts.transit;
+  const articulated = skinned || opts.seated;
   group.userData.palette = {skin, hair, topColor, pantsColor};
 
 
@@ -99,12 +100,15 @@ export function createCharacter(role = 'student', rng = Math.random, opts = {}) 
   const shoeGeo = sphGeo(.074);
 
   function makeLeg(xOffset) {
-    const pivot = new THREE.Group();
+    const pivot = new THREE.Bone();
     pivot.position.set(xOffset, hipY, 0);
-    const leg = new THREE.Mesh(legGeo, mat(pantsColor, 0.85));
-    leg.position.y = -0.39;
-    leg.castShadow = true;
-    pivot.add(leg);
+    if (!skinned) {
+      const leg = new THREE.Mesh(legGeo, mat(pantsColor, 0.85));
+      leg.position.y = articulated ? -.197 : -.39;
+      if (articulated) leg.scale.set(1.16,.54,1.18);
+      leg.castShadow = true;
+      pivot.add(leg);
+    }
 
     const shoe = new THREE.Mesh(shoeGeo, mat(shoeColor, 0.7));
     shoe.position.set(0, -0.804, 0.046);
@@ -112,14 +116,14 @@ export function createCharacter(role = 'student', rng = Math.random, opts = {}) 
     shoe.castShadow = true;
     pivot.add(shoe);
     if (articulated) {
-      const knee = pivot.knee = new THREE.Group();
+      const knee = pivot.knee = new THREE.Bone();
       pivot.shoe = shoe;
       knee.position.y = -.402;
       pivot.add(knee);
-      leg.position.y = -.197;
-      leg.scale.set(1.16,.54,1.18);
-      oval(knee,pantsColor,0,0,0,.063,.078,.068,43);
-      taper(knee,pantsColor,0,-.196,0,.061,.392,.067,70);
+      if (!skinned) {
+        oval(knee,pantsColor,0,0,0,.063,.078,.068,43);
+        taper(knee,pantsColor,0,-.196,0,.061,.392,.067,70);
+      }
       const ankle = pivot.ankle = new THREE.Group();
       ankle.position.y = -.402;
       knee.add(ankle);
@@ -140,7 +144,7 @@ export function createCharacter(role = 'student', rng = Math.random, opts = {}) 
   group.add(leftLeg, rightLeg);
 
   // Torso (pivoted at hipY)
-  const torso = new THREE.Group();
+  const torso = new THREE.Bone();
   torso.position.y = opts.seated ? 0 : hipY;
   oval(torso,pantsColor,0,.005,0,.178,.105,.113,55);
   taper(torso,0x303339,0,.016,0,.174,.036,.122);
@@ -150,16 +154,26 @@ export function createCharacter(role = 'student', rng = Math.random, opts = {}) 
   }
   group.add(torso);
 
-  const chest = new THREE.Mesh(jacket, mat(topColor, 0.8));
-  chest.scale.x=.96+.025*(style%4);
-  if(style%3===1 && role!=='jogger'){
-    taper(torso,topColor,0,-.041,0,.199,.195,.134,42).rotation.x=Math.PI;
+  const width = .96+.025*(style%4);
+  const long = style%3===1 && role!=='jogger' && !opts.seated;
+  const fabric = role==='employee'||role==='teacher'?'twill'
+    : role==='jogger'||role==='steward'?'shell':'knit';
+  let hem;
+  if (skinned) {
+    hem = new THREE.Bone();
+    hem.position.y = .225;
+    torso.add(hem);
+  } else {
+    const chest = new THREE.Mesh(jacket, mat(topColor, 0.8));
+    chest.scale.x = width;
+    chest.castShadow = true;
+    chest.userData.fabric = fabric;
+    torso.add(chest);
+    if (long) taper(torso,topColor,0,-.041,0,.199,.195,.134,42).rotation.x=Math.PI;
+  }
+  if (long) {
     for(const side of [-1,1])block(torso,0x363638,side*.12,.123,.093,.076,.013,.012,16).rotation.z=side*.3;
   }
-  chest.castShadow = true;
-  torso.add(chest);
-  chest.userData.fabric = role==='employee'||role==='teacher'?'twill'
-    : role==='jogger'||role==='steward'?'shell':'knit';
 
   // Collar / scarf / lanyard detail
   if (role === 'employee' || role === 'teacher') {
@@ -234,19 +248,20 @@ export function createCharacter(role = 'student', rng = Math.random, opts = {}) 
   const handGeo = sphGeo(0.045, 7, 6);
 
   function makeArm(xOffset) {
-    const pivot = new THREE.Group();
+    const pivot = new THREE.Bone();
     pivot.position.set(xOffset * .91, 0.465, 0);
-    const arm = new THREE.Mesh(armGeo, mat(topColor, 0.8));
-    arm.position.y = -.119;
-    arm.castShadow = true;
-    pivot.add(arm);
-
     const hand = new THREE.Mesh(handGeo, mat(skin, 0.72));
-    const elbow = pivot.elbow = new THREE.Group();
+    const elbow = pivot.elbow = new THREE.Bone();
     elbow.position.y = -.247;
     pivot.add(elbow);
-    taper(elbow,topColor,0,-.114,0,.049,.245,.052,65);
-    oval(elbow,topColor,0,0,0,.048,.051,.049);
+    if (!skinned) {
+      const arm = new THREE.Mesh(armGeo, mat(topColor, 0.8));
+      arm.position.y = -.119;
+      arm.castShadow = true;
+      pivot.add(arm);
+      taper(elbow,topColor,0,-.114,0,.049,.245,.052,65);
+      oval(elbow,topColor,0,0,0,.048,.051,.049);
+    }
     taper(elbow,0x354151,0,-.217,0,.046,.044,.047);
     hand.position.y = -.262;
     hand.scale.set(.86,1.4,.93);
@@ -264,7 +279,8 @@ export function createCharacter(role = 'student', rng = Math.random, opts = {}) 
   const rightArm = makeArm(0.235);
   torso.add(leftArm, rightArm);
 
-  let camera, cup, phone, umbrella, winter, purchase, model;
+  if (skinned) group.garment = { torso, hem, leftLeg, rightLeg, leftArm, rightArm, fabric, width, long };
+  let camera, cup, phone, umbrella, winter, purchase, model, scarfTail;
   // Role-specific props
   if (role === 'student' && !isChild) {
     // Backpack
@@ -347,13 +363,16 @@ export function createCharacter(role = 'student', rng = Math.random, opts = {}) 
     if (role==='supporter' || style%2===0) {
       const scarf = role==='supporter'?0xcc2937:0x575e6b;
       oval(torso,scarf,0,.54,0,.155,.069,.136,48);
-      block(torso,scarf,.082,.39,.121,.092,.271,.037,48);
-      for (const y of [.285,.335,.47]) block(torso,0xebe4d9,.082,y,.142,.093,.021,.009);
+      scarfTail = new THREE.Group();
+      torso.add(scarfTail);
+      scarfTail.position.set(.082,.52,.139);
+      block(scarfTail,scarf,0,-.13,0,.092,.271,.037,48);
+      for (const y of [-.235,-.185,-.05]) block(scarfTail,0xebe4d9,0,y,.021,.093,.021,.009);
     }
   }
   return {
     group,
-    parts: { torso, head, leftArm, rightArm, leftLeg, rightLeg, eyes, umbrella, winter, camera, cup, phone, model, purchase },
+    parts: { torso, head, leftArm, rightArm, leftLeg, rightLeg, eyes, umbrella, winter, camera, cup, phone, model, purchase, hem, scarfTail },
     scale,
     isChild
   };
