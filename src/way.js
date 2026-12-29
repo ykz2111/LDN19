@@ -10,6 +10,7 @@ import { configureRelief, setPhotoSun } from './photoSurfaces.js';
 import { buildResidences } from './residences.js';
 import { buildOutlet } from './outlet.js';
 import { buildOlympic2019 } from './olympic2019.js';
+import { buildRetailPark } from './retailPark.js';
 import { buildHotelFront } from './hotelFront.js';
 import { addStreetLighting, pavementSpill, mallLighting } from './streetLighting.js';
 import { buildSnowOverlay } from './snowCaps.js';
@@ -213,6 +214,7 @@ export function build(scene, renderer) {
   walls.push(...outlet.walls);
   buildHotelFront(wembleyStatic, surfaces, walls);
   buildOlympic2019(wembleyStatic, surfaces, walls);
+  buildRetailPark(wembleyStatic, surfaces, walls);
   addTheatreEntrance(wembleyStatic, surfaces, walls);
 
   // ------------------------------------------------ Olympic Way Promenade & Samovar Space

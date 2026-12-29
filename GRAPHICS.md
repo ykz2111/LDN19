@@ -31,6 +31,18 @@ In the browser console, run `const photo = await import('./src/photoSurfaces.js'
 
 Existing mapped footprints, property signs, tour disclosures, estimated dimensions, walking rules and route destinations are retained. This pass is a rendering improvement, not evidence that the scene is a surveyed or photographically exact reconstruction.
 
+## Wembley district façade pass
+
+Five representative Quintain apartment blocks now use a dedicated cream-render family with deep window reveals, navy-tinted metal frames, panel spandrels, a darker glazed podium and pale floor bands. The existing brick clusters remain, so the wider district does not collapse into one repeated palette. Near façades retain the existing shadow casting and material relief; distant LODs keep their compact shared geometry.
+
+Run `node tools/wembleyGraphics.mjs` to check module registration, generated material slots and the frame tint. The script has been added but could not be run in this phone-only session; browser rendering and target-device checks remain pending.
+
+## Baker Street and Marylebone campus visual pass
+
+Baker Street retains its layered historic read: the Portland-stone station and Chiltern Court, red/buff-brick Marylebone blocks, Georgian 221B frontage, Madame Tussauds/Planetarium and the later 55 Baker Street skyline piece. The M35 face now follows the documented 1960s institutional palette more closely, combining pale concrete, teal solar glazing and repeated bronze louvre belts without flattening the neighbouring brick and Portland-stone families.
+
+The campus interior directory now leads to purpose-built CAT Lab/print, library/quiet-study, café/student-common and seminar-room layouts. The 4F/5F studio remains one connected volume with a traversable mezzanine stair and a separate step-free lift landing. The five upper M35 glazing bands share a restrained view-space Fresnel sheen shader; no new light or post-processing pass is added. Every room and dimension is a playable estimate, not a measured floor plan. `node --test tools/publicAccess.test.mjs` covers the new room groups, glass treatment and clear central lift routes; the phone-only session could not execute the test or capture a current Baker Street view.
+
 ## Phase 6 surfaces and lighting
 
 Olympic Way and the Samovar plaza now face upward. The 2.4 m herringbone repeat is applied once, and both surfaces use the materials updated by the weather system. If one Wembley scan fails to load, only that finish switches to its procedural fallback.

@@ -118,3 +118,29 @@ Butlers, Sainsbury's Local, four LDO units — all walkable and documented in
 Nothing was retagged that already had dated evidence behind it: Felda's grey
 panels, Scape's white GRC and Raffles' render are correct as built and are not
 "improved" toward the brief's generic Wembley palette.
+
+## 1.6 Current Wembley district visual pass
+
+`src/proceduralArchitecture.js` now has a dedicated contemporary Wembley façade
+family: deep reveals, navy-tinted frames, panel spandrels and a dark glazed
+podium under a pale cap band. `src/buildings.js` applies it to five selected
+Quintain blocks; red- and buff-brick residential groups remain distinct. The
+existing shared sun/shadow pipeline, contact shading, night windows and mapped
+crowd routes are unchanged. `tools/wembleyGraphics.mjs` covers the family’s
+module registration and compiled material output. A live visual capture and
+phone performance check are still outstanding.
+
+## 1.7 Baker Street and Marylebone campus pass
+
+`src/westminsterExterior.js` now uses the 1960s campus palette of pale concrete,
+teal solar glazing and bronze louvre belts, with a shared restrained Fresnel
+sheen on the five upper glass bands. The Portland-stone station/Chiltern Court,
+Georgian museum row, brick terraces, Tussauds frontage and 55 Baker Street remain
+separate architectural families. `src/publicRooms.js` gives the P1 CAT Lab and
+print room, library/quiet and group study, café/common room and seminar bands
+named room geometry off the central lift aisle. The existing ground foyer,
+Learning Platform, connected 4F/5F studio/gallery and P3 exhibition remain in
+place. Official research supports the campus podium and facility character, not
+these floor-by-floor layouts: all interior assignments and dimensions are still
+playable estimates. The added route/room assertions and a current visual capture
+have not been run in this phone-only session.

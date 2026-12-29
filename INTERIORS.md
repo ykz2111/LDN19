@@ -55,13 +55,22 @@ The ticket hall, platform level and train interior are reconstructed from TfL an
 
 ### Marylebone Campus
 
-The ramp at 35 Marylebone Road leads to the M35 foyer. The open centre gate leads to lifts straight ahead, the basement stair door to the left and garden thresholds on either side. Approach a portal and use **E** or the arrow button. Use **F** or the exit control for the street. The foyer, studio and exhibition also have teleport destinations.
+The accessible ramp at 35 Marylebone Road leads to the M35 foyer, reception and roofed Learning Platform. The open centre gate leads to the step-free lift bank; the left stair descends to Ambika P3. Approach a portal and use **E** or the arrow button. Use **F** or the exit control for the street. The foyer, studio and exhibition also have teleport destinations.
 
-The studio spans six bays. Walk up the left stair for the computer gallery. The CAT Lab is through the glazed partition to the right. The critique seats under the gallery and the machine footprints are solid. The basement hall contains a representative installation, two guarded test pits, gantry rails and suspended lights. All layouts are estimates. See [the handover](WEMBLEY_GAME_HANDOVER.md) for design references and dimensions.
+The lift directory now opens a distinct walkable fit-out for every staged public level: **P1** CAT Lab plus a separate print/model-making room; **1F** library stacks, quiet study and group-study rooms; **2F** campus café and student common room; **3F** six seminar rooms in three paired bands; **4F** the six-bay architecture studio; and **5F** its stepped computer gallery. The 4F studio and 5F gallery share a real in-room stair and deck profile; the lift stops are separate and step-free. The studio retains critique seating and fabrication equipment, while Ambika P3 keeps its installation, two guarded test pits, gantry rails and suspended lights. The room assignments, partitions and dimensions are playable interpretations, not a surveyed or period-verified floor plan. See [the handover](WEMBLEY_GAME_HANDOVER.md) for the architecture references.
 
 ### Olympic Way hotel, shops and markets
 
 The Olympic Way hotel and markets (BOXPARK Wembley, Wembley Park Market, Novotel London Wembley, Butlers Fine Foods & Provisions), plus Sainsbury's Local in Brent Civic Centre, have full fit-outs inferred from operator, press and listing evidence; see [MARKETS.md](MARKETS.md) for sources, including why Playbox is placed on BOXPARK's first-floor mezzanine and why the Novotel lobby follows its pine reception pods and blue-green lounge palette. Tesco Express opened in February 2026 and is not in this scene. Every unit layout, dimension, counter position and stock display is an estimate.
+
+### Stadium Retail Park — Lidl and McDonald's
+
+The retail park on the west side of Olympic Way opposite the Novotel is rebuilt from OpenStreetMap outlines and directory evidence; see [STADIUM_RETAIL_PARK.md](STADIUM_RETAIL_PARK.md) for the source register and limits. Two units are walkable and marked as estimates in the HUD:
+
+- **Lidl (Unit 3)** — a 30 × 34 m representative sales floor: entrance lobby with trolley bay and baskets, customer service desk with tobacco shutter, five staffed checkouts, fruit & veg tables, in-store bakery, wall chillers and a rear freezer run, six double-sided gondolas with one devoted to bottles, Middle of Lidl promotional pallets, blue wall band, hanging category signs, LED battens and skylight panels. No published 2019 store plan was found; layout, aisle widths and fixture counts are estimates.
+- **McDonald's** — a 16 × 20 m representative dining room: booths, window-side high table, café tables, McCafé counter with pastry case, main service counter with digital menu boards, four self-order kiosks, drinks and condiment station, toilets door and a visible kitchen line behind the counter. The exterior drive-thru lane, canopy and menu boards are scenery; the kitchen is visible but not walkable.
+
+**JD Sports (Unit 1B)** and **Currys PC World (Unit 1A)** are glazed shopfronts with display-only interiors behind glass (shoe wall, mannequins, sale posters; TV wall, white goods, laptops) built by `src/retailPark.js`. Room dimensions, fittings, signs and stock are original procedural estimators, not surveys.
 
 ### London Designer Outlet units
 

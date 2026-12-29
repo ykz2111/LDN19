@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {baseRoom,finishRoom,ceilingLight} from './roomBase.js';
 import {plaque,fabricationLab} from './campus.js';
-import {escalatorFloor} from './publicAccessPlan.js';
+import {escalatorFloor,onTread} from './publicAccessPlan.js';
 
 // Model generation was unavailable. These original fittings use the existing
 // batched kit; no new renderer, external assets or per-seat draw calls.
@@ -43,6 +43,24 @@ function liftLobby(k,spec){
   plaque(k,spec.lift.group==='arena'?'PUBLIC SPACES':'LIFTS · ALL PUBLIC LEVELS',0,2.62,.26,3,Math.PI);
   plaque(k,spec.name,0,3.35,spec.depth-.2,Math.min(11,spec.width-4));
   plaque(k,'ESTIMATED VISITOR LAYOUT',0,2.8,spec.depth-.2,6);
+}
+
+function campusSpaceBuilder(group,kit){
+  const geometry=new THREE.BoxGeometry(1,1,1);
+  const material=new THREE.MeshStandardMaterial({color:0xb9c0c1,roughness:.74,metalness:.03});
+  const pose=new THREE.Object3D();
+  return (id,walls)=>{
+    const area=new THREE.Group();area.name=id;
+    const partitions=new THREE.InstancedMesh(geometry,material,walls.length);
+    walls.forEach(([x,s,w,d,h=2.8],i)=>{
+      pose.position.set(x,h/2,-s);pose.scale.set(w,h,d);pose.updateMatrix();
+      partitions.setMatrixAt(i,pose.matrix);
+      kit.solid(x,s,w/2+.1,d/2+.1);
+    });
+    partitions.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+    partitions.castShadow=true;partitions.receiveShadow=true;partitions.computeBoundingSphere();
+    area.add(partitions);group.add(area);return area;
+  };
 }
 
 function escalators(base){
@@ -87,6 +105,7 @@ export function buildPublicRoom(id,surfaces,spec){
   const {kit:k,group,w,d,h}=base;
   group.name=id;
   liftLobby(k,spec);
+  const campusSpace=spec.lift?.group==='campus'?campusSpaceBuilder(group,k):null;
   // Readable fixtures, two real lights; the existing room environment supplies fill.
   for(let s=5;s<d;s+=7)for(const x of [-w*.28,w*.28])ceilingLight(k,x,s,h-.18,3,.2);
   k.lamp(0xffefd7,50,Math.max(w,d),-w*.22,h-.6,d*.3);
@@ -96,15 +115,35 @@ export function buildPublicRoom(id,surfaces,spec){
     for(const x of [-5.5,5.5])for(const s of [9,18,25]){
       table(k,x,s);seat(k,x,s+1.4);k.solid(x,s+1.4,.6,.7);
     }
+    campusSpace('campus-library-stacks',[
+      [-13,10,.12,3.8,1.9],[-13,16,.12,3.8,1.9],[13,10,.12,3.8,1.9],[13,16,.12,3.8,1.9]
+    ]);
+    campusSpace('campus-quiet-study',[
+      [-9.5,18.9,10.2,.14,2.7],[-14.6,24, .14,10.2,2.7],[-9.5,29.1,10.2,.14,2.7],
+      [-4.4,20.2,.14,2.6,2.7],[-4.4,27.8,.14,2.6,2.7]
+    ]);
+    campusSpace('campus-group-study',[
+      [9.5,18.9,10.2,.14,2.7],[14.6,24,.14,10.2,2.7],[9.5,29.1,10.2,.14,2.7],
+      [4.4,20.2,.14,2.6,2.7],[4.4,27.8,.14,2.6,2.7]
+    ]);
     plaque(k,'QUIET STUDY',-10,2.9,d-.3,5);
     plaque(k,'BOOKS · ARCHITECTURE & BUSINESS',9,2.9,d-.3,8);
+    plaque(k,'GROUP STUDY',9,2.9,18.9,5);
   }else if(spec.kind==='workshop'){
     // Existing CAT kit is kept in its own local frame and its collision moves with it.
     const lab=new THREE.Group();
     const local=new (k.constructor)(surfaces);fabricationLab(local);
     lab.add(local.flush());lab.position.x=-11.5;group.add(lab);
     for(const [a,b,c,e] of local.obstacles)k.obstacles.push([a+lab.position.x,b+lab.position.x,c,e]);
-    // The CAT partition sits off the central aisle, with a doorway at s=4..7.
+    // Two separately entered workshops sit behind the central, step-free aisle.
+    campusSpace('campus-cat-lab',[
+      [9.5,4.7,10.2,.14,2.8],[14.6,15.1,.14,20.8,2.8],[9.5,25.5,10.2,.14,2.8],
+      [4.4,15.1,.14,14.4,2.8]
+    ]);
+    campusSpace('campus-print-room',[
+      [-9.5,4.7,10.2,.14,2.8],[-14.6,15.1,.14,20.8,2.8],[-9.5,25.5,10.2,.14,2.8],
+      [-4.4,15.1,.14,14.4,2.8]
+    ]);
     for(const s of [9,17,23])table(k,-8,s,5);
     for(const s of [19,24]){
       k.ibox('satin',0xd5d9d4,7,.6,s,3,1.2,1.3);
@@ -112,26 +151,62 @@ export function buildPublicRoom(id,surfaces,spec){
       k.ibox('matte',0x27323d,7,1.65,s+.45,2.5,.65,.32);
       k.solid(7,s,1.9,.95);
     }
+    for(const s of [12,20]){
+      k.ibox('matte',0x303b43,-11,.68,s,3.8,1.36,1.05);
+      k.ibox('metal',0x92999b,-11,1.42,s,3.9,.12,1.1);
+      for(let i=0;i<5;i++)k.ibox('satin',[0x76979b,0xb7b2a7,0x59666e][i%3],-12.4+i*.7,1.52,s,.55,.09,.78);
+      k.solid(-11,s,2.1,.72);
+    }
     plaque(k,'PRINT · MODEL MAKING',-8,3,d-.2,7);
+    plaque(k,'CAT LAB · OPEN ACCESS',8,3,d-.2,7);
   }else if(spec.kind==='teaching'){
-    for(const side of [-1,1]){
-      for(const s of [8,17,26]){
-        // Clear entrances at either end of each side classroom, not painted doors.
-        k.ibox('matte',0xced3cf,side*4,1.6,s+2,.16,3.2,5);
-        k.solid(side*4,s+2,.28,2.7);
+    for(const [row,s] of [8,17,26].entries()){
+      const walls=[];
+      for(const side of [-1,1]){
+        const x=side*10.4,inner=side*5.2,outer=side*15.6;
+        walls.push([outer,s,.14,6.8,3.05]);
+        walls.push([side*10.4,s-3.4,10.4,.14,3.05],[side*10.4,s+3.4,10.4,.14,3.05]);
+        walls.push([inner,s-2.4,.14,2.0,3.05],[inner,s+2.4,.14,2.0,3.05]);
         for(const x of [side*8,side*13]){
           table(k,x,s);seat(k,x,s+1.3);k.solid(x,s+1.3,.6,.7);
         }
-        plaque(k,'SEMINAR '+(side>0?'B':'A')+Math.round(s/8),side*10,2.6,s+4.4,5);
-        k.ibox('matte',0xf3f0e2,side*10,1.9,s+4.55,5,1.8,.08);
+        plaque(k,'SEMINAR '+(side>0?'B':'A')+(row+1),side*10,2.6,s+2.5,5);
+        k.ibox('matte',0xf3f0e2,side*10,1.9,s+2.65,5,1.8,.08);
       }
+      campusSpace('campus-seminar-'+(row+1),walls);
     }
-  }else if(spec.kind==='food'||spec.kind==='foyer'){
+  }else if(spec.kind==='food'&&spec.lift?.group==='campus'){
+    counter(k,7.3,d-5);
+    plaque(k,'MARYLEBONE CAFE · FOOD & DRINK',7.3,2.8,d-3.5,9);
+    campusSpace('campus-cafe',[
+      [8.8,12.1,10.0,.14,2.8],[13.8,17.1,.14,10.0,2.8],[8.8,22.1,10.0,.14,2.8],
+      [3.8,14.4,.14,2.3,2.8],[3.8,19.8,.14,2.3,2.8]
+    ]);
+    campusSpace('campus-student-common',[
+      [-8.8,12.1,10.0,.14,2.5],[-13.8,17.1,.14,10.0,2.5],[-8.8,22.1,10.0,.14,2.5],
+      [-3.8,14.4,.14,2.3,2.5],[-3.8,19.8,.14,2.3,2.5]
+    ]);
+    for(const x of [-9,-6])for(const s of [15,19]){
+      table(k,x,s,2.2);seat(k,x,s+1.2);seat(k,x,s-1.2);k.solid(x,s,1.2,1.7);
+    }
+    for(const x of [5.4,10.4])for(const s of [15,19]){
+      table(k,x,s,2);seat(k,x,s+1.2);k.solid(x,s+1.2,.6,.7);
+    }
+    plaque(k,'STUDENT COMMON',-8,2.7,22.1,6);
+    plaque(k,'CAFE',8,2.7,12.1,4);
+  }else if(spec.kind==='food'){
     for(const x of [-w*.3,w*.3]){
-      counter(k,x,d-5);
-      plaque(k,spec.kind==='food'?'CAFE · FOOD & DRINK':'BOX OFFICE · REFRESHMENTS',x,2.8,d-3.5,7);
+      counter(k,x,d-5);plaque(k,'CAFE · FOOD & DRINK',x,2.8,d-3.5,7);
     }
     for(const x of [-5,5])for(const s of spec.escalators?[7,33]:[6,11]){
+      table(k,x,s,2);seat(k,x,s+1.3);k.solid(x,s+1.3,.6,.7);
+    }
+  }else if(spec.kind==='foyer'){
+    for(const x of [-w*.3,w*.3]){
+      counter(k,x,d-5);
+      plaque(k,'BOX OFFICE · REFRESHMENTS',x,2.8,d-3.5,7);
+    }
+    for(const x of [-5,5])for(const s of [6,11]){
       table(k,x,s,2);seat(k,x,s+1.3);k.solid(x,s+1.3,.6,.7);
     }
   }else if(spec.kind==='shops'){
@@ -175,7 +250,7 @@ export function buildPublicRoom(id,surfaces,spec){
   const room=finishRoom(base);
   if(spec.escalators){
     room.floorAt=escalatorFloor;
-    room.beltAt=(x,s)=>s>12&&s<24&&(Math.abs(x-8)<.8||Math.abs(x+8)<.8)?(x>0?.7:-.7):0;
+    room.beltAt=(x,s)=>s>12&&s<24&&onTread(x) ? Math.sign(x)*.7 : 0;
   }
   return room;
 }

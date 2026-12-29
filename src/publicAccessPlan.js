@@ -59,10 +59,12 @@ for (let i=0;i<LEVEL_GROUPS.outlet.stops.length;i++) {
   if(i>0)spec.links.push({x:-8,s:5,radius:1.5,y:0,...stops[i-1],arrivalX:-8,arrivalS:23.95,arrivalFloor:4.43146,arrivalYaw:Math.PI,label:'Down escalator · '+stops[i-1].label});
 }
 
+export const onTread = x => Math.abs(Math.abs(x)-8) <= .85;
+
 export function escalatorFloor(x,s,previous=0) {
-  const lane=Math.min(Math.abs(x-8),Math.abs(x+8));
+  const lane=Math.abs(Math.abs(x)-8);
   if(s>=12&&s<=26&&lane<1.05){
-    if(lane>.85)return NaN;
+    if(!onTread(x))return NaN;
     return Math.min(1,(s-12)/12)*4.45;
   }
   return previous>.09 ? NaN : 0;

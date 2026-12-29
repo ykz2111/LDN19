@@ -33,6 +33,7 @@ import {buildStreetPosters} from '../posters.js';
 import {LocalMap} from '../navigation.js';
 import {TeleportMenu} from '../teleport.js';
 import {marketWalk} from '../olympic2019.js';
+import {retailParkWalk,inRetailPark,retailParkPlace,RETAIL_LABEL} from '../retailParkPlan.js';
 import {BAKER,bakerStreetAt,bakerPlace,bakerBlocked} from '../bakerStreet.js';
 import {soundDispose, sound, soundUnlock, soundAttachListener, soundTick, soundPosition, soundAmbient} from '../sounds.js';
 import {radioLocation, radioPlayback, radioUnlock, radioTick, radioDispose} from '../radio.js';
@@ -254,11 +255,12 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
     {id:'street-station',group:'STREET & LANDMARKS',kind:'Station',name:'Wembley Park station · Bridge Road',type:'street',x:0,s:0,yaw:0},
     {id:'street-bridge-road',group:'STREET & LANDMARKS',kind:'Street',name:'Bridge Road (above station)',type:'street',x:10,s:-15.5,yaw:Math.PI},
     {id:'street-olympic',group:'STREET & LANDMARKS',kind:'Street',name:'Olympic Way',type:'street',x:0,s:230,yaw:0},
+    {id:'street-retailpark',group:'STREET & LANDMARKS',kind:'Retail',name:'Stadium Retail Park · Wembley Park Drive',type:'street',x:60,s:163.4,yaw:Math.PI},
     {id:'stadium-pitch',group:'STREET & LANDMARKS',kind:'Stadium interior',name:'Wembley Stadium · Pitch',type:'street',x:STADIUM_CX,s:STADIUM_CS-32,yaw:0},
     {id:'street-stadium',group:'STREET & LANDMARKS',kind:'Landmark',name:'Wembley Stadium podium',type:'street',x:0,s:626,yaw:0},
     {id:'street-steps',group:'STREET & LANDMARKS',kind:'Landmark',name:'Spanish Steps',type:'street',x:58,s:604,yaw:-Math.PI/2},
     {id:'greenwich',group:'STREET & LANDMARKS',kind:'North Greenwich',name:'The O2 · Peninsula Square',type:'venue'},
-    {id:'street-arena',group:'STREET & LANDMARKS',kind:'Landmark',name:'Arena Square & OVO Arena',type:'street',x:224,s:562,yaw:Math.PI/2},
+    {id:'street-arena',group:'STREET & LANDMARKS',kind:'Landmark',name:'Arena Square & Wembley Arena',type:'street',x:224,s:562,yaw:Math.PI/2},
     {id:'street-ldo',group:'STREET & LANDMARKS',kind:'Retail',name:'London Designer Outlet',type:'street',x:365,s:663,yaw:Math.PI},
     ...surfaceStops.map(point=>({...point,type:'street',group:'CANARY WHARF',kind:'Isle of Dogs'})),
     ...riverStops.map(stop=>({...stop,group:'THAMES WALK',kind:stop.type==='station'?'Station entrance':'Landmark',type:'street'})),
@@ -281,7 +283,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    // Every other walkable interior is reachable in one step from the map-pin
    // directory as well as on foot: station ticket hall, market halls, hotel,
    // shops and the outlet row.
-   const interiorKinds={station:'Station',troubadour:'Theatre',westminster:'Campus · Ground Foyer',boxpark:'Food hall',market:'Market',novotel:'Hotel',butlers:'Shop',sainsburys:'Shop',quadrant:'Shop','wembley-arena':'Arena foyer'};
+   const interiorKinds={station:'Station',troubadour:'Theatre',westminster:'Campus · Ground Foyer',boxpark:'Food hall',market:'Market',novotel:'Hotel',butlers:'Shop',sainsburys:'Shop',quadrant:'Shop','wembley-arena':'Arena foyer',lidl:'Supermarket',mcdonalds:'Restaurant'};
    for(const id of Object.keys(interiorKinds)){
     const item=door(id);if(!item)continue;
     list.push({id:`${id}-interior`,group:'STATION, MARKETS & SHOPS',kind:interiorKinds[id]||'Interior',name:item.label,type:'interior',building:id,door:item});
@@ -732,9 +734,10 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
   const spanish=x>=SPANISH_STEPS.xTop-0.5&&x<=SPANISH_STEPS.xBottom+0.5&&Math.abs(s-SPANISH_STEPS.sCenter)<=SPANISH_STEPS.halfWidth-0.25;
   const novotelWalk=s>=153&&s<=229&&x>=-25.1&&x< -15.5;
   const market=marketWalk(x,s);
+  const retail=retailParkWalk(x,s);
   const theatreWalk=Math.abs(x-SURVEY.troubadour.x)<=9.8&&s>=218.4&&s<=230;
   const main=onPitch(x,s)||theatreWalk||stationDeck||bridgeRoadDeck||promenade||samovar||olympicSteps||stadiumApron||spanish;
-  if(!main&&!novotelWalk&&!market&&(!streetAt(x,s)||blocked(x,s)))return false;
+  if(!main&&!retail&&!novotelWalk&&!market&&(!streetAt(x,s)||blocked(x,s)))return false;
   if(this.bicycle?.blocks(x,s)||this.scooters?.blocks(x,s))return false;
   for(const [a,b,c,d] of this.walls)if(x>a&&x<b&&s>c&&s<d)return false;
   return true
@@ -1047,8 +1050,9 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
   const hall=street&&!outlet?residenceAt(x,s):'';
   const onOlympicSteps=s>=OLYMPIC_STEPS.sStart&&s<=OLYMPIC_STEPS.sEnd&&Math.abs(x)<=OLYMPIC_STEPS.halfW;
   const onPodium=inStadiumPodium(x,s);
-  const area=hall==='Felda House'?'575 NORTH END ROAD':outlet?'LONDON DESIGNER OUTLET':hall?street.toUpperCase():onPodium?'WEMBLEY STADIUM':'WEMBLEY PARK';
-  const location=onPitch(x,s)?'Stadium Pitch':hall||street||(spanish?'Spanish Steps':onPodium?'Stadium Concourse':onOlympicSteps?'Olympic Steps':'Olympic Way');
+  const inPark=!street&&inRetailPark(x,s);
+  const area=inPark?RETAIL_LABEL:hall==='Felda House'?'575 NORTH END ROAD':outlet?'LONDON DESIGNER OUTLET':hall?street.toUpperCase():onPodium?'WEMBLEY STADIUM':'WEMBLEY PARK';
+  const location=inPark?retailParkPlace(x,s):onPitch(x,s)?'Stadium Pitch':hall||street||(spanish?'Spanish Steps':onPodium?'Stadium Concourse':onOlympicSteps?'Olympic Steps':'Olympic Way');
   if(this.free||this.done||street)return this.showRoute(area,location,stat);
   const steerSide=this.cp>=1&&s>=OLYMPIC_STEPS.sStart-6&&s<OLYMPIC_STEPS.sEnd&&Math.abs(x)<2.2;
   const dx=steerSide?(x>=0?5.5:-5.5)-x:0;

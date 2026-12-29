@@ -10,6 +10,9 @@ const roads = [
   ['Bridge Road', 10, [[-180, -17.5], [-32, -17.5], [0, -17.5], [32, -17.5], [180, -17.5]], 9.0],
   ['Bridge Road', 0, [[-26.8, -12.4], [-26.8, 1.5], [-19.5, 6]], 4.0],
   ['Bridge Road', 0, [[26.8, -12.4], [26.8, 1.5], [19.5, 6]], 4.0],
+  // Wembley Park Drive (A4089) runs south-west past the Stadium Retail Park and
+  // McDonald's; the surveyed polyline follows OSM ways 43307988 / 326748223-6.
+  ['Wembley Park Drive', 10, [[49.5, 50.0], [78.2, 71.5], [94.6, 83.5], [106.6, 91.5], [151.7, 101.3], [293.7, 112.9], [390.0, 122.1]], 10.6],
   ['North End Road', 7, [[-7, 21], [-42, 45], [-92, 77], [-117, 109], [-137, 138], [-144, 149], [-149, 156], [-151, 171], [-174, 179]]],
   ['Albion Way', 6, [[-151, 171], [-149, 190], [-149, 234]]],
   ['Fulton Road', 8, [[-174, 236], [-149, 234], [-102, 230], [0, 230], [169, 229], [186, 226], [230, 202]]],
@@ -155,8 +158,9 @@ export function streets({ face, flush }) {
   frontage([-111, 126], [-84, 89], 22, 0xb39986);
   frontage([-162, 189], [-160, 221], 28, 0xa05f50);
   frontage([-159, 246], [-53, 242], 21, 0xc88568);
-  // Trim generic Fulton Rd north frontage well east of Troubadour Wembley Park Theatre (x = 127.2..173.2).
-  frontage([120, 216], [48, 217], 23, 0xa26b58);
+  // Fulton Rd north frontage stops west of the Stadium Retail Park (x 27-113),
+  // whose shed and service yard are built by src/retailPark.js.
+  frontage([23.5, 217], [12, 218], 18, 0xa26b58);
   frontage([198, 313], [220, 351], 22, 0xd3c0ae);
   frontage([307, 300], [205, 164], 15, 0xc59e81);
   frontage([250, 328], [297, 297], 21, 0xb2a69e);

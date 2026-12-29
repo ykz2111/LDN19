@@ -12,6 +12,7 @@ const THREE=await import('three');
 const {Interiors,DOORS}=await import('../src/interiors.js');
 const {LEVEL_GROUPS,PUBLIC_ROOMS,levelTargets}=await import('../src/publicAccessPlan.js');
 const {buildPublicRoom}=await import('../src/publicRooms.js');
+const {buildCampusFront}=await import('../src/westminsterExterior.js');
 const {streetAt,streets}=await import('../src/streets.js');
 const {blocked}=await import('../src/residences.js');
 const {LocalMap}=await import('../src/navigation.js');
@@ -123,4 +124,60 @@ test('outlet escalators carry a stationary walker up and down with guarded edges
   assert.equal(i.activeId,'outlet-arcade');
   for(let n=0;n<1100;n++)i.move(1/60,0,0,0,2.4);
   assert.equal(i.floorY,0);
+});
+
+
+
+test('cross-station guidance ends at the correct hall door and resumes outside',()=>{
+  const map=Object.assign(Object.create(LocalMap.prototype),{zone:false,player:{},playerMarker:{setAttribute(){}},routePath:{setAttribute(){}},distanceLabel:{},routeLabel:{}});
+  for(const [start,goal,door] of [[230,'station-bridge','station'],[-17.5,'wembley-arena','station-bridge']]){
+    const dest=DOORS.find(d=>d.id===goal);
+    map.destination={...dest,name:dest.label};
+    map.update(0,start,0,true);
+    const entrance=DOORS.find(d=>d.id===door);
+    assert.equal(map.route?.points.at(-1).s,entrance.s);
+    assert.match(map.routeLabel.textContent,/ticket hall/i);
+    map.update(0,start>0?-13.5:0,0,true);
+    assert.equal(map.route?.points.at(-1).s,dest.s);
+  }
+});
+
+test('outlet belts carry riders across the full walkable tread but not beyond the rails',()=>{
+  const i=manager();i.enter('outlet-arcade',382.5,666.9,0);
+  for(const side of [-1,1]){
+    assert.equal(i.active.beltAt(side*8.81,18),side*.7);
+    assert.equal(i.active.beltAt(side*9,18),0);
+  }
+});
+
+
+
+test('campus teaching floors contain separate modeled rooms off a clear lift route',()=>{
+  const floors=[
+    ['westminster-print',['campus-cat-lab','campus-print-room']],
+    ['westminster-library',['campus-library-stacks','campus-quiet-study','campus-group-study']],
+    ['westminster-food',['campus-cafe','campus-student-common']],
+    ['westminster-teaching',['campus-seminar-1','campus-seminar-2','campus-seminar-3']]
+  ];
+  for(const [id,roomIds] of floors){
+    const spec=PUBLIC_ROOMS[id],room=buildPublicRoom(id,surfaces,spec);
+    for(const roomId of roomIds){
+      const space=room.group.getObjectByName(roomId);
+      assert(space?.isGroup,`${id} is missing the modeled ${roomId} room`);
+      assert(space.children.some(object=>object.isInstancedMesh&&object.count>0),`${roomId} has no partition geometry`);
+    }
+    const i=manager();i.active=room;i.floorY=0;
+    for(let s=1.1;s<=spec.depth-1;s+=.5)assert(i.walkable(0,s),`${id} lift route blocked at ${s}`);
+  }
+});
+
+
+
+test('M35 upper glazing shares a lightweight transparent Fresnel finish',()=>{
+  const group=new THREE.Group();
+  buildCampusFront(()=>{},()=>{},group);
+  const panes=group.children.filter(object=>object.name==='M35 solar-glass band');
+  assert.equal(panes.length,5);
+  assert(panes.every(object=>object.material.isShaderMaterial&&object.material.transparent&&!object.material.depthWrite));
+  assert(panes.every(object=>object.material===panes[0].material),'Campus panes must reuse one shader material');
 });

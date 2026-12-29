@@ -14,9 +14,16 @@ const theatre = DOORS.find(door => door.theatre);
 const theatrePath = { name: 'Theatre approach', width: 0, points: [[theatre.x, 230], [theatre.x, theatre.s]] };
 // The ticket hall is a real transition between decks, not a road through a wall.
 const stationWalk={name:'Bridge Road entrance',width:0,points:[[0,-17.5],[0,-12.3]]};
+// Stadium Retail Park: from Olympic Way into the east strip, the shop footway
+// and the car park / McDonald's forecourt.
+const retailPaths = [
+  { name: 'Stadium Retail Park footway', width: 0, points: [[0, 196], [19.5, 196], [19.5, 163], [96, 163]] },
+  { name: 'Stadium Retail Park car park', width: 0, points: [[99.2, 163], [99.6, 128], [104, 122], [117.5, 124.6]] }
+];
 const MAP_PATHS = [
   stationWalk,
   theatrePath,
+  ...retailPaths,
   ...MAP_ROADS.map(([name, width, points]) => ({ name, width, points })),
   // Olympic Way is the 33 m pedestrian spine from the station to the Stadium steps.
   { name: 'Olympic Way', width: 28, points: [[0, -3], [0, 230], [0, 474], [0, 574]] },
@@ -27,7 +34,7 @@ const MAP_PATHS = [
 // Routing bypasses the central Olympic Steps inclinator (|x| < 1.55 blocked in BootScene.allowed)
 // by guiding pedestrians up the flanking side stairs at x = ±5.5 m.
 const ROUTE_PATHS = [
-  stationWalk, theatrePath,
+  stationWalk, theatrePath, ...retailPaths,
   ...MAP_ROADS.map(([name, width, points]) => ({ name, width, points })),
   { name: 'Olympic Way', width: 28, points: [[0, -3], [0, 230], [0, 474], [0, 574]] },
   { name: 'Olympic Steps East Stair', width: 10, points: [[0, 574], [-5.5, 574], [-5.5, 624], [0, 624]] },
@@ -255,6 +262,7 @@ const STREET_LABELS = [
   ['EXHIBITION WAY', 112, 420], ['ENGINEERS WAY', 45, 466],
   ['ARENA SQUARE', 225, 558], ['LAKESIDE WAY', 278, 578],
   ['WEMBLEY PARK BLVD', 350, 622], ['LONDON DESIGNER OUTLET', 380, 682],
+  ['WEMBLEY PARK DRIVE', 172, 86], ['STADIUM RETAIL PARK', 66, 146],
   ['WEMBLEY STADIUM', -1.4, 786.6]
 ];
 
@@ -467,6 +475,18 @@ export class LocalMap {
     if (!forceRoute && !moved) return;
     this.routeOrigin = { x, s };
     this.route = routeBetween({ x, s }, this.destination, zone==='mall'?mallNetwork:zone==='estate'?estateNetwork:zone==='river'?RIVER_NETWORK:zone ? ZONE_NETWORK : NETWORK);
+    // Only bridge the two station components when both outdoor legs exist.
+    // Keep the selected destination so guidance resumes after leaving the hall.
+    if (!zone && !this.route) {
+      const south = DOORS.find(d => d.id === 'station');
+      const north = DOORS.find(d => d.stationBridge);
+      for (const [entry, exit, direction] of [[south,north,'Bridge Road'],[north,south,'Olympic Way']]) {
+        const leg = routeBetween({x,s}, entry, NETWORK);
+        if (!leg || !routeBetween(exit, this.destination, NETWORK)) continue;
+        this.route = { ...leg, transfer: `Ticket hall → ${direction}` };
+        break;
+      }
+    }
     // The collapsed HUD reads the route directly; the hidden SVG can wait.
     if(!this.isOpen && !forceRoute)return;
     if (!this.route) {
@@ -477,7 +497,7 @@ export class LocalMap {
     }
     this.routePath.setAttribute('d', pathData(this.route.points, this.map));
     this.distanceLabel.textContent = `${Math.ceil(this.route.distance)} m`;
-    this.routeLabel.textContent = `ROUTE TO ${this.destination.name.toUpperCase()}`;
+    this.routeLabel.textContent = this.route.transfer ?? `ROUTE TO ${this.destination.name.toUpperCase()}`;
   }
 
   get guidance() {
@@ -486,7 +506,7 @@ export class LocalMap {
     if (!next) next = this.destination;
     const bearing = Math.atan2(next.x - this.player.x, next.s - this.player.s);
     return {
-      name: this.destination.name,
+      name: this.route.transfer ?? this.destination.name,
       distance: this.route.distance,
       arrowRotation: (bearing - this.player.yaw) * 180 / Math.PI
     };

@@ -20,6 +20,11 @@ export const LON0 = -0.27962;
 export const M_PER_DEG_LAT = 111258;
 export const M_PER_DEG_LON = 69202;
 
+// Levelled platform of the Stadium Retail Park (Wembley Park Drive, HA9 8TS):
+// the sheds, customer car park and drive-thru stand on one flat deck between
+// Olympic Way and the Wembley Park Drive frontage. See STADIUM_RETAIL_PARK.md.
+export const RETAIL_PARK_Y = -0.6;
+
 export function toLocal(lat, lon) {
   return {
     x: (LON0 - lon) * M_PER_DEG_LON,
@@ -185,6 +190,13 @@ export function terrainY(x, s) {
     const gentleHills = 16 * Math.sin(x * 0.0021) * Math.cos(s * 0.0018) + 10;
     y += farBlend * (harrow + barnHill + Math.max(0, gentleHills) * 0.4);
   }
+
+  // Stadium Retail Park platform: the retail park, its car park and the
+  // Wembley Park Drive frontage share one levelled deck.
+  const rpX = smoothstep(10, 22, x) * (1 - smoothstep(118, 132, x));
+  const rpS = smoothstep(84, 98, s) * (1 - smoothstep(212, 226, s));
+  const rp = rpX * rpS;
+  if (rp > 0) y = y * (1 - rp) + RETAIL_PARK_Y * rp;
 
   // The entire staged Zone 1 apron, including the park approach, is level.
   if (parkAt(x,s)) return 0;

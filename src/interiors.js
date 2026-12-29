@@ -23,6 +23,7 @@ import { buildAmbika } from './campus.js';
 import { buildWestminsterFoyer, buildWestminsterRoom } from './westminsterRoom.js';
 import { BAKER, M35_RAMP } from './bakerPlan.js';
 import { RAFFLES_COURTYARD_DOORS } from './rafflesBuilding.js';
+import { RETAIL_PARK_DOORS } from './retailParkPlan.js';
 
 export const TOURS = { ...ROOM_TOURS };
 
@@ -42,6 +43,8 @@ export const DOORS = [
   { id: 'novotel', x: -23.35, s: hotelFront.hotel, radius: 3.0, label: 'Novotel London Wembley', address: '5 Olympic Way · HA9 0NP', shop: true },
   { id: 'butlers', x: -24.4, s: hotelFront.grocery, radius: 2.8, label: 'Butlers Fine Foods', address: '9 Olympic Way', shop: true },
   ...groceryDoors,
+  // Stadium Retail Park: Lidl Unit 3 and McDonald's (STADIUM_RETAIL_PARK.md).
+  ...RETAIL_PARK_DOORS,
   {id:'wembley-arena',x:SURVEY.ovoArena.x+3.6,s:538,radius:2.7,label:'Wembley Arena',address:'Arena Square · Public foyer',theatre:true},
   {id:'outlet-arcade',x:OUTLET_PORTAL.x,s:OUTLET_FRONT-1.1,radius:2.7,label:'London Designer Outlet',address:'Main arcade · Cinema',outlet:true},
   // London Designer Outlet's late-2019 first row. Each door stands on the

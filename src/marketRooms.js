@@ -7,6 +7,7 @@ import {
 import { baseRoom, finishRoom, doormat, ceilingLight } from './roomBase.js';
 import { buildNovotel } from './novotelLobby.js';
 import { buildShopRoom } from './shopRooms.js';
+import { buildRetailParkRoom, RETAIL_PARK_ROOM_SPECS } from './retailParkRooms.js';
 
 // Walkable interiors for the late-2019 Olympic Way frontages: BOXPARK Wembley,
 // Wembley Park Market at 27–29 Olympic Way, Novotel London Wembley, Butlers at
@@ -36,7 +37,8 @@ export const MARKET_SPECS = {
     width: 9.6, depth: 8.5, height: 3.2, rot: Math.PI / 2,
     origin: [6600, 0], floor: 'granite', floorTint: 0xbdb8ad, wall: 0xece8de, accent: 0x274235
   },
-  ...groceries
+  ...groceries,
+  ...RETAIL_PARK_ROOM_SPECS
 };
 
 const BOXPARK_TRADERS = [
@@ -80,6 +82,7 @@ function boxparkTraderSign(name, index) {
 }
 
 export function buildMarketRoom(id, surfaces) {
+  if (RETAIL_PARK_ROOM_SPECS[id]) return buildRetailParkRoom(id, surfaces);
   if (groceries[id]) return buildGrocery(groceries[id], surfaces);
   if (id === 'novotel') return buildNovotel(MARKET_SPECS.novotel, surfaces);
   if (id === 'boxpark') return buildBoxpark(MARKET_SPECS.boxpark, surfaces);

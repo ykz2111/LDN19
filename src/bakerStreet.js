@@ -311,7 +311,7 @@ export function buildBakerStreetScene(scene, surfaces) {
     obj.rotation.set(Math.atan((y1-y0)/(end-start)), 0, 0);
     put(color, key);
   }
-  buildCampusFront(box, slope);
+  buildCampusFront(box, slope, group);
   // Guardrails follow the crossbar and stem of the T-shaped roof.
   const stem = uniW * 0.24, back = uniFront + 62, turn = uniFront + 62 * 0.42;
   const rim = [[uniX0,uniFront],[uniX1,uniFront],[uniX1,turn],[uniCX+stem,turn],

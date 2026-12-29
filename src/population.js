@@ -44,6 +44,20 @@ const ZONES = {
       [-21, 165], [-23, 180] // Novotel / Butlers
     ]
   },
+  // Stadium Retail Park (Wembley Park Drive): shop frontages, car park aisles
+  // and the east strip running back to Olympic Way.
+  retailPark: {
+    center: [58, 152],
+    loops: [
+      [[20, 163.6], [100, 163.6], [100, 164.4], [20, 164.4]],   // shop front footway
+      [[19.4, 168], [19.4, 218], [20.6, 218], [20.6, 168]],     // east strip by Olympic Way
+      [[24, 134.6], [96, 134.6], [96, 133.8], [24, 133.8]]      // car park aisle
+    ],
+    spots: [
+      [95.8, 163.4], [74.4, 165.8], [38.9, 163.4],              // Lidl, JD Sports, Currys
+      [117.5, 124.8], [60.5, 163.2]                             // McDonald's, footway
+    ]
+  },
   studentAccom: {
     center: [-38, 220],
     loops: [
@@ -404,6 +418,18 @@ export class WorldPopulation {
     }
     this._spawnPet('cat', null, ZONES.cafesAndMarkets.spots[1]);
     this._spawnPet('dog', null, ZONES.cafesAndMarkets.spots[3]);
+
+    // 4b. Stadium Retail Park (Lidl, McDonald's, JD Sports, car park)
+    for (let i = 0; i < 4; i++) {
+      this._spawnWalker('employee', ZONES.retailPark.loops[i % 3], 1.32);
+    }
+    for (let i = 0; i < 3; i++) {
+      this._spawnCouple(ZONES.retailPark.loops[i % 2], 1.04);
+    }
+    this._spawnParentWithChild(ZONES.retailPark.loops[0], 1.0);
+    for (const [i, spot] of ZONES.retailPark.spots.entries()) {
+      this._spawnIdle(['student', 'parent', 'employee', 'tourist', 'student'][i % 5], spot);
+    }
 
     // 5. Uni & Stadium Concourse (students, teachers, couples)
     for (let i = 0; i < 10; i++) {

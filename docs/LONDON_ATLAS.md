@@ -6,6 +6,10 @@ Start in [Wembley Park](../worldbuilding/locations/wembley-park.md), walk throug
 
 [Tesco’s store record](https://www.tesco.com/store-locator/wembley/quadrant-court) distinguishes the Empire Way shop from Wembley Stadium Express. The address is confirmed; the assumed period fit-out, exact threshold, walking distances and historical tenancy dates are not independently verified. Public interiors, stair landings and canopy placement are representative. The arcade display windows do not give access to independent shops; use the four existing outside shop doors.
 
+## Stadium Retail Park · checked 2026-12-29
+
+The retail park on Wembley Park Drive (Lidl Unit 3, JD Sports Unit 1B, Currys PC World Unit 1A, McDonald's and the customer car park) is placed from OpenStreetMap contributors' data under the ODbL — ways 43307317 (shed), 1389637151 (parking), 43307310–43307316 and 43477251 (aisles and drive-thru), 249344515 and 249344519 (McDonald's and canopy), 1543018704–6 (Olympic Way steps) and 43307987 / 43307988 / 326748223–6 / 641918250 (Wembley Park Drive). Converted with `src/coords.js` `toLocal()`; the site is levelled to `RETAIL_PARK_Y`. Unit splits, bay count, markings, signage and the Lidl and McDonald's interiors are estimates. See [STADIUM_RETAIL_PARK.md](../STADIUM_RETAIL_PARK.md) for the source register and confidence notes. No map imagery, photographs or logos are bundled.
+
 ## Route checks · 29 December 2026
 
 The [implementation review](IMPLEMENTATION_PROGRESS.md) uses distances from the playable graph. They measure in-game paths and include estimated links to entrances. The plan’s 5% goal requires independent, period-appropriate pedestrian distances.
@@ -31,6 +35,11 @@ Research checked 2026-12-29. External pages supply factual references only. No i
 ## Phase I · Baker Street and the southern park
 
 Checked 2026-12-29. The playable district uses metres with x increasing west and s increasing south. The station retains the existing game's orientation and platform links. The six WGS84 reference points are in [park-anchors.csv](park-anchors.csv). The two way anchors use outline vertices. The optional local reference map was built with interactive-map-builder 0.8.0, no basemap. Its desktop and phone browser tests cover offline search and list selection.
+
+### Architecture and campus evidence · checked 2026-12-29
+
+- [Historic England’s Baker Street Station listing](https://historicengland.org.uk/listing/the-list/list-entry/1239815) identifies the Grade II* main entrance and platforms 1–6, the surviving 1863 Fowler vaults, the 1911–13 Charles W. Clark remodelling, and Portland-stone cladding over a steel frame. It distinguishes the listed station from Chiltern Court above it.
+- The [Survey of London, South-East Marylebone, chapter 32](https://www.ucl.ac.uk/bartlett/sites/bartlett/files/chapter32_university_of_westminster.pdf#page=21) describes three educational buildings on a continuous concrete podium about 3 ft above Marylebone Road and credits the GLC Architect’s Department, Education Section, with Ron Ringshall as job architect. The official [Marylebone campus page](https://www.westminster.ac.uk/about-us/visit-us/marylebone) confirms current facilities including Ambika P3, the CAT Lab, café, library, quiet room and Learning Platform. It does not publish a floor-by-floor plan; the playable P1/1F/2F/3F room assignments and all interior dimensions remain estimates.
 
 ### Source register and confidence
 

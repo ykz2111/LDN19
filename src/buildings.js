@@ -36,9 +36,18 @@ export function addDistrictBuildings({ root, textures }) {
     const baseY = minFootprintY(ring, 0.9);
     const groundY = terrainY(spec.x, spec.s);
     const awayFromPromenade = Math.abs(spec.x);
+    const wembleyModern = [1301, 1502, 1601, 1701, 2004].includes(spec.seed) ? {
+      archetype: 'wembley-modern-residential',
+      wallSlot: 'render-ivory',
+      secondaryWallSlot: 'panel-grey',
+      podiumSlot: 'metal-dark',
+      trimSlot: 'render-ivory',
+      frameSlot: 'metal-dark'
+    } : {};
     const plan = createArchitecturePlan({
       detailLevel: awayFromPromenade > 145 ? 'mid' : 'hero',
       ...spec,
+      ...wembleyModern,
       groundY,
       baseY
     });
@@ -424,30 +433,15 @@ export function addDistrictBuildings({ root, textures }) {
   });
 
   // --------------------------------------------------- 10. Fulton Rd & Bridge Rd Northern Gateway Blocks
-  addProceduralBlock({
-    seed: 2001,
-    x: 88,
-    s: 176,
-    width: 46,
-    depth: 28,
-    ry: Math.PI,
-    podiumFloors: 2,
-    floors: 11,
-    crownFloors: 1,
-    archetype: 'wembley-brick-residential',
-    footprintStyle: 'l-shape',
-    wallSlot: 'brick-buff',
-    podiumSlot: 'stone',
-    trimSlot: 'stone',
-    balconyDensity: 0.40
-  });
-
+  // The Stadium Retail Park (Lidl, JD Sports, Currys PC World, McDonald's and
+  // the customer car park) replaces the former generic block at x 88, s 176;
+  // it is built by src/retailPark.js from OSM footprints.
   addProceduralBlock({
     seed: 2002,
-    x: 148,
-    s: 140,
-    width: 40,
-    depth: 28,
+    x: 160,
+    s: 142,
+    width: 34,
+    depth: 26,
     podiumFloors: 2,
     floors: 13,
     crownFloors: 1,
@@ -480,9 +474,9 @@ export function addDistrictBuildings({ root, textures }) {
   addProceduralBlock({
     seed: 2004,
     x: 96,
-    s: 58,
+    s: 52,
     width: 46,
-    depth: 28,
+    depth: 20,
     ry: 0,
     podiumFloors: 2,
     floors: 9,

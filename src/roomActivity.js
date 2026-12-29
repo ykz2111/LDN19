@@ -54,6 +54,9 @@ const placements = {
   'outlet-treatz':[['student',-4.2,2,half,.5],['parent',-2.71,2,-half,.5]],
   boxpark:[['student',3.2,11.84,Math.PI,.49],['parent',3.2,13.56,0,.49],['teacher',5.66,11.84,Math.PI,.49],
     ['student',-5.66,17.64,Math.PI,.49],['student',-5.66,19.36,0,.49]],
+  mcdonalds:[['employee',2.6,12.6,Math.PI],['employee',4.8,13.6,0],['student',-6.55,3.2,half,.48],
+    ['parent',-5.98,3.2,-half,.44],['parent',-6.55,5.5,half,.48],['student',-5.98,5.5,-half,.44],
+    ['student',6.78,3.6,half,.62],['parent',6.78,5.6,half,.62],['teacher',2.7,3.2,-half,.45]],
   greenwich:[['tourist',-6.43,54,-2.89],['student',4.02,46,2.18],['teacher',-6.33,73,-half],
     ['tourist',3.27,85,half],['tourist',-5.97,146,3.06],['parent',-4.98,146.34,-2.53]]
 };
@@ -71,7 +74,7 @@ function shoppers({spec,obstacles}) {
 }
 
 export function roomActivity(id,room) {
-  const layout = placements[id] ?? (['sainsburys','quadrant','outlet-gap','market','butlers'].includes(id) ? shoppers(room) : []);
+  const layout = placements[id] ?? (['sainsburys','quadrant','lidl','outlet-gap','market','butlers'].includes(id) ? shoppers(room) : []);
   if (!layout.length) return;
   let seed = 43;
   for (const ch of id) seed = (Math.imul(seed,31)+ch.charCodeAt(0))>>>0;
