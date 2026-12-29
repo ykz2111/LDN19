@@ -1,3 +1,6 @@
+import { parkAt, parkFloor } from './regentsPlan.js';
+import { m35Floor } from './bakerPlan.js';
+
 // Authoritative WGS84-to-local projection and surveyed terrain elevations for
 // Wembley Park (contemporary real-world baseline).
 //
@@ -142,20 +145,22 @@ export function terrainY(x, s) {
   const lateralSlope = -0.35 * smoothstep(24, 180, Math.abs(x)) * Math.exp(-sq((s - 340) / 220));
   y += lateralSlope;
 
-  // Bridge Road (A4089) elevated crossing (s in -20..0) & open-air railway cutting (s < -20)
+  // Bridge Road (A4089) elevated crossing (s in -27..0) & open-air railway cutting (s < -27)
   if (s < 19) {
     const bridgeRamp = s <= 0 ? 1.0 : Math.pow(Math.max(0, 1 - s / 16.5), 1.45);
-    const cutS = smoothstep(-18, -34, s);
+    const cutS = smoothstep(-27, -43, s);
     // Track corridor angles slightly ENE-WSW behind the station (x ~ -15 at s = -81)
     const trackCenter = -0.19 * Math.max(0, -s);
     const cutX = 1 - smoothstep(26, 46, Math.abs(x - trackCenter));
-    const bridgeCorridor = Math.exp(-sq((s + 8) / 7));
+    const bridgeCorridor = s <= 0 && s >= -27
+      ? 1.0
+      : Math.exp(-sq((s < -27 ? s + 27 : s) / 7));
     const bridgeLift = Math.max(bridgeRamp * (1 - smoothstep(28, 72, Math.abs(x))), bridgeCorridor);
     const embankmentY = 5.0 * bridgeLift;
     const cuttingY = -1.5;
     y = y * (1 - bridgeLift) + embankmentY;
     y = y * (1 - cutS * cutX) + cuttingY * (cutS * cutX);
-    if (s > 0 && s < STATION_STEPS_END && Math.abs(x) < 21.5) {
+    if (s > 0 && s < STATION_STEPS_END && Math.abs(x) < 11.2) {
       y = Math.min(y, stationStairsY(s) - 0.16);
     }
   }
@@ -179,13 +184,12 @@ export function terrainY(x, s) {
     y += farBlend * (harrow + barnHill + Math.max(0, gentleHills) * 0.4);
   }
 
-  // Marylebone Road / Baker Street staged Zone 1 urban datum (x in -150..220, s in 2410..2760):
-  // level smoothly to y = 0 so Marylebone Road, Baker Street Station, and University of Westminster
-  // sit true on their surveyed pavement grade without far-field hill ripple.
-  if (s > 2360 && s < 2820 && x > -220 && x < 290) {
-    const bx = (1 - smoothstep(140, 210, Math.abs(x - 35)));
-    const bs = (1 - smoothstep(125, 195, Math.abs(s - 2585)));
-    y *= (1 - bx * bs);
+  // The entire staged Zone 1 apron, including the park approach, is level.
+  if (parkAt(x,s)) return 0;
+  if (s > 2355 && s < 2815 && x > -225 && x < 295) {
+    const bx = smoothstep(-225, -150, x) * (1 - smoothstep(150, 295, x));
+    const bs = smoothstep(2355, 2370, s) * (1 - smoothstep(2740, 2815, s));
+    y *= 1 - bx * bs;
   }
   return y;
 }
@@ -242,10 +246,19 @@ export function inStadiumPodium(x, s) {
   return norm <= 1.0 && s >= 624;
 }
 
+export function onPitch(x,s) {
+  return Math.abs(x-STADIUM_CX)<52.25 && Math.abs(s-STADIUM_CS)<36;
+}
+
 // Authoritative walkable floor elevation at any (x, s)
 export function groundAt(x, s) {
-  // Station upper terrace & grand stairs
-  if (s <= STATION_STEPS_END && Math.abs(x) <= 23) {
+  if (parkAt(x,s)) return parkFloor(x,s) ?? .055;
+  if (onPitch(x,s)) return -3.98;
+  // Station upper terrace & grand stairs + Bridge Road (A4089) overbridge deck
+  if (s >= -26.5 && s <= 0 && Math.abs(x) <= 178) {
+    return 5.0;
+  }
+  if (s >= 0 && s <= STATION_STEPS_END && Math.abs(x) <= 11.2) {
     return stationStairsY(s);
   }
   // Olympic Steps (s = 574..624, |x| <= 20)
@@ -261,7 +274,7 @@ export function groundAt(x, s) {
   if (inStadiumPodium(x, s)) {
     return terrainY(0, OLYMPIC_STEPS.sStart) + OLYMPIC_STEPS.riseTotal;
   }
-  return terrainY(x, s);
+  return m35Floor(x, s) ?? terrainY(x, s);
 }
 
 // Safe minimum foundation Y across a polygon footprint so no corner ever floats.

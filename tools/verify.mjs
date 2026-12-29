@@ -1,15 +1,18 @@
 #!/usr/bin/env node
 // M0 headless verification harness for LDN19 (zero runtime dependencies).
 // Serves the repo over 127.0.0.1, launches cached Playwright Chromium with
-// SwiftShader WebGL2 via CDP (Node built-in WebSocket), captures a deterministic
+// SwiftShader WebGL2 (or Metal on macOS) via CDP (Node built-in WebSocket), captures a deterministic
 // camera rail, collects multi-pass renderer.info stats, and runs runtime +
 // static geometry/state assertions.
 //
 // Usage:
 //   node tools/verify.mjs [--out /tmp/ldn19-verify] [--mode both|postfx|forward]
 //                         [--width 1280] [--height 720] [--views a,b]
-//                         [--no-screenshots] [--strict] [--chrome /path/to/chrome]
+//                         [--metal] [--touch] [--journey] [--inspect] [--no-screenshots] [--strict] [--chrome /path/to/chrome]
 
+import { playJourney } from './journey.mjs';
+import { DOORS, DOOR_HALF, WALLS, HALF_CAR, legSeconds, carOffset, PLATFORM_LENGTH } from '../src/railPlan.js';
+import { OUTLET_UNITS } from '../src/outletPlan.js';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -26,6 +29,8 @@ const MIME = {
   '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
@@ -56,6 +61,11 @@ function parseArgs(argv) {
     else if (a === '--height') opts.height = Number(argv[++i]);
     else if (a === '--views') opts.views = new Set(argv[++i].split(',').map(s => s.trim()).filter(Boolean));
     else if (a === '--no-screenshots') opts.screenshots = false;
+    else if (a === '--profile') opts.profile = true;
+    else if (a === '--journey') opts.journey = true;
+    else if (a === '--inspect') opts.inspect = true;
+    else if (a === '--touch') opts.touch = true;
+    else if (a === '--metal') opts.metal = true;
     else if (a === '--strict') opts.strict = true;
     else if (a === '--chrome') opts.chrome = argv[++i];
     else if (a === '--timeout') opts.timeoutMs = Number(argv[++i]);
@@ -175,7 +185,7 @@ class CDPClient {
       this.ws.send(JSON.stringify({ id, method, params }));
     });
   }
-  async eval(expression, timeoutMs = 15000) {
+  async eval(expression, timeoutMs = this.timeoutMs ?? 60000) {
     const res = await this.send('Runtime.evaluate', {
       expression,
       awaitPromise: true,
@@ -192,7 +202,7 @@ class CDPClient {
   }
 }
 
-async function launchBrowser(chromePath, width, height) {
+async function launchBrowser(chromePath, width, height, metal) {
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ldn19-chrome-'));
   const isShell = chromePath.includes('chrome-headless-shell');
   const args = [
@@ -203,8 +213,7 @@ async function launchBrowser(chromePath, width, height) {
     '--disable-gpu-sandbox',
     '--ignore-gpu-blocklist',
     '--use-gl=angle',
-    '--use-angle=swiftshader',
-    '--enable-unsafe-swiftshader',
+    ...(metal ? ['--use-angle=metal'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']),
     '--enable-webgl',
     `--window-size=${width},${height}`,
     `--user-data-dir=${userDataDir}`,
@@ -259,29 +268,22 @@ function runStaticChecks() {
 
   // 1. Tube carriage wall intervals vs DOOR_Z
   {
-    const tube = read('src/tube.js');
-    const badRegion = tube.includes('[-14.42, -DOOR_Z[0] - DOOR_HALF]');
+    const solidLength = WALLS.reduce((length,[a,b]) => length+b-a,0);
+    const clear = WALLS.every(([a,b]) => b>a && DOORS.every(s => b<=s-DOOR_HALF || a>=s+DOOR_HALF));
     checks.push({
-      id: 'tube-carriage-door-overlap',
-      kind: 'static',
-      status: badRegion ? 'fail' : 'pass',
-      file: 'src/tube.js:331',
-      detail: badRegion
-        ? 'First carriage region uses -DOOR_Z[0] - DOOR_HALF (+9.78 m), spanning 24.2 m across 3 door openings.'
-        : 'Carriage wall interval bug not detected.'
+      id: 'tube-carriage-door-overlap', kind: 'static',
+      status: clear && Math.abs(solidLength + DOORS.length*2*DOOR_HALF - HALF_CAR*2)<1e-6 ? 'pass':'fail',
+      file: 'src/railPlan.js', detail: 'Windows and walls stop at the four apertures.'
     });
-
-    const flushUnattached =
-      (tube.includes('kit.flush(world)') && !tube.includes('world.add(kit.group)')) ||
-      (tube.includes('kit.flush(car)') && !tube.includes('car.add(kit.group)'));
+    const fits = [7,8].every(n=>Array.from({length:n},(_,i)=>carOffset(i,n)).every(offset=>
+      DOORS.every(s=>Math.abs(offset+s)+DOOR_HALF<PLATFORM_LENGTH/2)));
+    checks.push({ id:'platform-clearance',kind:'static',file:'src/railPlan.js',
+      status:fits?'pass':'fail',detail:'All doors open within the platform length for both stock types.' });
+    const duration = route => route.slice(1).reduce((t,next,i)=> t+legSeconds(route[i],next,route.length===3),0);
     checks.push({
-      id: 'tube-kit-group-attached',
-      kind: 'static',
-      status: flushUnattached ? 'fail' : 'pass',
-      file: 'src/tube.js:277,427',
-      detail: flushUnattached
-        ? 'kit.flush(world|car) is called without attaching kit.group, leaving kit.sign() roundels/adverts/diagrams detached.'
-        : 'Tube builders appear to attach kit.group.'
+      id:'tube-durations', kind:'static', file:'src/railPlan.js',
+      status:duration([0,6,9])===28 && duration([9,8,7,6,5,4,3,2,1,0])===37?'pass':'fail',
+      detail:'Compressed running times exclude dwells.'
     });
   }
 
@@ -337,20 +339,44 @@ function runStaticChecks() {
     });
   }
 
-  // 4. Student room / outlet staging origin collision
+  // 4. Compare fixed staging coordinates with every generated outlet slot.
   {
-    const students = read('src/studentRooms.js');
+    const occupied = new Map();
+    const errors = [];
+    function register(label, x, z = 0) {
+      const key = `[${Number(x)}, ${Number(z)}]`;
+      if (occupied.has(key)) errors.push(`${label} overlaps ${occupied.get(key)} at ${key}`);
+      else occupied.set(key, label);
+    }
+
     const interiors = read('src/interiors.js');
-    const studentOrigins = [...students.matchAll(/origin:\s*(\d+)/g)].map(m => Number(m[1]));
-    const outletCollision = interiors.includes('3400 + index * 200') && studentOrigins.some(o => o === 3400 || o === 3600);
+    for (const file of ['interiors', 'marketRooms', 'studentRooms', 'scapeStudio', 'feldaEnsuite', 'novotelRoom']) {
+      const source = file === 'interiors' ? interiors : read(`src/${file}.js`);
+      const pattern = file === 'interiors' || file === 'marketRooms'
+        ? /origin\s*:\s*\[\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*\]/g
+        : /origin\s*:\s*(-?[\d.]+)/g;
+      const matches = [...source.matchAll(pattern)];
+      const declared = source.match(/\borigin\s*:/g)?.length ?? 0;
+      // interiors.js also declares one computed origin for the outlet loop below.
+      if (!matches.length || declared !== matches.length + (file === 'interiors' ? 1 : 0)) {
+        errors.push(`Missing or unsupported origin declaration in ${file}.js`);
+      }
+      for (const match of matches) {
+        const line = source.slice(0, match.index).split('\n').length;
+        register(`${file}.js:${line}`, match[1], match[2]);
+      }
+    }
+
+    const outlet = interiors.match(/origin\s*:\s*\[\s*(\d+)\s*\+\s*index\s*\*\s*(\d+)\s*,\s*(-?\d+)\s*\]/);
+    if (!outlet) errors.push('Cannot determine outlet origin formula');
+    else OUTLET_UNITS.forEach((unit, index) => register(unit.id, Number(outlet[1]) + index * Number(outlet[2]), outlet[3]));
+
     checks.push({
       id: 'interior-origin-collision',
       kind: 'static',
-      status: outletCollision ? 'fail' : 'pass',
-      file: 'src/studentRooms.js:17,25 & src/interiors.js:76',
-      detail: outletCollision
-        ? `Student room origins [${studentOrigins.join(', ')}] overlap outlet staging origins [3400, 3600, ...].`
-        : 'No staging origin collision detected.'
+      status: errors.length ? 'fail' : 'pass',
+      file: 'src/interiors.js',
+      detail: errors.join('; ') || `All ${occupied.size} staging origins are distinct.`
     });
   }
 
@@ -400,6 +426,76 @@ function runStaticChecks() {
 }
 
 const VIEWS = [
+  {id:'thames-clock',type:'street',x:-11105,s:6820.32,yaw:1.39,pitch:.28,compare:true},
+  {id:'thames-eye',type:'street',x:-11125,s:6420,yaw:-1.22,pitch:.24},
+  {id:'thames-tower',type:'street',x:-14400,s:6088,yaw:-2.0,pitch:.1},
+  {id:'thames-snow',type:'street',x:-12790,s:5890,yaw:0,pitch:.23,winter:true},
+  {id:'thames-glass',type:'street',x:-14580,s:6051,yaw:Math.PI,pitch:-.5,glass:true},
+  {id:'thames-rain',type:'street',x:-14400,s:6088,yaw:-2,pitch:.1,rain:true},
+  {id:'thames-night',type:'street',x:-14580,s:6145,yaw:Math.PI,pitch:.22,evening:true},
+  ...['felda','scape','raffles'].map(id => ({
+    id:'night-'+id, type:'teleport', dest:id+'-court', evening:true
+  })),
+  { id:'night-boxpark', type:'street', x:4, s:269.7, yaw:Math.PI/2, pitch:.1, evening:true },
+  { id:'night-steps', type:'street', x:0, s:0, yaw:0, pitch:.04, evening:true },
+  { id:'night-fulton', type:'street', x:0, s:230, yaw:Math.PI/2, pitch:.04, evening:true },
+  { id:'night-arena', type:'street', x:86, s:574, yaw:-Math.PI/2, pitch:.04, evening:true },
+  { id:'night-outlet', type:'street', x:342, s:662, yaw:-Math.PI/2, pitch:.08, evening:true },
+  { id:'night-baker', type:'street', x:84, s:2460, yaw:Math.PI, pitch:.1, evening:true },
+  { id:'night-station', type:'street', x:6, s:2550, yaw:Math.PI-.39, pitch:.1, evening:true },
+  { id: 'bollard-pair', label: 'Olympic Way crossing bollard pair', type: 'street', x: 15.7, s: 227, yaw: Math.PI, pitch: -.18 },
+  { id: 'asset-trial', label: 'Two generated figures at Baker Street', type: 'street', x: -47, s: 2550, yaw: Math.PI, pitch: -.08 },
+  { id: 'marylebone', label: 'Tussauds and Planetarium', type: 'street', x: -40, s: 2589, yaw: Math.PI+0.46, pitch: 0.2 },
+  { id: 'holmes', label: 'Station forecourt', type: 'street', x: 6, s: 2550, yaw: Math.PI-0.39, pitch: 0.12 },
+  { id: 'museum', label: '221B Baker Street', type: 'street', x: 83, s: 2393, yaw: Math.PI/2, pitch: 0.26 },
+  { id:'gate',type:'street',x:56,s:2300,yaw:-2.75,pitch:.055,compare:true },
+  { id:'bridge',type:'street',x:8,s:2293,yaw:-2.25,pitch:.10,compare:true },
+  { id:'lake',type:'street',x:-84,s:2336,yaw:.78,pitch:.07 },
+  { id:'roses',type:'street',x:-325,s:1995,yaw:-1.45,pitch:.1 },
+  { id:'terrace',type:'street',x:92,s:2245,yaw:2.13,pitch:.2 },
+  { id:'york',type:'street',x:-277,s:2359,yaw:0,pitch:.04 },
+  { id:'park-rain',type:'street',x:-13,s:2275,yaw:2.5,pitch:.14,rain:true },
+  { id:'park-snow',type:'street',x:8,s:2293,yaw:-2.25,pitch:.1,winter:true,evening:true },
+  { id: 'park', label: 'Park approach', type: 'street', x: 74, s: 2398, yaw: Math.PI, pitch: 0.09 },
+  { id: 'm35', label: 'M35 ramp', type: 'street', x: -24, s: 2584, yaw: 0, pitch: 0.19 },
+  { id: 'escape', label: 'Westminster east stair', type: 'street', x: -61, s: 2572, yaw: -0.46, pitch: 0.36 },
+  { id: 'campus', label: '35 Marylebone Road', type: 'street', x: -24, s: 2555, yaw: 0, pitch: 0.22 },
+  { id: 'traffic-car', label: 'Parked UK car and Marylebone traffic', type: 'street', x: -38, s: 2586, yaw: 2.42, pitch: 0.04 },
+  { id: 'street-posters', label: 'Marylebone street posters', type: 'street', x: -45, s: 2584, yaw: 0, pitch: 0.02 },
+  { id: 'station-front',type:'street',x:0,s:30,yaw:Math.PI,pitch:.16,compare:true },
+  { id: 'station-hall',type:'teleport',dest:'station-interior',compare:true },
+  { id: 'north-end',type:'street',x:-12,s:27,yaw:-.96,pitch:.08 },
+  { id: 'felda-exterior',type:'street',x:-152,s:145,yaw:.91,pitch:.22 },
+  { id: 'scape-exterior',type:'street',x:-121,s:236,yaw:2.55,pitch:.22 },
+  { id: 'arena-square',type:'street',x:106,s:575,yaw:1.75,pitch:.11 },
+  { id: 'stadium-front',type:'street',x:0,s:553,yaw:0,pitch:.27 },
+  { id: 'stadium-gate',type:'street',x:0,s:638,yaw:0,pitch:.13 },
+  { id: 'felda-lobby',type:'teleport',dest:'felda-reception' },
+  { id: 'scape-lobby',type:'teleport',dest:'scape-reception' },
+  { id: 'raffles-lobby',type:'teleport',dest:'raffles-reception' },
+  { id: 'felda-court',type:'teleport',dest:'felda-court' },
+  { id: 'scape-court',type:'teleport',dest:'scape-court' },
+  { id: 'raffles-hub',type:'teleport',dest:'raffles-block-a',pose:[0,1.3,1,.05] },
+  { id: 'felda-kitchen',type:'teleport',dest:'felda-ensuite',pose:[10.8,-.8,.36,.08] },
+  { id: 'roommate',type:'teleport',dest:'felda-ensuite',pose:[1.85,1.9,.26,-.12] },
+  ...['dry','after-rain','after-snow'].map((id,i)=>({
+    id,type:'street',x:3,s:58,yaw:0,pitch:-.32,groundState:[
+      0,{film:.89,puddles:.63},{snow:.46,ice:.14,film:.08}
+    ][i]
+  })),
+  { id: 'snow-day',type:'street',x:3,s:58,yaw:0,pitch:-.19,winter:true,compare:true },
+  { id: 'snow-road',type:'street',x:-114,s:232,yaw:2.4,pitch:.09,winter:true },
+  { id: 'snow-baker',type:'street',x:6,s:2550,yaw:Math.PI-.39,pitch:.1,winter:true,evening:true },
+  { id: 'o2', type:'teleport', dest:'greenwich' },
+  { id: 'o2-stage', type:'teleport', dest:'greenwich', pose:[0,140,0,-.08] },
+  { id: 'pitch', type:'teleport', dest:'stadium-pitch' },
+  { id: 'felda-common', type:'teleport', dest:'felda-common', pose:[.2,1,-.54,.12] },
+  { id: 'post-room', type:'teleport', dest:'felda-common', pose:[-2.6,9.3,-.67,.04] },
+  { id: 'scape-games', type:'teleport', dest:'scape-common' },
+  { id: 'scape-cinema', type:'teleport', dest:'scape-common', pose:[0,7.6,0,.03] },
+  { id: 'winter', type:'street', x:0, s:0, yaw:0, pitch:.04, evening:true, winter:true },
+  { id: 'felda-hall', type:'teleport', dest:'felda-ensuite', pose:[-.7,-.94,1.52,.04] },
+  { id: 'raffles-kitchen', type:'teleport', dest:'raffles-bronze-ensuite', pose:[10.8,-.8,.36,.08] },
   { id: '01-station-landing-day', label: 'Station landing (day)', type: 'street', x: 0, s: 0, yaw: 0, pitch: 0.04, evening: false, compare: true },
   { id: '02-olympic-way-mid-day', label: 'Olympic Way mid (day)', type: 'street', x: 0, s: 230, yaw: 0, pitch: 0.05, evening: false, compare: true },
   { id: '03-olympic-way-mid-evening', label: 'Olympic Way mid (evening)', type: 'street', x: 0, s: 230, yaw: 0, pitch: 0.05, evening: true, compare: true },
@@ -412,8 +508,24 @@ const VIEWS = [
   { id: '10-ldo-row', label: 'London Designer Outlet row', type: 'street', x: 215, s: 576, yaw: 0, pitch: 0.05, evening: false },
   { id: '11-boxpark-interior', label: 'BOXPARK interior', type: 'teleport', dest: 'boxpark-interior', evening: false },
   { id: '12-raffles-court', label: 'Raffles House courtyard', type: 'teleport', dest: 'raffles-court', evening: false },
+  { id: 'foyer', type:'teleport', dest:'westminster-interior', pose:[0,8,0,.07] },
+  { id: 'garden', type:'teleport', dest:'westminster-interior', pose:[5.8,18.3,-.4,.15] },
+  { id: 'studio', type:'teleport', dest:'westminster-studio-interior', pose:[0,1.8,-.25,.17], compare:true },
+  { id: 'lab', type:'teleport', dest:'westminster-studio-interior', pose:[15,5,.82,-.06] },
+  { id: 'gallery', type:'teleport', dest:'westminster-studio-interior', pose:[-10.2,12.5,1.94,-.24,3.6] },
+  { id: 'p3', type:'teleport', dest:'ambika-interior', pose:[0,3,.04,.16], compare:true },
   { id: '13-tube-platform', label: 'Tube platform', type: 'tube', mode: 'platform', compare: true },
-  { id: '14-tube-carriage', label: 'Tube carriage interior', type: 'tube', mode: 'carriage' }
+  { id: '14-tube-carriage', type: 'tube', mode: 'carriage' },
+  { id:'s8', type:'tube', met:true, mode:'carriage' },
+  { id:'finchley', type:'tube', stop:6 },
+  { id:'interchange', type:'tube', mode:'challenge' },
+  { id:'depot', type:'tube', stop:1, yaw:1.55, pitch:.1 },
+  { id:'baker-met', type:'tube', stop:9, met:true, compare:true },
+  { id:'baker-jub', type:'tube', stop:9, compare:true },
+  { id:'baker-arrival', type:'tube', stop:9, arrival:true, yaw:1.15, pitch:.14 },
+  { id:'swiss', type:'tube', stop:7, yaw:-.41, pitch:.19 },
+  { id:'vaults', type:'tube', stop:9, mode:'heritage' },
+  { id:'escalators', type:'tube', stop:9, mode:'exit' }
 ];
 
 async function main() {
@@ -423,13 +535,14 @@ async function main() {
   const staticChecks = runStaticChecks();
   const chromePath = findChrome(opts.chrome);
   const { server, url } = await startStaticServer(ROOT);
-  const browser = await launchBrowser(chromePath, opts.width, opts.height);
+  const browser = await launchBrowser(chromePath, opts.width, opts.height, opts.metal);
   const consoleErrors = [];
   const pageErrors = [];
   const failedRequests = [];
 
   try {
     const { cdp } = browser;
+    cdp.timeoutMs = opts.timeoutMs;
     await cdp.send('Page.enable');
     await cdp.send('Runtime.enable');
     await cdp.send('Log.enable');
@@ -466,6 +579,17 @@ async function main() {
       failedRequests.push({ url: p.requestId, errorText: p.errorText, type: p.type });
     });
 
+    // Keep comparisons local and deterministic. No remote media is required
+    // for the built-in Web Audio ambience, announcements or movement sounds.
+    await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: `
+      const mediaSrc = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype,'src');
+      Object.defineProperty(HTMLMediaElement.prototype,'src',{ ...mediaSrc, set(src) {
+        const url = new URL(src, location.href);
+        if (url.protocol.startsWith('http') && url.origin !== location.origin) return;
+        mediaSrc.set.call(this,src);
+      } });
+    ` });
+    if (opts.touch) await cdp.send('Emulation.setTouchEmulationEnabled', {enabled:true, maxTouchPoints:5});
     await cdp.send('Page.navigate', { url });
 
     // Wait for game scene initialization
@@ -474,7 +598,7 @@ async function main() {
     while (Date.now() - bootStart < opts.timeoutMs) {
       try {
         ready = await cdp.eval(`Boolean(window.game && window.game.scene && window.game.scene.interiors && window.game.scene.tube)`, 5000);
-        if (ready) break;
+        if (ready || pageErrors.length) break;
       } catch (e) {
         if (pageErrors.length > 0) break;
       }
@@ -495,9 +619,12 @@ async function main() {
       const g = window.game;
       const r = g.renderer;
       const origRender = r.render.bind(r);
+      const onError = r.debug.onShaderError;
+      let compilationFailed = g._shaderError;
+      r.debug.onShaderError = (...args) => { compilationFailed = true; onError?.(...args); };
       const origAutoReset = r.info.autoReset;
       window.__verify = {
-        frameCalls: 0, frameTriangles: 0, frameLines: 0, framePoints: 0, framePasses: 0,
+        framePasses: 0,
         captureNext: false,
         setRenderMode(mode) {
           // SceneManager.run() closes over "const post = this.postfx" at startup,
@@ -520,29 +647,49 @@ async function main() {
         },
         measureFrame() {
           return new Promise(resolve => {
-            const t0 = performance.now();
-            window.__verify.frameCalls = 0;
-            window.__verify.frameTriangles = 0;
-            window.__verify.frameLines = 0;
-            window.__verify.framePoints = 0;
+            let t0;
+            const groups = {};
+            const draw = r.renderBufferDirect;
+            if (${!!opts.profile}) {
+              r.renderBufferDirect = function(camera, scene, geo, mat, object, group) {
+                if (!window.__verify.captureNext) return draw.call(this,camera,scene,geo,mat,object,group);
+                let root=object;
+                while (root.parent && !root.parent.isScene) root=root.parent;
+                const tag = root.name || object.name || mat.name || mat.map?.name ||
+                  (root === object ? (object.isInstancedMesh ? 'Instances' : 'Mesh') : 'Group '+root.id);
+                const key = (camera === g.camera ? '' : camera.isOrthographicCamera ? 'Other or shadows · ' : 'Other · ')+tag;
+                const bucket = groups[key] ??= {calls:0,triangles:0};
+                const before=r.info.render.triangles;
+                draw.call(this,camera,scene,geo,mat,object,group);
+                bucket.calls++;
+                bucket.triangles += r.info.render.triangles - before;
+              };
+            }
             window.__verify.framePasses = 0;
-            window.__verify.captureNext = true;
             requestAnimationFrame(() => {
+              t0 = performance.now();
+              r.info.autoReset = false;
+              r.info.reset();
+              window.__verify.captureNext = true;
               requestAnimationFrame(() => {
                 const t1 = performance.now();
+                window.__verify.captureNext = false;
+                r.info.autoReset = origAutoReset;
+                r.renderBufferDirect = draw;
                 const sz = g._drawSize ? r.getDrawingBufferSize(g._drawSize) : { x: r.domElement.width, y: r.domElement.height };
                 resolve({
+                  profile: ${!!opts.profile} ? groups : undefined,
                   frameMs: +(t1 - t0).toFixed(2),
-                  calls: window.__verify.frameCalls,
-                  triangles: window.__verify.frameTriangles,
-                  lines: window.__verify.frameLines,
-                  points: window.__verify.framePoints,
+                  calls: r.info.render.calls,
+                  triangles: r.info.render.triangles,
+                  lines: r.info.render.lines,
+                  points: r.info.render.points,
                   passes: window.__verify.framePasses,
                   drawW: sz.x, drawH: sz.y,
                   geometries: r.info.memory.geometries,
                   textures: r.info.memory.textures,
                   programs: r.info.programs?.length ?? 0,
-                  shaderError: !!g._shaderError,
+                  shaderError: compilationFailed,
                   postfxActive: !!g.postfx && !g._shaderError
                 });
               });
@@ -550,42 +697,18 @@ async function main() {
           });
         }
       };
-      // Capture strictly one full animation-loop tick by wrapping setAnimationLoop?
-      // Since the loop is already running, track the first frame inside measureFrame
-      // and stop as soon as the second frame's first render call begins.
-      window.__verify.startFrame = 0;
-      r.render = function(scene, camera) {
-        const track = window.__verify.captureNext;
-        if (track && window.__verify.framePasses > 0 && scene === g.scene.root && window.__verify.mode === 'forward') {
-          window.__verify.captureNext = false;
-          return origRender(scene, camera);
-        }
-        if (track) r.info.autoReset = true;
-        const res = origRender(scene, camera);
-        if (track) {
-          window.__verify.frameCalls += r.info.render.calls;
-          window.__verify.frameTriangles += r.info.render.triangles;
-          window.__verify.frameLines += r.info.render.lines;
-          window.__verify.framePoints += r.info.render.points;
-          window.__verify.framePasses += 1;
-          if (window.__verify.mode === 'postfx' && window.__verify.framePasses >= 3) {
-            window.__verify.captureNext = false;
-          }
-        }
-        return res;
+      // Count all renderer invocations between consecutive animation frames,
+      // including optional bloom and resolve passes.
+      r.render = function(...args) {
+        if (window.__verify.captureNext) window.__verify.framePasses++;
+        return origRender(...args);
       };
-      const _origSetMode = window.__verify.setRenderMode;
-      window.__verify.setRenderMode = function(mode) {
-        window.__verify.mode = mode;
-        return _origSetMode(mode);
-      };
-      window.__verify.mode = g.postfx ? 'postfx' : 'forward';
-      r.info.autoReset = origAutoReset;
       return true;
     })()`);
 
+    const journeyChecks = opts.journey ? await playJourney(cdp, opts) : [];
     // Runtime geometry & state checks
-    const runtimeChecks = await cdp.eval(`(() => {
+    const runtimeChecks = await cdp.eval(`(async () => {
       const checks = [];
       const g = window.game;
       const s = g.scene;
@@ -719,6 +842,461 @@ async function main() {
       s.tube.exitToStreet();
       s.teleportTo('street-station', s.teleport.destination('street-station'));
 
+      const check = (id, passed, detail) => checks.push({
+        id, kind: 'runtime', status: passed ? 'pass' : 'fail', detail
+      });
+      const lamps = s.furniture.lamps;
+      const pool = s.root.children.filter(o => o.name==='street-lantern');
+      const spill = s.root.getObjectByName('night-pavement-spill');
+      const routes = [[0,0],[0,230],[85,574],[0,624],[384,663],[84,2460],[18,2540]];
+      check('night-route-coverage', routes.every(([x,z]) =>
+        lamps.some(([a,b]) => Math.hypot(a-x,b-z)<21)),
+        lamps.length+' fixed lamps across Wembley and Marylebone');
+      s.setEvening(true);
+      s.update(.016);
+      check('night-street-lights', spill?.parent.visible && pool.some(l => l.intensity>0),
+        'Station landing has active pavement spill and real-time lighting.');
+      s.setEvening(false);
+      s.update(.016);
+      check('day-street-lights', !spill?.parent.visible && pool.every(l => l.intensity===0),
+        'Street lighting turns off in daylight.');
+      const groundWeather = s.world.groundWeather;
+      const beforeWeather = groundWeather.snapshot();
+      const savedForecast = s.weatherIndex;
+      const savedSeason = s.festive.enabled;
+      const simulate = (index, place, seconds) => {
+        s.weatherIndex = (index + 4) % 5;
+        s.cycleWeather();
+        s.world.updateLighting(seconds, place);
+        return groundWeather.snapshot();
+      };
+      s.world.restoreWeatherCoverage(0);
+      const rainfall = simulate(2, 'street', 60);
+      const shelter = simulate(0, 'lobby', 8);
+      check('persistent-rain', rainfall.film > .9 && shelter.film < rainfall.film &&
+        shelter.puddles > rainfall.puddles * .8, JSON.stringify(shelter));
+      const snowfall = simulate(4, 'street', 60);
+      const thaw = simulate(0, 'street', 8);
+      check('persistent-snow', snowfall.snow > .4 && snowfall.snow < .55 &&
+        thaw.snow < snowfall.snow && thaw.snow > .43 && groundWeather.slip > .2, JSON.stringify(thaw));
+      simulate(savedForecast, 'street', 0);
+      s.setFestive(savedSeason);
+      s.world.restoreWeatherCoverage(beforeWeather);
+      const flights = Array.from({length: 199}, (_, i) => 574 + (i + 1) / 4);
+      check('olympic-steps', flights.every(t => !s.allowed(0,t) && s.allowed(-5.5,t) && s.allowed(5.5,t)),
+        'Centre blocked and both stair lanes clear at 25 cm intervals.');
+      const map = s.localMap;
+      map.update(0, 560, 0);
+      map.selectDestination('podium');
+      const path = map.route.points;
+      const clear = path.slice(1).every((end, i) => {
+        const start = path[i], dx = end.x - start.x, ds = end.s - start.s;
+        const steps = Math.ceil(Math.hypot(dx, ds) * 4);
+        for (let j = 1; j <= steps; j++) {
+          if (!s.allowed(start.x + dx*j/steps, start.s + ds*j/steps)) return false;
+        }
+        return true;
+      });
+      check('podium-route', clear && path.at(-1)?.s === 626, JSON.stringify(path));
+      const route=[[0,0],[0,21],[-7,21],[-42,45],[-92,77],[-117,109],[-137,138],[-144,149],[-144,155],[-139.7,155],[-144,155],[-151,171],[-149,190],[-149,234],[-113.3,231],[-113.3,225]];
+      const obstructions=[];
+      route.slice(1).forEach(([x,z],i)=>{
+        const [u,v]=route[i], steps=Math.ceil(Math.hypot(u-x,v-z)*4);
+        for(let j=1;j<=steps;j++){
+          const a=u+(x-u)*j/steps,b=v+(z-v)*j/steps;
+          if(!s.allowed(a,b)){obstructions.push([a,b]);break;}
+        }
+      });
+      check('residence-route',!obstructions.length,JSON.stringify(obstructions));
+      for(const flat of ['felda-ensuite','raffles-bronze-ensuite']){
+        s.teleportTo(flat);
+        const I=s.interiors;
+        const leaf=I.active.doors.find(d=>d.name.endsWith('-A')&&d.name.startsWith('fire-door'));
+        const doorX=leaf.hingeX+leaf.dirX*leaf.width/2;
+        I.walkSuite(doorX-I.x,0);
+        I.walkSuite(0,-.9-I.s);
+        const hall=I.currentZone.includes('Hallway');
+        s.interact();
+        I.active.updateDoors?.(.4);
+        const shut=!leaf.open&&I.activeId===flat;
+        s.interact();
+        I.active.updateDoors?.(.4);
+        I.walkSuite(I.active.spec.bounds.maxX-4-I.x,0);
+        check(flat+'-route',hall&&shut&&leaf.open&&I.currentZone.includes('Kitchen'),I.currentZone);
+      }
+      s.teleportTo('greenwich');
+      s.interiors.walkRoom(0,148);
+      check('arena-entrance',s.interiors.s>149,'Walk through the entrance and avenue to the floor.');
+      s.teleportTo('street-stadium');
+      s.s=655;
+      s.interact();
+      const pitchVisit=s.s>750&&s.y<0&&s.allowed(s.x,s.s);
+      s.interact();
+      check('pitch-return',pitchVisit&&s.s===626,'Pitch and stadium podium in both directions.');
+      s.teleportTo('street-station');
+      const streetPosters=s.root.getObjectByName('Street posters and advertising');
+      check('street-posters',streetPosters?.children.length>=10,
+        'Original framed campaigns are present at Wembley and Marylebone.');
+      const parked=s.traffic.items.find(car=>car.parked&&car.s<100);
+      let triangles=0;
+      parked.group.traverse(object=>{if(object.isMesh){const geometry=object.geometry;triangles+=geometry.index?geometry.index.count/3:geometry.attributes.position.count/3;}});
+      s.x=parked.x;s.s=parked.s;s.y=s.groundAt(s.x,s.s);
+      const mounted=s.toggleCar(),start=s.traffic.x;
+      s.traffic.update(1,1,0,0,{x:s.x,s:s.s,car:true});
+      const moved=s.traffic.x>start+.2;
+      const left=s.toggleCar();
+      check('drivable-uk-car',mounted&&moved&&left&&!s.traffic.mounted&&triangles>5000,
+        'Parked car mounted, moved '+(s.traffic.items[0].x-start).toFixed(2)+' m, dismounted; '+Math.round(triangles)+' model triangles.');
+      s.teleportTo('street-station');
+      map.update(18,2544,0);
+      const failures = [];
+      const stops = map.destinations;
+      if (map.zone && stops.length === 13) {
+        for (const from of stops) {
+          map.update(from.x, from.s, 0);
+          for (const to of stops) {
+            map.selectDestination(to.id);
+            const points = map.route.points;
+            for (let i = 1; i < points.length; i++) {
+              const a = points[i-1], b = points[i];
+              const n = Math.max(1, Math.ceil(Math.hypot(b.x-a.x,b.s-a.s)*4));
+              let previousY = s.groundAt(a.x,a.s);
+              for (let j = 0; j <= n; j++) {
+                const x = a.x+(b.x-a.x)*j/n, z = a.s+(b.s-a.s)*j/n;
+                const y = s.groundAt(x,z);
+                if (!s.allowed(x,z) || !Number.isFinite(y) || Math.abs(y)>1 || Math.abs(y-previousY)>.06) {
+                  failures.push([from.id,to.id,x,z]);
+                  break;
+                }
+                previousY=y;
+              }
+            }
+          }
+        }
+      } else failures.push('Missing Zone 1 stops');
+      check('marylebone-routes', !failures.length, JSON.stringify(failures.slice(0,5)));
+      for(const [id,target,from,to] of [['main-gate',354,'baker-main','park'],['side-gate',278,'baker-west','park'],['main-bridge',464,'baker-main','bridge']]){
+        const start=stops.find(p=>p.id===from);
+        map.update(start.x,start.s,0);
+        map.selectDestination(to);
+        const length=map.route.distance;
+        check(id,Math.abs(length/target-1)<=.05,length.toFixed(2)+' m');
+      }
+      check('lake-barrier',!s.allowed(-11,2282)&&s.allowed(-10.5,2277.5)&&s.groundAt(-10.5,2277.5)>.85,'Water blocked, bridge elevated.');
+      for(let visit=0;visit<2;visit++){
+        s.teleportTo('street-gardens');s.update(0);s.update(0);
+        const here=s.allowed(s.x,s.s)&&s.localMap.zone===true&&s.root.getObjectByName('bakerStreetAndWestminsterUni').visible;
+        s.teleportTo('street-station');s.update(0);s.update(0);
+        check('park-return-'+visit,here&&!s.root.getObjectByName('bakerStreetAndWestminsterUni').visible,'Garden streaming and Wembley return');
+      }
+      s.teleportTo('street-baker');
+      const entries = stops.filter(stop => stop.type === 'station');
+      check('baker-entrances', entries.length === 3 && entries.every(entry => {
+        s.x = entry.x; s.s = entry.s; s.tube.update(0,0,0);
+        if (s.tube.actions[0].hidden) return false;
+        s.tube.act(0);
+        const arrived = s.tube.mode === 'platform' && s.tube.back && s.tube.stop > 0;
+        s.tube.act(2);
+        if (s.tube.mode !== 'exit') return false;
+        s.tube.update(5,0,0);
+        return arrived && s.tube.mode === 'street' && s.x === 18 && s.s === 2544;
+      }), 'All three station approaches offer Tube access.');
+      s.teleportTo('street-station',s.teleport.destination('street-station'));
+      map.update(0,0,0);
+      check('district-switch', !map.zone && !map.destination && !map.route &&
+        map.destinations.some(d => d.id === 'podium'), 'Wembley destinations restored without stale routes.');
+      s.teleportTo('street-westminster');
+      const heights = Array.from({length: 29}, (_, i) => s.groundAt(-24,2589+i/4));
+      check('m35-ramp', heights[0] < 0.06 && heights.at(-1) > 0.4 &&
+        heights.every((y,i) => s.allowed(-24,2589+i/4) &&
+          (!i || (y >= heights[i-1] && y-heights[i-1] < 0.02))), 'Ramp is clear and rises smoothly to foyer level.');
+      s.interact();
+      const rooms = s.interiors;
+      const foyer = rooms.activeId === 'westminster';
+      check('m35-threshold', foyer && heights.every((_,i) =>
+        rooms.nearDoor(-24,2592+i/4)?.id === 'westminster') &&
+        rooms.walkable(0,9.4) && [-1.925,1.925].every(x => !rooms.walkable(x,9.4)),
+        'Entrance stays active through the recessed landing. Only the centre gate is open.');
+      if (foyer) rooms.walkRoom(0,14);
+      const studio = foyer && s.takeWestminsterLift() && rooms.activeId === 'westminster-studio';
+      if (studio) {
+        rooms.walkRoom(0,3.7);
+        rooms.walkRoom(-10.2,0);
+        rooms.walkRoom(0,7);
+        const up = rooms.cameraPosition().y === 3.6;
+        rooms.walkRoom(6,0);
+        rooms.walkRoom(0,-4);
+        const guard = rooms.s > 11.5 && rooms.floorY === 3.6;
+        rooms.walkRoom(-6,0);
+        rooms.walkRoom(0,5.3-rooms.s);
+        check('gallery-stairs', up && guard && rooms.floorY === 0 && rooms.s < 5.5,
+          JSON.stringify({up,guard,x:rooms.x,s:rooms.s,y:rooms.floorY}));
+        rooms.walkRoom(28,0);
+        rooms.walkRoom(0,5);
+        check('cat-lab', rooms.x>17 && rooms.s>7 && rooms.s<8 && !rooms.walkable(14,9),
+          JSON.stringify({x:rooms.x,s:rooms.s,bench:!rooms.walkable(18,9)}));
+        rooms.walkRoom(0,5.3-rooms.s);
+        rooms.walkRoom(-rooms.x,0);
+        rooms.walkRoom(0,-3.7);
+      }
+      let campusConcrete;
+      const returned = studio && s.takeWestminsterLift() && rooms.activeId === 'westminster';
+      if (returned) {
+        rooms.walkRoom(5.8,0);
+        rooms.walkRoom(0,6.2);
+        const garden = rooms.inCourtyard && !rooms.walkable(8,23) && !rooms.nearLift;
+        rooms.walkRoom(0,-6.2);
+        rooms.walkRoom(-9.2,0);
+        rooms.walkRoom(0,2);
+        check('podium-garden', garden && !rooms.inCourtyard, 'Cross rear threshold and return past planters.');
+        const p3 = s.takeWestminsterLift() && rooms.activeId==='ambika';
+        if (p3) {
+          rooms.active.group.traverse(o=>{ if(o.material?.name==='concrete_floor_02') campusConcrete=o.material; });
+          rooms.walkRoom(0,44);
+        }
+        const aisle = rooms.s>45 && !rooms.walkable(6.5,20) && !rooms.walkable(-6.5,20);
+        if (p3) rooms.walkRoom(0,-44);
+        check('ambika', p3 && aisle && s.takeWestminsterLift() && rooms.activeId==='westminster',
+          'Cross the exhibition, check guarded pits, return to M35.');
+      }
+      if (rooms.active) s.leaveBuilding();
+      check('m35-return', returned && s.allowed(s.x,s.s) && Math.abs(s.x+24)<1,
+        'Walk the foyer, take the studio lift both ways and return to the ramp.');
+      s.teleportTo('street-station');
+      const tube=s.tube;
+      const { Raycaster, Vector3 }=await import('three');
+      tube.world.updateMatrixWorld(true);
+      const deep=tube.layers.jub.getObjectsByProperty('name','Island vault');
+      const old=tube.layers.archive.getObjectByName('Fowler barrel vault');
+      function overhead(mesh,x,s,height) {
+        const ray=new Raycaster(new Vector3(x,1.56,-s),new Vector3(0,1,0));
+        const hit=ray.intersectObject(mesh,false)[0];
+        return hit && Math.abs(hit.point.y-height)<.05;
+      }
+      check('tube-vaults',deep.length===6 && deep.every(mesh=>[-70,0,70].every(d=>
+        overhead(mesh,mesh.position.x,-mesh.position.z-85+d,6.91))) &&
+        [-40,0,40].every(d=>overhead(old,0,d,9.07)),'Single-sided intrados covers the ends and centre of every vaulted island.');
+      const embedded=tube.stock.every(({car,doors})=>car.children.filter(o=>o.name.startsWith('Car ')).length===car.userData.count &&
+        doors.every(d=>d.leaves.every(leaf=>leaf.mesh.parent===car)));
+      check('stock-assemblies',embedded,'Each moving group and all cars belong to the correct train.');
+
+      function depart() {
+        tube.act(0);
+        tube.update(2,0,0);
+        tube.update(.76,0,0);
+      }
+      function ride(met,back) {
+        s.teleportTo(back?'street-baker':'street-station');
+        tube.update(0,0,0); tube.act(0);
+        if (tube.met!==met) tube.act(1);
+        const names=[tube.stop], expect=met?[0,6,9]:[0,1,2,3,4,5,6,7,8,9];
+        if (back) expect.reverse();
+        const facing=Math.abs(s.yaw)===.45;
+        depart();
+        const stock=tube.car.userData;
+        const closed=tube.doors.every(door=>door.leaves.every(leaf=>leaf.mesh.position.z===leaf.baseZ));
+        s.yaw=0;
+        for(let i=0;i<100;i++) tube.update(.04,0,1);
+        const limit=met?tube.local>10:tube.local===9;
+        for(let i=0;i<11;i++) {
+          tube.update(21,0,0);
+          if(tube.mode!=='arrived') break;
+          names.push(tube.stop);
+          if(!tube.continuous) break;
+          depart();
+        }
+        const arrival=tube.currentPlatform;
+        tube.act(0); tube.update(2.1,0,0);
+        const platform=tube.mode==='platform' && tube.currentPlatform===arrival;
+        if(!back) {
+          tube.act(3); tube.update(.05,0,1);
+          if (!tube.layers.archive.visible || tube.car.visible) return false;
+          tube.act(3);
+        }
+        tube.act(2);
+        if(!back) tube.update(5.1,0,0);
+        return facing && limit && closed && stock.count===(met?8:7) && stock.width===(met?2.92:2.63)
+          && names.join()===expect.join() && arrival===(back?(met?2:3):(met?3:7))
+          && platform && tube.mode==='street' && s.s===(back?0:2544);
+      }
+      for(const met of [true,false]) for(const back of [false,true]) {
+        check('tube-'+(met?'met':'jubilee')+(back?'-north':'-south'),ride(met,back),
+          'Check boarding, stock, aisle, service pattern, arrival platform and street return.');
+      }
+      for(const back of [false,true]) {
+        s.teleportTo(back?'street-baker':'street-station');
+        tube.act(0);
+        if (!tube.met) tube.act(1);
+        depart(); tube.update(19,0,0);
+        tube.act(1); tube.update(2.1,0,0);
+        const island=tube.x, from=tube.car;
+        tube.act(1);
+        tube.update(0,0,0);
+        const across=tube.stop===6 && !tube.met && tube.back===back && tube.x===island &&
+          from.visible && tube.car.visible && Math.abs(from.position.x-tube.car.position.x)===8 && tube.nextStationIndex===(back?5:7);
+        tube.act(1);
+        const reverseChange=tube.met && tube.back===back && tube.nextStationIndex===(back?0:9);
+        tube.act(1);
+        depart(); tube.update(19,0,0);
+        check('finchley-'+(back?'north':'south'),across && reverseChange && tube.stop===(back?5:7),
+          'Alight, change line across the island and continue in the same direction.');
+        tube.exitToStreet();
+      }
+      s.teleportTo('street-baker');
+      const press=code=>window.dispatchEvent(new KeyboardEvent('keydown',{code,bubbles:true}));
+      press('KeyT'); press('KeyC'); press('KeyH');
+      const keyboard=tube.mode==='heritage' && !tube.met;
+      tube.actions[3].click();
+      const bounds=tube.info.getBoundingClientRect();
+      check('tube-input', keyboard && tube.mode==='platform' && s.touch===${!!opts.touch}
+        && bounds.left>=0 && bounds.right<=innerWidth && tube.info.textContent.includes('H Visit')!==s.touch,
+        'Keyboard and button controls visit and leave the vaults. Input hints and panel fit the viewport.');
+      function timedRide(back,met) {
+        s.teleportTo(back?'street-baker':'street-station');
+        press('KeyT');
+        if (tube.met!==met) press('KeyC');
+        if (s.touch) tube.runButton.click(); else press('KeyJ');
+        const rect=tube.runButton.getBoundingClientRect();
+        if (!tube.run.active || rect.width<44 || rect.left<0 || rect.right>innerWidth ||
+            !tube.runButton.contains(document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2))) return false;
+        depart();
+        for (let n=0;n<10;n++) {
+          tube.update(20,0,0);
+          if (tube.mode!=='arrived') return false;
+          if (!tube.continuous) break;
+          if (tube.stop===6) {
+            const target=()=>tube.actions.findIndex(el=>el.classList.contains('rail-target'));
+            const transfer=()=>s.touch?tube.actions[1].click():press('KeyC');
+            if (target()!==1) return false;
+            transfer(); tube.update(2.1,0,0);
+            if (target()!==1) return false;
+            transfer();
+            if (tube.met===met || !tube.run.active || target()!==0) return false;
+          }
+          depart();
+        }
+        press('KeyT'); tube.update(2.1,0,0);
+        return tube.mode==='platform' && !tube.run.active && tube.run.changed &&
+          tube.stop===(back?0:9) && tube.goal.textContent.includes('Best') && tube.run.elapsed>0;
+      }
+      check('interchange-run',[false,true].every(back=>[true,false].every(met=>timedRide(back,met))),
+        'Finish the timed challenge in both directions starting on either line.');
+      s.teleportTo('street-station');
+      press('KeyT'); press('KeyJ'); press('KeyC'); depart(); tube.update(19,0,0); press('KeyT');
+      const missed=!tube.run.active && tube.run.result.includes('missed') && tube.mode==='close';
+      s.teleportTo('street-station');
+      press('KeyT'); press('KeyJ'); tube.runButton.click();
+      const cancelled=!tube.run.active && !tube.goal.textContent;
+      press('KeyJ'); s.teleportTo('street-station');
+      check('interchange-recovery',missed && cancelled && !tube.run.active && tube.info.hidden,
+        'Missing the transfer leaves free travel usable. Cancelling and teleporting clear the timer.');
+
+      const {announcement}=await import('./src/announcements.js');
+      const {playPA,silencePA}=await import('./src/sounds.js');
+      const clips=new Set(['doors','gap']);
+      for(const met of [false,true]) for(const stop of met?[0,6,9]:[0,1,2,3,4,5,6,7,8,9]) {
+        for(const arrival of [true,false]) for(const clip of announcement(met,stop,arrival)) clips.add(clip);
+      }
+      const s8Calls=['wembley','finchley','baker'];
+      check('tube-announcement-routing',[0,6,9].every((stop,i)=>
+        [false,true].every(arriving=>{
+          const cue=arriving?'here':'next';
+          const jubilee=announcement(false,stop,arriving);
+          return announcement(true,stop,arriving).join()===('met-'+cue+'-'+s8Calls[i]) &&
+            jubilee[0]===cue && jubilee[1]===['wembley-park','finchley-road','baker-street'][i] &&
+            (!arriving || jubilee[2]===['stadium','met','connections'][i]);
+        })), 'Distinct S8 and Jubilee approach, arrival and connection clips at all shared stops.');
+      const pending=playPA([...clips],5);
+      silencePA();
+      const interrupted=!(await pending);
+      const played=await playPA([...clips],5);
+      silencePA();
+      check('tube-recordings',played && interrupted && clips.size===24,
+        'Decode and schedule all local announcement clips. Cancel both during decode and before playback.');
+      const finishes=new Map();
+      tube.world.traverse(o=>{ if(o.material?.name) finishes.set(o.material.name,o.material); });
+      if (campusConcrete) finishes.set(campusConcrete.name,campusConcrete);
+      const mapped=['concrete_floor_02','gravel_stones','terrazzo_tiles','long_white_tiles','rubber_tiles'];
+      for(let i=0;i<60 && mapped.some(n=>!finishes.get(n)?.map);i++) await window.__verify.waitFrames(1);
+      check('rail-campus-textures',mapped.every(name=>{
+        const m=finishes.get(name);
+        return m?.map?.colorSpace==='srgb' && m.normalMap?.colorSpace==='' && m.roughnessMap?.colorSpace==='' &&
+          m.map.repeat.equals(m.normalMap.repeat) && m.map.repeat.equals(m.roughnessMap.repeat);
+      }) && finishes.get('Moquette')?.map && finishes.get('Tactile strip')?.bumpMap,
+      'Matched metric diffuse, normal and roughness maps plus moquette and tactile studs.');
+      s.teleportTo('street-station');
+      s.teleportTo('westminster-studio-interior');
+      s.update(0);
+      const prompt=s.prompt.getBoundingClientRect(), tip=s.tip.getBoundingClientRect();
+      const run=s.sprintButton?.getBoundingClientRect();
+      const teleport=document.querySelector('.teleport-toggle').getBoundingClientRect();
+      const clearControls=!run || run.right<=teleport.left || run.top>=teleport.bottom;
+      check('campus-hud',clearControls && prompt.width>0 && prompt.right<=innerWidth && prompt.left>=0 &&
+        (!tip.width || tip.bottom<=prompt.top || tip.top>=prompt.bottom),
+        'Lift prompt clears the movement hint.');
+      s.teleportTo('street-station');
+      const paving = s.root.getObjectByName('Olympic Way paving')?.material;
+      check('paving-uv', ['map','normalMap','roughnessMap','aoMap'].every(slot =>
+        paving?.[slot]?.repeat.x === 1 && paving[slot].repeat.y === 1), 'All paving layers share metre UVs.');
+      const strips = [['Olympic Way paving', 1, 248],['Samovar plaza', 24, 510]];
+      check('paving-visible',strips.every(([name,x,z])=>{
+        const ray = new Raycaster(new Vector3(x,4,-z),new Vector3(0,-1,0));
+        return ray.intersectObject(s.root.getObjectByName(name),false)[0]?.face.normal.y > .95;
+      }),'Paving and plaza face up and are visible from the street.');
+      const pop = s.population;
+      const zones = [[0,12],[0,230],[14,266],[-38,215],[224,562],[365,663],[18,2544],[94,2393]];
+      const counts = zones.map(([x,t]) => {
+        pop.update(0, {x, z:-t});
+        return pop.agents.filter(a => a.char.group.visible && Math.hypot(a.x-x,a.s-t)<50).length;
+      });
+      pop.setMatchDay(true);
+      const fans=pop.agents.filter(a=>a.event);
+      const visible=fans.filter(a=>a.char.group.visible).length;
+      pop.setMatchDay(false);
+      check('match-day-crowds',visible>0&&fans.every(a=>!a.char.group.visible),'Event crowd toggles independently of park walkers.');
+      check('crowd-z', counts.every(n => n > 0) &&
+        pop.agents.every(a => a.char.group.position.z === -a.s) &&
+        pop.pets.every(p => p.pet.group.position.z === -p.s), JSON.stringify(counts));
+      // A follower outside its old radius must move when its leader returns.
+      const dog = pop.pets.find(p => p.owner);
+      const child = pop.agents.find(a => a.role === 'child');
+      const tracks = (actor, leader, group) => {
+        const camera = {x:leader.x, z:-leader.s};
+        actor.x += 300;
+        for (let i=0; i<40; i++) pop.update(.05, camera);
+        return group.visible && Math.hypot(actor.x-leader.x, actor.s-leader.s) < 2;
+      };
+      check('crowd-followers', dog && child && tracks(dog, dog.owner, dog.pet.group) &&
+        tracks(child, child.leader, child.char.group), 'Child and dog rejoin after crossing culling boundaries.');
+      s.teleportTo('troubadour-interior');
+      const theatre = s.interiors.active?.spec;
+      s.leaveBuilding();
+      check('theatre-return', theatre?.representative && !s.interiors.active && s.allowed(s.x,s.s),
+        'Visit the theatre and return to a walkable position on Fulton Road.');
+      s.teleportTo('street-station');
+
+      s.teleportTo('river-westminster');
+      s.update(0);
+      s.localMap.update(s.x,s.s,s.yaw);
+      const connected=s.localMap.destinations.every(stop=>{
+        s.localMap.selectDestination(stop.id);
+        return s.allowed(stop.x,stop.s) && Number.isFinite(s.localMap.route?.distance);
+      });
+      check('thames-stops',connected && s.localMap.destinations.length===15,'All riverside destinations are routable and walkable.');
+      s.localMap.selectDestination('river-engines');
+      check('thames-route',s.localMap.zone==='river' && s.localMap.route?.distance>3500,
+        'Route from Westminster to the Engine Rooms using the bank and bridge network.');
+      const district=s.thames?.district;
+      for(let visit=0;visit<2;visit++){
+        s.teleportTo('river-tower');s.update(0);s.interact();
+        const above=s.y===42 && s.allowed(s.x,6020) && !s.allowed(-14580,6020);
+        s.s=5989;s.interact();
+        const below=s.y===8.5 && s.allowed(-14580,6020);
+        s.teleportTo('street-station');s.update(0);
+        check('tower-lift-'+visit,above && below && district && district===s.thames.district && !district.visible,
+          'Lift up, upper glass and void collision, lift down and return to Wembley.');
+      }
+
       // 7. WebGL postfx capability & active state
       checks.push({
         id: 'postfx-initialized',
@@ -728,79 +1306,134 @@ async function main() {
       });
 
       return checks;
-    })()`);
+    })()`,opts.timeoutMs);
 
     // Capture deterministic camera rail
     const selectedViews = VIEWS.filter(v => !opts.views || opts.views.has(v.id));
-    const modesToRun = opts.mode === 'both' ? ['postfx', 'forward'] : [opts.mode];
+    const modesToRun = opts.inspect ? ['forward','nudge','clay'] : opts.mode === 'both' ? ['postfx', 'forward'] : [opts.mode];
     const captures = [];
 
     for (const view of selectedViews) {
       for (const mode of modesToRun) {
-        if (opts.mode === 'both' && mode === 'forward' && !view.compare) continue;
+        if (!opts.inspect && opts.mode === 'both' && mode === 'forward' && !view.compare) continue;
         await cdp.eval(`(async () => {
           const g = window.game;
           const s = g.scene;
           const v = ${JSON.stringify(view)};
-          window.__verify.setRenderMode(${JSON.stringify(mode)});
+          const inspectMode=${JSON.stringify(mode)};
+          const verify=window.__verify;
+          if (!verify.clay && inspectMode==='clay') {
+            const { MeshStandardMaterial, FrontSide }=await import('three');
+            verify.clay=new MeshStandardMaterial({color:0xbababa,side:FrontSide});
+          }
+          s.root.overrideMaterial=inspectMode==='clay'?verify.clay:null;
+          if (verify.tints) {
+            for(const [obj,tint] of verify.tints) obj.instanceColor=tint;
+            verify.tints=null;
+          }
+          verify.setRenderMode(inspectMode==='postfx'?'postfx':'forward');
+          // Freeze train motion during visual inspection and capture. Runtime
+          // checks above exercise the live clock, including full journeys.
+          if (!verify.tubeUpdate) verify.tubeUpdate=s.tube.update.bind(s.tube);
+          s.tube.update=verify.tubeUpdate;
+          if (v.winter || verify.winter || v.rain || verify.rain) {
+            if (s.interiors.active) s.leaveBuilding();
+            if (s.tube.mode !== 'street') s.tube.exitToStreet();
+            verify.rain=v.rain;
+            s.weatherIndex = v.rain ? 1 : v.winter ? 3 : 4;
+            s.cycleWeather();
+            s.world.restoreWeatherCoverage(v.winter ? .88 : 0);
+            verify.winter = v.winter;
+          }
+          if (v.groundState !== undefined || verify.seededGround) {
+            if (!v.winter) s.world.restoreWeatherCoverage(v.groundState ?? 0);
+            verify.seededGround = v.groundState !== undefined;
+          }
           if (v.type === 'street') {
             if (s.tube?.mode !== 'street') s.tube.exitToStreet();
             if (s.interiors?.active) s.leaveBuilding();
             s.setEvening(!!v.evening);
+            s.upperBridge=false;
             s.x = v.x; s.s = v.s; s.y = s.groundAt(v.x, v.s); s.v = 0;
+            if(v.glass){s.interact();s.s=6024;}
             s.yaw = v.yaw || 0; s.pitch = v.pitch || 0.02; s.bob = 0;
             s.free = true;
             if (s.tip) s.tip.hidden = true;
           } else if (v.type === 'teleport') {
             s.setEvening(!!v.evening);
             s.teleportTo(v.dest, s.teleport.destination(v.dest));
+            if (v.pose) [s.interiors.x,s.interiors.s,s.yaw,s.pitch,s.interiors.floorY=0] = v.pose;
           } else if (v.type === 'tube') {
             if (s.interiors?.active) s.leaveBuilding();
             s.setEvening(false);
             s.x = 0; s.s = 0;
             s.tube.update(0, 0, 0);
             if (s.tube.mode === 'street') s.tube.act(0);
+            s.tube.run.reset();
+            s.tube.stop=v.stop||0;
+            s.tube.met=!!v.met;
+            s.tube.back=false;
+            s.tube.stand(v.arrival);
             if (v.mode === 'carriage') {
-              s.tube.mode = 'ride';
-              s.tube.elapsed = 2;
-              s.yaw = 1.05;
-              s.pitch = 0;
-            } else {
-              s.tube.mode = 'platform';
-              s.tube.elapsed = 0;
-              s.tube.x = 0; s.tube.z = 3;
-              s.yaw = -1.38;
-              s.pitch = -0.05;
-            }
+              s.tube.phase('ride');
+              s.tube.elapsed = 1;
+              s.yaw = .22; s.pitch = -.1;
+            } else if (v.mode==='challenge') {
+              s.tube.toggleRun();
+              s.tube.act(1); s.tube.act(0); s.tube.update(2,0,0); s.tube.update(.76,0,0); s.tube.update(18,0,0);
+              s.tube.update(.7,0,0); // Capture the open doorway after arrival.
+            } else if (v.mode==='heritage') s.tube.act(3);
+            else if (v.mode==='exit') { s.tube.act(2); s.tube.elapsed=1.5; }
+            if(v.yaw!=null) {s.yaw=v.yaw; s.pitch=v.pitch;}
             s.tube.show();
+            s.tube.update=()=>verify.tubeUpdate(0,0,0);
           }
+          if (inspectMode==='clay') {
+            verify.tints=new Map();
+            s.root.traverseVisible(obj=>{
+              if (!obj.instanceColor) return;
+              verify.tints.set(obj,obj.instanceColor);
+              obj.instanceColor=null;
+            });
+          }
+          if (inspectMode==='nudge') s.yaw+=.6*Math.tan(g.camera.fov*Math.PI/360)/innerHeight;
           g.postfx?.reset();
           await window.__verify.waitFrames(${opts.screenshots ? 3 : 2});
           return true;
-        })()`, 60000);
+        })()`, opts.timeoutMs);
 
-        const stats = await cdp.eval(`window.__verify.measureFrame()`, 60000);
+        const stats = await cdp.eval(`(async () => {
+          const samples = [];
+          for (let i=0;i<5;i++) samples.push(await window.__verify.measureFrame());
+          samples.sort((a,b)=>a.frameMs-b.frameMs);
+          return {...samples[2], p95Ms:samples.at(-1).frameMs, heapBytes:performance.memory?.usedJSHeapSize};
+        })()`, opts.timeoutMs);
         let screenshotPath = null;
         if (opts.screenshots) {
-          const shot = await cdp.send('Page.captureScreenshot', { format: 'png' });
+          const shot = await cdp.send('Page.captureScreenshot', { format: 'png' }, opts.timeoutMs);
           const fileName = `${view.id}--${mode}.png`;
           screenshotPath = path.join(opts.out, fileName);
           fs.writeFileSync(screenshotPath, Buffer.from(shot.data, 'base64'));
         }
-        captures.push({ id: view.id, label: view.label, mode, screenshot: screenshotPath, ...stats });
+        captures.push({ id: view.id, view, mode, screenshot: screenshotPath, ...stats });
       }
     }
 
-    const allChecks = [...staticChecks, ...runtimeChecks];
+    const allChecks = [...staticChecks, ...journeyChecks, ...runtimeChecks];
+    if (captures.length) allChecks.push({id:'capture-shaders',kind:'runtime',
+      status:captures.some(c=>c.shaderError)?'fail':'pass',
+      detail:'No shader failures during captures, including forward-only variants.'});
     const summary = {
       pass: allChecks.filter(c => c.status === 'pass').length,
       warn: allChecks.filter(c => c.status === 'warn').length,
       fail: allChecks.filter(c => c.status === 'fail').length
     };
     const report = {
+      touch: !!opts.touch,
       timestamp: new Date().toISOString(),
       root: ROOT,
       chrome: chromePath,
+      requestedBackend: opts.metal ? 'metal' : 'swiftshader',
       viewport: { width: opts.width, height: opts.height },
       bootMs,
       summary,
@@ -825,7 +1458,7 @@ async function main() {
     console.log(`Captures: ${captures.length} written to ${opts.out}`);
     console.log(`Report: ${reportPath}`);
 
-    if (opts.strict && (summary.fail > 0 || pageErrors.length > 0)) {
+    if (opts.strict && (summary.fail || pageErrors.length || consoleErrors.length || failedRequests.length)) {
       process.exitCode = 1;
     }
   } finally {

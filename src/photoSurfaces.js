@@ -6,7 +6,7 @@
 
 import * as THREE from 'three';
 
-const DATA = THREE.NoColorSpace || THREE.LinearSRGBColorSpace;
+const DATA = THREE.NoColorSpace;
 const HIGH_RES_DIFFUSE = new Set(['asphalt', 'brick_red', 'brick_buff', 'panels']);
 
 const SETS = {
@@ -25,11 +25,8 @@ const SETS = {
 };
 
 const files = new Map();
-let ready = false;
 
 const sunWorld = new THREE.Vector3(0.2, 0.6, 0.4);
-const wetness = { value: 0 };
-const clock = { value: 0 };
 
 function loadImage(url, colorSpace) {
   return new Promise((resolve, reject) => {
@@ -53,13 +50,13 @@ function loadImage(url, colorSpace) {
 export async function preloadWembleyTextures() {
   const names = [...new Set(Object.values(SETS).map((set) => set.file))];
   const coarsePointer = window.matchMedia?.('(any-pointer: coarse)').matches ?? false;
-  try {
-    await Promise.all(names.map(async (name) => {
-      const base = `assets/textures/wembley/${name}`;
-      const diffuse = HIGH_RES_DIFFUSE.has(name) && !coarsePointer
-        ? loadImage(`assets/textures/wembley/2k/${name}_diff.jpg`, THREE.SRGBColorSpace)
-          .catch(() => loadImage(`${base}_diff.jpg`, THREE.SRGBColorSpace))
-        : loadImage(`${base}_diff.jpg`, THREE.SRGBColorSpace);
+  await Promise.all(names.map(async (name) => {
+    const base = `assets/textures/wembley/${name}`;
+    const diffuse = HIGH_RES_DIFFUSE.has(name) && !coarsePointer
+      ? loadImage(`assets/textures/wembley/2k/${name}_diff.jpg`, THREE.SRGBColorSpace)
+        .catch(() => loadImage(`${base}_diff.jpg`, THREE.SRGBColorSpace))
+      : loadImage(`${base}_diff.jpg`, THREE.SRGBColorSpace);
+    try {
       const [map, normalMap, roughnessMap, height] = await Promise.all([
         diffuse,
         loadImage(`${base}_nor.jpg`, DATA),
@@ -67,16 +64,42 @@ export async function preloadWembleyTextures() {
         loadImage(`${base}_disp.jpg`, DATA)
       ]);
       files.set(name, { map, normalMap, roughnessMap, height });
-    }));
-    ready = true;
-  } catch (error) {
-    console.warn('Wembley photo surfaces unavailable, keeping authored tiles.', error);
-    ready = false;
-  }
+    } catch (error) {
+      console.warn('Using authored tile for', name, error);
+    }
+  }));
+}
+
+// Only fetch station and campus finishes on first use. A failed map leaves
+// that finish in its fallback colour, without a partially mapped material.
+const transit = new Map();
+export function transitFinish(name, fallback, tint, metres = 2, relief = 1) {
+  if (transit.has(name)) return transit.get(name);
+  const material = new THREE.MeshStandardMaterial({ color: fallback, roughness: .86, name });
+  transit.set(name, material);
+  const base = `assets/textures/transit/${name}_`;
+  const lite = window.matchMedia('(any-pointer: coarse)').matches;
+  Promise.all(['diff', 'nor_gl', 'rough'].map(async suffix => {
+    const texture = await loadImage(base + suffix + '_1k.jpg', suffix === 'diff' ? THREE.SRGBColorSpace : DATA);
+    if (lite) {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 512;
+      canvas.getContext('2d').drawImage(texture.image, 0, 0, 512, 512);
+      texture.image = canvas;
+      texture.anisotropy = 4;
+    }
+    texture.repeat.setScalar(1 / metres);
+    return texture;
+  })).then(([map, normalMap, roughnessMap]) => {
+    material.setValues({ map, normalMap, roughnessMap, color: tint, roughness: 1 });
+    material.normalScale.setScalar(relief);
+    material.needsUpdate = true;
+  }).catch(error => console.warn('Using solid finish for', name, error));
+  return material;
 }
 
 export function pavingTileMetres() {
-  return ready ? SETS.paving.metres : 3.6;
+  return files.has('paving') ? SETS.paving.metres : 3.6;
 }
 
 export function configurePhotoAnisotropy(max) {
@@ -96,7 +119,7 @@ function cloneMap(source, repeat) {
 /// Independent repeats per material. Null when the scans did not load.
 export function photoFinish(key) {
   const set = SETS[key];
-  if (!ready || !set) return null;
+  if (!set) return null;
   const pack = files.get(set.file);
   if (!pack) return null;
   const repeat = 1 / set.metres;
@@ -118,13 +141,6 @@ uniform sampler2D pomHeight;
 uniform float pomScale;
 uniform float pomId;
 uniform vec3 pomSun;
-uniform float pomWet;
-uniform float pomTime;
-float pomPavementMask() {
-  float paving = 1.0 - step(3.5, pomId);
-  float granite = step(9.5, pomId) * (1.0 - step(10.5, pomId));
-  return max(paving, granite);
-}
 vec4 pomFetch(sampler2D atlas, vec2 coord) {
   #if __VERSION__ >= 300
     return texture(atlas, coord);
@@ -139,8 +155,6 @@ function injectRelief(shader, finish) {
   shader.uniforms.pomScale = { value: finish.pom };
   shader.uniforms.pomId = { value: finish.id };
   shader.uniforms.pomSun = { value: sunWorld };
-  shader.uniforms.pomWet = wetness;
-  shader.uniforms.pomTime = clock;
 
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', `#include <common>\n${RELIEF}`)
@@ -212,21 +226,12 @@ function injectRelief(shader, finish) {
           sampledDiffuseColor = sRGBTransferEOTF( sampledDiffuseColor );
         #endif
         diffuseColor *= sampledDiffuseColor;
-      #endif
-      float pomWetPavement = pomPavementMask() * pomWet;
-      float pomPuddle = 0.0;
-      if (pomWetPavement > 0.001) {
-        float pomSurfaceHeight = pomFetch(pomHeight, pomUv).r;
-        pomPuddle = 1.0 - smoothstep(0.24, 0.62, pomSurfaceHeight);
-      }
-      diffuseColor.rgb *= 1.0 - pomWetPavement * (0.04 + 0.08 * pomPuddle);`)
+      #endif`)
     .replace('#include <roughnessmap_fragment>', `
       float roughnessFactor = roughness;
       #ifdef USE_ROUGHNESSMAP
         roughnessFactor *= texture2D( roughnessMap, pomUv ).g;
-      #endif
-      float puddleWeight = pomWetPavement * mix(0.28, 1.0, pomPuddle);
-      roughnessFactor = mix(roughnessFactor, max(0.14, roughnessFactor * 0.4), puddleWeight);`)
+      #endif`)
     .replace('#include <normal_fragment_maps>', `
       #ifdef USE_NORMALMAP_OBJECTSPACE
         normal = texture2D( normalMap, pomUv ).xyz * 2.0 - 1.0;
@@ -243,7 +248,8 @@ function injectRelief(shader, finish) {
         normal = normalize( tbn * mapN );
       #elif defined( USE_BUMPMAP )
         normal = perturbNormalArb( - vViewPosition, normal, dHdxy_fwd(), faceDirection );
-      #endif`)
+      #endif
+      `)
     .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       reflectedLight.directDiffuse *= pomShadow;
       reflectedLight.directSpecular *= pomShadow;`);
@@ -260,8 +266,6 @@ export function attachRelief(material, finish) {
   material.userData.bindRelief = bind;
 }
 
-export function tickPhotoSurfaces(dt, direction, wet) {
-  if (direction) sunWorld.copy(direction).normalize();
-  wetness.value = wet;
-  clock.value += dt;
+export function setPhotoSun(direction) {
+  sunWorld.copy(direction).normalize();
 }

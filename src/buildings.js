@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { SURVEY, terrainY, minFootprintY } from './coords.js';
 import { groundContacts } from './surfaceBoxes.js';
 import {
-  KitMeshWriter,
+  districtImpostor,
   createArchitecturePlan,
   compileArchitecturePlan,
   emitCompiledArchitecture
@@ -20,7 +20,8 @@ export function addDistrictBuildings({ root, textures }) {
   const group = new THREE.Group();
   group.name = 'wembleyDistrictBuildings';
   const S = textures.materials;
-  const writer = new KitMeshWriter();
+  const blocks=[];
+  const shell=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.78});
   const contactRings = [];
 
   function addProceduralBlock(spec) {
@@ -41,7 +42,11 @@ export function addDistrictBuildings({ root, textures }) {
       groundY,
       baseY
     });
-    compileArchitecturePlan(plan, writer);
+    const near=new THREE.Group();
+    emitCompiledArchitecture(near,S,compileArchitecturePlan(plan).writer);
+    const levels=[near,...[1,2,3].map(i=>districtImpostor(plan,S,i,shell))];
+    for(const mesh of levels){group.add(mesh);mesh.visible=false;}
+    blocks.push({levels,x:spec.x,s:spec.s,r:Math.hypot(hw,hd),level:-1});
     contactRings.push(ring);
   }
 
@@ -490,9 +495,23 @@ export function addDistrictBuildings({ root, textures }) {
     balconyDensity: 0.36
   });
 
-  emitCompiledArchitecture(group, S, writer);
+
   group.add(groundContacts(contactRings, terrainY));
 
   root.add(group);
-  return { group };
+  function update(camera,quality){
+    const focal=quality.detail*camera.zoom/Math.tan(camera.fov*Math.PI/360);
+    for(const block of blocks){
+      const {x,s,r,level,levels}=block;
+      const size=focal/Math.max(1,Math.hypot(camera.position.x-x,camera.position.z+s)-r);
+      const thresholds=[.018,.007,.003];
+      let next=0;
+      while(next<3 && size<thresholds[next]*(level>next?1.08:.92))next++;
+      if(next===level)continue;
+      if(level>=0)levels[level].visible=false;
+      levels[next].visible=true;
+      block.level=next;
+    }
+  }
+  return {group,update};
 }

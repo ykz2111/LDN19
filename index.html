@@ -1,5 +1,7 @@
+<!doctype html>
+<html lang="en">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>London</title>
 <link rel="icon" href="assets/icon.png">
 <link rel="stylesheet" href="styles/main.css">
@@ -9,8 +11,8 @@
 
 <!-- Three.js is ESM-only and its addons import the bare specifier "three", so
      the specifier has to be mapped to the vendored build. The map must come
-     before any module that uses it. Nothing here reaches off-device: every
-     target is a file inside the project. -->
+     before any module that uses it. The import map is local; Chill FM radio is
+     the only remote media request. -->
 <script type="importmap">
 {
   "imports": {

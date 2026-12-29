@@ -1,12 +1,268 @@
+import { finishWalls,groundFittings } from './roomFinishes.js';
+import { modelDesk, studySheet } from './studioDetails.js';
+import { campusFinish } from './maryleboneFinishes.js';
+import { fabricationLab, plaque, podium } from './campus.js';
 import * as THREE from 'three';
 import {
   InteriorKit, canvasTexture, fitText, propBox
 } from './interiorKit.js';
 
-// Marylebone Campus architecture-studio section, reconstructed from the
-// published Jestico+Whiles and Survey of London photographs. The lower floor
-// is walkable; the rear computer gallery is a visual mezzanine, not a surveyed
-// or navigable second floor. Dimensions and furniture positions are estimates.
+// Ground-floor Marylebone Campus foyer & podium (35 Marylebone Road, M35).
+// Visitors enter from Marylebone Road at ground level before taking the lifts
+// or stairs up to the refurbished 4F/5F Architecture Studios. Dimensions and
+// layout are representative estimates informed by campus access descriptions.
+export function buildWestminsterFoyer(surfaces, spec) {
+  const S = surfaces.materials;
+  const group = new THREE.Group();
+  group.name = 'westminsterMaryleboneFoyer';
+  group.position.set(spec.origin[0], 0, spec.origin[1]);
+  group.rotation.y = spec.rot || 0;
+  group.userData.daylight = true;
+
+  const kit = new InteriorKit(S);
+  const { width: w, depth: d, height: h } = spec;
+  const rearS = d + 0.1;
+  const sideX = w / 2 + 0.1;
+
+  const floor = new THREE.MeshStandardMaterial({
+    map: campusFinish(true),
+    color: 0xffffff, roughness: 0.39, metalness: 0.02, envMapIntensity: 0.55
+  });
+  const wall = S.render.clone();
+  wall.color.setHex(0xf1eee6);
+  wall.vertexColors = false;
+  wall.roughness = 0.88;
+  const concrete = S.concrete.clone();
+  concrete.color.setHex(0xc9c6bd);
+  concrete.vertexColors = false;
+  concrete.roughness = 0.9;
+  const glass = S.glass.clone();
+  glass.vertexColors = false;
+
+  // Terrazzo/stone floor and coffered GLC/LCC concrete ceiling slab.
+  kit.box(floor, 0, -0.05, d / 2, w, 0.1, d);
+  kit.box(concrete, 0, h + 0.05, d / 2, w, 0.1, d);
+  for (let x = -w / 2 + 1.5; x < w / 2; x += 3.0) {
+    kit.ibox('matte', 0xb3b0a7, x, h - 0.14, d / 2, 0.24, 0.28, d);
+  }
+  for (let s = 1.5; s < d; s += 3.0) {
+    kit.ibox('matte', 0xa8a59c, 0, h - 0.2, s, w, 0.2, 0.24);
+  }
+
+  // Front Marylebone Road glazing around automatic entrance doors.
+  const doorHalf = 2.0;
+  for (const side of [-1, 1]) {
+    const segW = w / 2 - doorHalf;
+    const cx = side * (doorHalf + segW / 2);
+    kit.box(wall, cx, 0.25, 0.1, segW, 0.5, 0.2);
+    kit.box(glass, cx, 2.05, 0.1, segW, 3.1, 0.08);
+    kit.box(wall, cx, (3.6 + h) / 2, 0.1, segW, h - 3.6, 0.2);
+    kit.ibox('satin', 0x454d53, side * (w / 2 - 0.12), 2.1, 0.12, 0.1, 4.2, 0.18);
+  }
+  kit.box(wall, 0, (3.6 + h) / 2, 0.1, doorHalf * 2, h - 3.6, 0.2);
+  kit.ibox('satin', 0x454d53, 0, 3.55, 0.12, doorHalf * 2 + 0.16, 0.1, 0.2);
+  for (const side of [-1, 1]) kit.ibox('satin', 0x454d53, side * doorHalf, 1.8, 0.12, 0.1, 3.6, 0.2);
+
+  // Side walls with exposed structural concrete piers.
+  for (const side of [-1, 1]) {
+    kit.box(wall, side * sideX, h / 2, d / 2, 0.2, h, d);
+    for (let s = 2.0; s <= d - 1.5; s += 4.5) {
+      kit.box(concrete, side * (w / 2 - 0.2), h / 2, s, 0.4, h, 0.52);
+    }
+  }
+
+  // Rear wall: glazed courtyard view flanking the central lift core to 4F/5F Studios.
+  const coreHalf = 4.6;
+  for (const side of [-1,1]) {
+    kit.box(concrete, side*8.3, (3.7+h)/2, rearS, 7.4, h-3.7, .2);
+  }
+  kit.box(concrete, 0, h/2, rearS, coreHalf*2, h, .24);
+  podium(kit, spec, concrete, glass, group);
+
+  // Entrance mat and recessed ceiling luminaire grid.
+  const matTex = canvasTexture(512, 192, (g, cw, ch) => {
+    g.fillStyle = '#252b31'; g.fillRect(0, 0, cw, ch);
+    g.strokeStyle = '#c8a24a'; g.lineWidth = 5; g.strokeRect(10, 10, cw - 20, ch - 20);
+    fitText(g, 'UNIVERSITY OF WESTMINSTER', cw / 2, ch * 0.42, cw - 60, 32, '#f4f2ec', 800);
+    fitText(g, '35 MARYLEBONE ROAD · M35 FOYER', cw / 2, ch * 0.74, cw - 80, 22, '#cbd6e2', 700);
+  });
+  kit.decal(matTex, 0, 1.35, 3.4, 1.25, 0.012, 0);
+
+  for (const s of [3.2, 8.2, 13.4]) {
+    for (const x of [-6.5, 0, 6.5]) {
+      kit.ibox('metal', 0x3f464c, x, h - 0.34, s, 2.8, 0.06, 0.32);
+      kit.ibox('glow', 0xfff5e4, x, h - 0.38, s, 2.6, 0.025, 0.2);
+    }
+  }
+
+  // Supply returns in the coffer grid, break-glass units and terrace joints.
+  for(const sign of [-1,1]){
+    for (const z of [3,9,15]){
+      kit.ibox('metal',0x4d555e,sign*3,h-.045,z,1.32,.1,.64);
+      for(let j=-4;j<=4;j++) kit.ibox('satin',0xb7b9b6,sign*3,h-.108,z+j*.067,1.28,.04,.033);
+    }
+    for (const z of [2,11]){
+      kit.ibox('satin',0xa92f2a,sign*11.54,1.3,z,.12,.19,.16);
+      kit.ibox('satin',0xefe3bf,sign*11.47,1.29,z,.026,.076,.084);
+      kit.ibox('glow',0x7edf52,sign*11.46,1.36,z,.02,.018,.02);
+    }
+    for(let j=1;j<6;j++)kit.ibox('metal',0x8c795e,sign*j*1.95,.002,9,.012,.004,18);
+    kit.ibox('satin',0x5c5146,sign*11.98,.084,9,.042,.168,18);
+  }
+
+  // Main low-profile accessible reception desk (left of central aisle).
+  const deskX = -5.6, deskS = 6.2;
+  // Split the carcass at the accessible counter so the lower shelf is exposed.
+  for (const [x,width,height] of [[-6.35,3.1,1.03],[-4.05,1.5,.82]]) {
+    kit.ibox('matte',0x22262a,x,.06,deskS,width-.08,.12,.8);
+    kit.ibox('satin',0x46362c,x,height/2+.05,deskS,width,height-.1,.92);
+    for (let i=0; i<Math.floor(width/.08); i++) {
+      kit.ibox('satin',[0xad794c,0xc89059,0xb98558][i%3],
+        x-width/2+.05+i*.08,height/2+.05,deskS-.47,.063,height-.12,.04);
+    }
+    kit.ibox('satin',0xf2efe7,x,height,deskS,width,.065,1.06);
+    kit.ibox('glow',0xffdc98,x,height-.05,deskS-.5,width,.015,.02);
+  }
+  for (const x of [-7.1,-5.7]) {
+    kit.ibox('metal',0x373a40,x,1.08,deskS,.32,.03,.21);
+    kit.ibox('metal',0x373a40,x,1.22,deskS,.075,.28,.05);
+    kit.ibox('matte',0x212327,x,1.43,deskS,.58,.35,.055);
+    kit.ibox('satin',0x526576,x,1.43,deskS+.03,.55,.32,.01);
+    kit.ibox('matte',0x292a30,x,1.078,deskS+.31,.42,.025,.14);
+  }
+  kit.solid(deskX, deskS, 2.45, 0.62);
+  const deskSign = canvasTexture(512, 128, (g, cw, ch) => {
+    g.fillStyle = '#0f2747'; g.fillRect(0, 0, cw, ch);
+    g.fillStyle = '#c8a24a'; g.fillRect(0, ch - 8, cw, 8);
+    fitText(g, 'MARYLEBONE RECEPTION · M35', cw / 2, ch * 0.48, cw - 40, 34, '#ffffff', 800);
+  });
+  kit.sign(deskSign, deskX - 0.75, 0.58, deskS - 0.505, 2.7, 0.55, 0);
+
+  // Timber-lined circulation spine and recessed linear strips.
+  for (const side of [-1,1]) {
+    for (let i=0; i<14; i++) {
+      kit.ibox('satin',[0xb58150,0xc99867,0xad7649][i%3],
+        side*(4.84+i*.145),h-.44,d/2,.095,.23,d-.45);
+    }
+    for (const x of [4.65,6.94]) {
+      kit.ibox('glow',0xfff1d7,side*x,h-.48,d/2,.055,.04,d-.5);
+    }
+  }
+
+  // Speedgates / card-access barriers (accessible centre gate left open).
+  const gateXs = [-2.5, -1.35, 1.35, 2.5];
+  const gateS = 9.4;
+  for (const gx of gateXs) {
+    kit.ibox('metal', 0xadb4ba, gx, 0.5, gateS, 0.22, 1.0, 1.36);
+    kit.ibox('matte', 0x20262c, gx, 1.02, gateS, 0.24, 0.04, 1.4);
+    kit.ibox('glow', 0x45cc7c, gx, 1.05, gateS - 0.48, 0.12, 0.015, 0.16);
+    kit.solid(gx, gateS, 0.15, 0.72);
+  }
+  for (const x of [-1.925, 1.925]) {
+    kit.box(glass, x, 0.65, gateS, 0.82, 0.62, 0.03);
+    kit.solid(x, gateS, 0.46, 0.16);
+  }
+
+  // Architectural vitrine & campus directory wall on the right side.
+  kit.ibox('satin', 0xf3f0e8, 8.2, 0.52, 6.2, 2.4, 1.04, 1.15);
+  const displayGlass = new THREE.MeshStandardMaterial({
+    color: 0xc3e6ee, roughness: .12, transparent: true, opacity: .14, depthWrite: false
+  });
+  for (const x of [7.09,9.31]) for (const s of [5.7,6.7]) {
+    kit.ibox('metal',0x72787a,x,1.48,s,.022,.86,.022);
+  }
+  kit.box(displayGlass, 8.2, 1.48, 6.2, 2.25, 0.86, 1.02);
+  kit.ibox('satin', 0xdecbb0, 8.2, 1.12, 6.2, 1.7, 0.14, 0.75);
+  // Section model under glass, with open decks and a stepped roofline.
+  for (let i=0; i<4; i++) {
+    const x=7.6+i*.4;
+    for (let j=0; j<2+i; j++) {
+      kit.ibox('matte',0xfaf3df,x,1.28+j*.115,6.2,.39,.025,.58);
+      kit.ibox('matte',0xad8964,x,1.235+j*.115,6.28,.19,.095,.26);
+      for (const dx of [-.15,.15]) kit.ibox('metal',0x786957,x+dx,1.235+j*.115,6,.018,.095,.018);
+    }
+  }
+  kit.solid(8.2, 6.2, 1.3, 0.68);
+
+  const dirBoard = canvasTexture(768, 512, (g, cw, ch) => {
+    g.fillStyle = '#112238'; g.fillRect(0, 0, cw, ch);
+    g.fillStyle = '#c8a24a'; g.fillRect(0, 0, cw, 16);
+    fitText(g, 'MARYLEBONE CAMPUS · DIRECTORY', cw / 2, 58, cw - 60, 36, '#ffffff', 900);
+    const levels = [
+      ['4F – 5F', 'Architecture & Cities Studios · Fabrication Lab', '#f2c400'],
+      ['1F – 3F', 'Westminster Business School · Lecture Theatres', '#89b4e3'],
+      ['GF · M35', 'Main Reception · Library · Podium Courtyard', '#dbe6f2'],
+      ['LG · B1', 'Ambika P3 Subterranean Exhibition Hall (1,300 m²)', '#e09f5a']
+    ];
+    levels.forEach(([lvl, title, badge], idx) => {
+      const y = 128 + idx * 88;
+      g.fillStyle = '#193252'; g.fillRect(34, y, cw - 68, 68);
+      g.fillStyle = badge; g.fillRect(34, y, 128, 68);
+      fitText(g, lvl, 98, y + 35, 112, 26, '#0d1927', 900);
+      fitText(g, title, 182, y + 35, cw - 230, 22, '#f5f7fa', 700, 'left');
+    });
+  });
+  kit.sign(dirBoard, 11.78, 2.1, 6.2, 3.2, 2.1, -Math.PI / 2);
+
+  // Ground-floor library help point, set back from the garden passage.
+  kit.ibox('matte',0x26373e,-8.7,1.45,14.7,4.2,2.9,.38);
+  plaque(kit,'Library  /  Help desk',-8.7,2.48,14.48,3.8);
+  kit.solid(-8.7,14.7,2.25,.36);
+  const bindings = [0x9f4338,0x457775,0xeee4cb,0xe3aa38,0x5287a2];
+  for (let row=0; row<4; row++) {
+    const y=.53+row*.4;
+    kit.ibox('satin',0xc39c71,-8.7,y,14.4,4.16,.045,.36);
+    for (let i=0; i<56; i++) {
+      if ((i+row*4)%19<3) continue;
+      const height=.21+.022*((i*7+row)%6);
+      kit.ibox('matte',bindings[(i*i+row+i)%5],-10.65+i*.07,y+.023+height/2,14.39,.064,height,.26);
+    }
+  }
+  kit.ibox('satin',0x167572,-8.7,.45,12.85,3.6,.9,.76);
+  kit.ibox('satin',0xf3ebdb,-8.7,.93,12.85,3.72,.06,.86);
+  kit.solid(-8.7,12.85,1.98,.55);
+  kit.ibox('metal',0x31383c,-9.6,1.1,12.85,.09,.28,.085);
+  kit.ibox('matte',0x25282c,-9.6,1.3,12.85,.6,.35,.05);
+
+  // Seating bench beside right glazing.
+  for (const bx of [7.2, 9.8]) {
+    kit.ibox('satin', 0x6f5944, bx, 0.44, 12.6, 1.9, 0.08, 0.56);
+    for (const lx of [-0.75, 0.75]) kit.ibox('metal', 0x2f353b, bx + lx, 0.22, 12.6, 0.08, 0.44, 0.48);
+    kit.solid(bx, 12.6, 1.0, 0.34);
+  }
+
+  // Lift lobby & stair core at rear center (target for 4F/5F Architecture Studio).
+  for (let i = -1; i <= 1; i++) {
+    const lx = i * 1.55;
+    kit.ibox('metal', 0xb7bdc2, lx - 0.32, 1.15, rearS - 0.22, 0.6, 2.22, 0.06);
+    kit.ibox('metal', 0xc2c7cb, lx + 0.32, 1.15, rearS - 0.22, 0.6, 2.22, 0.06);
+    kit.ibox('matte', 0x24282e, lx, 1.15, rearS - 0.25, 0.03, 2.22, 0.04);
+    kit.ibox('matte', 0x161c22, lx, 2.42, rearS - 0.23, 0.7, 0.2, 0.06);
+    kit.ibox('glow', 0xffcb5c, lx, 2.42, rearS - 0.27, 0.36, 0.08, 0.02);
+  }
+  kit.solid(0, rearS - 0.35, 2.6, 0.35);
+
+  kit.ibox('satin',0x373f47,-3.4,1.22,rearS-.2,1.6,2.44,.14);
+  kit.ibox('metal',0xaaaeb1,-3,1.1,rearS-.3,.55,.055,.06);
+  plaque(kit,'↓  B1  /  AMBIKA P3',-3.4,2.67,rearS-.26,2,0,'#ef8251');
+  const liftHeader = canvasTexture(1024, 160, (g, cw, ch) => {
+    g.fillStyle = '#0f2747'; g.fillRect(0, 0, cw, ch);
+    g.fillStyle = '#f2c400'; g.fillRect(0, ch - 12, cw, 12);
+    fitText(g, 'LIFTS & STAIRS  ↑  4F / 5F ARCHITECTURE STUDIOS', cw / 2, ch * 0.46, cw - 60, 40, '#ffffff', 900);
+    fitText(g, 'Gallery stairs on left  ·  CAT Lab on right', cw / 2, ch * 0.80, cw - 80, 22, '#cbd8ea', 700);
+  });
+  kit.sign(liftHeader, 0, 3.12, rearS - 0.26, 5.4, 0.84, 0);
+
+  kit.lamp(0xfff4e2, 14, 22, 0, h - 0.6, d * 0.45);
+  groundFittings({group,spec,obstacles:kit.obstacles});
+  group.add(kit.group);
+  kit.flush(group);
+
+  return { group, obstacles: kit.obstacles.slice(), spec };
+}
+
+// Marylebone Campus 4F/5F architecture-studio section (1966–70 GLC complex,
+// 2015 Jestico + Whiles open-plan refurbishment). A shared stair profile connects both levels. Dimensions and positions are estimates.
 export function buildWestminsterRoom(surfaces, spec) {
   const S = surfaces.materials;
   const group = new THREE.Group();
@@ -22,11 +278,12 @@ export function buildWestminsterRoom(surfaces, spec) {
   const galleryY = 3.6;
   const galleryFront = 11.5;
 
+  const resilient = campusFinish();
   const yellowFloor = new THREE.MeshStandardMaterial({
-    color: 0xf2c400, roughness: 0.48, metalness: 0, envMapIntensity: 0.45
+    map: resilient, color: 0xf2c400, roughness: 0.48, metalness: 0, envMapIntensity: 0.45
   });
   const galleryFloor = new THREE.MeshStandardMaterial({
-    color: 0xb9b9b4, roughness: 0.72, metalness: 0, envMapIntensity: 0.35
+    map: resilient, color: 0xb9b9b4, roughness: 0.72, metalness: 0, envMapIntensity: 0.35
   });
   const wall = S.render.clone();
   wall.color.setHex(0xf3f0e8);
@@ -81,7 +338,7 @@ export function buildWestminsterRoom(surfaces, spec) {
     }
   }
 
-  // Entrance frontage with a clear central door and glazed side lights.
+  // Entrance lift/stair lobby wall with a clear central doorway and glazed side lights.
   const doorHalf = 1.8;
   for (const side of [-1, 1]) {
     const segW = w / 2 - doorHalf;
@@ -96,6 +353,16 @@ export function buildWestminsterRoom(surfaces, spec) {
   for (const side of [-1, 1]) {
     kit.ibox('satin', 0x4c5357, side * doorHalf, 2, 0.12, 0.1, 4, 0.2);
   }
+  kit.ibox('matte', 0x384353,0,2,.1,3.55,4,.16);
+  for (const side of [-1,1]) {
+    kit.ibox('metal',0x989d9e,side*.73,1.35,.2,1.44,2.7,.1);
+    kit.ibox('glow',0xffd200,side*1.6,1.3,.24,.14,.08,.04);
+  }
+  const returnSign = canvasTexture(512, 96, (g, cw, ch) => {
+    g.fillStyle = '#0f2747'; g.fillRect(0, 0, cw, ch);
+    fitText(g, 'LIFT ↓ GROUND FOYER (M35) · E', cw / 2, ch / 2 + 1, cw - 36, 26, '#f2c400', 800);
+  });
+  kit.sign(returnSign, 0, 3.45, 0.24, 3.4, 0.56, Math.PI);
 
   // Procedural city view beyond the glazing; no reference pixels are used.
   const view = canvasTexture(1024, 512, (g, cw, ch) => {
@@ -121,26 +388,49 @@ export function buildWestminsterRoom(surfaces, spec) {
     g.fillStyle = '#6f7c80';
     g.fillRect(0, ch - 45, cw, 45);
   });
-  kit.sign(view, 0, 4.0, rearS + 0.22, w - 0.8, 6.4, 0);
+  const viewMesh = kit.sign(view, 0, 4.0, rearS + 0.22, w - 0.8, 6.4, 0);
+  (group.userData.views ??= []).push(viewMesh.material);
 
-  // Gallery edge: white solid balustrade, glass upper guard and steel handrail.
-  kit.ibox('satin', 0xf0efe9, 0, galleryY + 0.42, galleryFront, w, 0.84, 0.14);
-  kit.box(glass, 0, galleryY + 1.25, galleryFront - 0.02, w - 0.2, 0.82, 0.04);
-  kit.ibox('metal', 0x777d80, 0, galleryY + 1.7, galleryFront, w, 0.07, 0.09);
-  for (let x = -w / 2 + 0.5; x < w / 2; x += 2.4) {
-    kit.ibox('metal', 0x777d80, x, galleryY + 1.25, galleryFront, 0.045, 0.9, 0.06);
+  // Cut the guard and terminate its rails at the stair strings.
+  const stairX = -10.2, half = 1.15, start = 5.5, run = galleryFront-start;
+  for (const [left,right] of [[-w/2,stairX-half],[stairX+half,w/2]]) {
+    const x = (left+right)/2;
+    kit.ibox('satin',0xf0efe9,x,galleryY+.2,galleryFront,right-left,.4,.14);
+    kit.box(glass,x,galleryY+.74,galleryFront,right-left,.68,.04);
+    kit.ibox('metal',0x777d80,x,galleryY+1.1,galleryFront,right-left,.06,.09);
+    for (let px=left;px<right;px+=2.4) kit.ibox('metal',0x777d80,px,galleryY+.74,galleryFront,.04,.68,.06);
   }
-
-  // A visual stair connects the lower studio to the gallery section.
-  for (let step = 0; step < 12; step++) {
-    const y = (step + 1) * (galleryY / 12);
-    const s = 9.5 + step * 0.16;
-    kit.ibox('matte', 0xd4d1c8, -10.2, y, s, 2.2, 0.16, 0.28);
+  const steps = 20;
+  for (let i=0;i<steps;i++) {
+    const y = galleryY*(i+1)/steps, s = start+run*(i+.5)/steps;
+    kit.ibox('matte',0xd4d1c8,stairX,y/2,s,half*2,y,run/steps);
+    kit.ibox('satin',0x353934,stairX,y+.005,s-.12,half*2,.01,.05);
   }
-  for (const x of [-11.35, -9.05]) {
-    kit.irod('metal', 0x777d80, x, 1.0, 9.5, x, galleryY + 1.0, 11.5, 0.025);
+  for (const side of [-1,1]) {
+    const x = stairX+side*half;
+    kit.irod('metal',0x777d80,x,1.1,start,x,galleryY+1.1,galleryFront,.032);
+    for (let i=0;i<=steps;i+=4) kit.icyl('metal',0x777d80,x,galleryY*i/steps+.55,start+run*i/steps,.024,1.1);
   }
-  kit.solid(-10.2, 10.5, 1.25, 1.25);
+  // The same x/s footprint has two floors. The previous elevation selects
+  // the deck only after crossing the upper landing, in either direction.
+  function floorAt(x,s,previous) {
+    const dx = Math.abs(x-stairX);
+    if (s >= start && s < galleryFront) {
+      if (Math.abs(dx-half) < .19) return NaN;
+      if (dx < half) return (s-start)*galleryY/run;
+    }
+    if (s >= galleryFront && previous > galleryY-.1) {
+      if (s < galleryFront+.25 && dx > half-.19) return NaN;
+      if (s>16.6 && Math.abs(Math.abs(x)%18-9)<.4) return NaN;
+      if (s>15.5 && s<17.3 && galleryDesks.some(cx=>Math.abs(x-cx)<1.86)) return NaN;
+      if (Math.abs(s-13.6)<.92 && Math.abs(Math.abs(x)-7.5)<1.6) return NaN;
+      return galleryY;
+    }
+    if (s>=galleryFront && s<galleryFront+.25 && dx<half+.2) return NaN;
+    return 0;
+  }
+  plaque(kit, '5F  ↑  COMPUTER GALLERY', stairX, galleryY+.23, d-.2, 4.4);
+  fabricationLab(kit);
 
   // Exposed cable trays, linear luminaires and hanging yellow power drops.
   for (const s of [2.4, 7, 11.6, 15.5]) {
@@ -177,9 +467,14 @@ export function buildWestminsterRoom(surfaces, spec) {
       propBox(kit, finish, tint, x, s, ry, lx, y + baseY, ls, ww, hh, dd);
     P('fabric', colour, 0, 0.46, 0, 0.52, 0.1, 0.52);
     P('fabric', colour, 0, 0.82, 0.23, 0.52, 0.58, 0.1);
-    for (const lx of [-0.2, 0.2]) {
-      for (const ls of [-0.2, 0.2]) P('metal', 0x353b40, lx, 0.22, ls, 0.035, 0.44, 0.035);
-    }
+    if (baseY===0) {
+      kit.icyl('metal',0x4e5658,x,.26,s,.041,.31);
+      for(let i=0;i<5;i++){
+        const a=i*2*Math.PI/5+ry, dx=.248*Math.cos(a), dz=.248*Math.sin(a);
+        kit.irod('metal',0x4e5658,x,baseY+.122,s,x+dx,baseY+.061,s+dz,.023);
+        kit.iball('matte',0x262933,x+dx,baseY+.037,s+dz,.071,.074,.071);
+      }
+    } else for(const lx of [-.2,.2])for(const ls of [-.2,.2])P('metal',0x353b40,lx,.22,ls,.035,.44,.035);
     if (baseY === 0) kit.solidAt(x, s, ry, 0.32, 0.32);
   }
 
@@ -193,16 +488,19 @@ export function buildWestminsterRoom(surfaces, spec) {
     P('matte', 0x252a2e, 0, 0.91, 0.18, 0.08, 0.18, 0.08);
   }
 
+  let variant=0;
   // Lower studio worktables, orange task chairs and computer desks.
-  for (const [x, s] of [[-5.3, 4.5], [5.3, 4.5], [-5.3, 8.2], [5.3, 8.2]]) {
+  for (const [x, s] of [[-5.3, 3.65], [5.3, 3.65], [-5.3, 8.2], [5.3, 8.2]]) {
     table(x, s);
+    modelDesk(kit,x,s,variant++);
     chair(x - 1.05, s - 1.05, 0, Math.PI, 0xd85b28);
     chair(x + 1.05, s + 1.05, 0, 0, 0xd85b28);
   }
   for (const x of [-10.4, 10.4]) {
-    for (const s of [3.2, 6.2]) computerDesk(x, s, 0, x < 0 ? Math.PI / 2 : -Math.PI / 2);
+    for (const s of (x < 0 ? [2.8] : [3.2, 7.2])) computerDesk(x, s, 0, x < 0 ? Math.PI / 2 : -Math.PI / 2);
   }
-  for (const x of [-7, 0, 7]) computerDesk(x, 16.4, galleryY, 0);
+  const galleryDesks = [-49,-43,-38,-32,-24,-18,-13,-7,0,7,13,18,24,32,38,43,49];
+  for (const x of galleryDesks) computerDesk(x, 16.4, galleryY, 0);
 
   // Large pin-up partitions and original procedural architectural drawings.
   function partition(x, s, ry = 0, width = 3.8) {
@@ -215,43 +513,68 @@ export function buildWestminsterRoom(surfaces, spec) {
     }
     kit.solidAt(x, s, ry, width / 2 + 0.1, 0.25);
   }
-  partition(-8.7, 6.7, Math.PI / 2, 4.2);
-  partition(8.7, 6.7, Math.PI / 2, 4.2);
+  partition(-8.4, 7.65, Math.PI / 2, 3.6);
+  partition(8.7, 7.65, Math.PI / 2, 3.6);
   partition(-3.8, 9.7, 0, 3.4);
   partition(3.8, 9.7, 0, 3.4);
 
-  const drawing = canvasTexture(1024, 768, (g, cw, ch) => {
-    g.fillStyle = '#f4f1e8';
-    g.fillRect(0, 0, cw, ch);
-    const cells = 4;
-    for (let row = 0; row < 3; row++) {
-      for (let col = 0; col < cells; col++) {
-        const x = 24 + col * (cw - 48) / cells;
-        const y = 24 + row * (ch - 48) / 3;
-        const ww = (cw - 48) / cells - 16;
-        const hh = (ch - 48) / 3 - 16;
-        g.fillStyle = '#fffefa';
-        g.fillRect(x, y, ww, hh);
-        g.strokeStyle = '#7b8790';
-        g.lineWidth = 2;
-        for (let i = 0; i < 5; i++) g.strokeRect(x + 12 + i * 8, y + 12 + i * 9, ww - 24 - i * 16, hh - 24 - i * 18);
-        g.strokeStyle = '#b28b45';
-        g.lineWidth = 3;
-        g.beginPath();
-        g.moveTo(x + 12, y + hh - 12);
-        g.lineTo(x + ww - 12, y + 12);
-        g.stroke();
+  const drawing = studySheet(0), drawingB = studySheet(1);
+  kit.sign(drawing, -8.28, 1.55, 7.65, 3.4, 2.3, Math.PI / 2);
+  kit.sign(drawingB, 8.58, 1.55, 7.65, 3.4, 2.3, -Math.PI / 2);
+  kit.sign(drawing, -3.8, 1.55, 9.62, 2.9, 2.3, 0);
+  kit.sign(drawingB, 3.8, 1.55, 9.62, 2.9, 2.3, 0);
+
+  // Exposed supply runs and branch collars along the double-height strip.
+  for (const z of [3.8,9.3]) {
+    kit.irod('metal',0x879597,-53,7.44,z,53,7.44,z,.265);
+    for(let x=-51;x<=51;x+=3) {
+      kit.icyl('metal',0x434d52,x,7.44,z,.284,.065,0,0,Math.PI/2);
+      kit.icyl('metal',0x3d4748,x,7.98,z,.024,.84);
+    }
+  }
+
+  // Six repeated structural bays along a continuous studio floor.
+  const bay = w/6;
+  for (let i=0;i<6;i++) {
+    const x = (i-2.5)*bay;
+    kit.box(concrete,x,h-.55,d/2,.32,.5,d);
+    for (const y of [galleryY-.36,h-.84]) {
+      kit.ibox('glow',0xfff8de,x,y,y>galleryY?6:14.5,.18,.04,y>galleryY?11:5);
+    }
+    for (const s of [2,17]) {
+      kit.box(concrete,x, h/2,s,.38,h,.38);
+      kit.solid(x,s,.4,.4);
+    }
+    plaque(kit,'STUDIO   /   0'+(i+1),x,4.24,d-.17,4.3);
+    if (Math.abs(x)<12) continue;
+    for (const dx of [-5,0,5]) {
+      if (x===27 && dx<0) continue;
+      const tx=x+dx;
+      for (const s of [3.1,10.5,14.4]) {
+        if (x===27 && dx===0 && s===10.5) continue;
+        table(tx,s);
+        chair(tx-1,s-1,0,Math.PI,0xd85b28);
+        kit.ibox('satin',0xd8bc90,tx,.85,s,2.6,.06,.94);
+        for (let j=0;j<7;j++) {
+          const height=.14+((j+i)%4)*.11;
+          kit.ibox('matte',0xf3eddf,tx-1+j*.33,.88+height/2,s+.13*Math.sin(j),.25,height,.42);
+        }
+      }
+      if (x!==27) {
+        partition(tx,8.5,0,3.2);
+        kit.sign(i%2 ? drawing : drawingB,tx,1.5,8.41,2.9,2.2);
       }
     }
-  });
-  kit.sign(drawing, -8.58, 1.55, 6.7, 3.5, 2.3, Math.PI / 2);
-  kit.sign(drawing, 8.58, 1.55, 6.7, 3.5, 2.3, -Math.PI / 2);
-  kit.sign(drawing, -3.8, 1.55, 9.62, 2.9, 2.3, 0);
-  kit.sign(drawing, 3.8, 1.55, 9.62, 2.9, 2.3, 0);
+  }
 
-  // Blue-chair critique area beneath the gallery, with a projection screen.
-  for (const s of [13.0, 14.2, 15.4, 16.6]) {
-    for (const x of [-6, -3, 0, 3, 6]) chair(x, s, 0, 0, 0x174d78);
+  // Tiered crit seating faces the projection wall. Leave a central aisle.
+  for (let row=0; row<4; row++) {
+    const s = 13+row*1.1, rise=(4-row)*.15;
+    for (const side of [-1,1]) {
+      kit.ibox('matte',0x655a4d,side*3.8,rise/2,s,5.4,rise,1.1);
+      kit.solid(side*3.8,s,2.85,.64);
+      for (let i=0;i<6;i++) chair(side*(1.6+i*.88),s,rise,Math.PI);
+    }
   }
   const projection = canvasTexture(1024, 512, (g, cw, ch) => {
     g.fillStyle = '#e9e7df';
@@ -288,16 +611,19 @@ export function buildWestminsterRoom(surfaces, spec) {
     g.fillStyle = '#173b63';
     g.fillRect(0, 0, cw, 12);
     fitText(g, 'UNIVERSITY OF WESTMINSTER', cw / 2, 72, cw - 80, 48, '#173b63', 800);
-    fitText(g, 'MARYLEBONE CAMPUS · ARCHITECTURE STUDIOS', cw / 2, 142, cw - 100, 30, '#4c5862', 700);
+    fitText(g, 'MARYLEBONE CAMPUS · 4F/5F ARCHITECTURE STUDIOS', cw / 2, 142, cw - 100, 30, '#4c5862', 700);
     fitText(g, 'REPRESENTATIVE SECTION · DIMENSIONS ESTIMATED', cw / 2, 202, cw - 100, 22, '#8a6a32', 700);
   });
   kit.sign(sign, 0, 7.72, rearS - 0.14, 10.5, 0.82, 0);
 
+  finishWalls(kit,spec);
+  group.userData.taskLights = [-5.3,5.3].map(x=>kit.lamp(0xffd49b,.72,3.8,x+.99,1.32,3.85));
   kit.lamp(0xfff2df, 14, 20, 0, h - 0.8, d * 0.35);
   kit.lamp(0xfff2df, 12, 17, 0, galleryY - 0.65, 14.5);
   kit.lamp(0xfff2df, 10, 16, 0, galleryY + 2.2, 16);
+  groundFittings({group,spec,obstacles:kit.obstacles});
   group.add(kit.group);
   kit.flush(group);
 
-  return { group, obstacles: kit.obstacles.slice(), spec };
+  return { group, floorAt, obstacles: kit.obstacles.slice(), spec };
 }

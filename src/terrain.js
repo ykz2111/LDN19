@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { terrainY, STADIUM_CX, STADIUM_CS } from './coords.js';
+import { terrainY, minFootprintY, STADIUM_CX, STADIUM_CS } from './coords.js';
 
 // Non-linear coordinate warp concentrates vertex density (~4.5 m - 10 m) in the
 // station/Olympic Way/Stadium core while stretching smoothly out to +/- 1850 m
@@ -44,7 +44,7 @@ export function addTerrain({ root, textures }) {
     for (let i = 0; i <= N; i++) {
       const u = (i / N) * 2 - 1;
       const x = centerX + warpCoord(u, halfSpan, 0.26);
-      const y = terrainY(x, s);
+      const y = s>1530 && x>-680 && x<380 ? -.4 : terrainY(x, s);
       const idx = j * (N + 1) + i;
       pos[idx * 3] = x;
       pos[idx * 3 + 1] = y;
@@ -104,9 +104,11 @@ export function addTerrain({ root, textures }) {
   group.add(terrainMesh);
 
   // ----------------------------- Railway cutting brick retaining walls (north of Bridge Rd)
+  const wallMap = textures?.materials?.['brick-grey']?.map?.clone();
+  wallMap?.repeat.set(80, 3);
   const wallBrickMat = new THREE.MeshStandardMaterial({
     color: 0x6b5c52,
-    map: textures?.brick?.(0x705e54, 0x483f3a, 10, 4),
+    map: wallMap ?? null,
     roughness: 0.9,
     metalness: 0.0
   });
@@ -145,8 +147,14 @@ export function addTerrain({ root, textures }) {
   // Instanced low-rise London brick terraces & light-industrial blocks in the
   // 520 m - 1480 m belt so the skyline has authentic urban continuation in all directions.
   const suburbGeo = new THREE.BoxGeometry(1, 1, 1);
-  const roofGeo = new THREE.ConeGeometry(0.72, 0.35, 4);
-  roofGeo.rotateY(Math.PI / 4);
+  // Six vertices define a longitudinal ridge with two hipped ends.
+  const roofShell = new THREE.BufferGeometry();
+  roofShell.setAttribute('position', new THREE.Float32BufferAttribute([
+    -.5,0,.5, .5,0,.5, .5,0,-.5, -.5,0,-.5, -.32,1,0, .32,1,0
+  ], 3));
+  roofShell.setIndex([0,1,5, 0,5,4, 1,2,5, 2,3,4, 2,4,5, 3,0,4, 0,3,2, 0,2,1]);
+  const roofGeo = roofShell.toNonIndexed();
+  roofGeo.computeVertexNormals();
   const suburbWallMat = new THREE.MeshStandardMaterial({
     color: 0xc2b7aa,
     roughness: 0.86,
@@ -170,8 +178,13 @@ export function addTerrain({ root, textures }) {
     const w = 18 + seeded(i * 5 + 1) * 32;
     const d = 14 + seeded(i * 5 + 2) * 26;
     const h = 8.5 + seeded(i * 5 + 3) * (r < 780 ? 22 : 12);
-    const y = terrainY(x, s) - 1.2;
-    placements.push({ x, y, s, w, h, d, rot: a + (seeded(i * 5 + 4) - 0.5) * 0.4 });
+    const rot = a + (seeded(i * 5 + 4) - 0.5) * 0.4;
+    const footprint = [[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v]) => [
+      x + .5*(u*w*Math.cos(rot) + v*d*Math.sin(rot)),
+      s + .5*(u*w*Math.sin(rot) - v*d*Math.cos(rot))
+    ]);
+    const y = Math.min(terrainY(x,s)-1.2, minFootprintY(footprint,1.2));
+    placements.push({x,y,s,w,h:h + terrainY(x,s)-1.2-y,d,rot});
   }
 
   const dummy = new THREE.Object3D();
@@ -190,8 +203,8 @@ export function addTerrain({ root, textures }) {
     blocks.setColorAt(idx, wallTint);
 
     const roofH = Math.min(4.2, p.d * 0.25);
-    dummy.position.set(p.x, p.y + p.h + roofH * 0.45, -p.s);
-    dummy.scale.set(p.w * 1.02, roofH * 2.8, p.d * 1.02);
+    dummy.position.set(p.x, p.y + p.h - .04, -p.s);
+    dummy.scale.set(p.w * 1.02, roofH, p.d * 1.02);
     dummy.updateMatrix();
     roofs.setMatrixAt(idx, dummy.matrix);
   });
@@ -209,6 +222,22 @@ export function addTerrain({ root, textures }) {
   bakerGround.position.set(35, -0.04, -2585);
   bakerGround.receiveShadow = true;
   group.add(bakerGround);
+
+  // Join the exact last row to a lower apron extending beneath Zone 1.
+  const seam = [], faces = [];
+  for (let i=0; i<=N; i++) {
+    const k = 3*(N*(N+1)+i);
+    seam.push(pos[k],pos[k+1],pos[k+2], pos[k],-.24,-2355, pos[k],-.24,-3200);
+    for (let j=0; i<N && j<2; j++) {
+      const a = i*3+j;
+      faces.push(a,a+3,a+1, a+3,a+4,a+1);
+    }
+  }
+  const apron = new THREE.BufferGeometry();
+  apron.setAttribute('position',new THREE.Float32BufferAttribute(seam,3));
+  apron.setIndex(faces);
+  apron.computeVertexNormals();
+  group.add(new THREE.Mesh(apron,bakerGround.material));
 
   root.add(group);
   return {

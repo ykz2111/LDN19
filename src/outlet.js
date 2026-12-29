@@ -122,14 +122,25 @@ export function buildOutlet(scene, paint, S) {
   }
 
   function shopWindow(a, b, tint, seed) {
+    const mid = (a + b) * 0.5, span = b - a;
     block(a, b, 0, 0.45, F - 0.1, 0.28, 0x2a2e32, 'paint-matte');
+    // Recessed display bay behind glass: back wall, warm soffit glow, plinths & merchandise/mannequins
+    block(a + 0.08, b - 0.08, 0.45, 3.35, F + 0.92, 0.12, seed % 2 ? 0xe7e1d6 : 0x343940, 'paint-matte');
+    block(a + 0.18, b - 0.18, 3.22, 3.32, F + 0.25, 0.45, 0xffe4b8, 'window-warm');
+    if (span > 1.4) {
+      const palette = [0x9d2b32, 0x264368, 0xd8c3a5, 0x3d5c4c, 0xe8a838];
+      block(a + 0.24, b - 0.24, 0.45, 0.88, F + 0.22, 0.52, 0xd8d4c8, 'paint-matte');
+      for (const off of span > 2.4 ? [-0.52, 0, 0.52] : [-0.32, 0.32]) {
+        const mx = mid + off;
+        const garment = palette[(seed + Math.round((off + 1) * 3)) % palette.length];
+        block(mx - 0.18, mx + 0.18, 0.88, 1.82, F + 0.38, 0.22, garment, 'paint-matte');
+        block(mx - 0.08, mx + 0.08, 1.82, 2.04, F + 0.42, 0.16, 0xdcd7ce, 'paint-matte');
+      }
+    }
     block(a + 0.04, b - 0.04, 0.45, 3.42, F, 0.08, tint, 'glass');
     block(a, b, 2.86, 2.96, F - 0.07, 0.16, 0x1a1f23, 'metal-dark');
     block(a - 0.055, a + 0.055, 0.45, 3.42, F - 0.1, 0.22, 0x1a1f23, 'metal-dark');
     block(b - 0.055, b + 0.055, 0.45, 3.42, F - 0.1, 0.22, 0x1a1f23, 'metal-dark');
-    if (seed % 3 === 0) {
-      block(a + 0.35, b - 0.35, 0.55, 1.15, F + 0.1, 0.3, 0xd8d4c8, 'paint-matte');
-    }
   }
 
   function entranceBay(u) {

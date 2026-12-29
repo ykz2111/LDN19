@@ -2,14 +2,16 @@
 //
 // A deliberately small, self-contained pipeline built on the vendored Three.js:
 //   1. the world renders into a linear half-float target at an adaptive
-//      internal resolution with a sub-pixel projection jitter;
-//   2. a full-resolution accumulation pass adds depth-based AO, height mist
+//      internal resolution with projection jitter and indirect contact shading;
+//   2. a full-resolution accumulation pass adds height mist
 //      and reprojects the previous frame (with a disocclusion depth test);
 //   3. an output pass sharpens, applies the renderer's AgX tone map and sRGB
 //      transfer, and dithers to the canvas.
-// No addons, no extra passes, no external files.
+// HDR highlights are isolated at quarter resolution before output.
 
 import * as THREE from 'three';
+
+import { createContactLight } from './contactLight.js';
 
 const QUAD_VERTEX = /* glsl */`
 varying vec2 vUv;
@@ -22,7 +24,6 @@ const ACCUM_FRAGMENT = /* glsl */`
 uniform sampler2D tColor;
 uniform sampler2D tDepth;
 uniform sampler2D tHistory;
-uniform mat4 uProjection;
 uniform mat4 uInvProjection;
 uniform mat4 uCameraWorld;
 uniform mat4 uPrevViewProjection;
@@ -30,9 +31,6 @@ uniform vec3 uPrevCameraPosition;
 uniform vec2 uJitter;
 uniform vec2 uTexel;
 uniform float uFar;
-uniform float uAORadius;
-uniform float uAOStrength;
-uniform float uFrame;
 uniform float uHistoryWeight;
 uniform float uHasHistory;
 uniform vec3 uFogColor;
@@ -47,44 +45,6 @@ vec3 viewPosition(vec2 uv, float depth) {
   return ray.xyz / ray.w;
 }
 
-vec2 ndcToUv(vec2 ndc) {
-  return ndc * 0.5 + 0.5 - uJitter * 0.5;
-}
-
-float interleavedNoise(vec2 p) {
-  return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
-}
-
-float occlusion(vec3 p0, vec3 n) {
-  vec3 helper = abs(n.y) < 0.95 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
-  vec3 tangent = normalize(cross(helper, n));
-  vec3 bitangent = cross(n, tangent);
-  float offset = interleavedNoise(gl_FragCoord.xy + vec2(uFrame * 5.588238, uFrame * 4.712389)) * 6.28318530718;
-  float occ = 0.0;
-  for (int i = 0; i < 10; i++) {
-    float f = (float(i) + 0.5) / 10.0;
-    float angle = f * 12.56637061436 + offset;
-    float r = sqrt(f);
-    vec2 disk = vec2(cos(angle), sin(angle)) * r;
-    float dome = 0.25 + 0.75 * sqrt(max(0.0, 1.0 - r * r * 0.9));
-    vec3 dir = normalize(tangent * disk.x + bitangent * disk.y + n * dome);
-    vec3 samplePos = p0 + dir * uAORadius * (0.3 + 0.7 * r);
-    vec4 clip = uProjection * vec4(samplePos, 1.0);
-    if (clip.w <= 0.0001) continue;
-    vec2 suv = ndcToUv(clip.xy / clip.w);
-    if (suv.x < 0.0 || suv.x > 1.0 || suv.y < 0.0 || suv.y > 1.0) continue;
-    float sd = texture2D(tDepth, suv).x;
-    if (sd >= 0.999999) continue;
-    vec3 scenePos = viewPosition(suv, sd);
-    float diff = scenePos.z - samplePos.z;
-    if (diff > 0.012 && diff < uAORadius * 2.4) {
-      float range = abs(scenePos.z - p0.z);
-      occ += 1.0 - smoothstep(uAORadius, uAORadius * 2.6, range);
-    }
-  }
-  return occ / 10.0;
-}
-
 void main() {
   vec2 uv = vUv;
   vec2 jitterUv = clamp(uv - uJitter * 0.5, vec2(0.0), vec2(1.0));
@@ -93,40 +53,7 @@ void main() {
   float viewDist = length(p0);
   bool sky = depth >= 0.999999;
 
-  float ao = 1.0;
-  if (!sky) {
-    vec2 uvR = clamp(jitterUv + vec2(uTexel.x, 0.0), vec2(0.0), vec2(1.0));
-    vec2 uvL = clamp(jitterUv - vec2(uTexel.x, 0.0), vec2(0.0), vec2(1.0));
-    vec2 uvU = clamp(jitterUv + vec2(0.0, uTexel.y), vec2(0.0), vec2(1.0));
-    vec2 uvD = clamp(jitterUv - vec2(0.0, uTexel.y), vec2(0.0), vec2(1.0));
-    float dR = texture2D(tDepth, uvR).x;
-    float dL = texture2D(tDepth, uvL).x;
-    float dU = texture2D(tDepth, uvU).x;
-    float dD = texture2D(tDepth, uvD).x;
-    bool useR = abs(dR - depth) < abs(dL - depth);
-    bool useU = abs(dU - depth) < abs(dD - depth);
-    float depthX = useR ? dR : dL;
-    float depthY = useU ? dU : dD;
-    if (depthX < 0.999999 && depthY < 0.999999) {
-      vec3 pX = viewPosition(useR ? uvR : uvL, depthX) - p0;
-      vec3 pY = viewPosition(useU ? uvU : uvD, depthY) - p0;
-      vec3 dx = useR ? pX : -pX;
-      vec3 dy = useU ? pY : -pY;
-      vec3 n = cross(dx, dy);
-      float len = length(n);
-      if (len > 0.0000001) {
-        n /= len;
-        if (dot(n, -p0) < 0.0) n = -n;
-        float fade = 1.0 - smoothstep(70.0, 170.0, viewDist);
-        if (fade > 0.001) {
-          float occ = occlusion(p0, n);
-          ao = 1.0 - min(occ * uAOStrength, 0.78) * fade;
-        }
-      }
-    }
-  }
-
-  vec3 color = texture2D(tColor, jitterUv).rgb * ao;
+  vec3 color = texture2D(tColor, jitterUv).rgb;
   vec3 world = (uCameraWorld * vec4(p0, 1.0)).xyz;
   if (!sky && uFogDensity > 0.0) {
     float ground = exp(-max(world.y, 0.0) / uMistHeight);
@@ -148,12 +75,15 @@ void main() {
         float motion = distance(prevUv, uv);
         float weight = uHistoryWeight * valid * (1.0 - smoothstep(0.012, 0.055, motion));
         if (weight > 0.002) {
-          vec3 raw1 = texture2D(tColor, clamp(jitterUv + vec2(uTexel.x, 0.0), vec2(0.0), vec2(1.0))).rgb * ao;
-          vec3 raw2 = texture2D(tColor, clamp(jitterUv - vec2(uTexel.x, 0.0), vec2(0.0), vec2(1.0))).rgb * ao;
-          vec3 raw3 = texture2D(tColor, clamp(jitterUv + vec2(0.0, uTexel.y), vec2(0.0), vec2(1.0))).rgb * ao;
-          vec3 raw4 = texture2D(tColor, clamp(jitterUv - vec2(0.0, uTexel.y), vec2(0.0), vec2(1.0))).rgb * ao;
+          vec3 raw1 = texture2D(tColor, clamp(jitterUv + vec2(uTexel.x, 0.0), vec2(0.0), vec2(1.0))).rgb;
+          vec3 raw2 = texture2D(tColor, clamp(jitterUv - vec2(uTexel.x, 0.0), vec2(0.0), vec2(1.0))).rgb;
+          vec3 raw3 = texture2D(tColor, clamp(jitterUv + vec2(0.0, uTexel.y), vec2(0.0), vec2(1.0))).rgb;
+          vec3 raw4 = texture2D(tColor, clamp(jitterUv - vec2(0.0, uTexel.y), vec2(0.0), vec2(1.0))).rgb;
           vec3 lo = min(color, min(min(raw1, raw2), min(raw3, raw4)));
           vec3 hi = max(color, max(max(raw1, raw2), max(raw3, raw4)));
+          // Reduce trails on animated meshes which have no velocity attachment.
+          vec3 diff=abs(color-history.rgb)/(max(color,history.rgb)+.15);
+          weight*=1.-.94*smoothstep(.22,.74,max(diff.r,max(diff.g,diff.b)));
           result = mix(color, clamp(history.rgb, lo, hi), weight);
         }
       }
@@ -166,53 +96,74 @@ void main() {
 // Tone mapping and output transfer are injected by the renderer's shader
 // prefix for a non-raw ShaderMaterial; the chunks below apply both in the
 // same order the rest of the game's materials used before this pipeline.
-const OUTPUT_FRAGMENT = /* glsl */`
+const HIGHLIGHTS = /* glsl */`
 uniform sampler2D tColor;
-uniform vec2 uResolution;
-uniform float uSharpen;
-uniform float uTime;
-uniform float uVignette;
-uniform float uGrain;
+uniform vec2 stepUV;
+uniform bool extractLight;
 varying vec2 vUv;
-float outputHash(vec2 p) {
-  return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+vec3 highlight(vec2 offset) {
+  vec3 c=texture2D(tColor,vUv+offset*stepUV).rgb;
+  float peak=max(c.r,max(c.g,c.b));
+  return extractLight ? min(c,vec3(12.))*smoothstep(1.6,3.8,peak) : c;
 }
 void main() {
-  vec2 texel = 1.0 / uResolution;
-  vec3 c = max(texture2D(tColor, vUv).rgb, vec3(0.0));
-  vec3 n = max(texture2D(tColor, vUv + vec2(0.0, texel.y)).rgb, vec3(0.0));
-  vec3 s = max(texture2D(tColor, vUv - vec2(0.0, texel.y)).rgb, vec3(0.0));
-  vec3 e = max(texture2D(tColor, vUv + vec2(texel.x, 0.0)).rgb, vec3(0.0));
-  vec3 w = max(texture2D(tColor, vUv - vec2(texel.x, 0.0)).rgb, vec3(0.0));
-  gl_FragColor = vec4(c, 1.0);
-  #include <tonemapping_fragment>
-  vec3 tc = gl_FragColor.rgb;
-  gl_FragColor = vec4(n, 1.0);
-  #include <tonemapping_fragment>
-  vec3 tn = gl_FragColor.rgb;
-  gl_FragColor = vec4(s, 1.0);
-  #include <tonemapping_fragment>
-  vec3 ts = gl_FragColor.rgb;
-  gl_FragColor = vec4(e, 1.0);
-  #include <tonemapping_fragment>
-  vec3 te = gl_FragColor.rgb;
-  gl_FragColor = vec4(w, 1.0);
-  #include <tonemapping_fragment>
-  vec3 tw = gl_FragColor.rgb;
-  vec3 lo = min(tc, min(min(tn, ts), min(te, tw)));
-  vec3 hi = max(tc, max(max(tn, ts), max(te, tw)));
-  vec3 sharp = clamp(tc + (tc * 4.0 - tn - ts - te - tw) * (uSharpen * 0.2), lo, hi);
-  // A soft lens vignette: only the far corners fall off, the centre is untouched.
-  vec2 frame = vUv - 0.5;
-  float corner = smoothstep(0.18, 0.72, dot(frame, frame) * 1.9);
-  sharp *= 1.0 - uVignette * corner;
-  gl_FragColor = vec4(sharp, 1.0);
+  vec3 c=highlight(vec2(0.))*4.;
+  c+=highlight(vec2(-1.,1.))+highlight(vec2(1.,1.));
+  c+=highlight(vec2(-1.,-1.))+highlight(vec2(1.,-1.));
+  gl_FragColor=vec4(c*.125,1.);
+}`;
+
+const OUTPUT_FRAGMENT = /* glsl */`
+uniform sampler2D tColor,tBloom,tWide,tHistory,tRaw;
+uniform vec2 uResolution;
+uniform vec3 uGrade;
+uniform float uSharpen,uGuard,uGlow;
+uniform int uView;
+varying vec2 vUv;
+void main(){
+  vec2 uv=(vUv-.5)/uGuard+.5;
+  vec2 d=1./uResolution;
+  vec3 c=texture2D(tColor,uv).rgb;
+  vec3 n=texture2D(tColor,uv+vec2(0.,d.y)).rgb;
+  vec3 s=texture2D(tColor,uv-vec2(0.,d.y)).rgb;
+  vec3 e=texture2D(tColor,uv+vec2(d.x,0.)).rgb;
+  vec3 w=texture2D(tColor,uv-vec2(d.x,0.)).rgb;
+  vec3 lo=min(c,min(min(n,s),min(e,w)));
+  vec3 hi=max(c,max(max(n,s),max(e,w)));
+  c=clamp(c+(4.*c-n-s-e-w)*uSharpen*.17,lo,hi);
+  vec3 glow=vec3(0.);
+  if(uGlow>0.){
+    vec2 h=2.8*d;
+    glow=texture2D(tBloom,uv+vec2(h.x,0.)).rgb+texture2D(tBloom,uv-vec2(h.x,0.)).rgb;
+    glow+=texture2D(tBloom,uv+vec2(0.,h.y)).rgb+texture2D(tBloom,uv-vec2(0.,h.y)).rgb;
+    glow=(glow*.16+texture2D(tWide,uv).rgb*.36)*uGlow;
+  }
+  c+=glow;
+  if(uView==1)c=texture2D(tRaw,uv).rgb;
+  if(uView==2)c=texture2D(tHistory,uv).rgb;
+  if(uView==3)c=glow;
+  if(uView==4)c=c/(1.+c); // compressed linear signal for the diagnostic
+  gl_FragColor=vec4(max(c,vec3(0.)),1.);
+  if(uView!=4 && uView!=5){
+    #include <tonemapping_fragment>
+  }
+  vec3 sharp=gl_FragColor.rgb;
+  if(uView==0){
+    // Colour separation fades at both ends of the display range.
+    sharp+=sharp*(1.-sharp)*uGrade;
+    sharp*=1.-.065*smoothstep(.12,.55,dot(vUv-.5,vUv-.5));
+  }
+  // Restore muted midtone chroma after AgX, preserving luma and gamut.
+  float y = dot(sharp, vec3(.2126,.7152,.0722));
+  vec3 chroma = sharp - y;
+  float peak = max(sharp.r,max(sharp.g,sharp.b));
+  float floorC = min(sharp.r,min(sharp.g,sharp.b));
+  float room = min((1.-peak)/max(.001,peak-y),floorC/max(.001,y-floorC));
+  float gain = float(uView==0)*.105*smoothstep(.02,.17,y)*(1.-smoothstep(.52,.9,y));
+  gl_FragColor = vec4(sharp + chroma*clamp(room,0.,gain), 1.0);
   #include <colorspace_fragment>
-  float dither = outputHash(gl_FragCoord.xy) - 0.5;
+  float dither = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
   gl_FragColor.rgb += vec3(dither / 255.0);
-  // Fine animated grain in display space, re-seeded every frame.
-  float grain = outputHash(gl_FragCoord.xy + vec2(uTime * 61.7, uTime * 37.3)) - 0.5;
-  gl_FragColor.rgb += vec3(grain * uGrain);
 }`;
 
 function halton(index, base) {
@@ -225,14 +176,14 @@ function halton(index, base) {
   return r;
 }
 
-function createSceneTarget(width, height) {
+function createSceneTarget(width, height, samples) {
   const target = new THREE.WebGLRenderTarget(width, height, {
     type: THREE.HalfFloatType,
     minFilter: THREE.LinearFilter,
     magFilter: THREE.LinearFilter,
     depthBuffer: true,
     stencilBuffer: false,
-    samples: 4,
+    samples: samples,
     generateMipmaps: false
   });
   const depth = new THREE.DepthTexture(width, height);
@@ -260,6 +211,7 @@ export function createPostFX(renderer) {
     renderer.extensions.has('EXT_color_buffer_half_float');
   if (!halfFloat) return null;
 
+  const contacts = createContactLight(THREE);
   const quad = new THREE.PlaneGeometry(2, 2);
   const quadScene = new THREE.Scene();
   const quadCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -273,7 +225,6 @@ export function createPostFX(renderer) {
       tColor: { value: null },
       tDepth: { value: null },
       tHistory: { value: null },
-      uProjection: { value: new THREE.Matrix4() },
       uInvProjection: { value: new THREE.Matrix4() },
       uCameraWorld: { value: new THREE.Matrix4() },
       uPrevViewProjection: { value: new THREE.Matrix4() },
@@ -281,9 +232,6 @@ export function createPostFX(renderer) {
       uJitter: { value: new THREE.Vector2() },
       uTexel: { value: new THREE.Vector2(1, 1) },
       uFar: { value: 3200 },
-      uAORadius: { value: 0.8 },
-      uAOStrength: { value: 1.15 },
-      uFrame: { value: 0 },
       uHistoryWeight: { value: 0.9 },
       uHasHistory: { value: 0 },
       uFogColor: { value: new THREE.Color(0.8, 0.86, 0.9) },
@@ -298,15 +246,19 @@ export function createPostFX(renderer) {
     toneMapped: false
   });
 
+  const highlightMaterial=new THREE.ShaderMaterial({
+    uniforms:{tColor:{value:null},stepUV:{value:new THREE.Vector2()},extractLight:{value:true}},
+    vertexShader:QUAD_VERTEX,fragmentShader:HIGHLIGHTS,depthTest:false,depthWrite:false,toneMapped:false
+  });
+  const views=['final','lighting','history','bloom','linear','materials','pregrade'];
   const outputMaterial = new THREE.ShaderMaterial({
     name: 'WembleyOutput',
     uniforms: {
       tColor: { value: null },
       uResolution: { value: new THREE.Vector2(1, 1) },
       uSharpen: { value: 0.5 },
-      uTime: { value: 0 },
-      uVignette: { value: 0.16 },
-      uGrain: { value: 0.02 },
+      tBloom:{value:null},tWide:{value:null},tHistory:{value:null},tRaw:{value:null},
+      uGlow:{value:0},uGrade:{value:new THREE.Vector3()},uGuard:{value:1},uView:{value:0},
       toneMappingExposure: { value: 1 }
     },
     vertexShader: QUAD_VERTEX,
@@ -323,10 +275,16 @@ export function createPostFX(renderer) {
     outW: 0, outH: 0, scale: 1, rtW: 0, rtH: 0,
     sceneTarget: null, historyA: null, historyB: null,
     historyRead: null, historyWrite: null,
-    hasHistory: false, frame: 0, time: 0
+    hasHistory: false, frame: 0, bloom:2, samples:4,guard:1.15,
+    canvasWidth:0,canvasHeight:0, highlights:null,wide:null
   };
 
+  function disposeGlow(){
+    state.highlights?.dispose();state.wide?.dispose();
+    state.highlights=state.wide=null;
+  }
   function disposeTargets() {
+    disposeGlow();
     if (state.sceneTarget) state.sceneTarget.dispose();
     if (state.historyA) state.historyA.dispose();
     if (state.historyB) state.historyB.dispose();
@@ -336,21 +294,32 @@ export function createPostFX(renderer) {
   function rebuildSceneTarget() {
     const w = Math.max(1, Math.round(state.outW * state.scale));
     const h = Math.max(1, Math.round(state.outH * state.scale));
-    if (state.sceneTarget && state.rtW === w && state.rtH === h) return;
+    if (state.sceneTarget && state.rtW === w && state.rtH === h && state.sceneTarget.samples===state.samples) return;
     if (state.sceneTarget) state.sceneTarget.dispose();
     state.rtW = w;
     state.rtH = h;
-    state.sceneTarget = createSceneTarget(w, h);
+    state.sceneTarget = createSceneTarget(w, h,state.samples);
     state.hasHistory = false;
   }
 
+  function setQuality(profile){
+    const changed=state.bloom!==profile.bloom;
+    state.bloom=profile.bloom;
+    state.samples=profile.mobile||profile.preference==='performance'?0:4;
+    state.guard=profile.bloom===2?1.15:1;
+    if(changed)disposeGlow();
+    if(state.canvasWidth)setSize(state.canvasWidth,state.canvasHeight);
+  }
   function setSize(width, height) {
+    state.canvasWidth=width;state.canvasHeight=height;
+    width*=state.guard;height*=state.guard;
     const w = Math.max(1, Math.round(width));
     const h = Math.max(1, Math.round(height));
     if (state.outW === w && state.outH === h && state.historyA) {
       rebuildSceneTarget();
       return;
     }
+    disposeGlow();
     state.outW = w;
     state.outH = h;
     if (state.historyA) state.historyA.dispose();
@@ -388,11 +357,15 @@ export function createPostFX(renderer) {
     const ox = -2 * jx / state.rtW;
     const oy = -2 * jy / state.rtH;
     const proj = camera.projectionMatrix;
+    proj.elements[0]/=state.guard;proj.elements[5]/=state.guard;
+    u.uInvProjection.value.copy(proj).invert();
     proj.elements[8] += ox;
     proj.elements[9] += oy;
 
     renderer.setRenderTarget(state.sceneTarget);
-    renderer.render(scene, camera);
+    contacts.begin(scene, state.hasHistory ? state.historyRead.texture : null,
+      prevViewProjection, prevCameraPosition, camera);
+    try { renderer.render(scene, camera); } finally { contacts.end(); }
 
     proj.elements[8] -= ox;
     proj.elements[9] -= oy;
@@ -402,19 +375,13 @@ export function createPostFX(renderer) {
     u.tColor.value = state.sceneTarget.texture;
     u.tDepth.value = state.sceneTarget.depthTexture;
     u.tHistory.value = state.historyRead.texture;
-    u.uProjection.value.copy(proj);
-    u.uInvProjection.value.copy(camera.projectionMatrixInverse);
+    camera.updateProjectionMatrix();
     u.uCameraWorld.value.copy(camera.matrixWorld);
     u.uPrevViewProjection.value.copy(prevViewProjection);
     u.uPrevCameraPosition.value.copy(prevCameraPosition);
     u.uJitter.value.set(ox, oy);
     u.uTexel.value.set(1 / state.rtW, 1 / state.rtH);
-    u.uFrame.value = state.frame % 16;
-    // Metre-scale rooms already carry baked contact falloff. A shorter,
-    // weaker kernel keeps fine weave and cabinet grain clear of AO speckle.
     const interior = scene.userData.closeInterior;
-    u.uAORadius.value = interior ? .36 : .8;
-    u.uAOStrength.value = interior ? .42 : 1.15;
     u.uFar.value = camera.far;
     u.uHasHistory.value = state.hasHistory ? 1 : 0;
 
@@ -430,12 +397,51 @@ export function createPostFX(renderer) {
     renderer.setRenderTarget(state.historyWrite);
     renderer.render(quadScene, quadCamera);
 
+    const env=scene.userData.environment;
+    const dest=env?.destination||'';
+    const tube=env?.zone==='train'||env?.zone==='platform';
+    const ambika=dest==='ambika';
+    const campus=dest.startsWith('westminster');
+    const hotel=dest.startsWith('novotel')||dest==='troubadour'||dest==='greenwich';
+    const retail=dest.startsWith('outlet-')||['boxpark','market','butlers','sainsburys','station'].includes(dest);
+    const stadium=env?.zone==='pitch';
+    const grade=tube?[-.044,.020,.064]
+      :ambika?[.030,.006,-.020]
+      :campus?[.024,.014,.006]
+      :hotel?[.072,.014,-.058]
+      :retail?[.026,.012,-.016]
+      :interior?[.058,.010,-.046]
+      :stadium?(env?.evening?[-.022,.014,.068]:[.018,.016,-.008])
+      :env?.evening?[-.037,.002,.089]:[.016,.008,-.014];
+    out.uGrade.value.set(...grade);
+    out.uGuard.value=state.guard;
+    out.tRaw.value=state.sceneTarget.texture;
+    out.tHistory.value=state.historyRead.texture;
+    out.uGlow.value=state.bloom?(env?.evening?.135:.065):0;
+    if(state.bloom){
+      const w=Math.ceil(state.outW/4),h=Math.ceil(state.outH/4);
+      const light=highlightMaterial.uniforms;
+      state.highlights??=createHistoryTarget(w,h);
+      quadMesh.material=highlightMaterial;
+      light.tColor.value=state.historyWrite.texture;
+      light.stepUV.value.set(.31/w,.31/h);
+      light.extractLight.value=true;
+      renderer.setRenderTarget(state.highlights);
+      renderer.render(quadScene,quadCamera);
+      if(state.bloom===2){
+        state.wide??=createHistoryTarget(Math.ceil(w/3),Math.ceil(h/3));
+        light.tColor.value=state.highlights.texture;
+        light.stepUV.value.set(1.25/w,1.25/h);
+        light.extractLight.value=false;
+        renderer.setRenderTarget(state.wide);
+        renderer.render(quadScene,quadCamera);
+      }
+    }
+    out.tBloom.value=state.highlights?.texture??null;
+    out.tWide.value=state.wide?.texture??out.tBloom.value;
     out.tColor.value = state.historyWrite.texture;
     out.uResolution.value.set(state.outW, state.outH);
     out.uSharpen.value = interior ? .18 + (1 - state.scale) * .32 : .45 + (1 - state.scale) * .55;
-    out.uTime.value = state.time;
-    out.uVignette.value = interior ? .08 : .16;
-    out.uGrain.value = interior ? .012 : .02;
     out.toneMappingExposure.value = renderer.toneMappingExposure;
 
     quadMesh.material = outputMaterial;
@@ -449,19 +455,28 @@ export function createPostFX(renderer) {
     prevCameraPosition.setFromMatrixPosition(camera.matrixWorld);
     state.hasHistory = true;
     state.frame++;
-    state.time += dt;
   }
 
   const pipeline = {
+    views,setQuality,
+    setView(name){
+      outputMaterial.uniforms.uView.value=Math.max(0,views.indexOf(name));
+      contacts.materialView(name==='materials');
+      reset();
+    },
+    get diagnostics(){return {width:state.rtW,height:state.rtH,scale:state.scale,
+      samples:state.samples,guard:state.guard,bloom:state.bloom,frames:state.frame};},
     setSize,
     setRenderScale,
     reset,
     render,
     dispose() {
       disposeTargets();
+      contacts.dispose();
       quad.dispose();
       accumMaterial.dispose();
       outputMaterial.dispose();
+      highlightMaterial.dispose();
     }
   };
 

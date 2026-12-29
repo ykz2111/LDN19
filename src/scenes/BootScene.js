@@ -1,10 +1,14 @@
+import {buildThames} from '../thames.js';
+import {stops as riverStops, riverside, floor as riverFloor, lift as riverLift, riverPlace} from '../thamesPlan.js';
+import {presentation} from '../presentation.js';
+import { stepWalker } from '../physics.js';
+import { BAKER_STOPS } from '../bakerPlan.js';
 import {forecasts} from '../weather.js';
 import {SEASONS,DEFAULT_SEASON,resolveSeason} from '../seasons.js';
 import {createSeasonalDecorations} from '../seasonalDecorations.js';
 import {createSeasonalAudio} from '../seasonalAudio.js';
 import {Scene} from '../scene.js';
-import {addText,addButton,clearHUD,pulse} from '../hud.js';
-import {haptic} from '../haptics.js';
+import {addText,addButton,clearHUD} from '../hud.js';
 import {registerIcons} from '../icons.js';
 import {Tube} from '../tube.js';
 import {Interiors,DOORS,TOURS} from '../interiors.js';
@@ -12,21 +16,25 @@ import {COURTYARD_PROFILES} from '../courtyards.js';
 import {tourMenu} from '../tourMenu.js';
 import {build} from '../way.js';
 import {
- groundAt as surveyedGroundAt, inStadiumPodium, OLYMPIC_STEPS, SPANISH_STEPS,
+ SURVEY, onPitch, groundAt as surveyedGroundAt, inStadiumPodium, OLYMPIC_STEPS, SPANISH_STEPS,
  STATION_STEPS_END, STADIUM_CX, STADIUM_CS, STADIUM_RX, STADIUM_RS
 } from '../coords.js';
 import {streetAt} from '../streets.js';
 import {residenceAt,blocked} from '../residences.js';
 import {Bicycle} from '../bicycle.js';
 import {ScooterFleet} from '../scooter.js';
+import {Traffic} from '../traffic.js';
+import {buildStreetPosters} from '../posters.js';
 import {LocalMap} from '../navigation.js';
 import {TeleportMenu} from '../teleport.js';
 import {marketWalk} from '../olympic2019.js';
 import {BAKER,bakerStreetAt,bakerPlace,bakerBlocked} from '../bakerStreet.js';
-import {sound, soundStop, soundUnlock, soundAttachListener, soundTick, soundPosition, soundAmbient, soundStopAmbient} from '../sounds.js';
+import {soundDispose, sound, soundUnlock, soundAttachListener, soundTick, soundPosition, soundAmbient} from '../sounds.js';
 import {radioLocation, radioPlayback, radioUnlock, radioTick, radioDispose} from '../radio.js';
+import {haptic} from '../haptics.js';
 import {WorldPopulation} from '../population.js';
-import {clearCharacterCaches} from '../characters.js';
+import {createProceduralVfx} from '../vfx.js';
+import {createFestive} from '../festive.js';
 const time=t=>`${String(Math.floor(t/60)).padStart(2,'0')}:${(t%60).toFixed(1).padStart(4,'0')}`;
 const BIKE_CORNERS=[[-1,-1],[1,-1],[-1,1],[1,1],[0,0]];
 export class BootScene extends Scene {
@@ -40,25 +48,33 @@ export class BootScene extends Scene {
    // Shared e-scooters date from June 2021. They stay in the live world by decision;
    // the street, buildings and shops around them remain the early-November 2019 scene.
    this.scooters=new ScooterFleet(this.root,this.game.camera);
-   this.population=new WorldPopulation(this.root,{canWalk:(x,s)=>this.allowed(x,s)});
+   this.traffic=new Traffic(this.root);
+   this.posters=buildStreetPosters(this.root);
+   this.population=new WorldPopulation(this.root,this.world.walls);
+   this.vfx=createProceduralVfx(this.root,(x,s)=>this.groundAt(x,s));
    this.bicycleCanRide=(x,s,yaw)=>this.rideAllowed(x,s,yaw,.42,1.05);
     this.scooterCanRide=(x,s,yaw)=>this.rideAllowed(x,s,yaw,.25,.62);
    
-  registerIcons(['rotate-ccw','footprints','arrow-up','door-open','log-out','zap','bike','bed-double','cooking-pot','moon','sun','message-circle',...forecasts.map(f=>f.icon),...SEASONS.map(season=>season.icon)]);
+  registerIcons(['rotate-ccw','footprints','arrow-up','door-open','log-out','zap','bike','car-front','bed-double','cooking-pot','moon','sun','gift',...SEASONS.map(season=>season.icon),...forecasts.map(f=>f.icon)]);
   const touch=matchMedia('(any-pointer: coarse)').matches;
   this.touch=touch;
   this.bar=addText('');this.bar.className='route';this.bar.innerHTML='<small>WEMBLEY PARK</small><strong>Olympic Way</strong><b></b><section><i></i><span></span></section>';
-  this.tip=addText(touch?'Use the stick to walk · Drag to look':'WASD to walk · Shift to run · Drag to look');this.tip.className='tip';
+  this.tip=addText(touch?'Stick to walk · Tap ⚡ to sprint · Drag to look':'WASD to walk · Shift toggles sprint · Drag to look');this.tip.className='tip';
   this.prompt=addText('');this.prompt.className='prompt';this.prompt.hidden=true;
-  this.npcSpeech=addText('');this.npcSpeech.className='npc-speech';this.npcSpeech.hidden=true;this.npcSpeechTimer=0;
    this.scooterReadout=addText('');this.scooterReadout.className='scooter-speed';this.scooterReadout.innerHTML='<small>SHARED E-SCOOTER</small><strong>0</strong><span>km/h</span>';this.scooterReadout.hidden=true;
   this.result=addText('');this.result.className='result';
-  this.buttons=['rotate-ccw','footprints'].map((icon,i)=>addButton({icon,label:i?'Explore freely':'Replay',className:'hud-button result-action',onPress:()=>this.choose(i),style:{position:'absolute',top:'55%',left:`calc(50% + ${i?27:-91}px)`,backgroundColor:i?'#315373':'#dc214f'}}));
-  this.keys=new Set();this.walkA=0;this.walkB=0;this.ctrl=new AbortController();const on=(el,n,f)=>el.addEventListener(n,f,{signal:this.ctrl.signal});
-  on(window,'pointerdown',radioUnlock);on(window,'click',radioUnlock);
+  this.buttons=['rotate-ccw','footprints'].map((icon,i)=>addButton({icon,className:'hud-button finish-action',label:i?'Explore freely':'Replay',onPress:()=>this.choose(i),style:{backgroundColor:i?'#315373':'#dc214f'}}));
+  this.keys=new Set();this.ctrl=new AbortController();const on=(el,n,f)=>el.addEventListener(n,f,{signal:this.ctrl.signal});
+  on(window,'keydown',radioUnlock);
+  on(window,'pointerdown',radioUnlock);
+  on(window,'click',radioUnlock);
   on(window,'keydown',e=>{
-   soundUnlock();radioUnlock();
+   soundUnlock();
    if(this.sleeping){e.preventDefault();return}
+   if((e.code==='Enter'||e.code==='Space')&&e.target instanceof HTMLButtonElement){
+    if(e.repeat)e.preventDefault();
+    return;
+   }
    if(this.teleport?.isOpen){
     if(e.code==='KeyG'||e.code==='Escape'){e.preventDefault();if(!e.repeat)this.setTeleportOpen(false);return}
     if(e.code==='ArrowDown'||e.code==='ArrowRight'){e.preventDefault();if(!e.repeat)this.teleport.step(1);return}
@@ -72,23 +88,42 @@ export class BootScene extends Scene {
     if(/^Digit[0-9]$/.test(e.code)){e.preventDefault();if(!e.repeat)this.localMap.selectIndex(e.code==='Digit0'?9:Number(e.code.slice(-1))-1);return}
     return;
    }
+   if(e.code==='Escape' && this.interiors?.active?.spec.suite) {
+    e.preventDefault();
+    if(!e.repeat) this.leaveAccommodationRoom();
+    return;
+   }
    if(e.code==='KeyG'){e.preventDefault();if(!e.repeat)this.setTeleportOpen(true);return}
-   if(e.code==='KeyQ'&&this.interiors?.roomTours?.[1]){
+   if(this.tube?.mode!=='street'&&['KeyB','KeyV','KeyF','KeyM'].includes(e.code))return;
+   if(e.code==='KeyQ'&&this.interiors?.roomTours?.[1]&&!this.interiors.inCourtyard&&!this.interiors.active?.spec.suite){
     e.preventDefault();if(!e.repeat)this.enterAccommodationRoom(this.interiors.roomTours[1].id);return;
    }
-   if((e.code==='Enter'||e.code==='Space')&&this.tourMenu?.contains(e.target)){
-    e.preventDefault();if(!e.repeat)e.target.click();return;
+   if(/^Digit[1-5]$/.test(e.code)&&this.interiors?.roomTours&&!this.interiors.inCourtyard&&!this.interiors.active?.spec.suite){
+    const tour=this.interiors.roomTours[Number(e.code.slice(-1))+1];
+    if(tour){e.preventDefault();if(!e.repeat)this.enterAccommodationRoom(tour.id);return;}
    }
    if(e.code==='KeyM'){e.preventDefault();if(!e.repeat)this.setMapOpen(true);return}
-   if(e.code==='KeyC'){e.preventDefault();if(!e.repeat)this.cycleWeather();return}
-   if(e.code==='KeyX'){e.preventDefault();if(!e.repeat)this.cycleSeason();return}
+   if(e.code==='KeyP'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&this.tube?.mode==='street'&&!this.interiors.active)this.localMap.togglePace();
+   if(e.code==='KeyC'&&this.tube?.mode==='street'){e.preventDefault();if(!e.repeat)this.cycleWeather();return}
    if(e.code==='KeyZ'){e.preventDefault();if(!e.repeat)this.sleep();return}
    if(e.code==='KeyN'){e.preventDefault();if(!e.repeat)this.toggleEvening();return}
+   if(e.code==='KeyX'){e.preventDefault();if(!e.repeat)this.cycleSeason();return}
    if(!/^(Key[WASDFREVB]|Arrow\w+|Enter|Space|ShiftLeft|ShiftRight)$/.test(e.code))return;e.preventDefault();
+   if(e.code==='ShiftLeft'||e.code==='ShiftRight'){
+    if(!e.repeat&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!this.done)this.setSprint(!this.sprinting);
+    return;
+   }
    if(e.code==='KeyF'){if(!e.repeat)this.interact();return}
    if(e.code==='KeyB'){if(!e.repeat&&!this.done)this.toggleBicycle();return}
    if(e.code==='KeyV'){if(!e.repeat&&!this.done)this.toggleScooter();return}
-   if(e.code==='KeyE'&&!e.repeat&&this.interiors?.roomTour){this.enterAccommodationRoom();return}
+   if(e.code==='KeyR'&&!this.done){e.preventDefault();if(!e.repeat)this.toggleCar();return}
+   if(e.code==='KeyE'&&!e.repeat){
+    if(this.interiors?.nearFlatExit||this.interiors?.localDoor){this.interact();return;}
+    if(this.interiors?.nearCourtyardDoor){this.enterCourtyardWing();return;}
+    if(this.interiors?.nearBridgeExit){this.exitToBridgeRoad();return;}
+    if(this.interiors?.roomTour&&!this.interiors.inCourtyard){this.enterAccommodationRoom();return;}
+    if(this.interiors?.nearLift){this.takeWestminsterLift();return;}
+   }
    if(this.done&&!e.repeat)this.choose(e.code==='KeyE'?1:0);else this.keys.add(e.code)});
   on(window,'keyup',e=>this.keys.delete(e.code));on(window,'blur',()=>this.release());
    on(document,'visibilitychange',()=>{if(document.hidden)this.release()});
@@ -101,52 +136,121 @@ export class BootScene extends Scene {
    on(pad,'pointerdown',e=>{if(this.id!=null)return;this.id=e.pointerId;pad.setPointerCapture(this.id);move(e)});on(pad,'pointermove',move);on(pad,'lostpointercapture',()=>this.center());
    // Sprint under the thumb that steers, the door action where a thumb reaches
    // on the other side.
-   this.sprintButton=addButton({icon:'zap',label:'Run',className:'hud-button sprint-toggle',onPress:()=>this.padSprint=true,onRelease:()=>this.padSprint=false,style:{position:'absolute',bottom:'calc(env(safe-area-inset-bottom) + 158px)',width:'60px',height:'60px',backgroundColor:'#0b20418c'}});
-   this.doorButton=addButton({icon:'door-open',label:'Go through the door',className:'hud-button context-action',onPress:()=>this.interact(),style:{position:'absolute',left:'calc(50% + 4px)',bottom:'calc(env(safe-area-inset-bottom) + 26px)',width:'60px',height:'60px',backgroundColor:'#0b2041d9'}});
+   this.sprintButton=addButton({className:'hud-button sprint-action',icon:'zap',label:'Sprint',activateOnClick:false,onPress:()=>this.setSprint(!this.sprinting),style:{position:'absolute',left:'24px',bottom:'calc(env(safe-area-inset-bottom) + 158px)',width:'60px',height:'60px',backgroundColor:'#0b20418c'}});
+   this.doorButton=addButton({icon:'door-open',className:'hud-button door-action',activateOnClick:true,label:'Go through the door',onPress:()=>this.interact(),style:{position:'absolute',left:'50%',transform:'translateX(-50%)',bottom:'calc(env(safe-area-inset-bottom) + 26px)',backgroundColor:'#0b2041d9'}});
     this.bikeButton=addButton({icon:'bike',label:'Mount bicycle',onPress:()=>this.toggleBicycle(),style:{position:'absolute',right:'22px',bottom:'calc(env(safe-area-inset-bottom) + 98px)',backgroundColor:'#dc214f',boxShadow:'0 5px 16px #091d3970'}});
     this.bikeButton.hidden=true;
      this.scooterButton=addButton({icon:'zap',label:'Mount shared e-scooter',onPress:()=>this.toggleScooter(),style:{position:'absolute',right:'22px',bottom:'calc(env(safe-area-inset-bottom) + 98px)',backgroundColor:'#9acb2c',boxShadow:'0 5px 16px #091d3970'}});
      this.scooterButton.hidden=true;
+     this.carButton=addButton({icon:'car-front',label:'Drive car',onPress:()=>this.toggleCar(),style:{position:'absolute',right:'22px',bottom:'calc(env(safe-area-inset-bottom) + 98px)',backgroundColor:'#315373',boxShadow:'0 5px 16px #091d3970'}});
+     this.carButton.hidden=true;
    this.doorButton.hidden=true;
   }
+  // Keep the quick return separate from a real door. Walking a few
+  // centimetres out of range must never turn a latch tap into a teleport.
+  this.suiteReturn=addButton({icon:'log-out',className:'hud-button suite-return',activateOnClick:true,label:'Return to reception',
+   onPress:()=>{if(!this.sleeping&&this.interiors?.active?.spec.suite)this.leaveAccommodationRoom()}});
+  this.suiteReturn.setAttribute('aria-keyshortcuts','Escape');
+  this.suiteReturn.hidden=true;
+  this.liftButton=addButton({icon:'arrow-up',label:'Use lift',activateOnClick:true,onPress:()=>{
+   if(this.interiors?.nearCourtyardDoor)this.enterCourtyardWing();
+   else if(this.interiors?.nearBridgeExit)this.exitToBridgeRoad();
+   else this.takeWestminsterLift();
+  },style:{position:'absolute',right:'22px',bottom:'calc(env(safe-area-inset-bottom) + 98px)',backgroundColor:'#0f2747ee',boxShadow:'0 5px 16px #091d3970'}});
+  this.liftButton.hidden=true;
   this.evening=false;
+  if(this.sprintButton)this.sprintButton.setAttribute('aria-keyshortcuts','Shift');
+  else {
+   this.sprintBadge=addButton({className:'sprint-badge',icon:'zap',label:'Turn off sprint',onPress:()=>this.setSprint(false)});
+   this.sprintBadge.textContent='Sprint · Shift';
+   this.sprintBadge.hidden=true;
+  }
   this.timeButton=addButton({icon:'moon',label:'Switch to evening',className:'hud-button time-toggle',onPress:()=>this.toggleEvening()});
   this.weatherIndex=0;
-   this.season=DEFAULT_SEASON;this.seasonCycleIndex=-1;
-   this.seasonDecorations=createSeasonalDecorations(this.root);this.seasonDecorations.setSeason(this.season);
-   this.seasonAudio=createSeasonalAudio(this.season);
-   this.seasonButton=addButton({className:'hud-button season-toggle',label:'Change season',onPress:()=>this.cycleSeason()});
+  this.season=DEFAULT_SEASON;
+  this.seasonCycleIndex=SEASONS.findIndex(season=>season.id===this.season);
+  this.seasonDecorations=createSeasonalDecorations(this.root);
+  this.seasonDecorations.setSeason(this.season);
+  this.seasonAudio=createSeasonalAudio(this.season);
+  this.seasonButton=addButton({className:'hud-button season-toggle',label:'Change season',onPress:()=>this.cycleSeason()});
+  this.seasonButton.setAttribute('aria-keyshortcuts','X');
+  this.seasonLabel();
   this.weatherButton=addButton({className:'hud-button weather-toggle',label:'Change weather',onPress:()=>this.cycleWeather()});
+  this.festive=createFestive();
+  this.festive.decorateLamps(world.festiveWorld,this.furniture.lamps);
+  const festiveLocations=[[0,18],[-3,118],[3,244],[0,470],[8,548]];
+  for(let i=0;i<festiveLocations.length;i++){
+   const [x,s]=festiveLocations[i];
+   const anchor=this.festive.attachTo(world.festiveWorld,'street',{index:i,landmark:i===festiveLocations.length-1});
+   anchor.position.set(x,this.groundAt(x,s),-s);
+  }
+  this.festiveButton=addButton({icon:'gift',className:'hud-button festive-toggle',label:'Christmas decorations off',onPress:()=>{
+   const winter=!this.festive.enabled;
+   this.setFestive(winter);
+   this.weatherIndex=winter?forecasts.findIndex(mode=>mode.snow):0;
+   this.world.setWeather(forecasts[this.weatherIndex]);
+   this.weatherLabel();
+  }});
   this.sleepButton=addButton({className:'hud-button sleep-toggle',icon:'bed-double',label:'Sleep',onPress:()=>this.sleep()});
   this.sleepButton.hidden=true;
   this.sleepButton.setAttribute('aria-keyshortcuts','Z');
   this.weatherButton.setAttribute('aria-keyshortcuts','C');
-   this.seasonButton.setAttribute('aria-keyshortcuts','X');
-  for(const button of [this.sleepButton,this.weatherButton,this.seasonButton])on(button,'click',e=>{
-    if(e.detail)return;
-    if(button===this.sleepButton)this.sleep();else if(button===this.weatherButton)this.cycleWeather();else this.cycleSeason();
-   });
-  this.weatherLabel();this.seasonLabel();
+  this.weatherLabel();
   this.restScreen=addText('');this.restScreen.className='rest-screen';this.restScreen.hidden=true;
   this.restScreen.setAttribute('role','status');
-  this.best=Infinity;this.bob=0;this.choose(0);this._lastAmbient=null;
-this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,this.bicycle.bike,...this.scooters.items.map(item=>item.group));this.interiors=new Interiors(this.root,this.surfaces,this.tube);this.localMap=new LocalMap(this.bicycle,open=>this.setMapOpen(open));this.teleport=new TeleportMenu(this.teleportDestinations(),touch,open=>this.setTeleportOpen(open),(id,destination)=>this.teleportTo(id,destination));
+  this.best=Infinity;this.bob=0;this.choose(0);this._lastAmbient=null;this._lastRadio=null;
+this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,this.bicycle.bike,...this.scooters.items.map(item=>item.group));this.interiors=new Interiors(this.root,this.surfaces,this.tube);this.interiors.setFestive(this.festive);this.localMap=new LocalMap(this.bicycle,open=>this.setMapOpen(open),touch);this.teleport=new TeleportMenu(this.teleportDestinations(),touch,open=>this.setTeleportOpen(open),(id,destination)=>this.teleportTo(id,destination));
+  this.presentation=presentation(this);
+  this.restoreSleepSave();
  }
+ restoreSleepSave(){
+  let saved;try{saved=JSON.parse(localStorage.getItem('ldn19.sleep')||'null')}catch{return}
+  if(!saved||!Number.isInteger(saved.weatherIndex)||saved.weatherIndex<0||saved.weatherIndex>=forecasts.length||!saved.suiteId||!saved.buildingId||!Number.isFinite(saved.pose?.x)||!Number.isFinite(saved.pose?.s))return;
+  if(!Object.values(TOURS).flat().some(room=>room.id===saved.suiteId)||!DOORS.some(door=>door.id===saved.buildingId))return;
+  try{
+   this.weatherIndex=saved.weatherIndex;this.world.setWeather(forecasts[this.weatherIndex]);this.weatherLabel();
+   this.setEvening(!!saved.evening);this.setFestive(!!forecasts[this.weatherIndex].snow || !!saved.festive);this.world.restoreWeatherCoverage(saved.coverage);
+   this.enterBuilding(saved.buildingId);
+   if(!this.enterAccommodationRoom(saved.suiteId)){this.leaveBuilding();return}
+   this.interiors.x=saved.pose.x;this.interiors.s=saved.pose.s;this.yaw=saved.pose.yaw||0;this.pitch=saved.pose.pitch||0;
+   this.resetView();this.syncNight();
+  }catch{this.leaveBuilding?.()}
+ }
+ setFestive(on){this.festive.setEnabled(on);this.festiveButton.setAttribute('aria-label',on?'Christmas decorations on':'Christmas decorations off');this.festiveButton.title=on?'Christmas decorations on':'Christmas decorations off'}
  center(){this.ax=this.az=0;this.id=null;if(this.pad)this.pad.firstChild.style.transform='none'}
- release(){this.center();this.keys.clear();this.walkA=this.walkB=0;this.look=null;this.padSprint=false}
+ release(){this.center();this.keys.clear();this.look=null}
+ setSprint(on){
+  this.sprinting=!!on;
+  this.sprintButton?.setAttribute('aria-pressed',String(this.sprinting));
+  this.showSprint();
+ }
+ showSprint(){
+  const mode=this.tube?.mode;
+  const walking=(mode==='street'||mode==='platform'||mode==='heritage')&&
+   !this.done&&!this.sleeping&&!this.bicycle.mounted&&!this.scooters.mounted&&!this.traffic.mounted;
+  if(this.sprintButton)this.sprintButton.hidden=!walking;
+  if(this.sprintBadge)this.sprintBadge.hidden=!walking||!this.sprinting;
+ }
   setMapOpen(open){if(!this.localMap||open===this.localMap.isOpen)return;if(open){this.release();haptic('tick')}this.localMap.setOpen(open)}
   setTeleportOpen(open){if(!this.teleport||open===this.teleport.isOpen)return;if(open){if(this.localMap?.isOpen)this.setMapOpen(false);this.release();haptic('tick')}this.teleport.setOpen(open)}
   teleportDestinations(){
    const door=id=>DOORS.find(item=>item.id===id);
    const list=[
-    {id:'street-station',group:'STREET & LANDMARKS',kind:'Station',name:'Wembley Park station',type:'street',x:0,s:0,yaw:0},
+    {id:'street-station',group:'STREET & LANDMARKS',kind:'Station',name:'Wembley Park station · Bridge Road',type:'street',x:0,s:0,yaw:0},
+    {id:'street-bridge-road',group:'STREET & LANDMARKS',kind:'Street',name:'Bridge Road (above station)',type:'street',x:10,s:-15.5,yaw:Math.PI},
     {id:'street-olympic',group:'STREET & LANDMARKS',kind:'Street',name:'Olympic Way',type:'street',x:0,s:230,yaw:0},
+    {id:'stadium-pitch',group:'STREET & LANDMARKS',kind:'Stadium interior',name:'Wembley Stadium · Pitch',type:'street',x:STADIUM_CX,s:STADIUM_CS-32,yaw:0},
     {id:'street-stadium',group:'STREET & LANDMARKS',kind:'Landmark',name:'Wembley Stadium podium',type:'street',x:0,s:626,yaw:0},
     {id:'street-steps',group:'STREET & LANDMARKS',kind:'Landmark',name:'Spanish Steps',type:'street',x:58,s:604,yaw:-Math.PI/2},
+    {id:'greenwich',group:'STREET & LANDMARKS',kind:'North Greenwich',name:'The O2 · Peninsula Square',type:'venue'},
     {id:'street-arena',group:'STREET & LANDMARKS',kind:'Landmark',name:'Arena Square & OVO Arena',type:'street',x:224,s:562,yaw:Math.PI/2},
-    {id:'street-ldo',group:'STREET & LANDMARKS',kind:'Retail',name:'London Designer Outlet',type:'street',x:382.5,s:663,yaw:0},
-    {id:'street-baker',group:'MARYLEBONE & BAKER STREET',kind:'Station',name:'Baker Street station & Chiltern Ct',type:'street',x:18,s:2544,yaw:Math.PI},
-    {id:'street-westminster',group:'MARYLEBONE & BAKER STREET',kind:'Campus',name:'University of Westminster (35 Marylebone Rd)',type:'street',x:24,s:2592,yaw:0}
+    {id:'street-ldo',group:'STREET & LANDMARKS',kind:'Retail',name:'London Designer Outlet',type:'street',x:365,s:663,yaw:Math.PI},
+    ...riverStops.map(stop=>({...stop,group:'THAMES WALK',kind:stop.type==='station'?'Station entrance':'Landmark',type:'street'})),
+    ...BAKER_STOPS.slice(0,-2).map(({id,name,x,s},i)=>({
+      id:i===0?'street-baker':i===1?'street-westminster':'street-'+id,
+      group:'MARYLEBONE & BAKER STREET',kind:i===0?'Station':i===1?'Campus':'Landmark',
+      name,type:'street',x,s,yaw:i===1?0:id==='museum'?Math.PI/2:id==='park'?-2.33:id==='bridge'?.88:Math.PI
+    }))
    ];
    for(const [id,profile] of Object.entries(COURTYARD_PROFILES)){
     const {label}=door(id);
@@ -155,16 +259,20 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    }
    for(const [building,tours] of Object.entries(TOURS)){
     for(const tour of tours){
-     list.push({id:tour.id,group:'ROOM TOURS',kind:tour.studio?'Studio':tour.hotel?'Hotel':'En-suite',name:tour.name,type:'suite',building,door:door(building)});
+     list.push({id:tour.id,group:'ROOM TOURS',kind:tour.amenity?'Common rooms':tour.studio?'Studio':tour.hotel?'Hotel':'En-suite',name:tour.name,type:'suite',building,door:door(building)});
     }
    }
    // Every other walkable interior is reachable in one step from the map-pin
    // directory as well as on foot: station ticket hall, market halls, hotel,
    // shops and the outlet row.
-   const interiorKinds={station:'Station',westminster:'Campus',boxpark:'Food hall',market:'Market',novotel:'Hotel',butlers:'Shop',sainsburys:'Shop'};
+   const interiorKinds={station:'Station',troubadour:'Theatre',westminster:'Campus · Ground Foyer',boxpark:'Food hall',market:'Market',novotel:'Hotel',butlers:'Shop',sainsburys:'Shop'};
    for(const id of Object.keys(interiorKinds)){
     const item=door(id);if(!item)continue;
     list.push({id:`${id}-interior`,group:'STATION, MARKETS & SHOPS',kind:interiorKinds[id]||'Interior',name:item.label,type:'interior',building:id,door:item});
+   }
+   if(door('westminster')){
+    list.push({id:'ambika-interior',group:'MARYLEBONE & BAKER STREET',kind:'Campus · B1',name:'Ambika P3',type:'interior',building:'ambika',door:door('westminster')});
+    list.push({id:'westminster-studio-interior',group:'STATION, MARKETS & SHOPS',kind:'Campus · 4F/5F Studio',name:'University of Westminster Studio',type:'interior',building:'westminster-studio',door:door('westminster')});
    }
    for(const item of DOORS.filter(entry=>entry.outlet)){
     list.push({id:`${item.id}-interior`,group:'LONDON DESIGNER OUTLET · 2019',kind:item.address,name:item.label,type:'interior',building:item.id,door:item});
@@ -177,19 +285,24 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
   teleportTo(id,destination=this.teleport?.destination(id)){
    if(!destination||this.sleeping)return false;
    sound('teleport');
-   if(this.npcSpeech)this.npcSpeech.hidden=true;
    this.release();
    if(this.teleport?.isOpen)this.teleport.setOpen(false);
    if(this.localMap?.isOpen)this.setMapOpen(false);
    if(this.done){this.done=false;this.result.hidden=true;this.buttons.forEach(b=>b.hidden=true);if(this.pad)this.pad.hidden=false;this.tip.hidden=!!this.free}
    if(this.bicycle?.mounted)this.toggleBicycle();
    if(this.scooters?.mounted)this.toggleScooter();
+   if(this.traffic?.mounted)this.toggleCar();
    if(this.tube?.mode!=='street')this.tube.exitToStreet();
    if(this.interiors?.active)this.leaveBuilding();
    this.game.postfx?.reset();
+   if(destination.type==='venue'){
+    this.enterBuilding(destination.id);
+    return true;
+   }
    if(destination.type==='street'){
-    this.x=destination.x;this.s=destination.s;this.y=this.groundAt(this.x,this.s);this.v=0;
+    this.upperBridge=false;this.x=destination.x;this.s=destination.s;this.y=this.groundAt(this.x,this.s);this.v=0;
     this.yaw=destination.yaw||0;this.pitch=0.02;this.bob=0;this.release();
+    this.tube.update(0,0,0);
     return true;
    }
    if(!destination.door)return false;
@@ -212,7 +325,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
   /// their own lighting, so the switch is only live outdoors.
   toggleEvening(){if(this.tube?.mode!=='street')return false;if(this.interiors?.active&&!this.interiors.inCourtyard)return false;sound('evening');this.setEvening(!this.evening);return true}
   setEvening(on){
-   this.evening=!!on;this.world?.setEvening(this.evening);
+   this.evening=!!on;this.world?.setEvening(this.evening);this.festive?.update(0,this.evening);
    if(this.timeButton){
     this.timeButton.style.backgroundImage=`var(--icon-${this.evening?'sun':'moon'})`;
     this.timeButton.setAttribute('aria-label',this.evening?'Switch to daytime':'Switch to evening');
@@ -223,23 +336,25 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    const mode=forecasts[this.weatherIndex],button=this.weatherButton;
    button.textContent=mode.label;
    button.style.backgroundImage=`var(--icon-${mode.icon})`;
-   button.title=`${mode.label} · C to change weather`;
+   button.title=this.touch?`Change weather · ${mode.label}`:`${mode.label} · C to change weather`;
    button.setAttribute('aria-label',button.title);
   }
   cycleWeather(){
    if(this.tube.mode!=='street'||(this.interiors.active&&!this.interiors.inCourtyard))return;
    this.weatherIndex=(this.weatherIndex+1)%forecasts.length;
    this.world.setWeather(forecasts[this.weatherIndex]);
+   this.setFestive(!!forecasts[this.weatherIndex].snow);
    sound('weather');
-   this.weatherLabel();this.seasonLabel();
+   this.weatherLabel();
    this.game.postfx?.reset();
   }
   seasonLabel(){
-   const mode=SEASONS.find(entry=>entry.id===this.season)||SEASONS[1],button=this.seasonButton;
-   if(!button)return;
+   const mode=SEASONS.find(entry=>entry.id===this.season)||SEASONS.find(entry=>entry.id===DEFAULT_SEASON);
+   const button=this.seasonButton;
+   if(!button||!mode)return;
    button.textContent=mode.label;
    button.style.backgroundImage=`var(--icon-${mode.icon})`;
-   button.title=`${mode.label} · X to change season`;
+   button.title=this.touch?`${mode.label} · Tap to change season`:`${mode.label} · X to change season`;
    button.setAttribute('aria-label',button.title);
   }
   cycleSeason(){
@@ -247,20 +362,24 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    this.seasonCycleIndex=(this.seasonCycleIndex+1)%SEASONS.length;
    const requested=SEASONS[this.seasonCycleIndex].id;
    const id=resolveSeason(requested,this.seasonDecorations.available);
-   const mode=SEASONS.find(entry=>entry.id===id)||SEASONS[1];
+   const mode=SEASONS.find(entry=>entry.id===id)||SEASONS.find(entry=>entry.id===DEFAULT_SEASON);
    this.season=id;
    this.seasonDecorations.setSeason(id);
-   this.world.setSeason(id);
    const forecastIndex=forecasts.findIndex(entry=>entry.label===mode.forecast);
-   if(forecastIndex>=0){this.weatherIndex=forecastIndex;this.world.setWeather(forecasts[forecastIndex]);this.weatherLabel();}
+   if(forecastIndex>=0){
+    this.weatherIndex=forecastIndex;
+    this.world.setWeather(forecasts[forecastIndex]);
+    this.weatherLabel();
+   }
    this.seasonAudio.select(id);
    this.seasonLabel();
    this.game.postfx?.reset();
    return true;
   }
-  sleep(){
-   if(this.sleeping||!this.interiors.nearBed||this.teleport.isOpen||this.localMap.isOpen)return;
+  sleep(){`});
    sound('sleep');
+   if(this.sleeping||!this.interiors.nearBed||this.teleport.isOpen||this.localMap.isOpen)return;
+   try{localStorage.setItem('ldn19.sleep',JSON.stringify({suiteId:this.interiors.activeId,buildingId:this.interiors.parentId,pose:{x:this.interiors.x,s:this.interiors.s,yaw:this.yaw,pitch:this.pitch},weatherIndex:this.weatherIndex,evening:this.evening,festive:this.festive.enabled,coverage:this.world.groundWeather.snapshot()}))}catch{}
    this.release();
    this.sleeping={elapsed:0,evening:!this.evening};
    this.restScreen.hidden=false;
@@ -293,7 +412,8 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    this.world.setNightVisible(this.evening&&street);
    if(this.timeButton)this.timeButton.hidden=!(street||court);
    this.weatherButton.hidden=!(street||court);
-   this.seasonButton.hidden=!(street||court);
+   if(this.seasonButton)this.seasonButton.hidden=!(street||court);
+   this.festiveButton.hidden=!(street||court||!!this.interiors?.active||this.tube?.mode!=='street');
    this.sleepButton.hidden=!this.interiors?.nearBed;
    if(!this.sleepButton.hidden){
     const text=(this.touch?'':'Z · ')+(this.evening?'Sleep until morning':'Sleep until evening');
@@ -312,44 +432,60 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    section.hidden=false;section.firstChild.style.transform=`rotate(${guide.arrowRotation}deg)`;
    section.lastChild.textContent='Local street route';
   }
- choose(free){this.release();this.done=false;this.free=free;this.result.hidden=true;this.buttons.forEach(b=>b.hidden=true);if(this.npcSpeech)this.npcSpeech.hidden=true;if(this.pad)this.pad.hidden=false;this.tip.hidden=!!free;
+ choose(free){this.world.stadium.reset();this.release();this.done=false;this.setSprint(false);this.free=free;this.result.hidden=true;this.buttons.forEach(b=>b.hidden=true);if(this.pad)this.pad.hidden=false;this.tip.hidden=!!free;
   if(this.interiors&&this.interiors.active)this.leaveBuilding();
   if(!free){this.x=0;this.s=0;this.y=5;this.v=this.yaw=this.t=this.cp=0;this.pitch=.055}
  }
  /// Pressing the action control: through a door, out of a room, or down to the
  /// platforms from the ticket hall.
  interact(){
-   if(this.bicycle.mounted||this.scooters.mounted)return;
-  if(this.done)return;
-  if(this.interiors.active?.spec.suite){this.leaveAccommodationRoom();return}
-   if(this.interiors.active){this.leaveBuilding();return}
-  const door=this.interiors.nearDoor(this.x,this.s);
-  if(door){soundPosition('doorOpen',door.x,door.s,0);this.enterBuilding(door.id);return;}
-  const npc=this.population?.nearestAgent(this.x,this.s,2.4);
-  if(npc)this.askPopulation(npc);
- }
-  askPopulation(agent=this.population?.nearestAgent(this.x,this.s,2.4)){
-   if(!agent||this.interiors?.active||this.bicycle.mounted||this.scooters.mounted)return false;
-   const info=this.population.askDirections(agent,{x:this.x,s:this.s,yaw:this.yaw});
-   if(!info)return false;
-   soundPosition('click',agent.x,agent.s,1.5);
-   if(this.npcSpeech){this.npcSpeech.hidden=false;this.npcSpeech.innerHTML=info.html;this.npcSpeechTimer=9;}
-   this.prompt.hidden=true;
-   return true;
+  if(riverLift(this.x,this.s,this.upperBridge)&&!this.interiors.active){
+   this.upperBridge=!this.upperBridge;
+   this.x=this.x<-14580?-14584:-14576;
+   this.s=this.s<6020?5989:6051;
+   this.y=this.groundAt(this.x,this.s);this.v=0;this.walker=null;
+   this.yaw=this.s<6020?0:Math.PI;
+   this.game.postfx?.reset();sound('doorOpen');return;
   }
+   if(this.bicycle.mounted||this.scooters.mounted||this.traffic.mounted)return;
+  if(this.done)return;
+  if(this.interiors.active?.spec.suite){
+   if(this.interiors.nearFlatExit){this.leaveAccommodationRoom();return}
+   const door=this.interiors.localDoor;
+   if(door){
+    sound(this.interiors.active.toggleDoor(door)?'doorOpen':'doorClose');
+   }else if(!this.interiors.active.spec.flatExit) this.leaveAccommodationRoom();
+   return;
+  }
+   if(this.interiors.active){this.leaveBuilding();return}
+  if(onPitch(this.x,this.s)){this.teleportTo('street-stadium',this.teleport.destination('street-stadium'));return}
+  if(Math.abs(this.x)<7 && Math.abs(this.s-655)<4){this.teleportTo('stadium-pitch',this.teleport.destination('stadium-pitch'));return}
+  const door=this.interiors.nearDoor(this.x,this.s);
+  if(door){soundPosition('doorOpen',door.x,door.s,0);this.enterBuilding(door.id);}
+ }
+ takeWestminsterLift(){
+  const lift=this.interiors?.nearLift;
+  if(!lift||this.done||this.bicycle.mounted||this.scooters.mounted||this.traffic.mounted)return false;
+  sound('doorOpen');
+  const yaw=this.interiors.takeLift(lift);
+  if(yaw==null)return false;
+  this.yaw=yaw;this.pitch=0.02;this.bob=0;this.release();
+  this.resetView();
+  return true;
+ }
  toggleBicycle(){
-   if(this.done||this.scooters.mounted)return false;
+   if(this.done||this.scooters.mounted||this.traffic.mounted)return false;
    this.release();
    if(this.bicycle.mounted){
     soundPosition('dismount',this.bicycle.x,this.bicycle.s,0);
     const ground=this.groundAt(this.bicycle.x,this.bicycle.s);
     const pose=this.bicycle.dismount(ground,(x,s)=>this.allowed(x,s));
     this.x=pose.x;this.s=pose.s;this.y=this.groundAt(this.x,this.s);this.v=0;this.yaw=pose.yaw;this.bob=0;this.pitch=.055;
-    this.tip.textContent=this.touch?'Use the stick to walk · Drag to look':'WASD to walk · Shift to run · Drag to look';
+    this.tip.textContent=this.touch?'Stick to walk · Tap ⚡ to sprint · Drag to look':'WASD to walk · Shift toggles sprint · Drag to look';
     this.tip.hidden=this.free||this.t>4;
     return true;
    }
-   if(this.interiors?.active||!this.bicycle.near(this.x,this.s))return false;
+   if(this.tube?.mode!=='street'||this.interiors?.active||!this.bicycle.near(this.x,this.s))return false;
    soundPosition('mount',this.x,this.s,0);
    const pose=this.bicycle.mount();
    this.x=pose.x;this.s=pose.s;this.y=this.groundAt(this.x,this.s);this.v=0;this.yaw=pose.yaw;this.bob=0;this.pitch=.055;
@@ -357,50 +493,114 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    this.tip.hidden=false;
    return true;
   }
-  enterAccommodationRoom(id=this.interiors?.roomTour){
-   if(this.done||this.bicycle.mounted||this.scooters.mounted||this.localMap?.isOpen||!id||this.interiors?.inCourtyard)return false;
-   const yaw=this.interiors.enterSuite(id);if(yaw==null)return false;
-   this.lobbyView={yaw:this.yaw,pitch:this.pitch};
+  enterAccommodationRoom(id=this.interiors?.roomTour,courtDoor=null){
+   if(this.done||this.bicycle.mounted||this.scooters.mounted||this.traffic.mounted||this.localMap?.isOpen||!id||(this.interiors?.inCourtyard&&!courtDoor))return false;
+   const yaw=this.interiors.enterSuite(id,courtDoor);if(yaw==null)return false;
+   this.lobbyView=courtDoor?null:{yaw:this.yaw,pitch:this.pitch};
+   this._fromCourtDoor=!!courtDoor;
    if(this.tourMenu)this.tourMenu.hidden=true;
    this.yaw=yaw;this.pitch=this.interiors.active.spec.entry.pitch;this.bob=0;this.release();
    this.bar.classList.add('suite');this.tip.classList.add('suite');
    this.bar.classList.toggle('representative',!!this.interiors.active.spec.representative);
    this.resetView();
    this.prompt.hidden=true;this.tip.hidden=false;
-   this.tip.textContent=this.touch?'Walk to the bed to sleep':'Walk to the bed to sleep · F returns to reception';
-   this.setPrompt(true);return true;
+   const retLabel=courtDoor?'courtyard':'reception';
+   const spec=this.interiors.active.spec;
+   this.suiteReturn.hidden=false;
+   this.suiteReturn.textContent=(courtDoor?'Courtyard':'Reception')+(this.touch?'':' · Esc');
+   this.suiteReturn.setAttribute('aria-label','Return to '+retLabel);
+   this.tip.textContent=spec.flatExit?'Walk through the open door to the hallway and kitchen':
+    spec.amenity?'Explore the shared spaces':spec.apartment?'Explore the rooms off the hall':'Walk to the bed to sleep';
+   if(this.doorButton)this.doorButton.hidden=true;
+   return true;
+  }
+  enterCourtyardWing(door=this.interiors?.nearCourtyardDoor){
+   if(!door)return false;
+   sound('doorOpen');
+   return this.enterAccommodationRoom(door.suiteId,door);
+  }
+  exitToBridgeRoad(){
+   if(!this.interiors?.nearBridgeExit)return false;
+   sound('doorClose');
+   this.tourMenu?.remove();this.tourMenu=null;this.lobbyView=null;
+   const pose=this.interiors.leaveToBridgeRoad();
+   this.tip.classList.remove('suite');
+   this.resetView();
+   this.x=pose.x;this.s=pose.s;this.yaw=pose.yaw;this.v=0;this.y=this.groundAt(this.x,this.s);
+   this.setPrompt(false);
+   this.bar.hidden=false;this.tip.hidden=!!this.free;
+   this.bar.classList.remove('suite','representative');
+   if(this.doorButton)this.doorButton.hidden=true;
+   if(this.liftButton)this.liftButton.hidden=true;
+   this.prompt.hidden=true;this.prompt.textContent='';
+   this.tube.actions.forEach(a=>a.hidden=true);
+   this.tube.update(0,0,0);
+   return true;
   }
   leaveAccommodationRoom(){
    const yaw=this.interiors.leaveSuite();if(yaw==null)return false;
+   this.suiteReturn.hidden=true;
+   sound('doorClose');
+   const toCourt=this._fromCourtDoor;this._fromCourtDoor=false;
    this.bar.classList.remove('suite','representative');this.tip.classList.remove('suite');
    this.resetView();
-   this.yaw=this.lobbyView?.yaw??yaw;this.pitch=this.lobbyView?.pitch??.02;this.lobbyView=null;
+   this.yaw=this.lobbyView?.yaw??yaw;this.pitch=this.lobbyView?.pitch??(toCourt?-.08:.02);this.lobbyView=null;
    this.bob=0;this.release();
-   if(this.tourMenu)this.tourMenu.hidden=false;
+   if(this.tourMenu)this.tourMenu.hidden=!!this.interiors.inCourtyard;
    this.prompt.hidden=true;
    this.setPrompt(true);return true;
   }
-  toggleScooter(){
-   if(this.done||this.bicycle.mounted)return false;
+  /// Platform exit: emerge from the stairs and lifts on the paid side of the
+ /// gateline, facing the way out. F (or the exit control) steps out onto the
+ /// station landing and the Olympic Way stairs.
+ arriveInStationHall(){
+  if(this.interiors?.active)return;
+  this.x=0;this.s=0;
+  this.enterBuilding('station');
+  const I=this.interiors;
+  I.x=.3;I.s=I.active.spec.depth-4.6;
+  this.yaw+=Math.PI;this.pitch=.02;this.bob=0;this.release();
+  this.resetView();
+ }
+ toggleScooter(){
+   if(this.done||this.bicycle.mounted||this.traffic.mounted)return false;
    this.release();
    if(this.scooters.mounted){
     soundPosition('dismount',this.scooters.x,this.scooters.s,0);
     const pose=this.scooters.dismount(this.groundAt(this.scooters.x,this.scooters.s),(x,s)=>this.allowed(x,s));
     this.x=pose.x;this.s=pose.s;this.y=this.groundAt(this.x,this.s);this.v=0;this.yaw=pose.yaw;this.bob=0;this.pitch=0.055;
-    this.tip.textContent=this.touch?'Use the stick to walk · Drag to look':'WASD to walk · Shift to run · Drag to look';
+    this.tip.textContent=this.touch?'Stick to walk · Tap ⚡ to sprint · Drag to look':'WASD to walk · Shift toggles sprint · Drag to look';
     this.tip.hidden=this.free||this.t>4;return true;
    }
-   if(this.interiors?.active||!this.scooters.near(this.x,this.s))return false;
+   if(this.tube?.mode!=='street'||this.interiors?.active||!this.scooters.near(this.x,this.s))return false;
    soundPosition('mount',this.x,this.s,0);
    const pose=this.scooters.mount(this.x,this.s);if(!pose)return false;
    this.x=pose.x;this.s=pose.s;this.y=this.groundAt(this.x,this.s);this.v=0;this.yaw=pose.yaw;this.bob=0;this.pitch=0.055;
    this.tip.textContent=this.touch?'Stick up throttle · down brake · left/right steer · scooter button dismount':'W throttle · S brake · A/D steer · release to coast · V dismount';
    this.tip.hidden=false;return true;
   }
+  toggleCar(){
+   if(this.done||this.bicycle.mounted||this.scooters.mounted||this.interiors?.active||this.tube?.mode!=='street')return false;
+   this.release();
+   if(this.traffic.mounted){
+    soundPosition('dismount',this.traffic.x,this.traffic.s,0);
+    const pose=this.traffic.dismount((x,s)=>this.allowed(x,s));
+    this.x=pose.x;this.s=pose.s;this.y=this.groundAt(this.x,this.s);this.yaw=pose.yaw;this.v=0;this.pitch=.055;
+    this.tip.textContent=this.touch?'Stick to walk · Tap ⚡ to sprint · Drag to look':'WASD to walk · Shift toggles sprint · Drag to look';
+    this.tip.hidden=this.free||this.t>4;
+    return true;
+   }
+   const car=this.traffic.mount(this.x,this.s);if(!car)return false;
+   soundPosition('mount',car.x,car.s,0);
+   this.x=car.x;this.s=car.s;this.y=this.groundAt(car.x,car.s);this.yaw=car.yaw;this.pitch=-.17;this.v=0;
+   this.tip.textContent=this.touch?'Stick up accelerate · down brake/reverse · left/right steer · car button exit':'W accelerate · S brake/reverse · A/D steer · R exit car';
+   this.tip.hidden=false;return true;
+  }
   enterBuilding(id){
-   if(this.npcSpeech)this.npcSpeech.hidden=true;
+   sound('doorOpen');
    if(this.bikeButton)this.bikeButton.hidden=true;
    if(this.scooterButton)this.scooterButton.hidden=true;
+   if(this.carButton)this.carButton.hidden=true;
   this.yaw=this.interiors.enter(id,this.x,this.s,this.yaw);
   const tours=this.interiors.roomTours;
   this.tourMenu=tours?.length?tourMenu(tours,this.touch,roomId=>this.enterAccommodationRoom(roomId)):null;
@@ -413,20 +613,25 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
   this.setPrompt(true);
  }
  leaveBuilding(){
+  this.suiteReturn.hidden=true;
+  this._fromCourtDoor=false;
+  sound('doorClose');
   this.tourMenu?.remove();this.tourMenu=null;this.lobbyView=null;
   const pose=this.interiors.leave();
-  if(pose)soundPosition('doorClose',pose.x,pose.s,0);else sound('doorClose');
+  if(pose)soundPosition('doorClose',pose.x,pose.s,0);
   this.tip.classList.remove('suite');
   this.resetView();
    if(this.scooterButton)this.scooterButton.hidden=true;
+   if(this.carButton)this.carButton.hidden=true;
    if(this.scooterReadout)this.scooterReadout.hidden=true;
   if(pose){this.x=pose.x;this.s=pose.s;this.yaw=pose.yaw;this.v=0;this.y=this.groundAt(this.x,this.s)}
   this.setPrompt(false);
   this.bar.hidden=false;this.tip.hidden=!!this.free;
   this.bar.classList.remove('suite','representative');
-  this.tip.textContent=this.touch?'Use the stick to walk · Drag to look':'WASD to walk · Shift to run · Drag to look';
+  this.tip.textContent=this.touch?'Stick to walk · Tap ⚡ to sprint · Drag to look':'WASD to walk · Shift toggles sprint · Drag to look';
   if(this.pad)this.pad.hidden=false;
   if(this.doorButton)this.doorButton.hidden=true;
+  if(this.liftButton)this.liftButton.hidden=true;
   this.prompt.hidden=true;this.prompt.textContent='';
   this.tube.actions.forEach(a=>a.hidden=true);
   this.tube.update(0,0,0);
@@ -437,6 +642,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
   this.tube.show();
   this.tube.act(0);
   if(this.doorButton)this.doorButton.hidden=true;
+  if(this.liftButton)this.liftButton.hidden=true;
   this.prompt.hidden=true;this.prompt.textContent='';
  }
  setPrompt(inside){
@@ -458,30 +664,38 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
   c.updateProjectionMatrix();
  }
  allowed(x,s){
+  if(riverside(x,s))return riverFloor(x,s,this.upperBridge)!==null;
   if(bakerStreetAt(x,s)){
    if(bakerBlocked(x,s))return false;
    if(this.bicycle?.blocks(x,s)||this.scooters?.blocks(x,s))return false;
    for(const [a,b,c,d] of this.walls)if(x>a&&x<b&&s>c&&s<d)return false;
    return true;
   }
-  const stationDeck=s>=-8&&s<=STATION_STEPS_END&&Math.abs(x)<=22;
-  const promenade=s>=16&&s<=OLYMPIC_STEPS.sStart+0.5&&Math.abs(x)<=16.5;
+  // The podium footprint overlaps the upper flights. Keep the lift shaft
+  // blocked even there, leaving the two landing crossings open.
+  if(s>OLYMPIC_STEPS.sStart&&s<OLYMPIC_STEPS.sEnd&&Math.abs(x)<1.55)return false;
+  const stationDeck=s>=-8&&s<=STATION_STEPS_END&&Math.abs(x)<=(s>0?11.1:22);
+  const bridgeRoadDeck=(s>=-25.4&&s<=-11.2&&Math.abs(x)<=165)||(s>=-25.4&&s<=6&&Math.abs(x)>=24.3&&Math.abs(x)<=30.5);
+  const promenade=s>=STATION_STEPS_END&&s<=OLYMPIC_STEPS.sStart+0.5&&Math.abs(x)<=16.5;
   const samovar=s>=474&&s<=OLYMPIC_STEPS.sStart+0.5&&Math.abs(x)<=36;
   const olympicSteps=s>=OLYMPIC_STEPS.sStart&&s<=OLYMPIC_STEPS.sEnd+0.5&&Math.abs(x)<=OLYMPIC_STEPS.halfW&&Math.abs(x)>=1.55;
   const stadiumApron=inStadiumPodium(x,s)&&(s<668||Math.hypot((x-STADIUM_CX)/(STADIUM_RX-2),(s-STADIUM_CS)/(STADIUM_RS-2))>=1.0);
   const spanish=x>=SPANISH_STEPS.xTop-0.5&&x<=SPANISH_STEPS.xBottom+0.5&&Math.abs(s-SPANISH_STEPS.sCenter)<=SPANISH_STEPS.halfWidth-0.25;
   const novotelWalk=s>=153&&s<=229&&x>=-25.1&&x< -15.5;
   const market=marketWalk(x,s);
-  const main=stationDeck||promenade||samovar||olympicSteps||stadiumApron||spanish;
+  const theatreWalk=Math.abs(x-SURVEY.troubadour.x)<=9.8&&s>=218.4&&s<=230;
+  const main=onPitch(x,s)||theatreWalk||stationDeck||bridgeRoadDeck||promenade||samovar||olympicSteps||stadiumApron||spanish;
   if(!main&&!novotelWalk&&!market&&(!streetAt(x,s)||blocked(x,s)))return false;
   if(this.bicycle?.blocks(x,s)||this.scooters?.blocks(x,s))return false;
   for(const [a,b,c,d] of this.walls)if(x>a&&x<b&&s>c&&s<d)return false;
   return true
  }
+ moveAllowed(x,s){return this.allowed(x,s)&&!this.traffic?.blocks(x,s)}
  groundAt(x,s){
-  return surveyedGroundAt(x,s);
+  return riverside(x,s)?riverFloor(x,s,this.upperBridge)??5:surveyedGroundAt(x,s);
  }
   rideAllowed(x,s,yaw,halfWidth=.42,halfLength=1.05){
+   if(this.traffic?.blocks(x,s))return false;
    const ex=Math.abs(Math.cos(yaw))*halfWidth+Math.abs(Math.sin(yaw))*halfLength;
    const es=Math.abs(Math.sin(yaw))*halfWidth+Math.abs(Math.cos(yaw))*halfLength;
    
@@ -495,41 +709,88 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    for(const [a,b,c,d] of this.walls)if(x+ex>a&&x-ex<b&&s+es>c&&s-es<d)return false;
    return true
   }
+  setQuality(profile){
+    this.world.setQuality(profile);
+    this.population.setQuality?.(profile);
+    this.interiors.mobile=profile.mobile;
+  }
   update(dt){
-   const streetMode=!this.interiors?.active&&this.tube?.mode==='street';
-   this.population?.update(dt,this.game.camera.position,streetMode?this:null);
-   this.interiors?.update(dt);
-   if(this.npcSpeechTimer>0){this.npcSpeechTimer-=dt;if(this.npcSpeechTimer<=0&&this.npcSpeech)this.npcSpeech.hidden=true;}
+   const onRiver=riverside(this.x,this.s)&&!this.interiors.active&&this.tube.mode==='street';
+   if(onRiver&&!this.thames){
+    this.thames=buildThames(this.root,this.game.renderer);
+    this.world.bindWeather(this.thames.district);
+   }
+   if(this.thames)this.thames.district.visible=onRiver;
+   if(onRiver)this.thames.update(dt,this.world.waterEnv);
+   else this.upperBridge=false;
+   this.showSprint();
+   const forecast=forecasts[this.weatherIndex],rainFactor=forecast.wet?1:0;
+   const winter=!!forecast.snow||this.festive.enabled;
+   this.traffic.setWeather?.(rainFactor,this.evening);
+   this.scooters.setWeather?.(rainFactor,this.evening);
+   this.bicycle.setWeather?.(rainFactor,this.evening);
+   if(winter!==this.lastWinter){this.population.setWinter?.(winter);this.lastWinter=winter;}
+   if (this.population?.group.visible)this.population.update(dt,this.game.camera.position,rainFactor,this.traffic.items);
+   this.vfx?.update(dt,this.game.camera.position,{rain:rainFactor,puddles:this.world.groundWeather.puddles.value,winter,evening:this.evening,outdoor:!this.interiors?.active&&this.tube?.mode==='street'});
    soundTick();
    if(this.sleeping)this.updateSleep(dt);
    this.syncNight();
+   this.festive?.update(dt,this.evening);
    const room=this.interiors?.active;
    const courtView=!!room&&!room.spec.suite&&this.interiors.inCourtyard;
-   const lightContext=room?(room.spec.suite?'suite':courtView?'courtyard':'lobby'):this.tube?.mode==='street'?'street':this.tube?.mode==='platform'?'platform':'train';
-   if(lightContext!==this._lastAmbient){this._lastAmbient=lightContext;soundAmbient(lightContext);}
-   const radio=radioLocation({roomId:this.interiors?.activeId,spec:room?.spec,inCourtyard:this.interiors?.inCourtyard,tubeMode:this.tube?.mode});
-   const radioKey=radio?.key||null;
-   if(radioKey!==(this._lastRadio||null)){this._lastRadio=radioKey;radioPlayback(radio);}
+   this.interiors?.update(dt);
+   const seasonalOutdoors=this.tube?.mode==='street'&&(!room||courtView);
+   this.seasonAudio?.update(dt,seasonalOutdoors);
+   this.seasonDecorations?.update(dt,this.game.camera,this.y||0,seasonalOutdoors);
+   const plaza=this.interiors.activeId==='greenwich'&&this.interiors.s<61;
+   const lightContext=plaza?'street':room?(room.spec.suite?'suite':courtView?'courtyard':'lobby'):this.tube?.mode==='street'?'street':this.tube?.onPlatform?'platform':'train';
+   const zone=room?(plaza?'plaza':lightContext):lightContext==='street'&&onPitch(this.x,this.s)?'pitch':lightContext;
+   const env=this.root.userData.environment??={};
+   if(env.zone!==zone)this.game.postfx?.reset();
+   Object.assign(env,{zone,evening:this.evening,film:this.world.groundWeather.film.value,rain:rainFactor,
+     winter,wind:forecast.wet?1.7:forecast.snow?.72:1,mode:this.stadiumMode,quality:this.game.quality.profile,
+     destination:this.interiors.activeId});
+   this.world.updateView(dt,this.game.camera,env);
+   if(zone==='street'||zone==='pitch'){
+    const atBaker=bakerStreetAt(this.game.camera.position.x,-this.game.camera.position.z);
+    this.posters?.userData.setDistrict?.(atBaker);
+    if(!this.bicycle.mounted){
+     this.bicycle.rack.visible=!atBaker&&zone!=='pitch';
+     this.bicycle.bike.visible=!atBaker&&zone!=='pitch';
+    }
+   }
+   const ambient=onRiver?(this.upperBridge?'lobby':this.s>6193&&this.x<-14570?'station':'courtyard'):room?.spec.train?'station':lightContext;
+   if(ambient!==this._lastAmbient){this._lastAmbient=ambient;soundAmbient(ambient);}
+   const radio=radioLocation({
+    roomId:this.interiors?.activeId,spec:room?.spec,inCourtyard:this.interiors?.inCourtyard,
+    tubeMode:this.tube?.mode,street:!room&&this.tube?.mode==='street'?streetAt(this.x,this.s):''
+   });
+   radioPlayback(radio);
    radioTick(dt,room?this.interiors.x:0,room?this.interiors.s:0);
+   if(courtView && !room.weatherBound){
+    this.world.bindWeather(room.group.getObjectByName(this.interiors.activeId+'-resident-courtyard'));
+    room.weatherBound=true;
+   }
    this.world.updateLighting(dt,lightContext,room?.spec.rot||0,!!room?.group.userData.daylight,
-    courtView?0:this.y,courtView?room.spec.courtyard.shelter:[0,6,23,7],this.game.camera);
-   this.seasonAudio.update(dt,streetMode||courtView);
-   this.seasonDecorations.update(dt,this.game.camera,this.y||0,streetMode||courtView);
-    if(room)this.interiors.localLighting(this.evening,forecasts[this.weatherIndex]);
+    courtView?0:this.y,courtView?room.spec.courtyard.shelter:[0,6,23,7],this.game.camera,this.festive.enabled);
+   if(room)this.interiors.localLighting(this.evening,forecasts[this.weatherIndex]);
    if(this.sleeping)return;
+   if(room || this.tube?.mode!=='street' || this.traffic.mounted || this.scooters.mounted || this.bicycle.mounted)this.walker=null;
+   const driveKey=(left,right)=>+(this.keys.has(left)||this.keys.has(right));
+   const driveA=this.ax+driveKey('KeyD','ArrowRight')-driveKey('KeyA','ArrowLeft');
+   const driveB=this.az+driveKey('KeyW','ArrowUp')-driveKey('KeyS','ArrowDown');
+   this.traffic.update(dt,Math.max(0,driveB),Math.max(0,-driveB),driveA,{x:this.x,s:this.s,car:this.traffic.mounted});
    if(this.teleport?.isOpen)return;if(this.localMap?.isOpen){this.localMap.update(this.x,this.s,this.yaw);return}if(this.done){this.syncNavigation();return}
   const key=(a,b)=>+(this.keys.has(a)||this.keys.has(b));let a=this.ax+key('KeyD','ArrowRight')-key('KeyA','ArrowLeft'),b=this.az+key('KeyW','ArrowUp')-key('KeyS','ArrowDown');
-   const inputLength=Math.hypot(a,b);if(inputLength>1){a/=inputLength;b/=inputLength}
-   if(this.bicycle.mounted||this.scooters.mounted){this.walkA=this.walkB=0}else{const ease=1-Math.exp(-dt*14);this.walkA+=(a-this.walkA)*ease;this.walkB+=(b-this.walkB)*ease;a=this.walkA;b=this.walkB}
-  const running=this.keys.has('ShiftLeft')||this.keys.has('ShiftRight')||this.padSprint;
+  const running=this.sprinting;
   const inside=!!this.interiors.active;
   if(!inside&&this.tube.update(dt,a,b))return;
   let cam=this.game.camera;
   if(inside){
    // Match the tour tripod height and slow to a walking pace in the narrow aisles.
    const spec=this.interiors.active.spec;
-   const position=this.interiors.move(dt,a,b,this.yaw,(spec.pace??(spec.tourTitle?1.48:3.2))*(running?1.5:1));
-   cam.position.set(position.x,spec.entry?.eye??1.66,position.z);
+   const position=this.interiors.move(dt,a,b,this.yaw,(spec.pace??(spec.tourTitle?1.48:5))*(running?1.6:1));
+   cam.position.set(position.x,position.y+(spec.entry?.eye??1.66),position.z);
    cam.rotation.set(this.pitch,-this.yaw,0,'YXZ');
    this.bob=0;
    if(this.interiors.atTrain){this.descend();return}
@@ -537,26 +798,36 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    this.bar.classList.toggle('representative',!!spec.representative&&!spec.suite);
    this.bar.querySelector('small').textContent=spec.tag;
    const title=this.bar.querySelector('strong');
-   title.textContent=spec.tourTitle||spec.name;
+   const zone=this.interiors.currentZone;
+   title.textContent=spec.id==='greenwich'?(plaza?'The O2 · Entrance':this.interiors.s<121?'Entertainment Avenue':'The O2 Arena'):zone||spec.tourTitle||spec.name;
    title.style.fontSize=spec.tourTitle?'clamp(14px,4.2vw,17px)':spec.name.length>15?'clamp(14px,4.7vw,20px)':'';
    this.bar.querySelector('b').textContent=this.free?'Free walk':time(this.t);
    this.bar.querySelector('section').hidden=true;
    const atDescent=!!spec.train&&Math.abs(this.interiors.x)<3.1&&this.interiors.s>spec.depth-2.6;
    const inCourt=!spec.suite&&this.interiors.inCourtyard;
-   this.prompt.hidden=!atDescent;
-   this.prompt.textContent=atDescent?'Take the stairs or lifts down to the platforms':'';
+   const courtDoor=inCourt?this.interiors.nearCourtyardDoor:null;
+   const bridgeExit=!atDescent&&!inCourt?this.interiors.nearBridgeExit:null;
+   const lift=!atDescent&&!inCourt&&!bridgeExit?this.interiors.nearLift:null;
+   const specialAction=courtDoor?{label:`Enter ${courtDoor.block} · ${courtDoor.title}`}:bridgeExit||lift;
+   this.prompt.hidden=!atDescent&&!specialAction;
+   this.prompt.textContent=atDescent?'Take the stairs or lifts down to the platforms':specialAction?(this.touch?specialAction.label:`${specialAction.label}  ·  E`):'';
+   if(this.liftButton){
+    this.liftButton.hidden=!specialAction;
+    if(specialAction)this.liftButton.setAttribute('aria-label',specialAction.label);
+   }
    if(this.tourMenu&&!spec.suite)this.tourMenu.hidden=inCourt;
    if(inCourt){
     const court=spec.courtyard;
-    this.bar.querySelector('small').textContent='RESIDENT COURTYARD · ESTIMATE';
-    title.textContent=`${spec.name} ${court.space||'courtyard'}`;
+    this.bar.querySelector('small').textContent=court.campus?'M35 · PODIUM GARDEN · EST.':'RESIDENT COURTYARD · ESTIMATE';
+    title.textContent=court.campus?spec.name:`${spec.name} ${court.space||'courtyard'}`;
     title.style.fontSize='clamp(14px,4.5vw,19px)';
     this.bar.querySelector('b').textContent=`Est. ${court.width.toFixed(1)} × ${court.depth.toFixed(1)} m`;
     this.tip.textContent=this.touch?'':'F · Return to the street';
     this.tip.hidden=this.touch;
    }else{
     if(!spec.suite){
-     if(this.tourMenu)this.tip.textContent=this.touch?'':'F · Leave building';
+     if(spec.id==='greenwich')this.tip.textContent=this.touch?'Return via the door button':'F · Return to previous location';
+     else if(this.tourMenu)this.tip.textContent=this.touch?'':'F · Leave building';
      else this.tip.textContent=this.touch?'Walk around · exit button steps outside':'Walk around · F steps outside';
     }
     this.tip.hidden=!!this.tourMenu&&!spec.suite&&this.touch;
@@ -564,28 +835,45 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    }
    if(this.pad)this.pad.hidden=false;
    if(this.scooterButton)this.scooterButton.hidden=true;
+   if(this.carButton)this.carButton.hidden=true;
    if(this.scooterReadout)this.scooterReadout.hidden=true;
+   const atExit=this.interiors.nearFlatExit;
+   const leaf=atExit?null:this.interiors.localDoor;
+   const target=leaf?.name.startsWith('en-suite-')?'bathroom':leaf?'Room '+leaf.name.split('-').at(-1):'';
+   const action=leaf?(leaf.open?'Close ':'Open ')+target:atExit?'Exit flat':null;
+   if(action){
+    this.prompt.hidden=false;
+    this.prompt.textContent=this.touch?action:action+' · E';
+   }
+   if(spec.flatExit && !action){
+    this.tip.textContent=this.interiors.s<0?'Follow the signs for the kitchen or exit':'Walk through the open door into the hall';
+    this.tip.hidden=!zone?.includes('Room A')||this.interiors.nearBed;
+   }
    if(this.doorButton){
-    this.doorButton.hidden=false;
-    this.doorButton.style.backgroundImage='var(--icon-log-out)';
-    this.doorButton.setAttribute('aria-label',spec.suite?'Return to reception':inCourt?'Return to the street':'Leave building');
+    this.doorButton.hidden=!!spec.suite&&!action;
+    this.doorButton.style.backgroundImage=leaf?'var(--icon-door-open)':'var(--icon-log-out)';
+    this.doorButton.setAttribute('aria-label',action||(inCourt?'Return to the street':'Leave building'));
    }
    // A selected street route must not replace the room or courtyard disclosure.
    if(inCourt)return;
    if(spec.tourTitle||spec.representative)this.bar.querySelector('b').textContent=spec.note;
    else this.syncNavigation();
-   this.syncBarPulse();
    return;
   }
   let x=this.x,s=this.s;
   const isSpanish=(px,ps)=>px>=SPANISH_STEPS.xTop&&px<=SPANISH_STEPS.xBottom&&Math.abs(ps-SPANISH_STEPS.sCenter)<=SPANISH_STEPS.halfWidth;
   let spanish=isSpanish(x,s);
-   if(this.scooters.mounted){
+   if(this.traffic.mounted){
+    this.x=this.traffic.x;this.s=this.traffic.s;this.y=this.groundAt(this.x,this.s);this.yaw=this.traffic.yaw;this.v=0;this.bob=0;
+    x=this.x;s=this.s;spanish=isSpanish(x,s);
+    const chase=6.6;cam.position.set(x-Math.sin(this.yaw)*chase,this.y+2.55,-s+Math.cos(this.yaw)*chase);
+    cam.rotation.set(this.pitch,-this.yaw,0,'YXZ');this.furniture.update(cam);
+   }else if(this.scooters.mounted){
     this.scooters.update(dt,Math.max(0,b),Math.max(0,-b),a,this.yaw,this.scooterCanRide);
     this.x=this.scooters.x;this.s=this.scooters.s;this.y=this.groundAt(this.x,this.s);this.yaw=this.scooters.yaw;this.v=0;this.bob=0;
     x=this.x;s=this.s;spanish=isSpanish(x,s);
     if(!this.free&&(Math.abs(a)+Math.abs(b)>.08||this.t))this.t+=dt;
-    cam.position.set(x,this.y+1.45,-s);cam.rotation.set(this.pitch,-this.yaw,-this.scooters.steer*0.018,'YXZ');
+    cam.position.set(x,this.y+1.45,-s);cam.rotation.set(this.pitch,-this.yaw,0,'YXZ');
     this.furniture.update(cam);
    }else{
    if(this.bicycle.mounted){
@@ -593,56 +881,71 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
     this.x=this.bicycle.x;this.s=this.bicycle.s;this.y=this.groundAt(this.x,this.s);this.yaw=this.bicycle.yaw;this.v=0;this.bob=0;
     x=this.x;s=this.s;spanish=isSpanish(x,s);
     if(!this.free&&(Math.abs(a)+Math.abs(b)>.08||this.t))this.t+=dt;
-    cam.position.set(x,this.y+1.58,-s);cam.rotation.set(this.pitch,-this.yaw,-this.bicycle.steer*0.024,'YXZ');
+    cam.position.set(x,this.y+1.58,-s);cam.rotation.set(this.pitch,-this.yaw,0,'YXZ');
     this.furniture.update(cam);
    }else{
-   let l=Math.hypot(a,b),speed=4.2*dt*(running?1.5:1)/Math.max(1,l),u=Math.sin(this.yaw),v=Math.cos(this.yaw);
-  if(!this.free&&(l||this.t))this.t+=dt;
-  const oldX=this.x,oldS=this.s;
-  let nx=this.x+(a*v+b*u)*speed;if(this.allowed(nx,this.s))this.x=nx;
-  let ns=this.s+(b*v-a*u)*speed;if(this.allowed(this.x,ns))this.s=ns;
-  x=this.x;s=this.s;spanish=isSpanish(x,s);
-  const ground=this.groundAt(x,s);
-  if(this.y<=ground+.2){this.y=ground;this.v=0}else{this.v-=18*dt;this.y+=this.v*dt;if(this.y<=ground){this.y=ground;this.v=0}}
+   const l=Math.hypot(a,b),speed=(this.localMap.zone===true&&this.localMap.realPace?1.4:5)*(running?1.6:1)/Math.max(1,l),u=Math.sin(this.yaw),v=Math.cos(this.yaw);
+   if(!this.free&&(l||this.t))this.t+=dt;
+   const oldX=this.x,oldS=this.s;
+   if(!this.walker || this.walker.x!==x || this.walker.s!==s)
+    this.walker={x,s,vx:0,vs:0};
+   Object.assign(this.walker,{y:this.y,v:this.v});
+   stepWalker(this.walker,dt,(a*v+b*u)*speed,(b*v-a*u)*speed,
+    this.world.groundWeather.slip,(px,ps)=>this.moveAllowed(px,ps),(px,ps)=>this.groundAt(px,ps));
+   ({x:this.x,s:this.s,y:this.y,v:this.v}=this.walker);
+   x=this.x;s=this.s;spanish=isSpanish(x,s);
+   const ground=this.groundAt(x,s);
   // A short stride bob when walking, a longer and quicker one at a run.
   const pace=Math.hypot(this.x-oldX,this.s-oldS)>0.0002?1:0;
-  if(pace)this.bob+=dt*(running?9.2:7.5);
-  if(pace){this.foot=(this.foot||0)+dt;const step=running?0.34:0.46;if(this.foot>=step){this.foot-=step;sound(running?'footstepRun':'footstepWalk');}}
+  if(pace)this.bob+=dt*(running?13.5:9.2);
+  if(pace){this.foot=(this.foot||0)+dt;const step=running?0.4:0.55;if(this.foot>=step){this.foot-=step;sound(running?'footstepRun':'footstepWalk');}}
   cam.position.set(x,this.y+1.68+Math.sin(this.bob)*(running?0.045:0.028)*pace,-s);
   cam.rotation.set(this.pitch,-this.yaw,0,'YXZ');
   this.furniture.update(cam);
   }
    x=this.x;s=this.s;spanish=isSpanish(x,s);
-   if(!this.free){if(!this.cp&&Math.abs(x)<=16.5&&s>=230&&s<245)this.cp=1;if(this.cp===1&&Math.abs(x)<=22&&s>=OLYMPIC_STEPS.sStart){this.cp=2}
-   if(this.cp===2&&((spanish&&x>=SPANISH_STEPS.xBottom-1.5)||(inStadiumPodium(x,s)&&s>=OLYMPIC_STEPS.sEnd))){this.cp=3;this.done=true;sound('complete');haptic('impact');this.release();this.best=Math.min(this.best,this.t);this.result.hidden=false;this.result.innerHTML=`<small>3 / 3 · WEMBLEY STADIUM &amp; SPANISH STEPS</small><h2>Walk complete</h2>${time(this.t)} · Best ${time(this.best)}<p>Replay (R)　　　　 Explore (E)</p>`;this.buttons.forEach(b=>b.hidden=false);if(this.pad)this.pad.hidden=true}
+   if(!this.free&&!riverside(x,s)){if(!this.cp&&Math.abs(x)<=16.5&&s>=230&&s<245)this.cp=1;if(this.cp===1&&Math.abs(x)<=22&&s>=OLYMPIC_STEPS.sStart){this.cp=2}
+   if(this.cp===2&&((spanish&&x>=SPANISH_STEPS.xBottom-1.5)||(inStadiumPodium(x,s)&&s>=OLYMPIC_STEPS.sEnd))){this.cp=3;this.done=true;sound('complete');haptic('impact');this.release();this.best=Math.min(this.best,this.t);
+    this.result.innerHTML=`<small>3 / 3 · WEMBLEY STADIUM &amp; SPANISH STEPS</small>
+     <h2>Walk complete</h2><div>${time(this.t)} · Best ${time(this.best)}</div>
+     <div class="finish-controls"></div>`;
+    const controls=this.result.querySelector('.finish-controls');
+    this.buttons.forEach((button,i)=>{
+     button.hidden=false;
+     const caption=document.createElement('span');
+     caption.textContent=(i?'Explore':'Replay')+(this.touch?'':i?' (E)':' (R)');
+     controls.append(button,caption);
+    });
+    this.result.hidden=false;
+    if(this.pad)this.pad.hidden=true}
   }
   // The door prompt: what is beside you, and whether F would open it.
   }
-   const door=this.interiors.nearDoor(x,s);
-  if(door&&!this.bicycle.mounted&&!this.scooters.mounted){
+   const door=riverLift(x,s,this.upperBridge)??(onPitch(x,s)?{label:'Wembley Stadium podium'}:
+    Math.abs(x)<7&&Math.abs(s-655)<4?{label:'Wembley Stadium pitch'}:this.interiors.nearDoor(x,s));
+  if(door&&!this.bicycle.mounted&&!this.scooters.mounted&&!this.traffic.mounted){
    this.prompt.hidden=false;
    const place=door.address?`${door.label} · ${door.address}`:door.label;
-   const compactLabel=door.label.replace(/ Underground platforms?$/,' station');
-   const compactView=this.game.stage.clientWidth<=300||this.game.stage.clientWidth>this.game.stage.clientHeight;
-   this.prompt.textContent=this.touch?(compactView?'Enter station':`Enter ${compactLabel}`):`Enter ${place}  ·  F`;
+   this.prompt.textContent=this.touch?`Enter ${place}`:`Enter ${place}  ·  F`;
    if(this.doorButton){this.doorButton.hidden=false;this.doorButton.style.backgroundImage='var(--icon-door-open)';this.doorButton.setAttribute('aria-label',`Enter ${door.label}`)}
   }else{
    this.prompt.hidden=true;
    if(this.doorButton)this.doorButton.hidden=true;
   }
+  if(this.liftButton)this.liftButton.hidden=true;
   this.bar.hidden=false;
   this.tip.hidden=this.free||this.t>4;
-  if(!this.bicycle.mounted&&!this.scooters.mounted&&this.bicycle.near(x,s)){
+  if(!this.bicycle.mounted&&!this.scooters.mounted&&!this.traffic.mounted&&this.bicycle.near(x,s)){
     this.prompt.hidden=false;this.prompt.textContent=this.touch?'Mount the bicycle':'Press B to mount the bicycle';
     if(this.doorButton)this.doorButton.hidden=true;
    }
    if(this.bikeButton){
     const mounted=this.bicycle.mounted,label=mounted?'Dismount bicycle':'Mount bicycle';
-    this.bikeButton.hidden=this.scooters.mounted||(!mounted&&(!!this.scooters.near(x,s)||!this.bicycle.near(x,s)));
+    this.bikeButton.hidden=this.scooters.mounted||this.traffic.mounted||(!mounted&&(!!this.scooters.near(x,s)||!this.bicycle.near(x,s)));
     this.bikeButton.style.backgroundImage=`var(--icon-${mounted?'log-out':'bike'})`;
     this.bikeButton.setAttribute('aria-label',label);
    }
-   const scooterNear=!!this.scooters.near(x,s);
+   const scooterNear=!this.traffic.mounted&&!!this.scooters.near(x,s);
    if(scooterNear&&!this.scooters.mounted){
     this.prompt.hidden=false;this.prompt.textContent=this.touch?'Mount the shared e-scooter':'Press V to mount the e-scooter';
     if(this.doorButton)this.doorButton.hidden=true;
@@ -653,24 +956,21 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
     this.scooterButton.style.backgroundImage=`var(--icon-${mounted?'log-out':'zap'})`;
     this.scooterButton.setAttribute('aria-label',mounted?'Dismount e-scooter':'Mount shared e-scooter');
    }
-   if(this.bicycle.mounted||this.scooters.mounted)this.tip.hidden=false;
-   if(!door&&!this.bicycle.mounted&&!this.scooters.mounted&&!this.bicycle.near(x,s)&&!scooterNear){
-    const npc=this.population?.nearestAgent(x,s,2.4);
-    if(npc){
-     this.prompt.hidden=false;this.prompt.textContent=this.touch?'Ask for directions':'Ask for directions  ·  F';
-     if(this.doorButton){this.doorButton.hidden=false;this.doorButton.style.backgroundImage='var(--icon-message-circle)';this.doorButton.setAttribute('aria-label','Ask for directions');}
-    }
-   }
-   this.bar.hidden=!!this.scooters.mounted;
-   if(this.scooterReadout){this.scooterReadout.hidden=!this.scooters.mounted;if(this.scooters.mounted)this.scooterReadout.innerHTML=`<small>SHARED E-SCOOTER</small><strong>${(this.scooters.speed*3.6).toFixed(0)}</strong><span>km/h</span>`;}
+   const carNear=!!this.traffic.near(x,s);
+   if(carNear&&!this.traffic.mounted){this.prompt.hidden=false;this.prompt.textContent=this.touch?'Drive the car':'Press R to drive the car';if(this.doorButton)this.doorButton.hidden=true;}
+   if(this.carButton){this.carButton.hidden=!this.traffic.mounted&&!carNear;this.carButton.style.backgroundImage=`var(--icon-${this.traffic.mounted?'log-out':'car-front'})`;this.carButton.setAttribute('aria-label',this.traffic.mounted?'Exit car':'Drive car');}
+   if(this.bicycle.mounted||this.scooters.mounted||this.traffic.mounted)this.tip.hidden=false;
+   this.bar.hidden=!!this.scooters.mounted||!!this.traffic.mounted;
+   if(this.scooterReadout){this.scooterReadout.hidden=!this.scooters.mounted&&!this.traffic.mounted;if(this.scooters.mounted)this.scooterReadout.innerHTML=`<small>SHARED E-SCOOTER</small><strong>${(this.scooters.speed*3.6).toFixed(0)}</strong><span>km/h</span>`;else if(this.traffic.mounted)this.scooterReadout.innerHTML=`<small>UK CAR</small><strong>${Math.abs(this.traffic.speed*2.23694).toFixed(0)}</strong><span>mph</span>`;}
    const bar=this.bar;bar.querySelector('b').textContent=this.free?'Free walk':time(this.t);
-  if(bakerStreetAt(x,s)){
-   const bLoc=bakerPlace(x,s)||'Marylebone Road';
-   bar.querySelector('small').textContent=bLoc==='University of Westminster'?'35 MARYLEBONE ROAD · NW1':'CITY OF WESTMINSTER · ZONE 1';
+  if(riverside(x,s)||bakerStreetAt(x,s)){
+   const bLoc=riverside(x,s)?(this.upperBridge?'Glass walkways':riverPlace(x,s)):bakerPlace(x,s)||'Marylebone Road';
+   bar.querySelector('small').textContent=riverside(x,s)?'THAMES WALK · CENTRAL LONDON':bLoc==='University of Westminster'?'35 MARYLEBONE ROAD · NW1':'CITY OF WESTMINSTER · ZONE 1';
+   if(this.localMap.zone===true&&this.localMap.realPace)bar.querySelector('b').textContent='1.4 m/s';
    const bTitle=bar.querySelector('strong');bTitle.textContent=bLoc;
    bTitle.style.fontSize=bLoc.length>15?'clamp(14px,4.7vw,20px)':'';
    bar.querySelector('section').hidden=true;
-   this.syncBarPulse();
+   this.syncNavigation();
    return;
   }
   const street=Math.abs(x)>16.5&&!spanish&&!inStadiumPodium(x,s)?streetAt(x,s):'';
@@ -679,28 +979,28 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
   const onOlympicSteps=s>=OLYMPIC_STEPS.sStart&&s<=OLYMPIC_STEPS.sEnd&&Math.abs(x)<=OLYMPIC_STEPS.halfW;
   const onPodium=inStadiumPodium(x,s);
   bar.querySelector('small').textContent=outlet?'LONDON DESIGNER OUTLET':hall?street.toUpperCase():street?'WEMBLEY PARK':spanish?'SPANISH STEPS':onPodium?'WEMBLEY STADIUM':onOlympicSteps?'OLYMPIC STEPS':'WEMBLEY PARK';
-  const location=hall||street||(spanish?'Spanish Steps':onPodium?'Stadium Concourse':onOlympicSteps?'Olympic Steps':'Olympic Way');
+  const location=onPitch(x,s)?'Stadium Pitch':hall||street||(spanish?'Spanish Steps':onPodium?'Stadium Concourse':onOlympicSteps?'Olympic Steps':'Olympic Way');
   const title=bar.querySelector('strong');title.textContent=location;
   title.style.fontSize=location.length>15?'clamp(14px,4.7vw,20px)':'';
   let section=bar.querySelector('section');section.hidden=!!this.free||this.done||!!street;
-  let turn=this.cp===2&&s>=594&&s<=630,dx=turn?SPANISH_STEPS.xBottom-x:0,ds=this.cp===0?230-s:this.cp===1?OLYMPIC_STEPS.sStart-s:turn?0:SPANISH_STEPS.sCenter-s;
+  const steerSide=this.cp>=1&&s>=OLYMPIC_STEPS.sStart-6&&s<OLYMPIC_STEPS.sEnd&&Math.abs(x)<2.2;
+  const dx=steerSide?(x>=0?5.5:-5.5)-x:0;
+  const ds=this.cp===0?230-s:this.cp===1?OLYMPIC_STEPS.sStart-s:steerSide?0:OLYMPIC_STEPS.sEnd-s;
   section.firstChild.style.transform=`rotate(${Math.atan2(dx,ds)-this.yaw}rad)`;
   section.lastChild.textContent=`${this.cp+1}/3   ${['Fulton Road','Olympic Steps','Spanish Steps / Podium'][this.cp]} · ${Math.ceil(Math.hypot(dx,ds))} m`;
    this.syncNavigation();
    if(hall==='Felda House'){
     bar.querySelector('small').textContent='575 NORTH END ROAD';
    }
-   this.syncBarPulse();
  }
- /// Nudges the route title only when its place name actually changes, so the
- /// readout reacts to a new street or room without pulsing on every frame.
- syncBarPulse(){
-  if(!this.bar||this.bar.hidden)return;
-  const smallEl=this._barSmall||(this._barSmall=this.bar.querySelector('small'));
-  const titleEl=this._barTitle||(this._barTitle=this.bar.querySelector('strong'));
-  const key=`${smallEl?.textContent||''}|${titleEl?.textContent||''}`;
-  if(this._barKey!==undefined&&this._barKey!==key)pulse(titleEl,{scale:1.05});
-  this._barKey=key;
+ preRender(renderer,camera){
+  const onRiver=riverside(this.x,this.s)&&!this.interiors.active&&this.tube.mode==='street';
+  const extraHidden=this.vfx?.group?[this.vfx.group]:[];
+  if(onRiver&&this.thames){
+   this.thames.renderReflection(this.root,camera,[...(this.world?.reflectionHidden??[]),...extraHidden],this.game.quality.profile);
+  }else if(!this.interiors.active&&this.tube.mode==='street'){
+   this.world?.renderParkReflection(camera,this.root.userData.environment,extraHidden);
+  }
  }
- dispose(){this.ctrl.abort();this.population?.dispose();soundStopAmbient();soundStop();radioDispose();this.interiors?.dispose();this.teleport?.dispose();this.localMap?.dispose();this.bicycle?.dispose();this.scooters?.dispose();this.seasonAudio?.dispose();clearHUD();if(this.surfaces)this.surfaces.dispose();clearCharacterCaches()}
+ dispose(){this.presentation?.dispose();this.thames?.dispose();this.world?.dispose?.();this.world?.stadium.dispose();radioDispose();soundDispose();this.seasonAudio?.dispose();this.ctrl.abort();this.interiors?.dispose();this.teleport?.dispose();this.localMap?.dispose();this.bicycle?.dispose();this.scooters?.dispose();clearHUD();if(this.surfaces)this.surfaces.dispose()}
 }

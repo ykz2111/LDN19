@@ -269,9 +269,9 @@ function pavingTexture(columns = 6, rows = 4) {
 function ketleyPavingTexture() {
   const size = tile(1024), { albedo, height, a, h } = surface(size);
   const metres = 2.4;
-  // Orthogonal grid scaled to exact 200x100 mm bricks rotated 45 deg in periodic canvas
-  const step = size / 8; // 8 herringbone cycles across 2.4 m (~212 mm pitch)
-  const bw = step, bh = step * 0.5;
+  // Rotating the grid by 45° sends each 2.4 m tile translation to
+  // (16, ±16) half bricks. The two-unit by one-unit bond stays periodic.
+  const bh = size / (16 * Math.SQRT2), bw = 2 * bh;
   a.fillStyle = '#24272d';
   a.fillRect(0, 0, size, size);
   h.fillStyle = '#262626';
@@ -298,20 +298,14 @@ function ketleyPavingTexture() {
     ctxA.strokeRect(x + j * 1.4, y + j * 1.4, w - j * 2.8, d - j * 2.8);
   };
 
-  // Running herringbone in axis-aligned space: alternating L-pairs tile cleanly across 2.4 m
-  for (let row = -16; row < 28; row++) {
-    for (let col = -16; col < 28; col++) {
-      const idx = ((row + 64) * 97 + (col + 64) * 31) >>> 0;
-      const x = col * bh;
-      const y = row * bh;
-      if (((row - col) & 1) === 0) {
-        if ((row & 1) === 0) {
-          drawBrick(a, h, x, y, bw, bh, idx * 2 + 1);
-        } else {
-          drawBrick(a, h, x, y, bh, bw, idx * 2 + 3);
-        }
-      }
-    }
+  a.rotate(Math.PI/4);
+  h.rotate(Math.PI/4);
+  for (let row=-18;row<18;row++) for (let col=-2;col<34;col++) {
+    // Residues 0–1 are a horizontal brick. 3–2 form the vertical one.
+    const bond=(col-row)&3;
+    const seed=1+((col+row)&31)*37+((col-row)&31);
+    if (bond===0) drawBrick(a,h,col*bh,row*bh,bw,bh,seed);
+    if (bond===3) drawBrick(a,h,col*bh,row*bh,bh,bw,seed);
   }
   a.restore();
   h.restore();
@@ -917,15 +911,15 @@ function skyTexture(sunAzimuth, sunElevation, includeSun = true) {
 /// the surrounding city lifts the horizon into a warm brown haze, the cloud deck
 /// is lit from beneath by it, and the zenith stays a deep blue with a scatter of
 /// stars between the weather.
-function nightSkyTexture(moonAzimuth, moonElevation, includeMoon = true) {
+function nightSkyTexture(moonAzimuth, moonElevation, includeMoon = true, snow = false) {
   const width = tile(2048), height = Math.round(width / 2), element = canvas(width, height);
   const g = element.getContext('2d');
   const sky = g.createLinearGradient(0, 0, 0, height);
-  sky.addColorStop(0, '#04070f');
-  sky.addColorStop(0.3, '#08111f');
-  sky.addColorStop(0.42, '#111f33');
-  sky.addColorStop(0.48, '#26303f');
-  sky.addColorStop(0.505, '#4a3a2c');
+  sky.addColorStop(0, snow ? '#030914' : '#04070f');
+  sky.addColorStop(0.3, snow ? '#07162a' : '#08111f');
+  sky.addColorStop(0.42, snow ? '#102642' : '#111f33');
+  sky.addColorStop(0.48, snow ? '#263a50' : '#26303f');
+  sky.addColorStop(0.505, snow ? '#303846' : '#4a3a2c');
   sky.addColorStop(0.56, '#1d1b1b');
   sky.addColorStop(1, '#0a0a0c');
   g.fillStyle = sky;
@@ -933,10 +927,10 @@ function nightSkyTexture(moonAzimuth, moonElevation, includeMoon = true) {
 
   const random = rng(409);
   // Stars, thinning out toward the haze of the horizon.
-  for (let i = 0; i < 500; i++) {
+  for (let i = 0; i < (snow ? 720 : 500); i++) {
     const y = height * Math.pow(random(), 1.4) * 0.4;
     const x = random() * width;
-    const brightness = (0.12 + random() * 0.5) * (1 - y / (height * 0.42));
+    const brightness = (0.12 + random() * (snow ? .66 : .5)) * (1 - y / (height * 0.42));
     g.fillStyle = `rgba(226,236,255,${brightness.toFixed(3)})`;
     g.fillRect(x, y, random() < 0.15 ? 2 : 1, random() < 0.15 ? 2 : 1);
   }
@@ -957,8 +951,8 @@ function nightSkyTexture(moonAzimuth, moonElevation, includeMoon = true) {
   // The glow of the city along the horizon.
   const haze = g.createLinearGradient(0, height * 0.44, 0, height * 0.53);
   haze.addColorStop(0, 'rgba(120,84,48,0)');
-  haze.addColorStop(0.7, 'rgba(150,98,52,.30)');
-  haze.addColorStop(1, 'rgba(84,62,44,.12)');
+  haze.addColorStop(0.7, snow ? 'rgba(102,128,160,.20)' : 'rgba(150,98,52,.30)');
+  haze.addColorStop(1, snow ? 'rgba(68,88,116,.10)' : 'rgba(84,62,44,.12)');
   g.fillStyle = haze;
   g.fillRect(0, height * 0.44, width, height * 0.09);
 
@@ -1040,7 +1034,7 @@ export function createSurfaces(renderer) {
   function scanned(key, fallback, options, definition) {
     const photo = photoFinish(key);
     const material = register(key, {
-      ...(photo ? photo.maps : pair(fallback, options)),
+      ...(photo ? photo.maps : pair(fallback(), options)),
       ...definition,
       ...(photo ? { normalScale: new THREE.Vector2(1, 1), roughness: definition.roughness ?? 0.9 } : {})
     });
@@ -1051,7 +1045,8 @@ export function createSurfaces(renderer) {
   // Structural batches carry metre UVs. Tiles declare their physical extent,
   // so a 40 m wall has the same brick courses as a 4 m wall, and a long road
   // no longer stretches a handful of aggregate samples over its whole length.
-  const pavingData = pavingTexture();
+  let flags;
+  const pavingData = () => flags ??= pavingTexture();
   // Six 600 mm flags across, four 900 mm flags down, unless a 1.8 m scan loaded.
   // The main floor assigns its plane-wide repeat in way.js.
   scanned('paving', pavingData, { normal: 2.6 }, {
@@ -1068,8 +1063,7 @@ export function createSurfaces(renderer) {
   const banding = pair(bandingTexture(), { repeat: 2, normal: 1.6 });
   register('banding', { ...banding, roughness: 0.82, metalness: 0.02, envMapIntensity: 0.45 });
 
-  const asphaltData = asphaltTexture();
-  scanned('asphalt', asphaltData, { repeat: 6, normal: 1.4 }, {
+  scanned('asphalt', asphaltTexture, { repeat: 6, normal: 1.4 }, {
     color: 0xffffff, roughness: 0.94, metalness: 0.0, envMapIntensity: 0.45
   });
 
@@ -1077,36 +1071,36 @@ export function createSurfaces(renderer) {
     color: 0xd5d6d2, roughness: 0.72, metalness: 0.03, envMapIntensity: 0.62
   });
 
-  const brickRed = brickTexture({ base: [126, 74, 58], variance: 0.34, mortar: '#a9a49a', seed: 5 });
+  const brickRed = () => brickTexture({ base: [126, 74, 58], variance: 0.34, mortar: '#a9a49a', seed: 5 });
   scanned('brick-red', brickRed, { repeat: 1, normal: 3.0 }, {
     color: 0xffffff, roughness: 0.9, metalness: 0.0, envMapIntensity: 0.4
   });
-  const brickBuff = brickTexture({ base: [178, 150, 110], variance: 0.26, mortar: '#bdb6a8', seed: 8 });
+  const brickBuff = () => brickTexture({ base: [178, 150, 110], variance: 0.26, mortar: '#bdb6a8', seed: 8 });
   scanned('brick-buff', brickBuff, { repeat: 1, normal: 2.8 }, {
     color: 0xffffff, roughness: 0.9, metalness: 0.0, envMapIntensity: 0.4
   });
-  const brickGrey = brickTexture({ base: [136, 130, 122], variance: 0.2, mortar: '#a7a29a', seed: 14 });
+  const brickGrey = () => brickTexture({ base: [136, 130, 122], variance: 0.2, mortar: '#a7a29a', seed: 14 });
   scanned('brick-grey', brickGrey, { repeat: 1, normal: 2.6 }, {
     color: 0xffffff, roughness: 0.9, metalness: 0.0, envMapIntensity: 0.4
   });
 
 
   // Felda House's grey rainscreen panels, one cassette every 1.39 m.
-  scanned('panel-grey', panelTexture(), { repeat: 0.72, normal: 1.3 }, {
+  scanned('panel-grey', () => panelTexture(), { repeat: 0.72, normal: 1.3 }, {
     color: 0xffffff, roughness: 0.62, metalness: 0.08, envMapIntensity: 0.7
   });
 
-  scanned('render', renderTexture([204, 195, 178], 7), { repeat: 1, normal: 1.1 }, {
+  scanned('render', () => renderTexture([204, 195, 178], 7), { repeat: 1, normal: 1.1 }, {
     color: 0xffffff, roughness: 0.88, metalness: 0.0, envMapIntensity: 0.42
   });
-  scanned('render-ivory', renderTexture([226, 223, 214], 9), { repeat: 1, normal: 0.9 }, {
+  scanned('render-ivory', () => renderTexture([226, 223, 214], 9), { repeat: 1, normal: 0.9 }, {
     color: 0xf6f3ec, roughness: 0.78, metalness: 0.0, envMapIntensity: 0.5
   });
 
-  scanned('concrete', concreteTexture(13), { repeat: 1, normal: 1.2 }, {
+  scanned('concrete', () => concreteTexture(13), { repeat: 1, normal: 1.2 }, {
     color: 0xffffff, roughness: 0.86, metalness: 0.0, envMapIntensity: 0.42
   });
-  scanned('stone', stoneTexture(), { repeat: 1, normal: 1.5 }, {
+  scanned('stone', () => stoneTexture(), { repeat: 1, normal: 1.5 }, {
     color: 0xffffff, roughness: 0.78, metalness: 0.02, envMapIntensity: 0.5
   });
 
@@ -1197,15 +1191,27 @@ export function createSurfaces(renderer) {
   const env = createEnvironment(renderer);
   // The night environment is built the first time somebody asks for evening,
   // not at start-up: a second prefiltered sky is a real cost, and most visits to
-  // the promenade happen in daylight.
-  let nightEnv = null, indoorTarget = null;
-  function nightEnvironment() {
+  // the promenade happen in daylight. Local reflection probes are likewise baked
+  // lazily per environment identity, with mobile/performance profiles sharing
+  // compact cached probes.
+  let nightEnv = null, snowNightEnv = null;
+  const probeTargets = new Map();
+  function nightEnvironment(snow = false) {
+    if (snow) {
+      if (!snowNightEnv) snowNightEnv = createEnvironment(renderer, true, true);
+      return snowNightEnv;
+    }
     if (!nightEnv) nightEnv = createEnvironment(renderer, true);
     return nightEnv;
   }
-  function indoorEnvironment() {
-    if (!indoorTarget) indoorTarget = createIndoorEnvironment(renderer);
-    return indoorTarget.texture;
+  function indoorEnvironment(kind = 'residence', cachedOnly = false) {
+    const key = cachedOnly
+      ? (kind === 'tube' || kind === 'ambika' || kind === 'stadium-match' ? 'tube' : 'residence')
+      : kind;
+    if (!probeTargets.has(key)) {
+      probeTargets.set(key, createLocalProbe(renderer, key));
+    }
+    return probeTargets.get(key).texture;
   }
 
   const glow = glowTexture();
@@ -1241,43 +1247,116 @@ export function createSurfaces(renderer) {
       env.sky.dispose();
       env.target.dispose();
       env.pmrem.dispose();
-      if (indoorTarget) {
-        indoorTarget.dispose();
-        indoorTarget = null;
-      }
+      for (const target of probeTargets.values()) target.dispose();
+      probeTargets.clear();
       if (nightEnv) {
         nightEnv.sky.dispose();
         nightEnv.target.dispose();
         nightEnv.pmrem.dispose();
         nightEnv = null;
       }
+      if (snowNightEnv) {
+        snowNightEnv.sky.dispose();
+        snowNightEnv.target.dispose();
+        snowNightEnv.pmrem.dispose();
+        snowNightEnv = null;
+      }
     }
   };
 }
 
-/// A neutral, softly window-lit room probe. This is a lighting approximation,
-/// not a reconstruction of any property's windows. Baked once on first entry,
-/// so the active room gets local-looking reflections without six renders/frame.
-function createIndoorEnvironment(renderer) {
+const PROBE_SPECS = {
+  residence: {
+    bg: 0xaaa49a, shell: 0xbeb9b0, floor: 0x80766b,
+    ceiling: [1.25, 1.18, 1.04],
+    cards: [[6, 3.4, 0, .35, -7.9, 0, [3.2, 3.6, 4.1]]]
+  },
+  tube: {
+    bg: 0x202630, shell: 0x2e3540, floor: 0x5c5850,
+    ceiling: [0.35, 0.4, 0.48],
+    cards: [
+      [1.1, 14, -2.2, 2.85, 0, Math.PI / 2, [3.8, 4.05, 4.35]],
+      [1.1, 14, 2.2, 2.85, 0, Math.PI / 2, [3.8, 4.05, 4.35]],
+      [4.2, 1.2, -5.8, 0.4, 0, Math.PI / 2, [1.4, 0.35, 0.48]],
+      [4.2, 1.2, 5.8, 0.4, 0, -Math.PI / 2, [0.32, 0.62, 1.35]]
+    ]
+  },
+  campus: {
+    bg: 0xb3b5ae, shell: 0xc8c6bc, floor: 0x998e6e,
+    ceiling: [1.45, 1.42, 1.32],
+    cards: [
+      [9.5, 2.8, 0, 1.1, -7.9, 0, [3.5, 3.85, 4.3]],
+      [9.5, 2.2, -5.9, 1.2, 0, Math.PI / 2, [2.6, 2.9, 3.3]],
+      [2.4, 11, 0, 2.92, 0, Math.PI / 2, [2.2, 1.95, 1.55]]
+    ]
+  },
+  ambika: {
+    bg: 0x262726, shell: 0x3b3c39, floor: 0x454440,
+    ceiling: [0.28, 0.27, 0.26],
+    cards: [
+      [3.2, 9.0, 0, 2.9, 0, Math.PI / 2, [3.2, 2.55, 1.75]],
+      [2.4, 3.6, -5.8, 0.6, -2.0, Math.PI / 2, [1.8, 0.95, 0.45]],
+      [2.4, 3.6, 5.8, 0.6, 2.0, -Math.PI / 2, [1.6, 1.25, 0.72]]
+    ]
+  },
+  hotel: {
+    bg: 0x5c4f45, shell: 0x746457, floor: 0x473b33,
+    ceiling: [1.55, 1.22, 0.86],
+    cards: [
+      [5.4, 2.8, 0, 0.3, -7.9, 0, [2.4, 2.05, 1.65]],
+      [3.2, 2.2, -5.8, 0.5, 1.5, Math.PI / 2, [3.1, 2.25, 1.35]],
+      [3.2, 2.2, 5.8, 0.5, -1.5, -Math.PI / 2, [2.8, 2.0, 1.2]]
+    ]
+  },
+  retail: {
+    bg: 0xbab9b4, shell: 0xd0cfca, floor: 0x86847f,
+    ceiling: [2.15, 2.12, 2.04],
+    cards: [
+      [7.4, 3.4, 0, 0.4, -7.9, 0, [3.6, 3.7, 3.85]],
+      [6.0, 2.4, -5.85, 0.3, 0, Math.PI / 2, [2.8, 2.7, 2.5]],
+      [6.0, 2.4, 5.85, 0.3, 0, -Math.PI / 2, [2.8, 2.7, 2.5]]
+    ]
+  },
+  'stadium-match': {
+    bg: 0x182232, shell: 0x561922, floor: 0x214d26,
+    ceiling: [0.42, 0.56, 0.82],
+    cards: [
+      [7.5, 1.1, 0, 2.4, -7.8, 0, [5.2, 5.15, 4.95]],
+      [7.5, 1.1, 0, 2.4, 7.8, Math.PI, [5.2, 5.15, 4.95]],
+      [7.5, 1.1, -5.8, 2.3, 0, Math.PI / 2, [4.6, 4.65, 4.8]],
+      [7.5, 1.1, 5.8, 2.3, 0, -Math.PI / 2, [4.6, 4.65, 4.8]]
+    ]
+  }
+};
+
+/// Environment-specific local reflection probe. Baked once on first entry,
+/// giving architectural steel, glass, polished stone, and carriage windows
+/// local-looking reflections without six cube-camera renders per frame.
+function createLocalProbe(renderer, kind = 'residence') {
+  const spec = PROBE_SPECS[kind] || PROBE_SPECS.residence;
   const room = new THREE.Scene();
-  room.background = new THREE.Color(0xaaa49a);
+  room.background = new THREE.Color(spec.bg);
   const shell = new THREE.Mesh(new THREE.BoxGeometry(12, 6, 16),
-    new THREE.MeshBasicMaterial({ color: 0xbeb9b0, side: THREE.BackSide }));
+    new THREE.MeshBasicMaterial({ color: spec.shell, side: THREE.BackSide }));
   room.add(shell);
-  const windowCard = new THREE.Mesh(new THREE.PlaneGeometry(6, 3.4),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(3.2, 3.6, 4.1) }));
-  windowCard.position.set(0, .35, -7.9);
-  room.add(windowCard);
-  const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(8, 10),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(1.25, 1.18, 1.04) }));
+  const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(8, 12),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(...spec.ceiling) }));
   ceiling.rotation.x = Math.PI / 2;
   ceiling.position.y = 2.95;
   room.add(ceiling);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 16),
-    new THREE.MeshBasicMaterial({ color: 0x80766b }));
+    new THREE.MeshBasicMaterial({ color: spec.floor }));
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = -2.95;
   room.add(floor);
+  for (const [w, h, x, y, z, ry, rgb] of spec.cards) {
+    const card = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(...rgb), side: THREE.DoubleSide }));
+    card.position.set(x, y, z);
+    if (Math.abs(y) > 2.75 && ry === Math.PI / 2) card.rotation.x = Math.PI / 2;
+    else card.rotation.y = ry;
+    room.add(card);
+  }
   const pmrem = new THREE.PMREMGenerator(renderer);
   const size = window.matchMedia?.('(any-pointer: coarse)').matches ? 128 : 256;
   const target = pmrem.fromScene(room, .035, .1, 30, { size });
@@ -1294,16 +1373,16 @@ function createIndoorEnvironment(renderer) {
 /// a roughness-aware specular map. Glass and metal then reflect a real sky and
 /// a real ground instead of a flat colour, and every standard material picks up
 /// a physically plausible ambient term.
-function createEnvironment(renderer, night = false) {
+function createEnvironment(renderer, night = false, snow = false) {
   // Early-November afternoon daylight over Wembley (~13:45 GMT, 51.56° N):
   // ~17.1° elevation from the south-south-west (+X west, -Z south). At night
   // the moon stands high in the south-east and city glow lifts the horizon.
   const azimuth = night ? Math.PI * 1.28 : Math.PI * 0.78;
   const elevation = night ? Math.PI * 0.4 : Math.PI * 0.095;
-  const sky = night ? nightSkyTexture(azimuth, elevation, true) : skyTexture(azimuth, elevation, true);
+  const sky = night ? nightSkyTexture(azimuth, elevation, true, snow) : skyTexture(azimuth, elevation, true);
   // Strip the bright sun/moon disc before PMREM prefiltering so IBL provides
   // sky-fill only and never acts as a shadowless second directional sun.
-  const envSky = night ? nightSkyTexture(azimuth, elevation, false) : skyTexture(azimuth, elevation, false);
+  const envSky = night ? nightSkyTexture(azimuth, elevation, false, snow) : skyTexture(azimuth, elevation, false);
   const pmrem = new THREE.PMREMGenerator(renderer);
   pmrem.compileEquirectangularShader();
   const target = pmrem.fromEquirectangular(envSky);

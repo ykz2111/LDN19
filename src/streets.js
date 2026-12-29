@@ -4,7 +4,9 @@ import { OUTLET_PATH, OUTLET_FRONT, OUTLET_X0, OUTLET_X1 } from './outletPlan.js
 import { terrainY } from './coords.js';
 
 const roads = [
-  ['Bridge Road', 9, [[-180, -7], [-32, -7], [0, -7], [32, -7], [180, -7]]],
+  ['Bridge Road', 10, [[-180, -17.5], [-32, -17.5], [0, -17.5], [32, -17.5], [180, -17.5]], 9.0],
+  ['Bridge Road', 0, [[-26.8, -12.4], [-26.8, 1.5], [-19.5, 6]], 4.0],
+  ['Bridge Road', 0, [[26.8, -12.4], [26.8, 1.5], [19.5, 6]], 4.0],
   ['North End Road', 7, [[-7, 21], [-42, 45], [-92, 77], [-117, 109], [-137, 138], [-144, 149], [-149, 156], [-151, 171], [-174, 179]]],
   ['Albion Way', 6, [[-151, 171], [-149, 190], [-149, 234]]],
   ['Fulton Road', 8, [[-174, 236], [-149, 234], [-102, 230], [0, 230], [169, 229], [186, 226], [230, 202]]],
@@ -19,6 +21,8 @@ const roads = [
   ['Lakeside Way', 0, [[142.7, 576.3], [174, 574]]],
   ['Lakeside Way', 7, [[174, 574], [259, 574], [345, 575]]],
   ['North End Road', 0, [[-145, 150], [-144, 162]]],
+  ['Felda House', 0, [[-144, 155], [-139.7, 155]], 2.45],
+  ['Scape Wembley', 0, [[-113.3, 227], [-113.3, 225]], 2.55],
   ['Lakeside Way', 0, [[263, 574], [263, 620]]],
   ['Lakeside Way', 0, [[329, 575], [329, 620]]],
   ['London Designer Outlet', 0, OUTLET_PATH, 10]
@@ -69,7 +73,12 @@ export function streets({ face, flush }) {
       const x1 = e.x + e.u * ((k + 1) * stepLen);
       const s1 = e.s + e.v * ((k + 1) * stepLen);
       const ym = (terrainY(x0, s0) + terrainY(x1, s1)) * 0.5;
-      const f = face([x0, s0], [x1, s1]);
+      // Drape the whole section, including kerbs and paint, over both
+      // gradients. Otherwise the uphill end disappears below the terrain.
+      const grade = (terrainY(x1,s1)-terrainY(x0,s0))/stepLen;
+      const x = (x0+x1)/2, s = (s0+s1)/2;
+      const cross = (terrainY(x+e.v,s-e.u)-terrainY(x-e.v,s+e.u))/2;
+      const f = face([x0, s0], [x1, s1], grade, cross);
       if (!w) {
         f.box(stepLen / 2, ym + .014, 0, stepLen + 1.2, .024, e.r * 2 - .8, 0xffffff, 'paving');
         continue;
@@ -139,7 +148,8 @@ export function streets({ face, flush }) {
   frontage([-111, 126], [-84, 89], 22, 0xb39986);
   frontage([-162, 189], [-160, 221], 28, 0xa05f50);
   frontage([-159, 246], [-53, 242], 21, 0xc88568);
-  frontage([162, 216], [48, 217], 23, 0xa26b58);
+  // Trim generic Fulton Rd north frontage well east of Troubadour Wembley Park Theatre (x = 127.2..173.2).
+  frontage([120, 216], [48, 217], 23, 0xa26b58);
   frontage([198, 313], [220, 351], 22, 0xd3c0ae);
   frontage([307, 300], [205, 164], 15, 0xc59e81);
   frontage([250, 328], [297, 297], 21, 0xb2a69e);
@@ -153,6 +163,7 @@ export function streets({ face, flush }) {
     f.label(1.65, y0 + 2.85, .068, 3.22, .44, heading, '#163653', '#ffda7c');
     f.label(1.65, y0 + 2.41, .068, 3.22, .44, line, '#163653');
   }
+  blade(-24.8, -12.0, 'BRIDGE ROAD · A4089', '‹  Buses  ·  Station  ›');
   blade(-17.8, 37, 'NORTH END ROAD', '‹   Felda House');
   blade(-17.8, 232, 'FULTON ROAD', '‹   Scape Wembley');
   blade(18.0, 482, 'ENGINEERS WAY', 'Civic Centre  ·  Arena  ›');

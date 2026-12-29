@@ -1,14 +1,34 @@
-import { addButton, addText } from './hud.js';
+import { lake, paths, roads } from './regentsPlan.js';
+import {riverside, walks, stops as riverStops} from './thamesPlan.js';
+import { BAKER, BAKER_STOPS, BAKER_WALKS, bakerStreetAt } from './bakerPlan.js';
+import { addButton, addText, setDirectoryOpen } from './hud.js';
 import { registerIcons } from './icons.js';
 import { MAP_ROADS } from './streets.js';
 import { DOORS } from './interiors.js';
 
+// Cross the Fulton Road centreline so the route graph splits at the approach.
+const theatre = DOORS.find(door => door.theatre);
+const theatrePath = { name: 'Theatre approach', width: 0, points: [[theatre.x, 230], [theatre.x, theatre.s]] };
 const MAP_PATHS = [
+  theatrePath,
   ...MAP_ROADS.map(([name, width, points]) => ({ name, width, points })),
   // Olympic Way is the 33 m pedestrian spine from the station to the Stadium steps.
   { name: 'Olympic Way', width: 28, points: [[0, -3], [0, 230], [0, 474], [0, 574]] },
   { name: 'Olympic Steps', width: 32, points: [[0, 574], [0, 624]] },
-  { name: 'Spanish Steps', width: 14, points: [[0, 624], [48, 604], [78, 604]] }
+  { name: 'Spanish Steps', width: 14, points: [[0, 624], [5.5, 624], [24, 624], [48, 604], [78, 604]] }
+];
+
+// Routing bypasses the central Olympic Steps inclinator (|x| < 1.55 blocked in BootScene.allowed)
+// by guiding pedestrians up the flanking side stairs at x = ±5.5 m.
+const ROUTE_PATHS = [
+  theatrePath,
+  ...MAP_ROADS.map(([name, width, points]) => ({ name, width, points })),
+  { name: 'Olympic Way', width: 28, points: [[0, -3], [0, 230], [0, 474], [0, 574]] },
+  { name: 'Olympic Steps East Stair', width: 10, points: [[0, 574], [-5.5, 574], [-5.5, 624], [0, 624]] },
+  { name: 'Olympic Steps West Stair', width: 10, points: [[0, 574], [5.5, 574], [5.5, 624], [0, 624]] },
+  // Join the Spanish Steps beyond the upper flight. A diagonal from the
+  // centre creates a shortcut through the lift shaft below the landing.
+  { name: 'Spanish Steps', width: 14, points: [[5.5, 624], [24, 624], [48, 604], [78, 604]] }
 ];
 
 const MAP = {
@@ -19,10 +39,25 @@ const MAP = {
   north: -20
 };
 
-function mapPoint(x, s) {
+// Wider schematic projection keeps the station approaches distinct on phones.
+const ZONE_MAP = { left: 25, top: 20, scale: 1.2, scaleX: 1.5, west: 150, north: 1890 };
+const ZONE_ROADS = [
+  ...roads.map(points=>({points,width:12})), ...paths.map(points=>({points,width:0})),
+  { width: 28, points: [[BAKER.x0,2568],[BAKER.x1,2568]] },
+  { width: 16, points: [[84,2370],[84,2690]] },
+  { width: 12, points: [[-1,2370],[-1,2553]] },
+  ...[36,-82,-114].map(x => ({ width: 12, points: [[x,2583],[x,2690]] }))
+];
+const ZONE_LABELS = [
+  ['REGENT’S PARK',-192,2010], ['221B',117,2360], ['BAKER ST',24,2450],
+  ['BOATING LAKE',-112,2298], ['MADAME TUSSAUDS',-123,2506],
+  ['MARYLEBONE ROAD',-192,2570], ['WESTMINSTER',-24,2625]
+];
+
+function mapPoint(x, s, map = MAP) {
   return {
-    x: MAP.left + (MAP.west - x) * MAP.scale,
-    y: MAP.top + (s - MAP.north) * MAP.scale
+    x: map.left + (map.west - x) * (map.scaleX ?? map.scale),
+    y: map.top + (s - map.north) * map.scale
   };
 }
 
@@ -34,17 +69,17 @@ function cross(ax, ay, bx, by) {
   return ax * by - ay * bx;
 }
 
-function pathData(points) {
+function pathData(points, map) {
   return points.map((point, index) => {
-    const p = mapPoint(point.x, point.s);
+    const p = mapPoint(point.x, point.s, map);
     return `${index ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
   }).join(' ');
 }
 
-function buildNetwork() {
+function buildNetwork(paths) {
   const segments = [];
-  for (let pathIndex = 0; pathIndex < MAP_PATHS.length; pathIndex++) {
-    const path = MAP_PATHS[pathIndex];
+  for (let pathIndex = 0; pathIndex < paths.length; pathIndex++) {
+    const path = paths[pathIndex];
     for (let i = 1; i < path.points.length; i++) {
       const a = { x: path.points[i - 1][0], s: path.points[i - 1][1] };
       const b = { x: path.points[i][0], s: path.points[i][1] };
@@ -103,13 +138,15 @@ function buildNetwork() {
   return { nodes, edges, adjacency };
 }
 
-const NETWORK = buildNetwork();
+const NETWORK = buildNetwork(ROUTE_PATHS);
+const RIVER_NETWORK = buildNetwork(walks);
+const ZONE_NETWORK = buildNetwork(BAKER_WALKS);
 
-function nearestEdge(point) {
+function nearestEdge(point, network) {
   let best = null;
   let bestDistance = Infinity;
-  for (const edge of NETWORK.edges) {
-    const a = NETWORK.nodes[edge.from], b = NETWORK.nodes[edge.to];
+  for (const edge of network.edges) {
+    const a = network.nodes[edge.from], b = network.nodes[edge.to];
     const dx = b.x - a.x, ds = b.s - a.s;
     const lengthSquared = dx * dx + ds * ds;
     const t = lengthSquared ? Math.max(0, Math.min(1, ((point.x - a.x) * dx + (point.s - a.s) * ds) / lengthSquared)) : 0;
@@ -123,16 +160,16 @@ function nearestEdge(point) {
   return best;
 }
 
-function routeBetween(origin, destination) {
-  const start = nearestEdge(origin);
-  const end = nearestEdge(destination);
+function routeBetween(origin, destination, network) {
+  const start = nearestEdge(origin, network);
+  const end = nearestEdge(destination, network);
   if (!start || !end) return { points: [origin, destination], distance: distance(origin, destination) };
 
   const direct = start.edge === end.edge
     ? distance(origin, start.point) + distance(start.point, end.point) + distance(end.point, destination)
     : Infinity;
 
-  const { nodes, adjacency } = NETWORK;
+  const { nodes, adjacency } = network;
   const distances = new Float64Array(nodes.length);
   distances.fill(Infinity);
   const previous = new Int32Array(nodes.length);
@@ -180,9 +217,9 @@ function routeBetween(origin, destination) {
   return { points: compact, distance: totalDistance };
 }
 
-function streetSvg() {
-  return MAP_PATHS.map(({ width, points }) => {
-    const path = pathData(points.map(([x, s]) => ({ x, s })));
+function streetSvg(paths, map) {
+  return paths.map(({ width, points }) => {
+    const path = pathData(points.map(([x, s]) => ({ x, s })), map);
     const roadWidth = width > 0 ? Math.max(4, width * 0.9) : 7;
     if (width === 0) return `<path class="map-street-walk" d="${path}" stroke-width="${roadWidth}"/>`;
     return `<path class="map-street-outline" d="${path}" stroke-width="${roadWidth + 2.2}"/><path class="map-street" d="${path}" stroke-width="${roadWidth}"/>`;
@@ -200,7 +237,7 @@ const STREET_LABELS = [
 ];
 
 export class LocalMap {
-  constructor(bicycle, onToggle) {
+  constructor(bicycle, onToggle, touch) {
     this.onToggle = onToggle;
     this.isOpen = false;
     this.player = { x: 0, s: 0, yaw: 0 };
@@ -209,15 +246,17 @@ export class LocalMap {
     this.routeOrigin = null;
 
     const station = DOORS.find(door => door.id === 'station');
-    const residences = DOORS.filter(door => door.id !== 'station' && !door.outlet && !door.shop);
+    const residences = DOORS.filter(door => door.id !== 'station' && !door.outlet && !door.shop && !door.theatre);
     const outlets = DOORS.filter(door => door.outlet);
     const shops = DOORS.filter(door => door.shop);
     this.destinations = [
       { id: 'station', name: 'Wembley Park station', type: 'station', x: station.x, s: station.s },
       { id: 'bike-rack', name: 'Olympic Way bike rack', type: 'bike', x: bicycle.rackX, s: bicycle.rackS },
+      ...DOORS.filter(door => door.theatre).map(door => ({ id: door.id, name: door.label, type: 'theatre', x: door.x, s: door.s })),
       ...residences.map(door => ({ id: door.id, name: door.label, type: 'residence', x: door.x, s: door.s })),
       // London Designer Outlet's late-2019 first row: one destination per unit.
       ...outlets.map(door => ({ id: door.id, name: door.label, type: 'outlet', x: door.x, s: door.s })),
+      { id: 'podium', name: 'Wembley Stadium podium', type: 'podium', x: 0, s: 626 },
       // Late-2019 Olympic Way markets, hotel and convenience shops.
       ...shops.map(door => ({ id: door.id, name: door.label, type: 'shop', x: door.x, s: door.s }))
     ];
@@ -230,36 +269,69 @@ export class LocalMap {
     this.panel = addText('', { inset: '0' });
     this.panel.className = 'local-map-overlay';
     this.panel.hidden = true;
+    this.panel.setAttribute('role', 'dialog');
+    this.panel.setAttribute('aria-modal', 'true');
+    this.panel.setAttribute('aria-label', 'Local street map');
+    this.wembleyStops = this.destinations;
+    this.touch = touch;
+    this.renderDistrict(false);
+  }
+
+  togglePace() {
+    if(this.zone!==true)return;
+    this.realPace=!this.realPace;
+    this.updatePaceLabel();
+  }
+
+  updatePaceLabel() {
+    this.paceButton.textContent=(this.touch?'Pace':'P · Pace')+(this.realPace?' 1.4 m/s':' 5 m/s');
+    this.paceButton.setAttribute('aria-pressed',String(!!this.realPace));
+  }
+
+  renderDistrict(zone) {
+    this.zone = zone;
+    const river = zone === 'river';
+    this.destination = this.route = this.routeOrigin = null;
+    this.destinations = river ? riverStops : zone ? BAKER_STOPS : this.wembleyStops;
+    const map = this.map = river ? {left:32,top:50,west:-10700,north:5550,scale:.235} : zone ? ZONE_MAP : MAP;
+    const touch = this.touch;
+    const district = river ? 'Thames Walk' : zone ? 'Marylebone · Zone 1' : 'Wembley Park · HA9';
     this.panel.innerHTML = `<div class="local-map-card">
-      <header class="local-map-head"><div><div class="local-map-kicker">WEMBLEY PARK · HA9</div><h2>Local street map</h2></div></header>
+      <header class="local-map-head"><div><div class="local-map-kicker">${district.toUpperCase()}</div><h2>Local street map</h2></div></header>
       <div class="local-map-layout">
         <div class="local-map-stage">
-          <svg class="local-map-svg" viewBox="0 0 548 650" role="img" aria-label="Local street map of Wembley Park with your heading and destination markers">
-            <rect class="local-map-canvas" x="0" y="0" width="548" height="650" rx="12"/>
-            <ellipse cx="${mapPoint(-1.4, 786.6).x.toFixed(1)}" cy="${mapPoint(-1.4, 786.6).y.toFixed(1)}" rx="${(151 * MAP.scale).toFixed(1)}" ry="${(128 * MAP.scale).toFixed(1)}" fill="rgba(166,29,36,0.12)" stroke="rgba(230,234,239,0.42)" stroke-width="2" aria-hidden="true"/>
-            <g aria-hidden="true">${streetSvg()}</g>
-            <g class="map-street-names" aria-hidden="true">${STREET_LABELS.map(([name, x, s]) => {
-              const p = mapPoint(x, s);
-              return `<text class="map-street-label" x="${p.x.toFixed(1)}" y="${p.y.toFixed(1)}">${name}</text>`;
+          <svg class="local-map-svg ${zone ? 'zone-map' : ''}" viewBox="${river ? '0 0 1000 430' : zone ? '0 0 1000 1000' : '0 0 548 650'}" role="img" aria-label="Local street map of ${district} with your heading and destination markers">
+            <rect class="local-map-canvas" x="0" y="0" width="100%" height="100%" rx="12"/>
+            ${river ? `<path fill="#316681" d="${pathData([...walks[0].points,...walks[1].points.slice().reverse()].map(([x,s])=>({x,s})),map)}Z"/>` : zone ? `<path fill="#316681" d="${pathData(lake.map(([x,s])=>({x,s})),map)}Z"/>` : `<ellipse cx="${mapPoint(-1.4, 786.6).x.toFixed(1)}" cy="${mapPoint(-1.4, 786.6).y.toFixed(1)}" rx="${(151 * MAP.scale).toFixed(1)}" ry="${(128 * MAP.scale).toFixed(1)}" fill="rgba(166,29,36,0.12)" stroke="rgba(230,234,239,0.42)" stroke-width="2" aria-hidden="true"/>`}
+            <g aria-hidden="true">${streetSvg(river ? walks : zone ? ZONE_ROADS : MAP_PATHS, map)}</g>
+            <g class="map-street-names" aria-hidden="true">${(river ? [['THAMES',-13000,5820]] : zone ? ZONE_LABELS : STREET_LABELS).map(([name, x, s]) => {
+              const p = mapPoint(x, s, this.map);
+              return `<text class="map-street-label" ${zone===true?'style="font-size:23px"':''} x="${p.x.toFixed(1)}" y="${p.y.toFixed(1)}">${name}</text>`;
             }).join('')}</g>
             <path class="map-route" id="local-map-route" pathLength="1" d=""/>
             <g class="local-map-markers" aria-hidden="true">${this.destinations.map((destination, index) => {
-              const p = mapPoint(destination.x, destination.s);
+              const p = mapPoint(destination.x, destination.s, map);
+              if(river && index===0)p.y-=16;
+              if(river && index===2)p.y+=16;
+              const baker = zone === true;
+              // Separate the two markers just 10 m apart at the station door.
+              if(baker && destination.id==='baker-main')p.x-=15;
+              if(baker && destination.id==='holmes')p.x+=16;
               const small = destination.type === 'outlet' || destination.type === 'shop';
               const key = index < 9 ? index + 1 : index === 9 ? 0 : index + 1;
-              return `<g class="map-marker map-marker--${destination.type}" data-destination="${destination.id}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})"><circle class="map-marker-halo" r="${small ? 6.4 : 10}"/><circle class="map-marker-dot" r="${small ? 5 : 8}"/><text class="map-marker-index" y=".5">${key}</text></g>`;
+              return `<g class="map-marker map-marker--${destination.type}" data-destination="${destination.id}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})"><circle class="map-marker-halo" r="${baker ? 20 : zone ? 15 : small ? 6.4 : 10}"/><circle class="map-marker-dot" r="${baker ? 18 : zone ? 13 : small ? 5 : 8}"/><text class="map-marker-index" ${baker ? 'style="font-size:23px"' : ''} y=".5">${key}</text></g>`;
             }).join('')}</g>
             <g id="local-map-player" transform="translate(0 0) rotate(180)"><circle class="map-user-ring" r="9"/><path class="map-user-arrow" d="M0 -7 L4.8 5.5 L0 3.3 L-4.8 5.5 Z"/></g>
           </svg>
-          <div class="local-map-legend" aria-hidden="true"><span><i></i>Station</span><span><i class="legend-bike"></i>Bike rack</span><span><i class="legend-home"></i>Residence</span><span><i class="legend-outlet"></i>Outlet</span><span><i class="legend-shop"></i>Shop &amp; market</span></div>
+          <div class="local-map-legend" aria-hidden="true"><span><i></i>Station</span>${zone ? '<span><i class="legend-theatre"></i>Landmark</span>'+ (river?'':'<span><i class="legend-podium"></i>Campus</span>') : `<span><i class="legend-bike"></i>Bike rack</span><span><i class="legend-home"></i>Residence</span><span><i class="legend-outlet"></i>Outlet</span><span><i class="legend-shop"></i>Shop &amp; market</span><span><i class="legend-theatre"></i>Theatre</span><span><i class="legend-podium"></i>Podium</span>`}</div>
         </div>
         <aside class="local-map-destinations">
-          <div class="local-map-list-title"><span>DESTINATIONS</span><span>TAP · OR PRESS 1–9, 0</span></div>
+          <div class="local-map-list-title"><span>DESTINATIONS</span><span>${touch ? 'TAP TO ROUTE' : 'PRESS 1–9, 0'}</span></div>
           <div class="local-map-list"></div>
           <div class="local-map-route-summary"><span class="local-map-route-label">Choose a destination to plot a route</span><strong class="local-map-distance">—</strong></div>
         </aside>
       </div>
-      <footer class="local-map-foot"><span>NORTH UP · STREET DISTANCES</span><span>M OR ESC TO CLOSE</span></footer>
+      <footer class="local-map-foot"><span>${zone ? '© OpenStreetMap contributors · ODbL' : 'NORTH UP · STREET DISTANCES'}</span><span>${touch ? 'TAP × TO CLOSE' : 'M OR ESC TO CLOSE'}</span></footer>
     </div>`;
 
     const card = this.panel.querySelector('.local-map-card');
@@ -269,13 +341,21 @@ export class LocalMap {
     });
     card.querySelector('.local-map-head').appendChild(this.closeButton);
 
+    if(zone===true){
+      this.paceButton=document.createElement('button');
+      this.paceButton.className='map-destination';
+      this.paceButton.style.cssText='width:auto;min-height:44px;padding:0 10px;font-size:12px';
+      this.paceButton.onclick=()=>this.togglePace();
+      this.updatePaceLabel();
+      this.closeButton.before(this.paceButton);
+    }
     const list = this.panel.querySelector('.local-map-list');
     this.destinationButtons = this.destinations.map((destination, index) => {
       const button = addButton({
         label: `Route to ${destination.name}`,
         className: 'map-destination',
         style: { position: 'relative', width: '100%', height: '48px' },
-        onPress: () => this.selectDestination(destination.id)
+        activateOnClick: true, onPress: () => this.selectDestination(destination.id)
       });
       button.innerHTML = `<span class="map-destination-number">${index < 9 ? index + 1 : index === 9 ? 0 : index + 1}</span><span class="map-destination-name">${destination.name}</span>`;
       button.style.setProperty('--i', String(Math.min(index, 12)));
@@ -292,7 +372,7 @@ export class LocalMap {
 
   setOpen(open) {
     this.isOpen = !!open;
-    this.panel.hidden = !this.isOpen;
+    setDirectoryOpen(this.panel, this.toggleButton, this.isOpen, this.closeButton);
     this.toggleButton.setAttribute('aria-label', this.isOpen ? 'Close local map' : 'Open local map');
     if (this.isOpen) this.update(this.player.x, this.player.s, this.player.yaw, true);
   }
@@ -319,18 +399,20 @@ export class LocalMap {
   }
 
   update(x, s, yaw, forceRoute = false) {
+    const zone = riverside(x,s) ? 'river' : bakerStreetAt(x, s);
+    if (zone !== this.zone) this.renderDistrict(zone);
     this.player.x = x;
     this.player.s = s;
     this.player.yaw = yaw;
-    const p = mapPoint(x, s);
-    this.playerMarker.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${(180 + yaw * 180 / Math.PI).toFixed(1)})`);
+    const p = mapPoint(x, s, this.map);
+    this.playerMarker.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${(180 + yaw * 180 / Math.PI).toFixed(1)}) scale(${zone ? 1.5 : 1})`);
 
     if (!this.destination) return;
-    const moved = !this.routeOrigin || Math.hypot(x - this.routeOrigin.x, s - this.routeOrigin.s) >= 0.45;
+    const moved = !this.routeOrigin || Math.hypot(x - this.routeOrigin.x, s - this.routeOrigin.s) >= 0.30;
     if (!forceRoute && !moved) return;
     this.routeOrigin = { x, s };
-    this.route = routeBetween({ x, s }, this.destination);
-    this.routePath.setAttribute('d', pathData(this.route.points));
+    this.route = routeBetween({ x, s }, this.destination, zone==='river' ? RIVER_NETWORK : zone ? ZONE_NETWORK : NETWORK);
+    this.routePath.setAttribute('d', pathData(this.route.points, this.map));
     this.distanceLabel.textContent = `${Math.ceil(this.route.distance)} m`;
     this.routeLabel.textContent = `ROUTE TO ${this.destination.name.toUpperCase()}`;
   }

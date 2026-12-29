@@ -1,3 +1,4 @@
+import { JUB_STOPS, MET_STOPS } from './railPlan.js';
 import {
   InteriorKit, canvasTexture, fitText, drawRoundel, propBox, tvScreen
 } from './interiorKit.js';
@@ -50,6 +51,7 @@ export function buildStationHall(ctx) {
     P('satin', 0xe2e5e6, 0, 0.96, -0.33, 0.76, 1.7, 0.05);
     // Screen, contactless pad, card slot, ticket tray and instruction strip.
     P('matte', 0x10171f, 0.05, 1.43, -0.36, 0.46, 0.38, 0.035);
+    for(let j=0;j<7;j++) P('matte',0x141d2a,0,.33+j*.048,-.357,.49,.022,.015);
     P('glow', 0x56a9e8, 0.05, 1.43, -0.385, 0.37, 0.29, 0.016);
     P('glow', 0xf8f3df, 0.05, 1.43, -0.397, 0.15, 0.1, 0.01);
     P('matte', 0x1b2733, -0.24, 1.31, -0.36, 0.22, 0.42, 0.04);
@@ -103,10 +105,68 @@ export function buildStationHall(ctx) {
   const wayOut = canvasTexture(768, 192, (g, cw, ch) => {
     g.fillStyle = '#f5c518'; g.fillRect(0, 0, cw, ch);
     g.fillStyle = '#11151a';
-    fitText(g, 'WAY OUT', cw * 0.4, ch * 0.5, cw * 0.62, 92, '#11151a', 900, 'left');
-    g.font = 'bold 124px Arial'; g.textAlign = 'center'; g.fillText('↗', cw * 0.85, ch * 0.6);
+    fitText(g, 'WAY OUT · OLYMPIC WAY & STADIUM', cw * 0.44, ch * 0.48, cw * 0.74, 52, '#11151a', 900);
+    fitText(g, 'Grand Steps to Wembley Stadium & Arena', cw * 0.44, ch * 0.80, cw * 0.70, 24, '#232830', 700);
+    g.font = 'bold 108px Arial'; g.textAlign = 'center'; g.fillText('↗', cw * 0.90, ch * 0.62);
   });
-  kit.sign(wayOut, 0, 3.38, 0.36, 3.5, 0.88, Math.PI);
+  kit.sign(wayOut, 0, 3.38, 0.36, 4.2, 0.92, Math.PI);
+
+  // Daylight exterior backdrop beyond the open south doors (Olympic Way & Wembley Stadium Arch)
+  const olympicBackdrop = canvasTexture(768, 512, (g, cw, ch) => {
+    const sky = g.createLinearGradient(0, 0, 0, ch * 0.62);
+    sky.addColorStop(0, '#a6c8e4'); sky.addColorStop(1, '#eef5fa');
+    g.fillStyle = sky; g.fillRect(0, 0, cw, ch);
+    g.fillStyle = '#c4c7cb'; g.fillRect(0, ch * 0.62, cw, ch * 0.38);
+    // Wembley Stadium Arch straight down Olympic Way
+    g.strokeStyle = '#f8fafc'; g.lineWidth = 8;
+    g.beginPath(); g.arc(cw / 2, ch * 0.63, 148, Math.PI, Math.PI * 2); g.stroke();
+    g.fillStyle = '#8b96a0'; g.fillRect(cw / 2 - 140, ch * 0.54, 280, 44);
+    for (const side of [-1, 1]) {
+      g.fillStyle = side < 0 ? '#a85b43' : '#b7a894';
+      g.fillRect(cw / 2 + side * 230 - 70, ch * 0.28, 140, ch * 0.4);
+    }
+    g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(0, 0, cw, ch);
+  });
+  const olympicView = kit.sign(olympicBackdrop, 0, 1.48, -0.42, 4.2, 2.85, Math.PI);
+  (group.userData.views ??= []).push(olympicView.material);
+
+  // -------------------------------------- Second Real-Life Exit: Bridge Road (A4089) Step-Free Street Portal
+  // Located on the unpaid concourse wing (x = -8.4, s = 0.45) with TfL yellow Way Out lightbox & bus map
+  {
+    const bx = -8.4;
+    for (const side of [-1, 1]) {
+      kit.box(S['metal-bright'], bx + side * 1.65, 1.38, 0.24, 0.12, 2.76, 0.22);
+    }
+    kit.box(S['metal-bright'], bx, 2.78, 0.24, 3.42, 0.12, 0.22);
+    const bridgeBackdrop = canvasTexture(512, 384, (g, cw, ch) => {
+      const sky = g.createLinearGradient(0, 0, 0, ch * 0.54);
+      sky.addColorStop(0, '#9ec2e0'); sky.addColorStop(1, '#eaf2f8');
+      g.fillStyle = sky; g.fillRect(0, 0, cw, ch);
+      g.fillStyle = '#6b7075'; g.fillRect(0, ch * 0.58, cw, ch * 0.42);
+      // Redbrick Bridge Road shopping parade & red London double-decker bus passing outside
+      g.fillStyle = '#9a5443'; g.fillRect(20, ch * 0.24, cw - 40, ch * 0.36);
+      g.fillStyle = '#4b1e52'; g.fillRect(60, ch * 0.42, 180, 26);
+      g.fillStyle = '#d42027'; g.fillRect(260, ch * 0.40, 175, 92);
+      g.fillStyle = '#cbe0ee'; g.fillRect(272, ch * 0.43, 150, 28);
+    });
+    const bridgeView = kit.sign(bridgeBackdrop, bx, 1.38, 0.19, 3.16, 2.66, Math.PI);
+    (group.userData.views ??= []).push(bridgeView.material);
+    kit.box(S.glass, bx - 0.8, 1.36, 0.26, 1.45, 2.62, 0.04);
+    kit.box(S.glass, bx + 0.8, 1.36, 0.26, 1.45, 2.62, 0.04);
+    const bridgeWayOut = canvasTexture(768, 192, (g, cw, ch) => {
+      g.fillStyle = '#f5c518'; g.fillRect(0, 0, cw, ch);
+      fitText(g, 'WAY OUT · BRIDGE ROAD (A4089)', cw * 0.46, ch * 0.44, cw * 0.78, 46, '#11151a', 900);
+      fitText(g, 'Step-free street level · Buses 83 · 182 · 206 · 223 · 297', cw * 0.46, ch * 0.78, cw * 0.78, 23, '#1c222b', 700);
+      g.font = 'bold 96px Arial'; g.textAlign = 'center'; g.fillText('↖', cw * 0.91, ch * 0.60);
+    });
+    kit.sign(bridgeWayOut, bx, 3.36, 0.36, 3.8, 0.88, Math.PI);
+    const bridgeMat = canvasTexture(512, 160, (g, cw, ch) => {
+      g.fillStyle = '#26313a'; g.fillRect(0, 0, cw, ch);
+      fitText(g, 'BRIDGE ROAD EXIT · STEP-FREE', cw / 2, ch * 0.48, cw - 40, 34, '#ffe28a', 800);
+      fitText(g, 'PRESS E TO STEP OUT ONTO BRIDGE ROAD', cw / 2, ch * 0.78, cw - 40, 20, '#cfdbe3', 700);
+    });
+    kit.decal(bridgeMat, bx, 1.18, 2.4, 0.85, 0.013, 0, { roughness: 0.96 });
+  }
 
   // Entrance mats and an inlaid wayfinding strip on the granite floor.
   const matTex = canvasTexture(512, 192, (g, cw, ch) => {
@@ -134,12 +194,15 @@ export function buildStationHall(ctx) {
     // Near and far reader pads, each with a contactless target and status light.
     for (const side of [-1, 1]) {
       const rs = gateS + side * 0.46;
+      kit.ibox('matte',0x172531,x,.85,gateS+side*.74,.234,.215,.035);
+      for(const wing of [-1,1]) kit.irod('glow',gateGreen,x,.802,gateS+side*.766,x+wing*.061,.88,gateS+side*.766,.012);
+      for(let j=0;j<5;j++) kit.ibox('metal',0x434d5b,x,.24+.046*j,gateS+side*.739,.16,.012,.02);
       kit.ibox('gloss', readerPad, x, 1.115, rs, wide ? 0.27 : 0.22, 0.035, 0.3);
       kit.icyl('satin', 0x1d2227, x, 1.138, rs + side * 0.04, 0.065, 0.01);
       kit.ibox('glow', gateGreen, x, 1.14, rs - side * 0.1, 0.14, 0.012, 0.035);
     }
-    // Glass paddle flaps (closed for most lanes, folded back on the wide gate).
-    const leftFlap = i < gateXs.length - 1 && i % 2 === 0;
+    // Glass paddle flaps (open on the central Way Out lane & wide accessible gate!).
+    const leftFlap = i < gateXs.length - 2 && i % 2 === 0 && i !== 4;
     if (leftFlap) {
       const gap = gateXs[i + 1] - x;
       kit.box(S.glass, x + gap * 0.36, 0.78, gateS + 0.5, gap * 0.52, 0.52, 0.035, 0.28);
@@ -252,6 +315,7 @@ export function buildStationHall(ctx) {
   kit.ibox('matte', 0x15191d, 0, 0.006, 14.42, 5.6, 0.012, 0.86);
   const stepColours = [0x7e8387, 0x74797d, 0x6b7074, 0x62676b, 0x595e62, 0x505559, 0x474c50, 0x3d4246];
   for (let i = 0; i < stepColours.length; i++) {
+    kit.ibox('satin',i?0xb7b9b7:YELLOW,0,.023-i*.0008,13.28+i*.15,5.48,.004,.021);
     kit.ibox('matte', stepColours[i], 0, 0.011 - i * 0.0008, 13.34 + i * 0.15, 5.5, 0.018, 0.145);
   }
   kit.ibox('glow', 0xffdda0, 0, 0.016, 13.43, 5.3, 0.004, 0.03);
@@ -352,27 +416,19 @@ export function buildStationHall(ctx) {
     g.fillStyle = '#0e274c'; g.fillRect(0, 0, cw, 86);
     fitText(g, 'JUBILEE & METROPOLITAN LINES', cw / 2, 44, cw - 70, 42, '#ffffff', 800);
     fitText(g, 'From Wembley Park · Zone 4', cw / 2, 116, cw - 90, 26, '#3c4c5c', 700);
-    // Jubilee line: grey with a dashed river crossing suggestion.
-    g.strokeStyle = '#7b858f'; g.lineWidth = 16; g.lineCap = 'round';
-    g.beginPath(); g.moveTo(130, 560); g.lineTo(560, 560); g.lineTo(780, 470); g.lineTo(900, 470); g.stroke();
-    // Metropolitan line: magenta up the left and down the middle.
-    g.strokeStyle = '#9b0058'; g.lineWidth = 16;
-    g.beginPath(); g.moveTo(170, 640); g.lineTo(170, 250); g.lineTo(360, 250); g.stroke();
-    g.beginPath(); g.moveTo(360, 250); g.lineTo(560, 250); g.lineTo(780, 250); g.lineTo(900, 250); g.stroke();
-    g.beginPath(); g.moveTo(360, 250); g.lineTo(360, 190); g.stroke();
-    const stations = [
-      [130, 560, 'Stanmore'], [275, 560, 'Kingsbury'], [560, 560, 'WEMBLEY PARK'],
-      [695, 518, 'Neasden'], [780, 470, 'Willesden Green'], [900, 470, 'Central London'],
-      [170, 640, 'Uxbridge / Watford'], [170, 250, 'Harrow-on-the-Hill'], [360, 250, 'Preston Road'],
-      [780, 250, 'Finchley Road'], [900, 250, 'Baker Street / Aldgate']
-    ];
-    for (const [x, y, name] of stations) {
-      const hub = name === 'WEMBLEY PARK';
-      g.fillStyle = '#ffffff'; g.strokeStyle = hub ? '#111827' : '#5e6972'; g.lineWidth = hub ? 7 : 4;
-      g.beginPath(); g.arc(x, y, hub ? 20 : 12, 0, Math.PI * 2); g.fill(); g.stroke();
-      if (hub) { g.fillStyle = '#111827'; g.font = 'bold 26px Arial'; g.textAlign = 'center'; g.fillText('WEMBLEY PARK', x, y + 52); }
-      else fitText(g, name, x, y + (y > 400 ? 36 : -32), 180, 18, '#3f4d5b', 700);
+    const row = i => 173+i*53;
+    for (const [x,colour] of [[225,JUBILEE],[290,MET]]) {
+      g.strokeStyle = colour; g.lineWidth = 14;
+      g.beginPath(); g.moveTo(x,row(0)); g.lineTo(x,row(JUB_STOPS.length-1)); g.stroke();
     }
+    JUB_STOPS.forEach((name,i) => {
+      const both = MET_STOPS.includes(name);
+      g.fillStyle = '#fff'; g.lineWidth = 4; g.strokeStyle = '#142643';
+      g.beginPath(); g.roundRect(213,row(i)-12,both?89:24,24,12); g.fill(); g.stroke();
+      fitText(g,name,336,row(i),350,29,'#142643',both?850:600,'left');
+    });
+    fitText(g, 'Cross-platform change', 755, row(6), 300, 24, MET, 700);
+    fitText(g, '18–19 min  /  14 min', 755, row(9), 300, 24, '#142643', 700);
     g.fillStyle = '#7b858f'; g.fillRect(60, 700, 18, 18);
     fitText(g, 'Jubilee line', 90, 710, 160, 22, '#2b3540', 700, 'left');
     g.fillStyle = '#9b0058'; g.fillRect(270, 700, 18, 18);

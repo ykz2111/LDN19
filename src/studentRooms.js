@@ -1,3 +1,4 @@
+import { feldaCommon, scapeCommon, buildCommonRoom } from './commonRooms.js';
 import { superiorQueen } from './novotelRoom.js';
 import { roomKit } from './roomKit.js';
 import { fitBathroom } from './roomBathrooms.js';
@@ -5,60 +6,64 @@ import { furnishBronze, furnishScape } from './roomFurniture.js';
 import { rafflesRoom, buildRafflesRoom } from './clusterRooms.js';
 
 import { feldaEnsuite } from './feldaEnsuite.js';
-import { buildFeldaSharedFlat } from './feldaSharedFlat.js';
 import { scapeStudio } from './scapeStudio.js';
 import { tourWindow } from './tourWindows.js';
+import { buildCorridorDoorWall, buildClusterApartment } from './apartmentKit.js';
+import { EXTRA_FELDA_TOURS, buildExtraAccommodationSuite } from './accommodationSuites.js';
+import { RAFFLES_WING_TOURS, buildRafflesWing } from './rafflesBuilding.js';
 
 // The first option retains the original E shortcut. Dates are creation dates
 // of the reference views, not dates of construction or proof of 2019 finishes.
 export const ROOM_TOURS = {
-  felda: [{
-    id: 'felda-bronze-studio', bronze: true, studio: true, detail: 'Private kitchen',
+  felda: [feldaEnsuite, feldaCommon, {
+    id: 'felda-bronze-studio', bronze: true, studio: true, detail: 'Compact kitchen · 18.6 m²',
     name: 'Felda House · Bronze Studio', tourTitle: 'Bronze Studio', tag: 'FELDA HOUSE · TOUR 25 JUL 2026',
     width: 3.40, depth: 5.46, height: 2.50, origin: 4800,
     entry: { x: .41, s: .58, yaw: -.054, pitch: -.092, eye: 1.35 },
     door: .43, window: .30, windowWidth: 1.88,
     bath: { partition: -.20, end: 2.37, opening: [.26, 1.25] }
-  }, feldaEnsuite],
-  scape: [{
-    id: 'scape-standard-ensuite', detail: 'Shared kitchen',
-    name: 'Scape Wembley · Standard En-suite', tourTitle: 'Standard En-suite', tag: 'SCAPE WEMBLEY · TOUR 4 SEP 2024',
-    width: 1.93, depth: 5.57, height: 2.42, origin: 5000,
-    entry: { x: -.64, s: .37, yaw: .09, pitch: -.076, eye: 1.34 },
-    door: -.506, window: .01, windowWidth: .89,
-    bath: { partition: -.025, end: 2.05, opening: [.075, 1.26] }
-  }, scapeStudio],
-  raffles: [rafflesRoom],
+  }, ...EXTRA_FELDA_TOURS],
+  scape: [scapeStudio, scapeCommon],
+  raffles: [rafflesRoom, ...RAFFLES_WING_TOURS],
   novotel: [superiorQueen]
 };
 
 const specs = new Map(Object.values(ROOM_TOURS).flat().map(tour => [tour.id, tour]));
 
 export function buildStudentRoom(id, surfaces) {
+  if (specs.get(id)?.amenity) return buildCommonRoom(specs.get(id), surfaces);
   if (id === rafflesRoom.id) return buildRafflesRoom(surfaces);
+  const extra = buildExtraAccommodationSuite(id, surfaces) || buildRafflesWing(id, surfaces);
+  if (extra) return extra;
   if (!specs.has(id)) return null;
   const spec = { ...specs.get(id), suite: true };
   spec.note ??= `Est. ${spec.width.toFixed(2)} × ${spec.depth.toFixed(2)} m`;
-  const layout = spec.privateWidth
-    ? { ...spec, width: spec.privateWidth, depth: spec.privateDepth }
-    : spec;
   const kit = roomKit(spec, surfaces);
   if (spec.fit) {
     // Build the joinery before the shell so the floor can bake contact shade
     // against the same footprints the visitor walks around.
-    tourWindow(kit, layout);
-    layout.fit(kit, layout);
-    shell(kit, layout);
-    entrance(kit, layout);
+    tourWindow(kit, spec);
+    spec.fit(kit, spec);
+    shell(kit, spec);
+    entrance(kit, spec);
   } else {
-    shell(kit, layout);
-    entrance(kit, layout);
-    glazing(kit, layout);
-    fitBathroom(kit, layout);
-    if (spec.bronze) furnishBronze(kit, layout);
-    else furnishScape(kit, layout);
+    shell(kit, spec);
+    entrance(kit, spec);
+    glazing(kit, spec);
+    fitBathroom(kit, spec);
+    if (spec.bronze) furnishBronze(kit, spec);
+    else {
+      furnishScape(kit, spec);
+      if (spec.apartment) {
+        buildClusterApartment(kit, spec, {
+          isRaffles: false, brand: 'scape', heroTier: 'Standard En-suite',
+          flatPrefix: spec.flatPrefix || '12',
+          roomW: spec.width, roomD: spec.depth,
+          partyT: 0.12, wallT: 0.14, corridorMinS: -1.76, kitchenW: 5.60
+        });
+      }
+    }
   }
-  if (spec.sharedFlat) buildFeldaSharedFlat(kit, spec);
   return kit.flush();
 }
 
@@ -82,35 +87,19 @@ function shell(k, spec) {
   }
   // Subtle warming toward the skirting, corner falloff and a wash of window light.
   for (const side of [-1, 1]) {
-    if (spec.sharedFlat && side > 0) {
-      const gapStart = 4.38, gapEnd = 5.30;
-      const sidePatch = (s0, s1, y0 = 0, y1 = h) => patch(0xf5f3ee, 26, 16, (u, t) => {
-        const s = s1 - u * (s1 - s0), y = y0 + t * (y1 - y0);
-        const shade = fade(Math.min(y, h - y, s, d - s)) * (.80 + .24 * s / d);
-        return [side * right, y, s, shade];
-      });
-      sidePatch(0, gapStart);
-      sidePatch(gapEnd, d);
-      sidePatch(gapStart, gapEnd, 2.1, h);
-      for (const [s0, s1] of [[0, gapStart], [gapEnd, d]]) {
-        box(0xe4e1d9, side * (right - .009), .053, (s0 + s1) / 2, .018, .106, s1 - s0);
-        box(0xbbb5ac, side * (right - .01), .012, (s0 + s1) / 2, .02, .012, s1 - s0);
-      }
-    } else {
-      patch(0xf5f3ee, 26, 16, (u, t) => {
-        const s = d * (side > 0 ? 1 - u : u), y = t * h;
-        const shade = fade(Math.min(y, h - y, s, d - s)) * (.80 + .24 * s / d);
-        return [side * right, y, s, shade];
-      });
-      box(0xe4e1d9, side * (right - .009), .053, d / 2, .018, .106, d);
-      box(0xbbb5ac, side * (right - .01), .012, d / 2, .02, .012, d);
-    }
+    patch(0xf5f3ee, 26, 16, (u, t) => {
+      const s = d * (side > 0 ? 1 - u : u), y = t * h;
+      const shade = fade(Math.min(y, h - y, s, d - s)) * (.80 + .24 * s / d);
+      return [side * right, y, s, shade];
+    });
+    box(0xe4e1d9, side * (right - .009), .053, d / 2, .018, .106, d);
+    box(0xbbb5ac, side * (right - .01), .012, d / 2, .02, .012, d);
   }
   patch(0xfdfbf7, 18, 30, (u, t) => {
     const x = (u - .5) * w, s = (1 - t) * d;
     return [x, h, s, fade(Math.min(s, d - s, right - Math.abs(x))) * (.92 + .16 * s / d)];
   });
-  box(m.white, 0, h / 2, -.06, w, h, .12);
+  if (!spec.apartment) box(m.white, 0, h / 2, -.06, w, h, .12);
   const x = spec.fit ? spec.door : bronze ? .37 : -.43;
   if (spec.fit) {
     // Cool window bounce and a warmer interior fixture. The pod has its own
@@ -141,6 +130,17 @@ function entrance(k, spec) {
   const { box, rod, oval, panel, print, m } = k;
   const { bronze, door: x } = spec;
   const w = bronze ? .90 : .827;
+  if (spec.apartment) {
+    buildCorridorDoorWall(k, {
+      x0: -spec.width / 2, x1: spec.width / 2, sFront: 0, wallT: 0.14, h: spec.height,
+      doorL: x - w / 2, doorR: x + w / 2, doorH: 2.09,
+      wallMat: 0xf4f1e8, frameMat: 0xe9e4da, leafMat: m.white,
+      plaqueBg: '#35312c', accentHex: '#c99b49',
+      roomLabel: 'A', flatPrefix: spec.flatPrefix || '504',
+      doorAngle: 2.60, hingeRight: false, skirtMat: 0x5c5349
+    });
+    return;
+  }
   box(0xb7b2aa, x, 1.043, .014, w + .02, 2.086, .028);
   box(0xf0eee8, x, 1.036, .032, w, 2.063, .025);
   for (const side of [-1, 1]) {

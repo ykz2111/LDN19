@@ -1,3 +1,9 @@
+import { finishWalls,groundFittings } from './roomFinishes.js';
+import { roomActivity } from './roomActivity.js';
+import { createInteriorPopulation } from './interiorPopulation.js';
+import { buildArena } from './venue.js';
+import { SURVEY } from './coords.js';
+import { buildTroubadour } from './troubadourRoom.js';
 import { groceryDoors, pavement } from './groceryPlan.js';
 import * as THREE from 'three';
 import { hotelFront } from './hospitality.js';
@@ -9,24 +15,27 @@ import { OUTLET_UNITS, OUTLET_FRONT } from './outletPlan.js';
 import { buildOutletRoom } from './outletInteriors.js';
 import { buildStationHall } from './stationHall.js';
 import { buildReception } from './receptionRooms.js';
-import { buildWestminsterRoom } from './westminsterRoom.js';
-import { createInteriorPopulation } from './interiorPopulation.js';
-import { BAKER } from './bakerStreet.js';
+import { buildAmbika } from './campus.js';
+import { buildWestminsterFoyer, buildWestminsterRoom } from './westminsterRoom.js';
+import { BAKER, M35_RAMP } from './bakerPlan.js';
+import { RAFFLES_COURTYARD_DOORS } from './rafflesBuilding.js';
 
 export const TOURS = { ...ROOM_TOURS };
 
 // Each property uses local metres from the entrance, x across and s inward.
 
 export const DOORS = [
+  { id: 'troubadour', x: SURVEY.troubadour.x, s: 218.8, radius: 2.6, label: 'Troubadour Wembley Park Theatre', address: '3 Fulton Road · HA9 0SP', theatre: true },
   { id: 'station', x: 0, s: -1.3, radius: 3.2, label: 'Wembley Park station' },
+  { id: 'station-bridge', x: 0, s: -12.3, radius: 3.4, label: 'Wembley Park station (Bridge Road)', address: 'Bridge Road · Step-free', stationBridge: true },
   { id: 'westminster', x: BAKER.uniDoorX, s: BAKER.uniFront - 0.9, radius: 3.2, label: 'University of Westminster', address: '35 Marylebone Road', campus: true },
   { id: 'felda', x: -139.7, s: 155, radius: 3.0, label: 'Felda House', address: '575 North End Road' },
-  { id: 'scape', x: -113.3, s: 225, radius: 3.0, label: 'Scape Wembley' },
-  { id: 'raffles', x: 293, s: 581.6, radius: 3.0, label: 'Raffles House' },
+  { id: 'scape', x: -113.3, s: 225, radius: 3.0, label: 'Scape Wembley', address: 'Fulton Road' },
+  { id: 'raffles', x: 293, s: 581.6, radius: 3.0, label: 'Raffles House', address: '6 Lakeside Way' },
   // Late-2019 Olympic Way markets, hotel and convenience shops (MARKETS.md).
-  { id: 'boxpark', x: 15.9, s: 269.7, radius: 3.4, label: 'BOXPARK Wembley', address: '18 Olympic Way', shop: true },
+  { id: 'boxpark', x: 15.9, s: 269.7, radius: 3.4, label: 'BOXPARK Wembley', address: 'Olympic Way · HA9 0JT', shop: true },
   { id: 'market', x: -15.9, s: 356, radius: 3.0, label: 'Wembley Park Market', address: '27–29 Olympic Way', shop: true },
-  { id: 'novotel', x: -23.35, s: hotelFront.hotel, radius: 3.0, label: 'Novotel London Wembley', address: '5 Olympic Way', shop: true },
+  { id: 'novotel', x: -23.35, s: hotelFront.hotel, radius: 3.0, label: 'Novotel London Wembley', address: '5 Olympic Way · HA9 0NP', shop: true },
   { id: 'butlers', x: -24.4, s: hotelFront.grocery, radius: 2.8, label: 'Butlers Fine Foods', address: '9 Olympic Way', shop: true },
   ...groceryDoors,
   // London Designer Outlet's late-2019 first row. Each door stands on the
@@ -40,17 +49,41 @@ export const DOORS = [
 // θ turns the room's local -z into the direction of travel at the door, so a
 // room is entered facing "in" whichever way its frontage runs.
 const SPECS = {
+  troubadour: {
+    name: 'Troubadour Wembley Park Theatre', tag: 'FOYER · 3 FULTON ROAD',
+    origin: [7400, 0], width: 18, depth: 13, height: 4.6, rot: 0,
+    floor: 'granite', floorTint: 0x918378, wall: 0x332732, lit: 18,
+    representative: true, note: 'Foyer dimensions and layout estimated · Original illustrative posters'
+  },
   station: {
     name: 'Wembley Park', tag: 'TICKET HALL',
     origin: [2400, 0], width: 25, depth: 15, height: 5.4, rot: Math.PI,
     floor: 'granite', floorTint: 0x9fa1a0, wall: 0xe4e2dc, accent: 0x123c91,
+    bridgeExit: { x: -8.4, s: 1.18, radius: 2.35, label: 'Exit to Bridge Road (A4089) · Step-free street' },
     lit: 26, train: true
   },
   westminster: {
-    name: 'University of Westminster', tag: 'MARYLEBONE CAMPUS · ARCHITECTURE STUDIO · EST.',
-    origin: [4400, 0], width: 24, depth: 18, height: 8.4, rot: 0,
+    name: 'University of Westminster', tag: '35 MARYLEBONE RD · GROUND FOYER · EST.',
+    origin: [7000, 0], width: 24, depth: 18, height: 4.6, rot: 0,
     entryX: 0, entryS: 1.1, entryYaw: 0, lit: 18, representative: true,
-    note: 'Representative architecture-studio section from published campus photographs; walkable lower floor and visual mezzanine are estimates, not a surveyed plan.'
+    courtyard: { width: 32, depth: 16, space: 'podium garden', shelter: [7000,-26,16,8], campus: true },
+    stairs: { x: -3.4, s: 16, radius: 2.2, target: 'ambika', label: 'Down to Ambika P3', arrivalS: 2 },
+    lift: { x: 0, s: 15.6, radius: 2.55, target: 'westminster-studio', label: 'Take lift to 4F/5F Architecture Studio', arrivalX: 0, arrivalS: 1.6, arrivalYaw: 0 },
+    note: 'Estimated layout. Rear lifts to studios, left stairs to P3, glass doors to garden.'
+  },
+  'westminster-studio': {
+    name: 'University of Westminster', tag: 'MARYLEBONE CAMPUS · 4F/5F ARCHITECTURE STUDIO · EST.',
+    origin: [7200, 0], width: 108, depth: 18, height: 8.4, rot: 0,
+    entryX: 0, entryS: 1.6, entryYaw: 0, lit: 18, representative: true,
+    lift: { x: 0, s: 1.5, radius: 2.8, target: 'westminster', label: 'Take lift to Ground Foyer (M35)', arrivalX: 0, arrivalS: 13.8, arrivalYaw: Math.PI },
+    note: 'Estimated six-bay studio. Stairs on the left, fabrication lab on the right.'
+  },
+  ambika: {
+    name: 'Ambika P3', tag: 'B1 · REPRESENTATIVE EXHIBITION · EST.',
+    origin: [8000, 0], width: 26, depth: 50, height: 12, rot: 0,
+    entryS: 2, representative: true, lit: 16,
+    lift: { x: 0, s: 1.5, radius: 2.5, target: 'westminster', label: 'Up to M35 foyer', arrivalX: -3.4, arrivalS: 14.5, arrivalYaw: Math.PI },
+    note: 'Estimated testing hall with an illustrative installation.'
   },
   felda: {
     name: 'Felda House', tag: 'RECEPTION',
@@ -159,12 +192,16 @@ function buildRoom(id, surfaces) {
     const courtyard = buildCourtyard(id, S, { width: w, depth: d, height: h });
     if (courtyard) {
       group.add(courtyard.group);
+      group.userData.setCourtNight = courtyard.setNight;
       obstacles.push(...courtyard.obstacles);
     }
   }
 
+  if(id!=='station') finishWalls(batch,spec);
   batch.flush(group);
-  return { group, obstacles, spec };
+  const room={group,obstacles,spec};
+  if(id!=='station') groundFittings(room);
+  return room;
 }
 
 // ---------------------------------------------------------------- manager
@@ -201,13 +238,43 @@ export class Interiors {
 
   // The furniture and window geometry are static. Only the displayed room
   // needs a shadow map. Re-parent and refit the same light on each room cut.
-  showRoom({ group, spec }) {
+  showRoom(room) {
+    const {group,spec} = room;
+    if (room !== this.occupied) {
+      this.activity?.dispose();
+      this.occupied = room;
+      this.activity = roomActivity(this.activeId, room);
+      this.activity?.update(0,this.x,this.s,this.mobile);
+      this.elapsed = 0;
+    }
     group.visible = true;
     if (!group.userData.daylight) return;
     this.courtLight = false;
     const sun = this.daylight;
     group.add(sun, sun.target);
-    const { width, height, depth, suite } = spec;
+    const { width, height, depth, suite, apartment, bounds } = spec;
+    if (apartment && bounds) {
+      const spanX = bounds.maxX - bounds.minX;
+      const spanS = bounds.maxS - bounds.minS;
+      const midX = (bounds.minX + bounds.maxX) / 2;
+      const midS = (bounds.minS + bounds.maxS) / 2;
+      sun.target.position.set(midX, height * .35, -midS);
+      sun.position.copy(sun.target.position);
+      sun.position.x += 4.2;
+      sun.position.y += 9.5;
+      sun.position.z -= 16;
+      sun.intensity = 2.05;
+      const halfW = spanX * .55 + 1.5;
+      const halfH = spanS * .55 + 2.5;
+      const { camera } = sun.shadow;
+      Object.assign(camera, { left: -halfW, right: halfW, bottom: -halfH, top: halfH, near: .1, far: 44 });
+      camera.updateProjectionMatrix();
+      sun.shadow.mapSize.set(this.mobile ? 1024 : 2048, 1024);
+      sun.shadow.normalBias = .012;
+      sun.shadow.needsUpdate = true;
+      return;
+    }
+    sun.shadow.mapSize.set(this.mobile ? 1024 : 1536, 1024);
     sun.target.position.set(0, height * .37, -depth * .5);
     sun.position.copy(sun.target.position);
     sun.position.x += suite ? 1.63 : -3.4;
@@ -228,16 +295,22 @@ export class Interiors {
   }
 
   dispose() {
+    this.activity?.dispose();
     this.daylight.dispose();
   }
 
   room(id) {
     if (!this.rooms.has(id)) {
-      const built = id === 'westminster' ? buildWestminsterRoom(this.surfaces, SPECS[id])
+      const built = id === 'greenwich' ? buildArena(this.surfaces)
+        : id === 'troubadour' ? buildTroubadour(this.surfaces, SPECS[id])
+        : id === 'ambika' ? buildAmbika(this.surfaces, SPECS[id])
+        : id === 'westminster' ? buildWestminsterFoyer(this.surfaces, SPECS[id])
+        : id === 'westminster-studio' ? buildWestminsterRoom(this.surfaces, SPECS[id])
         : SPECS[id]?.outlet ? buildOutletRoom(id, this.surfaces, SPECS[id])
         : MARKET_SPECS[id] ? buildMarketRoom(id, this.surfaces) : buildRoom(id, this.surfaces);
       built.group.visible = false;
       built.people = createInteriorPopulation(id, built.group);
+      if (this.festive) this.festive.attachTo(built.group, 'interior');
       this.root.add(built.group);
       this.rooms.set(id, built);
     }
@@ -249,10 +322,16 @@ export class Interiors {
       const built = buildStudentRoom(id, this.surfaces);
       if (!built) return null;
       built.group.visible = false;
+      if (this.festive) this.festive.attachTo(built.group, 'suite');
       this.root.add(built.group);
       this.suites.set(id, built);
     }
     return this.suites.get(id);
+  }
+
+  setFestive(festive) {
+    this.festive = festive;
+    for (const room of [...this.rooms.values(), ...this.suites.values()]) festive.attachTo(room.group, room.spec.suite ? 'suite' : 'interior');
   }
 
   // Refit once at the podium threshold. The courtyard is static, so
@@ -260,6 +339,8 @@ export class Interiors {
   localLighting(evening, mode) {
     const { spec, group } = this.active;
     const { userData } = group;
+    userData.setCourtNight?.(evening);
+    if (userData.taskLights) for (const light of userData.taskLights) light.intensity=evening?2.45:.72;
     if (userData.views && userData.evening !== evening) {
       userData.evening = evening;
       for (const mat of userData.views) mat.color.setHex(evening ? 0x384e78 : 0xffffff);
@@ -277,15 +358,19 @@ export class Interiors {
     }
     if (!this.courtLight) {
       this.courtLight = true;
-      sun.target.position.set(0, 2, -spec.depth - spec.courtyard.depth / 2);
+      const cw = spec.courtyard.width, cd = spec.courtyard.depth;
+      sun.target.position.set(0, 2, -spec.depth - cd / 2);
       sun.position.copy(sun.target.position);
-      sun.position.x += 14;
-      sun.position.y += 42;
-      sun.position.z += 8;
+      sun.position.x += cw * .45 + 6;
+      sun.position.y += 38;
+      sun.position.z += 10;
+      const halfX = Math.max(14, cw * .65 + 4);
+      const halfZ = Math.max(14, cd * .62 + 4);
       const { camera } = sun.shadow;
-      Object.assign(camera, { left: -26, right: 26, bottom: -25, top: 25, near: .1, far: 80 });
+      Object.assign(camera, { left: -halfX, right: halfX, bottom: -halfZ, top: halfZ, near: .1, far: 84 });
       camera.updateProjectionMatrix();
-      sun.shadow.normalBias = .046;
+      sun.shadow.mapSize.setScalar(this.mobile ? 1024 : 2048);
+      sun.shadow.normalBias = .042;
       sun.shadow.needsUpdate = true;
       group.updateMatrixWorld(true);
     }
@@ -293,23 +378,37 @@ export class Interiors {
   }
 
   get nearBed() {
-    const b = this.active?.spec.bed;
-    if (!b) return false;
+    const beds = this.active?.spec.beds || (this.active?.spec.bed ? [this.active.spec.bed] : []);
+    if (!beds.length) return false;
     // A partition can be closer than the interaction radius. Reject a
     // bedside prompt if a solid wall separates the player and mattress.
-    const x = Math.max(b.x - b.halfX, Math.min(this.x, b.x + b.halfX));
-    const s = Math.max(b.s - b.halfS, Math.min(this.s, b.s + b.halfS));
-    if (Math.hypot(x - this.x, s - this.s) >= .78) return false;
-    for (const other of this.active.obstacles) {
-      if (other === b) continue;
-      for (let step = 1; step <= 20; step++) {
-        const a = this.x + (x - this.x) * step / 20 - other.x;
-        const c = this.s + (s - this.s) * step / 20 - other.s;
-        if (Math.abs(a * other.cos + c * other.sin) < other.halfX &&
-            Math.abs(c * other.cos - a * other.sin) < other.halfS) return false;
+    for (const b of beds) {
+      const x = Math.max(b.x - b.halfX, Math.min(this.x, b.x + b.halfX));
+      const s = Math.max(b.s - b.halfS, Math.min(this.s, b.s + b.halfS));
+      if (Math.hypot(x - this.x, s - this.s) >= .78) continue;
+      let clear = true;
+      for (const other of this.active.obstacles) {
+        if (other === b) continue;
+        for (let step = 1; step <= 20; step++) {
+          const a = this.x + (x - this.x) * step / 20 - other.x;
+          const c = this.s + (s - this.s) * step / 20 - other.s;
+          if (Math.abs(a * other.cos + c * other.sin) < other.halfX &&
+              Math.abs(c * other.cos - a * other.sin) < other.halfS) { clear = false; break; }
+        }
+        if (!clear) break;
       }
+      if (clear) return true;
     }
-    return true;
+    return false;
+  }
+
+  get currentZone() {
+    const zones = this.active?.spec.zones;
+    if (!zones) return null;
+    for (const z of zones) {
+      if (this.x >= z.minX && this.x <= z.maxX && this.s >= z.minS && this.s <= z.maxS) return z.name;
+    }
+    return this.active.spec.tourTitle || this.active.spec.name;
   }
 
   get roomTours() {
@@ -320,6 +419,44 @@ export class Interiors {
     return this.roomTours?.[0].id ?? null;
   }
 
+  get nearLift() {
+    const stairs = this.active?.spec.stairs;
+    if (stairs && !this.inCourtyard && Math.hypot(this.x-stairs.x, this.s-stairs.s) < stairs.radius) return stairs;
+    const lift = this.active?.spec.lift;
+    if (!lift || this.inCourtyard) return null;
+    return Math.hypot(this.x - lift.x, this.s - lift.s) < lift.radius ? lift : null;
+  }
+
+  takeLift(lift = this.nearLift) {
+    if (!lift || !this.active) return null;
+    const next = this.room(lift.target);
+    this.active.group.visible = false;
+    this.floorY = 0;
+    this.active = next;
+    this.activeId = lift.target;
+    this.rot = next.spec.rot;
+    this.origin.copy(next.group.position);
+    this.x = lift.arrivalX ?? next.spec.entryX ?? 0;
+    this.s = lift.arrivalS ?? next.spec.entryS ?? 1.1;
+    this.atTrain = false;
+    this.showRoom(next);
+    return (lift.arrivalYaw ?? next.spec.entryYaw ?? 0) - this.rot;
+  }
+
+  get nearBridgeExit() {
+    const be = this.active?.spec.bridgeExit;
+    if (!be || this.inCourtyard) return null;
+    return Math.hypot(this.x - be.x, this.s - be.s) < be.radius ? be : null;
+  }
+
+  get nearCourtyardDoor() {
+    if (this.activeId !== 'raffles' || !this.inCourtyard) return null;
+    for (const d of RAFFLES_COURTYARD_DOORS) {
+      if (Math.hypot(this.x - d.x, this.s - d.s) < d.radius) return d;
+    }
+    return null;
+  }
+
   /// True once the visitor has crossed the glazed rear threshold of a
   /// residence reception into that property's courtyard.
   get inCourtyard() {
@@ -327,13 +464,13 @@ export class Interiors {
     return !!(spec && !spec.suite && spec.courtyard && this.s > spec.depth + 0.1);
   }
 
-  enterSuite(id) {
-    if (this.inCourtyard || !this.active || this.active.spec.suite || !this.roomTours?.some(tour => tour.id === id)) return null;
+  enterSuite(id, courtDoor = null) {
+    if ((this.inCourtyard && !courtDoor) || !this.active || this.active.spec.suite || !this.roomTours?.some(tour => tour.id === id)) return null;
     const suite = this.suite(id);
     if (!suite) return null;
     this.parentLobby = this.active;
     this.parentId = this.activeId;
-    this.parentPose = { x: this.x, s: this.s };
+    this.parentPose = courtDoor ? { ...courtDoor.returnPose, fromCourt: true } : { x: this.x, s: this.s };
     this.active.group.visible = false;
     this.active = suite;
     this.activeId = id;
@@ -349,6 +486,7 @@ export class Interiors {
 
   leaveSuite() {
     if (!this.active?.spec.suite || !this.parentLobby) return null;
+    const pose = this.parentPose;
     this.active.group.visible = false;
     this.active = this.parentLobby;
     this.activeId = this.parentId;
@@ -356,35 +494,47 @@ export class Interiors {
     this.parentLobby = null;
     this.parentId = null;
     this.origin.copy(this.active.group.position);
-    this.x = this.parentPose.x;
-    this.s = this.parentPose.s;
+    this.x = pose.x;
+    this.s = pose.s;
     this.parentPose = null;
     this.rot = this.active.spec.rot;
     this.atTrain = false;
-    return -this.rot;
+    return pose.yaw != null ? pose.yaw - this.rot : -this.rot;
+  }
+
+  leaveToBridgeRoad() {
+    this.cancel();
+    for (const object of this.street) object.visible = true;
+    return { x: 0, s: -13.5, yaw: Math.PI };
   }
 
   /// The door the player is standing at, or null.
   nearDoor(x, s) {
     for (const door of DOORS) {
+      // The M35 landing continues into a recessed doorway behind the fascia.
+      if (door.campus && s >= M35_RAMP.landing && s <= M35_RAMP.end &&
+          Math.abs(x - door.x) < M35_RAMP.halfWidth) return door;
       if (Math.hypot(x - door.x, s - door.s) < door.radius) return door;
     }
     return null;
   }
 
   enter(id, x, s, yaw) {
-    const room = this.room(id);
-    this.streetPose = { x, s, yaw };
+    const fromBridge = id === 'station-bridge';
+    const roomId = fromBridge ? 'station' : id;
+    const room = this.room(roomId);
+    this.streetPose = fromBridge ? { x: 0, s: -13.5, yaw: Math.PI } : { x, s, yaw };
+    this.floorY = 0;
     this.active = room;
-    this.activeId = id;
+    this.activeId = roomId;
     this.parentLobby = null;
     this.parentId = null;
     this.parentPose = null;
     this.rot = room.spec.rot;
     this.origin.copy(room.group.position);
     // Local forward is +s, so stand just inside the door and face in.
-    this.x = room.spec.entryX ?? 0;
-    this.s = room.spec.entryS ?? 1.1;
+    this.x = fromBridge ? -8.4 : (room.spec.entryX ?? 0);
+    this.s = fromBridge ? 1.55 : (room.spec.entryS ?? 1.1);
     this.atTrain = false;
     for (const object of this.street) object.visible = false;
     this.showRoom(room);
@@ -394,6 +544,12 @@ export class Interiors {
   /// Hides the room without returning to the street, for the descent to the
   /// platforms where the Underground's own scene takes over.
   cancel() {
+    // The daylight rig belongs to the displayed room only. A hidden cached
+    // flat must never retain the rig on a subsequent train or street visit.
+    this.activity?.dispose();
+    this.activity = this.occupied = null;
+    this.daylight.removeFromParent();
+    this.daylight.target.removeFromParent();
     if (this.active) this.active.group.visible = false;
     this.active = null;
     this.activeId = null;
@@ -405,7 +561,12 @@ export class Interiors {
   }
 
   leave() {
-    const pose = this.streetPose, spec = this.active?.spec;
+    const pose = this.streetPose, spec = this.active?.spec, wasStation = this.activeId === 'station';
+    // Leaving Wembley Park Station through the South Olympic Way portal always
+    // emerges on the raised Olympic Way stairs landing (Bridge Road uses its own E portal).
+    if (pose && wasStation && pose.s < -5) {
+      Object.assign(pose, { x: 0, s: 0, yaw: 0 });
+    }
     // The Local's exit-only doors are at the opposite end of the frontage.
     if (pose && spec?.exitX != null) {
       Object.assign(pose, pavement(spec, spec.exitX), { yaw: Math.PI - spec.rot });
@@ -420,6 +581,11 @@ export class Interiors {
   move(dt, a, b, yaw, speed) {
     if (!this.active) return null;
     const spec = this.active.spec;
+    this.elapsed += dt;
+    this.activity?.update(dt,this.x,this.s,this.mobile);
+    const visuals = this.active.group.userData;
+    visuals.showLights?.(dt,this.elapsed,this.matchDay,this.mobile,this.s);
+    visuals.breeze?.(this.elapsed);
     const heading = yaw + this.rot;
     const fx = Math.sin(heading), fz = Math.cos(heading);
     const length = Math.hypot(a, b);
@@ -427,6 +593,8 @@ export class Interiors {
     const dx = (a * fz + b * fx) * step;
     const ds = (b * fz - a * fx) * step;
     if (spec.suite) {
+      const moved = this.active.updateDoors?.(dt, this);
+      if (moved && this.daylight) this.daylight.shadow.needsUpdate = true;
       if (length) this.walkSuite(dx, ds);
       return this.cameraPosition();
     }
@@ -444,6 +612,7 @@ export class Interiors {
       if (this.walkable(nx, this.s)) this.x = nx;
       const ns = this.s + ds / count;
       if (this.walkable(this.x, ns)) this.s = ns;
+      if (this.active.floorAt) this.floorY = this.active.floorAt(this.x, this.s, this.floorY);
     }
   }
 
@@ -455,6 +624,11 @@ export class Interiors {
     if (!court) {
       const limitX = spec.width / 2 - margin;
       if (Math.abs(x) > limitX || s <= 0.6 || s >= spec.depth - 0.4) return false;
+      if (this.active.floorAt) {
+        const y = this.active.floorAt(x,s,this.floorY);
+        if (!Number.isFinite(y) || Math.abs(y-this.floorY) > .09) return false;
+        if (y > 0) return true;
+      }
       return !this.blocked(x, s);
     }
     if (s <= 0.6 || s >= spec.depth + court.depth - 0.35) return false;
@@ -463,15 +637,23 @@ export class Interiors {
     return !this.blocked(x, s);
   }
 
-  // Unlike the concourses, these rooms have angled doors and tight returns.
+  get nearFlatExit() {
+    const exit = this.active?.spec.flatExit;
+    return !!exit && Math.abs(this.s - exit.s) < .54 && this.x < exit.x + .46;
+  }
+
+  get localDoor() {
+    return this.active?.nearestDoor?.(this.x, this.s, 1.1) ?? null;
+  }
+
   // Substep even a sprint so thin jambs and shower glass cannot be skipped.
   walkSuite(dx, ds) {
-    const { width, depth, walkBounds } = this.active.spec;
+    const { width, depth, bounds } = this.active.spec;
     const radius = .165;
-    const minX = (walkBounds?.xMin ?? -width / 2) + radius;
-    const maxX = (walkBounds?.xMax ?? width / 2) - radius;
-    const minS = (walkBounds?.sMin ?? .07) + radius;
-    const maxS = (walkBounds?.sMax ?? depth) - radius;
+    const minX = (bounds ? bounds.minX : -width / 2) + radius;
+    const maxX = (bounds ? bounds.maxX : width / 2) - radius;
+    const minS = (bounds ? bounds.minS : .07) + radius;
+    const maxS = (bounds ? bounds.maxS : depth) - radius;
     const count = Math.max(1, Math.ceil(Math.hypot(dx, ds) / .055));
     for (let i = 0; i < count; i++) {
       let x = this.x + dx / count, s = this.s + ds / count;
@@ -507,7 +689,7 @@ export class Interiors {
     const cos = Math.cos(this.rot), sin = Math.sin(this.rot);
     return {
       x: this.origin.x + this.x * cos - this.s * sin,
-      y: 0,
+      y: this.floorY,
       z: this.origin.z - this.x * sin - this.s * cos
     };
   }

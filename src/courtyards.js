@@ -1,4 +1,5 @@
-import { rafflesGarden } from './raffles.js';
+import { rafflesGarden, feldaGarden } from './raffles.js';
+import { buildRafflesCourtyardEntrances } from './rafflesBuilding.js';
 import * as THREE from 'three';
 
 // Dimensions and placement are playable estimates. Layouts and visible
@@ -85,8 +86,13 @@ function paverTexture(profile, width, depth) {
 
 function lawnTexture(width, depth) {
   return canvasTexture(512, 512, (g, w, h) => {
-    g.fillStyle = '#76ac31';
+    g.fillStyle = '#71a330';
     g.fillRect(0, 0, w, h);
+    // Subtle mowing stripes for realistic turf scale
+    for (let s = 0; s < 6; s++) {
+      g.fillStyle = s % 2 ? 'rgba(255,255,230,.055)' : 'rgba(20,50,10,.055)';
+      g.fillRect(s * (w / 6), 0, w / 6, h);
+    }
     let seed = 261;
     const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647;
     for (let i = 0; i < 82000; i++) {
@@ -210,11 +216,17 @@ function addWallCaps(batch, capMat, halfW, start, end, height, thickness = 0.36)
 function sideWindow(batch, halfW, side, frameMat, glassMat, s, y, w, h) {
   batch.box(frameMat, side * (halfW - 0.04), y, s, 0.08, h + 0.18, w + 0.18);
   batch.box(glassMat, side * (halfW - 0.095), y, s, 0.06, h, w);
+  batch.box(frameMat, side * (halfW - 0.13), y, s, 0.04, h, 0.05);
+  batch.box(frameMat, side * (halfW - 0.13), y - h * 0.22, s, 0.04, 0.045, w);
+  batch.box(frameMat, side * (halfW - 0.12), y - h / 2 - 0.05, s, 0.16, 0.045, w + 0.22);
 }
 
 function backWindow(batch, end, frameMat, glassMat, x, y, w, h) {
   batch.box(frameMat, x, y, end - 0.04, w + 0.18, h + 0.18, 0.08);
   batch.box(glassMat, x, y, end - 0.095, w, h, 0.06);
+  batch.box(frameMat, x, y, end - 0.13, 0.05, h, 0.04);
+  batch.box(frameMat, x, y - h * 0.22, end - 0.13, w, 0.045, 0.04);
+  batch.box(frameMat, x, y - h / 2 - 0.05, end - 0.12, w + 0.22, 0.045, 0.16);
 }
 
 function addBenchAlongS(batch, seatMat, frameMat, x, s, length, backSide = 0) {
@@ -435,7 +447,8 @@ function buildFeldaCourt(group, batch, obstacles, surfaces, profile, lobby, star
     }
   }
 
-  // Living wall at the far end, with a low stone base and projecting greenery.
+  // Living wall at the far end, with a low stone base and modular vertical steel frame
+  // (Real curved leaf sprays are instanced onto it by feldaGarden — no blob spheres!)
   const hedgeMat = tint(surfaces.leaf, 0xdbe8cf);
   batch.box(tint(surfaces.stone, 0xa8a59c), 0, 0.2, end - 0.34, 9.4, 0.4, 0.5);
   batch.box(hedgeMat, 0, 2.02, end - 0.16, 9.2, 3.45, 0.24);
@@ -443,15 +456,11 @@ function buildFeldaCourt(group, batch, obstacles, surfaces, profile, lobby, star
   for (let x = -4.2; x <= 4.21; x += 1.4) {
     batch.box(trellis, x, 2.02, end - 0.3, 0.045, 3.35, 0.06);
   }
-  for (let x = -4.15; x <= 4.2; x += 0.56) {
-    planting.leaf(x, 1.15 + Math.abs(((x * 7 + 9) % 3)) * 0.55, end - 0.42, 0.25, 0.22, 0.17,
-      GREENS[Math.abs(Math.round(x * 3)) % GREENS.length]);
-  }
 
-  // Circular tree planter wrapped by a segmented timber bench.
+  // Circular tree planter wrapped by a segmented timber bench + real botanical upgrade
   const cx = 0.1, cs = start + 5.05;
   const planterMat = tint(surfaces.concrete, 0xb1aea6);
-  const soilMat = new THREE.MeshStandardMaterial({ color: profile.soil, roughness: 0.95 });
+  const soilMat = new THREE.MeshStandardMaterial({ color: 0x4a3b2e, roughness: 0.96 });
   const benchMat = tint(surfaces.timber, profile.bench);
   const supportMat = tint(surfaces['metal-dark'], 0x30373b);
   addRoundPlanter(group, cx, cs, 1.12, 0.58, planterMat, soilMat);
@@ -481,14 +490,14 @@ function buildFeldaCourt(group, batch, obstacles, surfaces, profile, lobby, star
     mesh.computeBoundingSphere();
     group.add(mesh);
   }
-  planting.tree(cx, cs, 3.7, false, GREENS);
-  planting.scatterEllipse(cx, cs, 0.82, 0.82, 9, 0.64, GREENS, 0.2, 0.34);
   obstacles.push([cx - 2.12, cx + 2.12, cs - 2.12, cs + 2.12]);
 
-  // Two slim planted edges keep the court soft without blocking the route.
+  // Slim planted edge planter with chamfered cap
   addRectPlanter(batch, tint(surfaces.concrete, 0x9c9992), soilMat, -halfW + 0.62, start + 8.4, 0.9, 0.62, 1.9);
-  planting.scatterRect(-halfW + 0.62, start + 8.4, 0.7, 1.65, 4, 0.63, GREENS, 0.2, 0.32);
+  batch.box(tint(surfaces.concrete, 0xc0bdb6), -halfW + 0.62, 0.625, start + 8.4, 0.98, 0.036, 1.98);
   obstacles.push([-halfW + 0.05, -halfW + 1.2, start + 7.35, start + 9.45]);
+
+  feldaGarden(group, surfaces, obstacles, start, end, halfW);
 }
 
 function buildScapeCourt(group, batch, obstacles, surfaces, profile, lobby, start, end, halfW, depth, planting) {
@@ -617,6 +626,8 @@ function buildRafflesCourt(group, batch, obstacles, surfaces, profile, lobby, st
       const w=i%4<2?1.06:2.08;
       for(let j=0;j<8;j++){
         if(across && side<0 && j===0 && Math.abs(centre)<6.2)continue;
+        if(across && side>0 && j===0 && Math.abs(Math.abs(centre)-5.8)<2.2)continue;
+        if(!across && j===0 && Math.abs(centre)<2.2)continue;
         const y=1.51+j*2.83;
         part(frame,centre,y,.028,w+.11,2.24,.065);
         part(glass[(i+3*j+i*j)%4],centre,y,.07,w,2.12,.032);
@@ -634,17 +645,26 @@ function buildRafflesCourt(group, batch, obstacles, surfaces, profile, lobby, st
   lawn.rotation.x=-Math.PI/2;
   lawn.position.set(1.95,.022,-start-7.82);
   group.add(lawn);
-  const soil = new THREE.MeshStandardMaterial({color:profile.soil});
+  // Chamfered pale-granite edging kerb framing the artificial lawn
+  const kerbMat = tint(surfaces.concrete, 0xd4d1ca);
+  for (const side of [-1, 1]) {
+    batch.box(kerbMat, 1.95 + side * 3.82, 0.02, start + 7.82, 0.14, 0.04, 9.56);
+    batch.box(kerbMat, 1.95, 0.02, start + 7.82 + side * 4.71, 7.78, 0.04, 0.14);
+  }
+  const soil = new THREE.MeshStandardMaterial({color:0x4a3b2e,roughness:0.96});
+  // Leave a 3.3 m granite entrance break between i=1 and i=2 (around s = start+20 = 26.3)
+  // for the West (Block A) and East (Block B) courtyard wing doors!
   for(const side of [-1,1])for(let i=0;i<4;i++){
-    const x=side*11.62, s=start+5+i*10;
-    addRectPlanter(batch,frame,soil,x,s,1.31,.418,9.96);
-    batch.box(cill,x,.419,s,1.392,.041,9.971);
-    batch.box(soil,x,.444,s,1.18,.029,9.82);
-    obstacles.push([x-.84,x+.84,s-5,s+5]);
-    planting.scatterRect(x,s,1.22,9.81,31,.527,GREENS,.122,.354);
-    planting.flowersInRect(x,s,1.24,9.83,39,.648);
+    const x=side*11.62;
+    const len = (i === 1 || i === 2) ? 8.26 : 9.96;
+    const s = start + 5 + i * 10 + (i === 1 ? -0.85 : i === 2 ? 0.85 : 0);
+    addRectPlanter(batch,frame,soil,x,s,1.31,.418,len);
+    batch.box(cill,x,.419,s,1.392,.041,len+.012);
+    batch.box(soil,x,.444,s,1.18,.029,len-.14);
+    obstacles.push([x-.84,x+.84,s-len/2-.04,s+len/2+.04]);
   }
   rafflesGarden(group,surfaces,obstacles,start);
+  buildRafflesCourtyardEntrances(group, surfaces, obstacles, start, end, halfW);
 }
 
 export function buildCourtyard(id, surfaces, lobby) {
@@ -672,12 +692,31 @@ export function buildCourtyard(id, surfaces, lobby) {
   else if (id === 'scape') buildScapeCourt(group, batch, obstacles, surfaces, profile, lobby, start, end, halfW, depth, planting);
   else if (id === 'raffles') buildRafflesCourt(group, batch, obstacles, surfaces, profile, lobby, start, end, halfW, depth, planting);
 
+  // Stagger shielded wall lamps clear of the portals and garden paths.
+  const lens = new THREE.MeshStandardMaterial({color:0xeee7d9,emissive:0xffdaa4,emissiveIntensity:0});
+  const lights = [];
+  const count = depth > 20 ? 6 : 2;
+  for (let i=0; i<count; i++) {
+    const sign = i%2 ? 1 : -1;
+    const s = start + depth*(i+.5)/count;
+    batch.box(frame,sign*(halfW-.04),2.72,s,.10,.46,.28);
+    batch.box(frame,sign*(halfW-.17),2.92,s,.37,.09,.46);
+    batch.box(lens,sign*(halfW-.20),2.75,s,.20,.27,.32);
+    const light = new THREE.PointLight(0xffdaac,0,13,2);
+    light.position.set(sign*(halfW-.78),2.63,-s);
+    lights.push(light);
+    group.add(light);
+  }
+  function setNight(on) {
+    lens.emissiveIntensity = on ? 3 : 0;
+    for (const light of lights) light.intensity = on ? 29 : 0;
+  }
   planting.flush(group);
   batch.flush(group);
-  if (id === 'raffles') group.traverse(mesh => {
+  if (id === 'raffles' || id === 'felda') group.traverse(mesh => {
     if (!mesh.isMesh || mesh.material.transparent) return;
     mesh.receiveShadow = true;
     mesh.castShadow = mesh.geometry.type !== 'PlaneGeometry' || mesh.isInstancedMesh;
   });
-  return { group, obstacles, width, depth, portalX, portalWidth };
+  return { group, obstacles, width, depth, portalX, portalWidth, setNight };
 }

@@ -11,6 +11,7 @@ export function roomKit(spec, surfaces) {
   group.position.set(x0, 0, z0);
   group.rotation.y = spec.rot || 0;
   const obstacles = [];
+  const doors = [];
   const batches = new Map();
   const unit = new THREE.BoxGeometry();
   const plane = new THREE.PlaneGeometry();
@@ -92,7 +93,8 @@ export function roomKit(spec, surfaces) {
       group.add(mesh);
     }
     batches.clear();
-    return { group, spec, obstacles };
+    group.userData.doors = doors;
+    return { group, spec, obstacles, doors, updateDoors, toggleDoor, nearestDoor };
   }
   function rotate(yaw = 0, tilt = 0, pitch = 0) {
     if (!yaw && !tilt && !pitch) return null;
@@ -177,7 +179,8 @@ export function roomKit(spec, surfaces) {
     return material;
   }
   function panel(mat, x, y, s, w, h, yaw = 0, pitch = 0) {
-    if (((spec.suite && s > spec.depth) || s < -1) && mat.isMeshBasicMaterial && !mat.transparent) (group.userData.views ??= []).push(mat);
+    const outsideView = spec.suite && (s > spec.depth || s < -1 || (spec.bounds && x > spec.bounds.maxX));
+    if (outsideView && mat.isMeshBasicMaterial && !mat.transparent) (group.userData.views ??= []).push(mat);
     put(mat, plane, x, y, s, w, h, 1, rotate(yaw, 0, pitch));
   }
   const contact = print(64, 64, ctx => {
@@ -199,7 +202,9 @@ export function roomKit(spec, surfaces) {
   // The sleep interaction uses the exact mattress collision footprint.
   function bed(x, s, w, d) {
     solid(x, s, w, d);
-    spec.bed = obstacles[obstacles.length - 1];
+    const entry = obstacles[obstacles.length - 1];
+    spec.bed = entry;
+    (spec.beds ??= []).push(entry);
   }
   function lamp(x, y, s, power, color, range) {
     const light = new THREE.PointLight(color, power, range, 2);
@@ -219,5 +224,155 @@ export function roomKit(spec, surfaces) {
     }
     return 1 - .24 * Math.exp(-distance * 24) - .29 * Math.exp(-distance * 430);
   }
-  return { m, box, rounded, rod, disc, ring, oval, lathe, tube, patch, panel, print, shadow, solid, bed, lamp, floorShade, flush };
+  function dynamicMaterial(source) {
+    const material = typeof source === 'number'
+      ? new THREE.MeshStandardMaterial({ color: source, roughness: .72, metalness: .04 })
+      : source.clone();
+    material.vertexColors = false;
+    material.envMapIntensity = material.metalness ? .8 : .38;
+    return material;
+  }
+
+  // A real hinged door leaf: it sits in the doorway when closed, swings about
+  // its hinge, with a matching rotating collider. `dirX`/`dirS` point
+  // from the hinge along the closed leaf; `swing` is the signed opening angle.
+  function hingedDoor({
+    hingeX, hingeS, width, height = 2.05, thickness = .044,
+    dirX = 1, dirS = 0, swing = Math.PI / 2, startOpen = false,
+    leafMat = m.white, handleMat = m.chrome, mirrorMat = null,
+    fireDisc = false, name = 'door'
+  } = {}) {
+    const closedYaw = Math.atan2(dirS, dirX);
+    const pivot = new THREE.Group();
+    pivot.name = name;
+    pivot.position.set(hingeX, 0, -hingeS);
+    pivot.rotation.y = closedYaw + (startOpen ? swing : 0);
+    group.add(pivot);
+
+    const leafMaterial = dynamicMaterial(leafMat);
+    const leaf = new THREE.Mesh(new THREE.BoxGeometry(width, height, thickness), leafMaterial);
+    leaf.position.set(width / 2, height / 2, 0);
+    leaf.castShadow = leaf.receiveShadow = true;
+    pivot.add(leaf);
+
+    // Hinges on the pivot edge, lever handles on both faces near the free edge.
+    const metal = dynamicMaterial(handleMat);
+    for (const y of [.27, 1.05, 1.83]) {
+      const hinge = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, .09, 10), metal);
+      hinge.position.set(0, y, 0);
+      pivot.add(hinge);
+    }
+    for (const side of [-1, 1]) {
+      const plate = new THREE.Mesh(new THREE.BoxGeometry(.045, .17, .012), metal);
+      plate.position.set(width - .105, 1.02, side * (thickness / 2 + .008));
+      pivot.add(plate);
+      const lever = new THREE.Mesh(new THREE.BoxGeometry(.13, .022, .022), metal);
+      lever.position.set(width - .155, 1.045, side * (thickness / 2 + .026));
+      pivot.add(lever);
+    }
+
+    if (mirrorMat) {
+      const mirrorMaterial = dynamicMaterial(mirrorMat);
+      const mirror = new THREE.Mesh(new THREE.PlaneGeometry(width * .86, height * .9), mirrorMaterial);
+      mirror.position.set(width / 2, height / 2, thickness / 2 + .002);
+      pivot.add(mirror);
+    }
+
+    if (fireDisc) {
+      const discMaterial = dynamicMaterial(print(128, 128, (g, W, H) => {
+        g.clearRect(0, 0, W, H);
+        g.fillStyle = '#1b5fa8'; g.beginPath(); g.arc(64, 64, 58, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.beginPath(); g.arc(64, 64, 53, 0, Math.PI * 2); g.stroke();
+        g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.font = 'bold 21px Arial';
+        g.fillText('FIRE', 64, 38); g.fillText('DOOR', 64, 62); g.fillText('KEEP', 64, 84); g.fillText('SHUT', 64, 104);
+      }));
+      discMaterial.transparent = true;
+      discMaterial.alphaTest = .45;
+      discMaterial.depthWrite = false;
+      for (const side of [-1, 1]) {
+        const sign = new THREE.Mesh(new THREE.PlaneGeometry(.105, .105), discMaterial);
+        sign.position.set(width * .62, 1.56, side * (thickness / 2 + .003));
+        if (side < 0) sign.rotation.y = Math.PI;
+        pivot.add(sign);
+      }
+    }
+
+    const obstacle = { halfX: width / 2, halfS: thickness / 2 };
+    function syncCollider() {
+      const yaw = pivot.rotation.y;
+      obstacle.cos = Math.cos(yaw);
+      obstacle.sin = Math.sin(yaw);
+      obstacle.x = hingeX + obstacle.cos * obstacle.halfX;
+      obstacle.s = hingeS + obstacle.sin * obstacle.halfX;
+    }
+    syncCollider();
+    obstacles.push(obstacle);
+
+    const door = {
+      pivot, hingeX, hingeS, width, height, thickness,
+      dirX, dirS, closedYaw, swing, obstacle, syncCollider, name,
+      open: !!startOpen,
+      target: startOpen ? 1 : 0,
+      value: startOpen ? 1 : 0
+    };
+    obstacle.door = door;
+    doors.push(door);
+    return door;
+  }
+
+  function toggleDoor(door) {
+    if (!door) return false;
+    door.open = !door.open;
+    door.target = door.open ? 1 : 0;
+    return door.open;
+  }
+
+  function updateDoors(dt, walker) {
+    let moved = false;
+    for (const door of doors) {
+      // Check the swept arc, including at a low frame rate. A blocked door
+      // waits for the visitor to step clear instead of pushing them through.
+      let remaining = Math.min(1, dt * 3.8);
+      while (door.value !== door.target && remaining > 0) {
+        const step = Math.min(.035, remaining, Math.abs(door.target - door.value));
+        const value = door.value + Math.sign(door.target - door.value) * step;
+        const yaw = door.closedYaw + door.swing * value * value * (3 - 2 * value);
+        if (walker) {
+          const x = walker.x - door.hingeX, s = walker.s - door.hingeS;
+          const c = Math.cos(yaw), n = Math.sin(yaw);
+          const along = Math.max(0, Math.min(door.width, x*c + s*n));
+          if (Math.hypot(x - along*c, s - along*n) < .165 + door.thickness / 2 - 1e-5) break;
+        }
+        remaining -= step;
+        door.value = value;
+        door.pivot.rotation.y = yaw;
+        door.syncCollider();
+        moved = true;
+      }
+    }
+    return moved;
+  }
+
+  function nearestDoor(x, s, radius = 1.4) {
+    let best = null, bestDistance = radius;
+    for (const door of doors) {
+      if (door.name.endsWith('-entrance')) continue;
+      // Do not offer the bathroom latch from the hallway through a wall.
+      if (door.name.startsWith('en-suite-') && s < 0) continue;
+      const mx = door.hingeX + door.dirX * door.width / 2;
+      const ms = door.hingeS + door.dirS * door.width / 2;
+      const distance = Math.hypot(x - mx, s - ms);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        best = door;
+      }
+    }
+    return best;
+  }
+
+  return {
+    group, m, box, rounded, rod, disc, ring, oval, lathe, tube, patch, panel, print,
+    shadow, solid, bed, lamp, floorShade, flush, hingedDoor
+  };
 }

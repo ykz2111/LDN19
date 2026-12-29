@@ -907,6 +907,14 @@ function buildRecessedApertureBay(ctx, opts) {
     const lintelH = hasLintelCourse ? Math.min(0.26, (H - headY) * 0.55) : 0;
     if (lintelH > 0.05) {
       writer.appendLocalBox(trimSlot, xf, [apX0, headY, -revealD], [apX1, headY + lintelH, pierProj + 0.03], C_WARM, ['front', 'bottom', 'top']);
+      // Projecting weather cap with returned ends seated on the lintel.
+      if (settings.detailLevel !== 'mid' && H-headY-lintelH > .11) {
+        const seat = headY + lintelH - .008;
+        const ear = Math.min(.09, jambL*.4, jambR*.4);
+        writer.appendLocalBox(trimSlot, xf,
+          [apX0-ear, seat, pierProj-.015], [apX1+ear, seat+.085, pierProj+.145],
+          C_WHITE, ['front','top','bottom','left','right']);
+      }
       if (H - (headY + lintelH) > 0.03) {
         writer.appendLocalBox(wallSlot, xf, [apX0, headY + lintelH, -revealD], [apX1, H, 0.0], C_WHITE, ['front', 'back']);
       }
@@ -1659,4 +1667,33 @@ export function emitCompiledArchitecture(parent, S, writer) {
     meshes.push(mesh);
   }
   return meshes;
+}
+
+// Keep the actual stepped mass and footprint at every distance. Far façades
+// share a vertex-colour draw and need neither parallax nor individual reveals.
+export function districtImpostor(plan, surfaces, level, material) {
+  const {settings,tiers}=plan, writer=new KitMeshWriter();
+  const xf=makeTierWorldTransform(settings);
+  const slot='concrete';
+  for(const t of tiers){
+    const base=surfaces[t.role==='podium'?settings.podiumSlot:settings.wallSlot];
+    const rgb=(base?.color||new THREE.Color(0x998f89)).clone().multiplyScalar(base?.map?.isTexture?.48:.93).toArray();
+    const x=t.width/2,z=t.depth/2,h=t.height;
+    writer.appendLocalBox(slot,xf,[t.x-x,t.y0,t.z-z],[t.x+x,t.y0+h,t.z+z],rgb);
+    if(level===3)continue;
+    for(const edge of t.facadeEdges){
+      const face=makeFacadeTransform(settings,t,edge.side,edge.center,t.y0);
+      const n=level===1?Math.max(1,Math.round(edge.length/settings.bayWidth)):1;
+      const w=edge.length/n;
+      for(let j=0;j<t.floors;j++){
+        const y=j*t.floorHeight;
+        for(let i=0;i<n;i++){
+          const u=-edge.length/2+i*w;
+          writer.appendLocalBox(slot,face,[u+w*.16,y+t.floorHeight*.24,.01],
+            [u+w*.84,y+t.floorHeight*.85,.12],(i+3*j)%7?[.085,.125,.17]:[.22,.245,.26],['front']);
+        }
+      }
+    }
+  }
+  return new THREE.Mesh(writer.toGeometries()[slot],material);
 }

@@ -51,10 +51,10 @@ export function buildResidences(scene,paint,S){
   }
   rows.length=0;
  }
- function face([x,s],[a,b]){
+ function face([x,s],[a,b],grade=0,cross=0){
   const len=Math.hypot(a-x,b-s),u=(a-x)/len,v=(b-s)/len;
   function box(t,y,z,w,h,d,c,key='paint'){
-   const matrix=new THREE.Matrix4().set(u*w,0,v*d,x+t*u+z*v, 0,h,0,y, -v*w,0,u*d,-s-t*v+z*u, 0,0,0,1);
+   const matrix=new THREE.Matrix4().set(u*w,0,v*d,x+t*u+z*v, grade*w,h,cross*d,y+cross*z, -v*w,0,u*d,-s-t*v+z*u, 0,0,0,1);
    rows.push([matrix,c,key]);
   }
   function label(t,y,z,w,h,text,bg='#1e2935',fg='#ffffff'){

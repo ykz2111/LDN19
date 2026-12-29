@@ -2,52 +2,52 @@
 // sounds.js. Keep it separate so the fixed SOUNDS catalogue remains unchanged.
 // The stream stays connected after its first start and is muted outside music
 // locations, avoiding a reconnect every time a visitor crosses a doorway.
-//
-// In the world it is a small radio set playing in the room, not a soundtrack:
-// it sits below the effects, fades the further the visitor stands from the set
-// and swells or sinks gently as a doorway is crossed, so it belongs to the
-// place it is heard in.
+// In a room it behaves like a radio set: its level falls with distance and eases
+// across doorways instead of sounding like a full-volume soundtrack.
 
 export const CHILL_FM_STREAM = 'https://edge126.rcs-rds.ro/profm/chillfm.mp3';
 
-// Level at the set itself, before distance and doorway fade. Well below the
-// footsteps, doors and room ambience the rest of the game plays.
 const RADIO_VOLUME = 0.085;
-// Distance in room metres at which the radio stops carrying at full strength,
-// how quickly it falls away beyond that, and the quietest it gets at the far
-// end of the same room.
 const NEAR = 2.2;
 const ROLLOFF = 0.35;
 const FAR = 0.32;
-// How fast the level travels when a doorway is crossed, per second.
 const FADE_RATE = 1.6;
-
-// Rooms where staff leave a radio on. Reception desks host it behind the
-// counter; the busier halls keep it a little lower under their own noise.
-const MUSIC_ROOMS = new Set(['felda', 'scape', 'raffles', 'novotel', 'boxpark', 'station']);
+const LOBBIES = new Set(['felda', 'scape', 'raffles', 'novotel']);
+const COMMON_ROOMS = new Set(['felda-common', 'scape-common', 'raffles-block-a']);
 const ROOM_LEVEL = { boxpark: 0.9, station: 0.8, novotel: 0.9 };
 
-/// The radio context for the current place, or null when it should be silent.
-// Private suites and outdoor courtyards are intentionally excluded. The
-// returned x and s are the set's position in the room's own local metres.
+/// Return a music location for the current place, or null when it should be
+/// silent. Private suites and outdoor courtyards are intentionally excluded.
 export function radioLocation({ roomId = null, spec = null, inCourtyard = false,
-  tubeMode = 'street' } = {}) {
+  tubeMode = 'street', street = '' } = {}) {
   if (roomId) {
     if (spec?.suite || inCourtyard) return null;
-    let key, volume = RADIO_VOLUME;
-    if (spec?.outlet) key = 'outlet';
-    else if (MUSIC_ROOMS.has(roomId)) {
-      key = roomId;
-      volume *= ROOM_LEVEL[roomId] ?? 1;
-    } else return null;
+    let key;
+    if (spec?.amenity || COMMON_ROOMS.has(roomId)) key = 'common';
+    else if (LOBBIES.has(roomId)) key = 'lobby';
+    else if (roomId === 'station') key = 'station';
+    else if (roomId === 'boxpark') key = 'boxpark';
+    else if (spec?.outlet) key = 'mall';
+    else return null;
     const depth = Number.isFinite(spec?.depth) ? spec.depth : 8;
-    const x = Number.isFinite(spec?.deskX) ? spec.deskX : 0;
-    const s = Number.isFinite(spec?.deskS) ? spec.deskS : Math.max(2.6, depth * 0.78);
-    return { key, volume, x, s };
+    return {
+      key,
+      volume: RADIO_VOLUME * (ROOM_LEVEL[roomId] ?? 1),
+      x: Number.isFinite(spec?.deskX) ? spec.deskX : 0,
+      s: Number.isFinite(spec?.deskS) ? spec.deskS : Math.max(2.6, depth * 0.78)
+    };
   }
-  // The platforms keep the station's own speaker at a fixed low level.
-  if (tubeMode === 'platform') return { key: 'platform', volume: RADIO_VOLUME * 0.75, x: null, s: null };
-  return null;
+  if (tubeMode && tubeMode !== 'street') {
+    return tubeMode === 'ride' ? null : { key: 'station', volume: RADIO_VOLUME * 0.75, x: null, s: null };
+  }
+  return street === 'London Designer Outlet'
+    ? { key: 'mall', volume: RADIO_VOLUME, x: null, s: null }
+    : null;
+}
+
+/// Preserve the earlier context-only API for callers that do not need distance.
+export function radioContext(options) {
+  return radioLocation(options)?.key ?? null;
 }
 
 let audio = null;
@@ -111,11 +111,11 @@ export function radioUnlock() {
   if (requested) void start();
 }
 
-/// Select a music location (as radioLocation returns) or null. Music locations
-/// share the same live stream; null lets it fade to silence without
-/// interrupting the broadcast.
+/// Select a music location or context. Non-null locations share one live stream.
 export function radioPlayback(location) {
-  const next = location || null;
+  const next = typeof location === 'string'
+    ? { key: location, volume: RADIO_VOLUME, x: null, s: null }
+    : location || null;
   if (next?.key === requested?.key) {
     requested = next;
     return;
@@ -124,9 +124,7 @@ export function radioPlayback(location) {
   if (requested) void start();
 }
 
-/// Follow the listener each frame so the music carries only as far as the room
-/// around the set allows, and eases across doorways. x and s are the visitor's
-/// position in the room's local metres.
+/// Follow the listener and ease the stream in or out as rooms and doors change.
 export function radioTick(dt, x = 0, s = 0) {
   const step = Math.min(1, Math.max(0, dt) * FADE_RATE);
   level += ((requested ? 1 : 0) - level) * step;

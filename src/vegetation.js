@@ -419,6 +419,7 @@ export function createFoliageMaterial(kind = 'palmate') {
     color: 0xffffff,
     envMapIntensity: 0.38
   });
+  material.name = `foliage-${key}`;
   foliageCache.set(key, material);
   return material;
 }
@@ -466,5 +467,6 @@ export function createBarkMaterial() {
     metalness: 0,
     envMapIntensity: 0.28
   });
+  barkMaterial.name = 'bark';
   return barkMaterial;
 }

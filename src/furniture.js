@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { terrainY } from './coords.js';
+import { revolve, cleanMesh, toGeometry } from './procedural-mesh.js';
 import { streetTreePrototypes, createFoliageMaterial, createBarkMaterial } from './vegetation.js';
 
 // Contemporary Olympic Way streetscape:
@@ -35,6 +36,7 @@ function batch() {
         if (mesh.instanceColor) mesh.instanceColor.setUsage(THREE.StaticDrawUsage);
         mesh.castShadow = castShadow;
         mesh.receiveShadow = true;
+        mesh.computeBoundingSphere();
         parent.add(mesh);
       }
       groups.clear();
@@ -160,7 +162,7 @@ export function buildFurniture(scene, surfaces) {
 
   const blocks = new Map();
   function block(s) {
-    const key = Math.floor(s / 60);
+    const key = Math.floor(s / 300);
     let entry = blocks.get(key);
     if (!entry) {
       const group = new THREE.Group();
@@ -168,7 +170,7 @@ export function buildFurniture(scene, surfaces) {
       const body = new THREE.Group();
       group.add(body, detail);
       root.add(group);
-      entry = { group, body, detail, detailBatch: batch(), bodyBatch: batch(), at: key * 60 + 30 };
+      entry = { group, body, detail, detailBatch: batch(), bodyBatch: batch(), at: key * 300 + 150 };
       blocks.set(key, entry);
     }
     return entry;
@@ -264,12 +266,21 @@ export function buildFurniture(scene, surfaces) {
     castShadow(s, x, y0, 1.2, 0.7);
   }
 
+  // Two-instance trial of the generated SNOW-01 bollard profile. Retain the
+  // existing material, reflective band, one-metre height and collision bounds.
+  const trialBollard = toGeometry(cleanMesh(revolve([
+    [0, 0], [.15, 0], [.15, .04], [.09, .08], [.09, .92],
+    [.095, .96], [.09, 1.0], [0, 1.0]
+  ], 24, { smooth: 42 })));
+
   function bollard(s, x) {
     const b = block(s);
     const y0 = terrainY(x, s);
-    b.bodyBatch.add(CYLINDER, S['metal-dark'], trs(x, y0 + 0.5, -s, 0.09, 1.0, 0.09));
+    const trial = s === 222 && (Math.abs(x - 14.5) < .001 || Math.abs(x - 16.9) < .001);
+    if (trial) b.bodyBatch.add(trialBollard, S['metal-dark'], trs(x, y0, -s, 1, 1, 1));
+    else b.bodyBatch.add(CYLINDER, S['metal-dark'], trs(x, y0 + 0.5, -s, 0.09, 1.0, 0.09));
     b.bodyBatch.add(CYLINDER, S['metal-bright'], trs(x, y0 + 0.86, -s, 0.095, 0.05, 0.095));
-    b.bodyBatch.add(CYLINDER, S['metal-dark'], trs(x, y0 + 0.08, -s, 0.15, 0.16, 0.15));
+    if (!trial) b.bodyBatch.add(CYLINDER, S['metal-dark'], trs(x, y0 + 0.08, -s, 0.15, 0.16, 0.15));
     castShadow(s, x, y0, 1.0, 0.5);
     return [x - 0.14, x + 0.14, s - 0.14, s + 0.14];
   }
@@ -378,11 +389,16 @@ export function buildFurniture(scene, surfaces) {
   }
 
   const position = new THREE.Vector3();
+  let detailRange = 190, bodyRange = 760;
   return {
     root,
     walls,
     lamps,
     shadows,
+    setQuality(q) {
+      detailRange = q?.mobile || q?.preference === 'performance' ? 140 : 210;
+      bodyRange = q?.mobile ? 560 : 760;
+    },
     setNight(on) {
       finialMat.emissiveIntensity = on ? 1.85 : 0.15;
     },
@@ -390,9 +406,9 @@ export function buildFurniture(scene, surfaces) {
       position.copy(camera.position);
       const south = -position.z;
       for (const entry of blocks.values()) {
-        const away = Math.hypot(position.x, south - entry.at);
-        entry.group.visible = away < 680;
-        entry.detail.visible = away < 120;
+        const away = Math.abs(south - entry.at);
+        entry.group.visible = away < bodyRange;
+        entry.detail.visible = away < detailRange;
       }
     }
   };

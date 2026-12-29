@@ -16,9 +16,9 @@ const hud = () => document.getElementById('hud');
 /// once at startup to publish each one as a CSS variable, and the button just
 /// points at it and stays sharp at any size.
 ///
-/// `onPress` fires on pointerdown rather than click: a game control has to
-/// respond the moment the thumb lands, and click waits for the release.
-export function addButton({ icon, label, onPress, onRelease, style = {}, className = 'hud-button' }) {
+/// Only held controls fire on contact. Opening a menu on touch-down can
+/// deliver the subsequent synthetic click to a different button underneath.
+export function addButton({ icon, label, onPress, onRelease, activateOnClick = !onRelease, style = {}, className = 'hud-button' }) {
   const button = document.createElement('button');
   button.className = className;
   button.type = 'button';
@@ -27,7 +27,37 @@ export function addButton({ icon, label, onPress, onRelease, style = {}, classNa
   button.setAttribute('aria-label', label ?? icon ?? 'button');
   Object.assign(button.style, style);
 
-  button.addEventListener('pointerdown', (event) => {
+  // Scrollable rows wait for release. Native keyboard and assistive clicks
+  // have no preceding pointer press, so handle those here for every control.
+  button.addEventListener('click', event => {
+    if (!activateOnClick && event.detail !== 0) return;
+    soundUnlock();
+    sound('click');
+    onPress?.(event);
+    onRelease?.(event);
+  });
+  // A held control (Run) must stay active until keyup, even when focus moves.
+  if (onRelease) {
+    let held = false;
+    const release = event => {
+      if (!held) return;
+      held = false;
+      onRelease(event);
+    };
+    button.addEventListener('keydown', event => {
+      if (event.code !== 'Space' && event.code !== 'Enter') return;
+      event.preventDefault();
+      if (event.repeat || held) return;
+      held = true;
+      onPress?.(event);
+    });
+    button.addEventListener('keyup', event => {
+      if (event.code === 'Space' || event.code === 'Enter') release(event);
+    });
+    button.addEventListener('blur', release);
+  }
+  if (!activateOnClick) button.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) return;
     event.preventDefault();
     soundUnlock();
     sound('click');
@@ -38,13 +68,23 @@ export function addButton({ icon, label, onPress, onRelease, style = {}, classNa
   });
 
   if (onRelease) {
-    for (const type of ['pointerup', 'pointercancel']) {
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
       button.addEventListener(type, (event) => onRelease(event));
     }
   }
 
   hud().appendChild(button);
   return button;
+}
+
+// Isolate the open directory from the other game controls in the tab order.
+export function setDirectoryOpen(panel, toggle, open, initialFocus) {
+  panel.hidden = !open;
+  toggle.setAttribute('aria-expanded', String(open));
+  for (const child of hud().children) {
+    if (child !== panel) child.inert = open;
+  }
+  (open ? initialFocus : toggle).focus({ preventScroll: true });
 }
 
 /// A text readout — score, timer, lives.

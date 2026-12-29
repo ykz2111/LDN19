@@ -1,10 +1,16 @@
+import {riverside} from './thamesPlan.js';
+import { bakerStreetAt } from './bakerPlan.js';
+import { buildPark } from './regentsPark.js';
 import * as THREE from 'three';
+import { addTheatreEntrance } from './troubadourRoom.js';
 import { createWeather, forecasts } from './weather.js';
-import { tickPhotoSurfaces } from './photoSurfaces.js';
+import { setPhotoSun } from './photoSurfaces.js';
 import { buildResidences } from './residences.js';
 import { buildOutlet } from './outlet.js';
 import { buildOlympic2019 } from './olympic2019.js';
 import { buildHotelFront } from './hotelFront.js';
+import { addStreetLighting, pavementSpill } from './streetLighting.js';
+import { buildSnowOverlay } from './snowCaps.js';
 import { buildFurniture } from './furniture.js';
 import { createSurfaces } from './textures.js';
 import { isMetricSurface, metricBoxes, groundContacts } from './surfaceBoxes.js';
@@ -14,7 +20,7 @@ import {
   STATION_FLIGHT_STEPS,
   STATION_FLIGHT_LENGTH,
   STATION_LANDING,
-  stationStairsY,
+  STATION_STEPS_END, stationStairsY,
   terrainY
 } from './coords.js';
 import { addTerrain } from './terrain.js';
@@ -22,7 +28,6 @@ import { addStadium } from './stadium.js';
 import { addWestPrecinct } from './westPrecinct.js';
 import { addDistrictBuildings } from './buildings.js';
 import { buildBakerStreetScene } from './bakerStreet.js';
-import { addBakerLandmarks } from './bakerLandmarks.js';
 
 export function stationGround(s) {
   return stationStairsY(s);
@@ -47,7 +52,7 @@ function drapedStripGeometry(xHalf, sMin, sMax, stepM = 6, tileMetres = 2.4, yOf
   for (let j = 0; j < rows; j++) {
     for (let i = 0; i < cols; i++) {
       const a = j * stride + i, b = a + 1, c = a + stride, d = c + 1;
-      idx.push(a, c, b, b, c, d);
+      idx.push(a, b, c, b, d, c);
     }
   }
   const g = new THREE.BufferGeometry();
@@ -67,16 +72,11 @@ export function build(scene, renderer) {
 
   // Single authoritative late-afternoon London sun calibrated with sky ratios
   // (diffuse/direct ~0.13-0.16 at 34.2 deg elevation; HDRI sun disc stripped from PMREM).
-  const sun = new THREE.DirectionalLight(0xffd2a2, 3.25);
+  const sun = new THREE.DirectionalLight(0xffdfba, 3.25);
   const sunDirection = surfaces.sunDirection.clone().normalize();
   sun.position.copy(sunDirection).multiplyScalar(140);
   sun.castShadow = true;
-  const coarsePointer = window.matchMedia?.('(any-pointer: coarse)').matches ?? false;
-  const shadowResolution = coarsePointer ? 1024 : 2048;
-  sun.shadow.mapSize.set(shadowResolution, shadowResolution);
-  // The outdoor scene is static between broad player movements. Refresh the
-  // focused map only when it needs to cover a new area or the lighting changes.
-  sun.shadow.autoUpdate = false;
+  sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.camera.near = 6;
   sun.shadow.camera.far = 260;
   sun.shadow.camera.left = -38;
@@ -95,13 +95,11 @@ export function build(scene, renderer) {
 
   const lanterns = Array.from({ length: 7 }, () => {
     const light = new THREE.PointLight(0xffc98a, 0, 22, 2);
+    light.name = 'street-lantern';
     scene.add(light);
     return light;
   });
   const shadowFocus = new THREE.Vector3();
-  const shadowCandidate = new THREE.Vector3();
-  const shadowRefitDistanceSq = 12 * 12;
-  let hasShadowFocus = false;
 
   scene.fog = new THREE.FogExp2(0xc5d3dc, 0.00044);
 
@@ -114,9 +112,9 @@ export function build(scene, renderer) {
   const registerNight = (fn) => nightCallbacks.push(fn);
 
   const glowMap = surfaces.glow;
-  const bulbMaterial = new THREE.MeshBasicMaterial({ color: 0xfff0cd, toneMapped: false, fog: false });
+  const bulbMaterial = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xfff0cd).multiplyScalar(5), toneMapped: false, fog: false });
   const poolMaterial = new THREE.MeshBasicMaterial({
-    map: glowMap, color: 0xffd5a5, transparent: true, opacity: 0.24, depthWrite: false,
+    map: glowMap, color: 0xffd5a5, transparent: true, opacity: 0.125, depthWrite: false,
     blending: THREE.AdditiveBlending, toneMapped: false, fog: false
   });
   const haloMaterial = new THREE.MeshBasicMaterial({
@@ -124,10 +122,11 @@ export function build(scene, renderer) {
     blending: THREE.AdditiveBlending, toneMapped: false, fog: false, side: THREE.DoubleSide
   });
   const lampHaloMaterial = new THREE.MeshBasicMaterial({
-    map: glowMap, color: 0xffdfb5, transparent: true, opacity: 0.18, depthWrite: false,
+    map: glowMap, color: 0xffdfb5, transparent: true, opacity: 0.24, depthWrite: false,
     blending: THREE.AdditiveBlending, toneMapped: false, fog: false, side: THREE.DoubleSide
   });
 
+  const maxAniso = Math.min(8, renderer.capabilities?.getMaxAnisotropy?.() || 8);
   function paint(w, h, draw) {
     const c = document.createElement('canvas');
     c.width = w;
@@ -135,10 +134,15 @@ export function build(scene, renderer) {
     draw(c.getContext('2d'));
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = maxAniso;
     return t;
   }
 
   scene.background = surfaces.sky;
+
+  const wembleyStatic = new THREE.Group();
+  wembleyStatic.name = 'wembleyStreetscape';
+  scene.add(wembleyStatic);
 
   const blocks = [], walls = [], obj = new THREE.Object3D(), white = 0xfafcff, metal = 0x465368;
   function put(color, key) {
@@ -160,67 +164,65 @@ export function build(scene, renderer) {
     put(c, key);
   }
   function sign(x, y, s, w, h, text, color = '#142847', back = false) {
-    const map = paint(512, 128, g => {
+    const map = paint(1024, 192, g => {
       g.fillStyle = color;
-      g.fillRect(0, 0, 512, 128);
+      g.fillRect(0, 0, 1024, 192);
       g.fillStyle = 'white';
-      g.font = '900 74px Arial';
+      g.font = '900 108px Arial';
       g.textAlign = 'center';
-      g.fillText(text, 256, 91, 468);
+      g.fillText(text, 512, 134, 956);
     });
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map }));
     m.position.set(x, y, -s);
     if (back) m.rotation.y = Math.PI;
-    scene.add(m);
+    wembleyStatic.add(m);
     const halo = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.55, h * 2.6), haloMaterial);
     halo.position.set(x, y, -s + (back ? 0.05 : -0.05));
     if (back) halo.rotation.y = Math.PI;
     night.add(halo);
   }
+  function artPanel(x, y, s, w, h, cw, ch, draw, back = false, cutout = false) {
+    const map = paint(cw, ch, draw);
+    const mat = new THREE.MeshBasicMaterial({
+      map,
+      ...(cutout ? { transparent: true, alphaTest: 0.35 } : {})
+    });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+    m.position.set(x, y, -s);
+    if (back) m.rotation.y = Math.PI;
+    wembleyStatic.add(m);
+    return m;
+  }
 
   // ------------------------------------------------ Major World Layers
   addTerrain({ root: scene, textures: surfaces });
-  addStadium({ root: scene, textures: surfaces, registerNight });
-  addWestPrecinct({ root: scene, textures: surfaces, registerNight });
-  addDistrictBuildings({ root: scene, textures: surfaces, registerNight });
+  const stadium=addStadium({ root: scene, textures: surfaces, registerNight });
+  addWestPrecinct({ root: wembleyStatic, textures: surfaces, registerNight });
+  const district=addDistrictBuildings({ root: scene, textures: surfaces, registerNight });
 
-  buildResidences(scene, paint, S);
-  const outlet = buildOutlet(scene, paint, S);
+  buildResidences(wembleyStatic, paint, S);
+  const outlet = buildOutlet(wembleyStatic, paint, S);
   walls.push(...outlet.walls);
-  buildHotelFront(scene, surfaces, walls);
-  buildOlympic2019(scene, surfaces, walls);
+  buildHotelFront(wembleyStatic, surfaces, walls);
+  buildOlympic2019(wembleyStatic, surfaces, walls);
+  addTheatreEntrance(wembleyStatic, surfaces, walls);
 
   // ------------------------------------------------ Olympic Way Promenade & Samovar Space
   // Open 33 m wide Staffordshire blue clay Ketley herringbone promenade following terrainY
-  const ketleyMat = S['ketley-paving'].clone();
-  ketleyMat.map = S['ketley-paving'].map.clone();
-  ketleyMat.map.repeat.set(1, 1);
-  ketleyMat.map.needsUpdate = true;
-  if (S['ketley-paving'].normalMap) {
-    ketleyMat.normalMap = S['ketley-paving'].normalMap.clone();
-    ketleyMat.normalMap.repeat.set(1, 1);
-    ketleyMat.normalMap.needsUpdate = true;
-  }
-  if (S['ketley-paving'].roughnessMap) {
-    ketleyMat.roughnessMap = S['ketley-paving'].roughnessMap.clone();
-    ketleyMat.roughnessMap.repeat.set(1, 1);
-    ketleyMat.roughnessMap.needsUpdate = true;
-  }
+  const ketleyMat = S['ketley-paving'];
+  // This strip already expresses UVs in tiles. Keep the weather-responsive
+  // source material and apply the 2.4 m conversion only once.
+  for (const slot of ['map','normalMap','roughnessMap','aoMap']) ketleyMat[slot].repeat.set(1,1);
   const olympicProm = new THREE.Mesh(drapedStripGeometry(16.5, 17, 575, 5, 2.4, 0.015), ketleyMat);
+  olympicProm.name = "Olympic Way paving";
   olympicProm.receiveShadow = true;
-  scene.add(olympicProm);
-  const dampPromenade = new THREE.Mesh(olympicProm.geometry, surfaces.dampMaterial);
-  dampPromenade.renderOrder = 2;
-  scene.add(dampPromenade);
+  wembleyStatic.add(olympicProm);
 
   // Expanded Samovar Space plaza apron connecting Olympic Way head (s = 474..575) laterally
-  const samovarGraniteMat = S.granite.clone();
-  samovarGraniteMat.map = S.granite.map.clone();
-  samovarGraniteMat.map.repeat.set(1, 1);
-  samovarGraniteMat.map.needsUpdate = true;
-  const samovarPlaza = new THREE.Mesh(drapedStripGeometry(74, 474, 622, 6, 3.6, 0.008), samovarGraniteMat);
+  const samovarPlaza = new THREE.Mesh(drapedStripGeometry(74, 474, 622, 6, 1, 0.008), S.granite);
+  samovarPlaza.name = 'Samovar plaza';
   samovarPlaza.receiveShadow = true;
-  scene.add(samovarPlaza);
+  wembleyStatic.add(samovarPlaza);
 
   // Light transverse Portuguese granite accent courses across Olympic Way every 12 m
   for (let s = 24; s < 572; s += 12) {
@@ -248,8 +250,13 @@ export function build(scene, renderer) {
     box(bx, 8.55, -2.56, 6.4, 0.16, 0.28, metal, 'metal');
   }
   box(0, 6.85, -2.58, 11.2, 3.3, 0.1, 0x243746, 'glass-dark');
-  box(0, 6.85, -2.66, 4.6, 2.9, 0.08, 0x182b38, 'glass-dark');
-  for (const x of [-2.35, 0, 2.35]) box(x, 6.85, -2.72, 0.12, 3.05, 0.08, metal, 'metal');
+  box(0, 6.85, -2.46, 4.6, 2.9, 0.08, 0x182b38, 'glass-dark');
+  for (const x of [-2.35, 0, 2.35]) box(x, 6.85, -2.36, 0.12, 3.05, 0.08, metal, 'metal');
+  // Put the rails and handles on the public side of the glass.
+  for (const y of [5.36, 7.84, 8.34]) box(0, y, -2.35, 4.8, .10, .1, metal, 'metal');
+  for (const x of [-.22, .22]) box(x, 6.35, -2.26, .055, .66, .08, white, 'metal');
+  sign(0, 7.24, -2.29, 1.65, .25, 'Ticket hall', '#123c91', true);
+  walls.push([-24, 24, -11, -2]);
   box(0, 9.55, -2.55, 23, 0.72, 0.32, 0x123c91, 'metal-dark');
   sign(0, 9.55, -2.36, 19, 0.5, 'WEMBLEY PARK STATION', '#123c91', true);
   sign(0, 12.6, -7, 25, 1.35, 'WEMBLEY PARK', '#102d54', true);
@@ -262,19 +269,169 @@ export function build(scene, renderer) {
   canopyRoof.scale.set(0.35, 1, 1);
   canopyRoof.position.set(0, 1.8, -7);
   canopyRoof.castShadow = true;
-  scene.add(canopyRoof);
+  wembleyStatic.add(canopyRoof);
   for (const cx of [-19, 19]) {
     for (const s of [-11, -2.5]) box(cx, 4.7, s, 0.28, 9.4, 0.28, metal, 'metal');
   }
   const turret = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 2.5, 24, 48), S['render-ivory']);
   turret.position.set(20.5, 12, -2.0);
-  scene.add(turret);
+  wembleyStatic.add(turret);
   const turretBase = new THREE.Mesh(new THREE.CylinderGeometry(3, 3.4, 1.6, 48), S.stone);
   turretBase.position.set(20.5, terrainY(20.5, -2) - 0.1, -2.0);
-  scene.add(turretBase);
+  wembleyStatic.add(turretBase);
 
-  // Bridge Rd overbridge deck flanking left & right of station hall
-  box(0, 4.6, -8, 110, 0.85, 16, 0x6b7075, 'asphalt');
+  // ------------------------------------------------ Bridge Road (A4089) Street Above the Station & Tracks
+  // Full overbridge deck (y = 5.0 m) carrying Bridge Road carriageway & granite pavements
+  box(0, 4.58, -18.2, 340, 0.84, 16.6, 0x6b7075, 'asphalt');
+  // South & north raised granite pavements along Bridge Road
+  box(0, 5.03, -11.9, 340, 0.10, 2.8, 0xcacdd2, 'paving');
+  box(0, 5.03, -24.1, 340, 0.10, 3.2, 0xcacdd2, 'paving');
+  // Side pavements connecting Bridge Road past the station east & west wings to the Olympic Way landing
+  for (const sx of [-26.8, 26.8]) {
+    box(sx, 5.03, -5.2, 5.4, 0.10, 14.8, 0xcacdd2, 'paving');
+  }
+
+  // Main Bridge Road (A4089) Step-Free Station Frontage (north face at s = -11.0, facing -s)
+  // Iconic red-brick & Portland-stone Charles Holden / 2006 booking-hall facade
+  box(0, 8.6, -10.95, 47.6, 7.2, 0.35, 0x9c5544, 'brick-red');
+  box(0, 5.45, -11.08, 47.8, 0.9, 0.32, 0x7c8085, 'granite');
+  box(0, 12.15, -11.12, 48.2, 0.44, 0.52, 0xded8cc, 'stone');
+  // Central double-height glazed booking-hall portal & cantilevered London Underground canopy
+  box(0, 7.05, -11.12, 13.4, 4.1, 0.10, 0x1e3242, 'glass-dark');
+  artPanel(0, 6.95, -11.19, 13.0, 3.85, 1024, 320, g => {
+    const gr = g.createLinearGradient(0, 0, 0, 320);
+    gr.addColorStop(0, '#4f6d82');
+    gr.addColorStop(0.35, '#dfcfa8');
+    gr.addColorStop(1, '#9f9480');
+    g.fillStyle = gr; g.fillRect(0, 0, 1024, 320);
+    // Warm ceiling strip lights & ticket hall interior glimpse behind glazing
+    g.fillStyle = '#fff7df';
+    for (let lx = 90; lx < 950; lx += 210) g.fillRect(lx, 26, 128, 16);
+    g.fillStyle = '#0d2e63'; g.fillRect(70, 118, 260, 42);
+    g.fillStyle = '#f5c518'; g.fillRect(390, 106, 244, 48);
+    g.fillStyle = '#182028'; g.font = 'bold 24px Arial'; g.textAlign = 'center';
+    g.fillText('TICKETS & GATELINE', 512, 138);
+    // Glazed door transoms & subtle reflections
+    g.fillStyle = 'rgba(255,255,255,0.16)';
+    g.beginPath(); g.moveTo(180, 0); g.lineTo(290, 0); g.lineTo(170, 320); g.lineTo(60, 320); g.fill();
+    g.beginPath(); g.moveTo(680, 0); g.lineTo(790, 0); g.lineTo(670, 320); g.lineTo(560, 320); g.fill();
+  }, false);
+  for (const mx of [-6.6, -4.4, -2.2, 0, 2.2, 4.4, 6.6]) {
+    box(mx, 7.05, -11.22, 0.11, 4.1, 0.12, metal, 'metal');
+  }
+  for (const hx of [-0.24, 0.24]) box(hx, 6.15, -11.30, 0.06, 0.72, 0.09, white, 'metal');
+  // Yellow tactile blister strip at step-free Bridge Road threshold
+  box(0, 5.085, -11.85, 5.6, 0.018, 0.52, 0xe3b92b, 'paint-matte');
+  // Cantilevered Bridge Road canopy, blue Underground fascia & iconic London Underground Roundel
+  box(0, 8.65, -12.15, 16.4, 0.48, 2.2, 0x123c91, 'metal-dark');
+  box(0, 8.38, -12.15, 15.8, 0.06, 1.9, 0xfff0cf, 'window-warm');
+  sign(0, 8.68, -13.28, 14.8, 0.44, 'WEMBLEY PARK STATION  ·  STEP-FREE ACCESS', '#123c91', false);
+  artPanel(0, 10.45, -11.22, 9.6, 2.1, 1024, 224, g => {
+    g.clearRect(0, 0, 1024, 224);
+    // Classic red Underground circle + royal-blue bar roundel mounted directly on red brickwork
+    const cx = 512;
+    g.beginPath(); g.arc(cx, 112, 88, 0, Math.PI * 2); g.fillStyle = '#dc241f'; g.fill();
+    g.beginPath(); g.arc(cx, 112, 54, 0, Math.PI * 2); g.fillStyle = '#f5f1e8'; g.fill();
+    g.fillStyle = '#0019a8'; g.fillRect(cx - 114, 90, 228, 44);
+    g.fillStyle = '#ffffff'; g.font = 'bold 26px Arial'; g.textAlign = 'center';
+    g.fillText('WEMBLEY PARK', cx, 121);
+    g.fillStyle = '#102d54'; g.fillRect(36, 74, 290, 76); g.fillRect(698, 74, 290, 76);
+    g.strokeStyle = '#d8d2c5'; g.lineWidth = 4; g.strokeRect(38, 76, 286, 72); g.strokeRect(700, 76, 286, 72);
+    g.fillStyle = '#ffffff'; g.font = 'bold 28px Arial'; g.textAlign = 'center';
+    g.fillText('UNDERGROUND', 181, 122);
+    g.fillText('ZONE 4 · LIFT', 843, 122);
+  }, false, true);
+  // Station retail units embedded in the Bridge Road frontage (coffee & newsagent)
+  for (const [rx, labelTxt, bgCol, warmA, warmB] of [
+    [-14.2, 'STATION COFFEE & BAKERY', '#3b241c', '#f8dfb6', '#8a5536'],
+    [14.2, 'BRIDGE NEWS & CONVENIENCE', '#183652', '#eef4fa', '#2d5c88']
+  ]) {
+    box(rx, 6.65, -11.12, 7.8, 3.1, 0.10, 0x263947, 'glass-dark');
+    artPanel(rx, 6.58, -11.19, 7.4, 2.75, 512, 224, g => {
+      const gr = g.createLinearGradient(0, 0, 0, 224);
+      gr.addColorStop(0, warmA); gr.addColorStop(1, '#cbbca6');
+      g.fillStyle = gr; g.fillRect(0, 0, 512, 224);
+      g.fillStyle = warmB; g.fillRect(36, 118, 210, 88); g.fillRect(280, 96, 190, 110);
+      g.fillStyle = '#fff9e6'; g.fillRect(70, 22, 130, 14); g.fillRect(310, 22, 130, 14);
+      g.fillStyle = '#26323a'; for (const mx of [170, 340]) g.fillRect(mx, 0, 10, 224);
+    }, false);
+    box(rx, 8.28, -11.22, 8.0, 0.56, 0.24, 0x222830, 'metal-dark');
+    sign(rx, 8.28, -11.36, 7.7, 0.44, labelTxt, bgCol, false);
+  }
+
+  // Pelican / Zebra pedestrian crossing on Bridge Road outside the station entrance
+  for (let z = -22.0; z <= -13.2; z += 1.1) {
+    box(-8.5, 5.055, z, 2.4, 0.016, 0.52, 0xf2f0e8, 'paint-matte');
+  }
+  const belishaMat = new THREE.MeshBasicMaterial({ color: 0xffb31a });
+  const belishaGeo = new THREE.SphereGeometry(0.20, 16, 12);
+  for (const bz of [-12.8, -22.5]) {
+    for (let seg = 0; seg < 6; seg++) {
+      box(-10.1, 5.30 + seg * 0.48, bz, 0.11, 0.48, 0.11, seg % 2 ? 0xf5f5f0 : 0x1a1d20, 'paint-matte');
+    }
+    const globe = new THREE.Mesh(belishaGeo, belishaMat);
+    globe.position.set(-10.1, 8.12, -bz);
+    wembleyStatic.add(globe);
+  }
+
+  // Brick & Portland-stone railway bridge parapet overlooking the 6-track cutting (x = -46..+30, s = -25.7)
+  // Low enough (1.22 m solid + steel rail at 1.48 m) so pedestrians at 1.66 m eye level look down onto the platforms & trains!
+  box(-8, 5.62, -25.75, 78, 1.24, 0.46, 0x8d4e3f, 'brick-red');
+  box(-8, 6.28, -25.75, 78.4, 0.14, 0.58, 0xdad4c7, 'stone');
+  beam(V(-46.8, 6.52, -25.75), V(30.8, 6.52, -25.75), 0.055, 0x9aa3ab, 'metal-bright');
+  for (let px = -46; px <= 30; px += 3.8) {
+    box(px, 6.40, -25.75, 0.06, 0.26, 0.06, metal, 'metal');
+  }
+  walls.push([-48, 31, -26.25, -25.35]);
+
+  // Opposite Bridge Road Street Parade (north side s = -26.5, flanking the railway bridge)
+  // East parade: Premier Inn Wembley Park & local shops (x = -118..-50)
+  box(-84, 11.4, -31.8, 66, 13.0, 11.2, 0x9e5947, 'brick-red');
+  box(-84, 6.8, -26.1, 65.4, 3.5, 0.25, 0x233442, 'glass-dark');
+  box(-66, 8.8, -25.95, 22, 0.78, 0.28, 0x4b1e52, 'paint-matte');
+  sign(-66, 8.8, -25.78, 20.5, 0.58, 'PREMIER INN  ·  WEMBLEY PARK', '#4b1e52', true);
+  sign(-96, 8.5, -25.88, 11.5, 0.52, 'COSTA COFFEE', '#5c1926', true);
+  sign(-110, 8.5, -25.88, 10.5, 0.52, 'GREGGS', '#00558f', true);
+  for (let wx = -114; wx <= -54; wx += 4.0) {
+    box(wx, 6.55, -25.96, 2.8, 2.4, 0.04, 0xffe4b5, 'window-warm');
+    for (const wy of [9.8, 12.8, 15.8]) {
+      box(wx, wy, -26.12, 1.8, 1.8, 0.08, 0x7d92a0, 'glass');
+    }
+  }
+  walls.push([-118, -50, -37.5, -25.6]);
+
+  // West parade across Bridge Road (x = 33..105): Bridge Road local shops & apartments
+  box(69, 10.6, -31.8, 70, 11.4, 11.0, 0xb48c72, 'brick-buff');
+  box(69, 6.8, -26.1, 69.2, 3.5, 0.25, 0x233442, 'glass-dark');
+  sign(45, 8.5, -25.88, 13.5, 0.52, 'WEMBLEY EXPRESS  ·  GROCER', '#1c5a36', true);
+  sign(64, 8.5, -25.88, 12.5, 0.52, 'BRIDGE PHARMACY', '#146860', true);
+  sign(84, 8.5, -25.88, 14.5, 0.52, 'PARK TRATTORIA & CAFE', '#6e2620', true);
+  for (let wx = 37; wx <= 101; wx += 4.2) {
+    box(wx, 6.55, -25.96, 2.9, 2.4, 0.04, 0xffe4b5, 'window-warm');
+    for (const wy of [9.8, 12.8]) {
+      box(wx, wy, -26.12, 1.9, 1.8, 0.08, 0x7d92a0, 'glass');
+    }
+  }
+  walls.push([33, 105, -37.5, -25.6]);
+
+  // Two TfL Red London Bus Shelters & Stop Flags on Bridge Road (Routes 83, 182, 206, 223, 297)
+  for (const [bx, bs, faceNorth, stopCode, routes] of [
+    [-25.5, -12.3, true, 'STOP M', '83  182  223  N83'],
+    [18.5, -23.6, false, 'STOP N', '83  182  206  297']
+  ]) {
+    const dir = faceNorth ? -1 : 1;
+    box(bx, 7.55, bs, 4.4, 0.10, 1.45, 0x262d34, 'metal-dark');
+    box(bx, 6.28, bs - dir * 0.66, 4.2, 2.44, 0.05, 0x89a4b5, 'glass');
+    for (const px of [-2.05, 0, 2.05]) box(bx + px, 6.28, bs - dir * 0.66, 0.08, 2.48, 0.08, 0x262d34, 'metal-dark');
+    box(bx, 5.52, bs - dir * 0.42, 3.2, 0.08, 0.36, 0xc8242b, 'paint');
+    // TfL Bus Stop Totem Post
+    const tx = bx + (faceNorth ? -2.85 : 2.85);
+    box(tx, 6.65, bs + dir * 0.35, 0.09, 3.2, 0.09, 0x7a8288, 'metal-bright');
+    box(tx, 7.95, bs + dir * 0.35, 0.48, 0.62, 0.08, 0xd8222a, 'paint');
+    sign(tx, 8.06, bs + dir * (0.40), 0.44, 0.22, stopCode, '#d8222a', !faceNorth);
+    sign(tx, 7.78, bs + dir * (0.40), 0.44, 0.20, routes, '#142642', !faceNorth);
+    walls.push([bx - 2.25, bx + 2.25, bs - 0.78, bs + 0.78]);
+  }
 
   // Open-air Wembley Park Station 3 island platforms & 6 tracks in cutting north of Bridge Rd (y = -1.5 m)
   for (const ix of [-14.2, 0, 14.2]) {
@@ -295,6 +452,17 @@ export function build(scene, renderer) {
 
   // Three shallow station approach stair flights (y = 5.0 -> 0.0)
   const stairWidth = 22.4;
+  for(const side of [-1,1]){
+    const x=side*(stairWidth/2-.08);
+    for(let i=0;i<36;i++){
+      const s=(i+.5)*STATION_STEPS_END/36;
+      const y=stationStairsY(s);
+      box(x,y-.05,s,.22,.38,STATION_STEPS_END/36+.01,0x93929a,'granite');
+    }
+    for(const s of [-.6,STATION_STEPS_END+.35]){
+      for(let j=0;j<5;j++)box(side*5.56,stationStairsY(s)+.012,s+j*.065,10.96,.024,.027,0xaea698,'stone');
+    }
+  }
   const flightLength = STATION_FLIGHT_LENGTH;
   for (let flight = 0; flight < 3; flight++) {
     const start = flight * (flightLength + STATION_LANDING);
@@ -327,36 +495,49 @@ export function build(scene, renderer) {
   }
 
   // ------------------------------------------------ Street Furniture, Baker Street & Night Lamps
-  const furniture = buildFurniture(scene, surfaces);
+  const furniture = buildFurniture(wembleyStatic, surfaces);
   walls.push(...furniture.walls);
 
   const bakerStreet = buildBakerStreetScene(scene, surfaces);
+  const park=buildPark(bakerStreet.group, furniture.lamps, renderer);
   walls.push(...bakerStreet.walls);
   furniture.lamps.push(...bakerStreet.lamps);
-  // 221B, Madame Tussauds, the Holmes statue and 55 Baker Street fill the
-  // frontages the street block left open; see docs/world-audit.md.
-  addBakerLandmarks(scene, S, walls);
+  addStreetLighting(scene, furniture.lamps, walls);
+  // Shielded wall lights on the ticket hall, BOXPARK container seams
+  // and the underside of the outlet canopy.
+  function wallLamp(x,s,y,across=false) {
+    box(x,y+.13,s,across?.72:.52,.13,across?.52:.72,0x444955,'metal-dark');
+    furniture.lamps.push([x,s,terrainY(x,s),y,0xffdbac,true]);
+  }
+  for (const x of [-9,-3,3,9]) wallLamp(x,-2.29,8.43);
+  for (const s of [239.25,248.4,257.55,263.65,275.85,281.95,291.1,300.25])
+    wallLamp(16.09,s,terrainY(16.4,269.7)+3.19,true);
+  for (const x of [379.5,382.5,385.5]) wallLamp(x,666.1,terrainY(378,668)+4.27);
+  for (const x of [18.8,29.6,40.4,51.2,62,72.8])
+    wallLamp(x,235.98,terrainY(16.4,269.7)+3.06);
+  const festiveWorld = new THREE.Group(); festiveWorld.name = 'festive-world'; scene.add(festiveWorld);
+  const snowOverlay = buildSnowOverlay(terrainY);
+  scene.add(snowOverlay);
 
   if (furniture.lamps.length) {
     const quad = new THREE.PlaneGeometry(1, 1);
     const matrix = new THREE.Matrix4();
-    const flat = new THREE.Matrix4().makeRotationX(-Math.PI / 2);
     const across = new THREE.Matrix4().makeRotationY(Math.PI / 2);
-    const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.16, 16, 12), bulbMaterial, furniture.lamps.length);
-    const pools = new THREE.InstancedMesh(quad, poolMaterial, furniture.lamps.length);
+    const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(.18, 8, 6), bulbMaterial, furniture.lamps.length);
+    night.add(pavementSpill(furniture.lamps,poolMaterial));
     const halos = new THREE.InstancedMesh(quad, lampHaloMaterial, furniture.lamps.length * 2);
-    pools.renderOrder = 3;
     halos.renderOrder = 4;
-    furniture.lamps.forEach(([x, s, y0, headY], i) => {
-      bulbs.setMatrixAt(i, matrix.makeTranslation(x, headY, -s));
-      pools.setMatrixAt(i, matrix.makeTranslation(x, y0 + 0.05, -s)
-        .multiply(flat).multiply(new THREE.Matrix4().makeScale(24, 24, 1)));
+    furniture.lamps.forEach(([x, s, y0, headY, tint = 0xffebcc], i) => {
+      const colour = new THREE.Color(tint);
+      halos.setColorAt(2*i, colour);
+      halos.setColorAt(2*i+1, colour);
+      bulbs.setMatrixAt(i, matrix.makeScale(1,.53,1).setPosition(x, headY, -s));
       halos.setMatrixAt(i * 2, matrix.makeTranslation(x, headY, -s)
-        .multiply(new THREE.Matrix4().makeScale(2.5, 2.5, 1)));
+        .multiply(new THREE.Matrix4().makeScale(2.85, 2.85, 1)));
       halos.setMatrixAt(i * 2 + 1, matrix.makeTranslation(x, headY, -s)
-        .multiply(across).multiply(new THREE.Matrix4().makeScale(2.5, 2.5, 1)));
+        .multiply(across).multiply(new THREE.Matrix4().makeScale(2.85, 2.85, 1)));
     });
-    for (const mesh of [bulbs, pools, halos]) {
+    for (const mesh of [bulbs, halos]) {
       mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
       mesh.computeBoundingSphere();
       night.add(mesh);
@@ -373,62 +554,140 @@ export function build(scene, renderer) {
   }
 
   const weather = createWeather(scene, surfaces, furniture.shadows);
+  scene.traverse((object) => {
+    const materials = Array.isArray(object.material) ? object.material : [object.material];
+    for (const material of materials) {
+      if (!material?.isMeshStandardMaterial || !/bark|foliage|palmate|ovate/i.test(material.name)) continue;
+      if (material.userData.snowCapBound) continue;
+      material.userData.snowCapBound = true;
+      const previous = material.onBeforeCompile;
+      const prevKey = material.customProgramCacheKey;
+      material.onBeforeCompile = (shader, renderer) => {
+        previous?.(shader, renderer);
+        shader.uniforms.pomSnowCap = weather.coverage;
+        shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float pomSnowCap;\nvarying float vSnowCap;');
+        shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+          #ifdef USE_INSTANCING
+            vec3 capNormal = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);
+          #else
+            vec3 capNormal = normalize(mat3(modelMatrix) * normal);
+          #endif
+          vSnowCap = smoothstep(.48,.82,capNormal.y);
+          transformed += normal * vSnowCap * pomSnowCap * .045;`);
+        shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float pomSnowCap;\nvarying float vSnowCap;');
+        shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(.79,.85,.92), vSnowCap * pomSnowCap);');
+        shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .84, vSnowCap * pomSnowCap);');
+      };
+      material.customProgramCacheKey = () => `${prevKey ? prevKey.call(material) : material.name}-snow-cap-v1`;
+      material.needsUpdate = true;
+    }
+  });
   let mode = forecasts[0];
   function setWeather(next) {
     mode = next;
-    surfaces.dampMaterial.opacity = next.wet ? 0.92 : 0.18;
-    lightContext = null;
-  }
-  function setSeason(next) {
-    weather.setSeason(next);
     lightContext = null;
   }
   let windowLight = false;
   function aimSun(direction) {
     sunDirection.copy(direction).normalize();
   }
-  function placeSun(camera, force = false) {
-    if (camera) shadowCandidate.copy(camera.position);
-    else shadowCandidate.set(4, 1.6, -430);
-    shadowCandidate.y = terrainY(shadowCandidate.x, -shadowCandidate.z) + 1.4;
-
-    const dx = shadowCandidate.x - shadowFocus.x;
-    const dz = shadowCandidate.z - shadowFocus.z;
-    const dy = shadowCandidate.y - shadowFocus.y;
-    if (!hasShadowFocus || force || dx * dx + dz * dz > shadowRefitDistanceSq || Math.abs(dy) > 3) {
-      const texel = 76 / sun.shadow.mapSize.x;
-      shadowFocus.copy(shadowCandidate);
-      shadowFocus.x = Math.round(shadowFocus.x / texel) * texel;
-      shadowFocus.z = Math.round(shadowFocus.z / texel) * texel;
-      sun.target.position.copy(shadowFocus);
-      sun.position.copy(shadowFocus).addScaledVector(sunDirection, 140);
-      sun.target.updateMatrixWorld();
-      sun.shadow.needsUpdate = true;
-      hasShadowFocus = true;
-    }
+  function placeSun(camera) {
+    if (camera) shadowFocus.copy(camera.position);
+    else shadowFocus.set(4, 1.6, -430);
+    shadowFocus.y = riverside(shadowFocus.x, -shadowFocus.z)
+      ? Math.min(Math.max((camera ? camera.position.y : 5) - 2.0, 1.5), 6.0)
+      : terrainY(shadowFocus.x, -shadowFocus.z) + 1.4;
+    const texel = 76 / sun.shadow.mapSize.x;
+    shadowFocus.x = Math.round(shadowFocus.x / texel) * texel;
+    shadowFocus.z = Math.round(shadowFocus.z / texel) * texel;
+    sun.target.position.copy(shadowFocus);
+    sun.position.copy(shadowFocus).addScaledVector(sunDirection, 140);
+    sun.target.updateMatrixWorld();
   }
-  function placeLanterns(camera, on) {
-    if (!on || !camera || !furniture.lamps.length) {
-      for (const light of lanterns) light.intensity = 0;
-      return;
+  // The eighth nearest emitter defines the fade boundary. Equal-distance
+  // lights reach zero before exchanging slots, including at intersections.
+  const emitters = furniture.lamps.map(([x,s,base,y,color=0xffe6c6]) => {
+    const h = y-base;
+    return {x,s,y,color,range:h*1.65+11,power:1.75*h*h+14,d:0};
+  });
+  const closest = [];
+  function placeLanterns(camera, on, snowNight = false) {
+    closest.length = 0;
+    if (on && camera) {
+      for (const lamp of emitters) {
+        const d = (lamp.x-camera.position.x)**2 + (lamp.s+camera.position.z)**2;
+        if (d > 48**2) continue;
+        lamp.d = d;
+        let i = closest.length;
+        while (i && closest[i-1].d > d) i--;
+        if (i > lanterns.length) continue;
+        closest.splice(i,0,lamp);
+        if (closest.length > lanterns.length+1) closest.pop();
+      }
     }
-    const px = camera.position.x, pz = camera.position.z;
-    const near = furniture.lamps
-      .map(([x, s, y0, headY]) => ({ x, s, y0, headY, d: (x - px) ** 2 + (-s - pz) ** 2 }))
-      .sort((a, b) => a.d - b.d)
-      .slice(0, lanterns.length);
-    lanterns.forEach((light, i) => {
-      const lamp = near[i];
-      if (!lamp || lamp.d > 2000) { light.intensity = 0; return; }
-      light.position.set(lamp.x, lamp.headY - 0.5, -lamp.s);
-      light.intensity = 110;
+    const edge = closest[lanterns.length]?.d ?? 48**2;
+    lanterns.forEach((light,i) => {
+      const lamp = closest[i];
+      if (!lamp) { light.intensity=0; return; }
+      light.color.setHex(lamp.color);
+      light.distance = lamp.range;
+      light.position.set(lamp.x,lamp.y-.28,-lamp.s);
+      light.intensity = lamp.power * (snowNight ? .84 : 1)
+        * (1-THREE.MathUtils.smoothstep(lamp.d,edge*.65,edge));
     });
   }
-  function updateLighting(dt, place = 'street', rotation = 0, daylight = false, ground = 0, shelter, camera = null) {
-    const lightingChanged = place !== lightContext || rotation !== lightRotation || windowLight !== daylight;
-    if (lightingChanged) {
+  // Reuse the street light pool under the two platform strip lights. Fixed
+  // anchors fade out before recycling so walking never drags a highlight.
+  function platformLights(camera) {
+    const {x,z} = camera.position;
+    const centre = Math.abs(x)<2.5 ? 0 : Math.sign(x)*6;
+    const heritage = centre===0;
+    for (let i=0;i<lanterns.length;i++) {
+      const light=lanterns[i];
+      const bay=Math.round(z/5)+i-3;
+      light.position.set(centre+(bay%2 ? 1 : -1)*(heritage?4:1.55),heritage?4.8:3.85,bay*5);
+      light.color.setHex(heritage ? 0xffc785 : 0xfff6df);
+      light.distance=11;
+      light.intensity=(heritage?56:33)*(1-THREE.MathUtils.smoothstep(Math.abs(z-bay*5),9,12.5));
+    }
+  }
+  function probeIdentity(place, env) {
+    const dest = env?.destination || '';
+    if (place === 'platform' || place === 'train') return 'tube';
+    if (place === 'lobby' || place === 'suite') {
+      if (dest === 'ambika') return 'ambika';
+      if (dest.startsWith('westminster')) return 'campus';
+      if (dest.startsWith('novotel') || dest === 'troubadour' || dest === 'greenwich') return 'hotel';
+      if (dest.startsWith('outlet-') || ['boxpark', 'market', 'butlers', 'sainsburys', 'station'].includes(dest)) return 'retail';
+      return 'residence';
+    }
+    if (env?.zone === 'pitch' && (evening || env?.mode === 'matchday')) return 'stadium-match';
+    return 'outdoor';
+  }
+  const waterEnv = {
+    sunDir: new THREE.Vector3().copy(sunDirection),
+    sunColor: new THREE.Color().copy(sun.color),
+    sunIntensity: sun.intensity,
+    skyZenith: new THREE.Color(0x2665a4),
+    skyHorizon: new THREE.Color(0xc5d3dc),
+    rain: 0,
+    snow: 0,
+    ice: 0,
+    wind: 1,
+    evening: false
+  };
+  function updateLighting(dt, place = 'street', rotation = 0, daylight = false, ground = 0, shelter, camera = null, winter = false) {
+    const hadSnow = weather.coverage.value > .12;
+    weather.update(dt, mode, place, evening, ground, shelter, winter);
+    snowOverlay.visible = place === 'street' && (!!mode.snow || weather.coverage.value > .18);
+    if (evening && hadSnow !== (weather.coverage.value > .12)) lightContext = null;
+    const env = scene.userData.environment;
+    const probe = probeIdentity(place, env);
+    const lowCache = !!(env?.quality?.mobile || env?.quality?.preference === 'performance');
+    const contextKey = `${place}:${probe}:${evening ? 1 : 0}`;
+    if (contextKey !== lightContext || rotation !== lightRotation || windowLight !== daylight) {
       windowLight = daylight;
-      lightContext = place;
+      lightContext = contextKey;
       lightRotation = rotation;
       const inside = place === 'lobby' || place === 'suite' || place === 'train' || place === 'platform';
       const courtyard = place === 'courtyard';
@@ -436,38 +695,81 @@ export function build(scene, renderer) {
       sun.visible = !inside && !(courtyard && daylight);
       scene.environmentRotation.y = inside ? rotation + (place === 'lobby' ? Math.PI : 0) : 0;
       if (inside) {
-        scene.environment = surfaces.indoorEnvironment();
-        scene.environmentIntensity = daylight ? 0.5 : 0.95;
+        scene.environment = surfaces.indoorEnvironment(probe, lowCache);
+        scene.environmentIntensity = place==='platform' ? .46 : place==='train' ? .62
+          : probe==='ambika' ? .48 : probe==='hotel' ? .78 : probe==='retail' ? .86
+          : daylight ? .54 : .92;
         scene.background = indoorBackdrop;
         scene.fog = null;
-        hemi.color.setHex(0xfff4e3);
-        hemi.groundColor.setHex(0x9e9589);
-        hemi.intensity = 0.22;
-        ambient.color.setHex(0xfff8ef);
-        ambient.intensity = 0.05;
-        targetExposure = place === 'suite' ? 1.18 : 1.12;
+        if (probe === 'tube') {
+          hemi.color.setHex(0xe8f2ff);
+          hemi.groundColor.setHex(0x635f58);
+          hemi.intensity = place === 'train' ? 0.36 : 0.40;
+          ambient.color.setHex(0xeef5ff);
+          ambient.intensity = 0.045;
+          targetExposure = place === 'train' ? 1.15 : 1.10;
+        } else if (probe === 'ambika') {
+          hemi.color.setHex(0xffe6c4);
+          hemi.groundColor.setHex(0x524e48);
+          hemi.intensity = 0.30;
+          ambient.color.setHex(0xffe8cc);
+          ambient.intensity = 0.035;
+          targetExposure = 1.16;
+        } else if (probe === 'campus') {
+          hemi.color.setHex(0xf4f7fb);
+          hemi.groundColor.setHex(0x9e9584);
+          hemi.intensity = 0.44;
+          ambient.color.setHex(0xf8f9fb);
+          ambient.intensity = 0.048;
+          targetExposure = 1.10;
+        } else if (probe === 'hotel') {
+          hemi.color.setHex(0xffe6c4);
+          hemi.groundColor.setHex(0x7c6858);
+          hemi.intensity = 0.40;
+          ambient.color.setHex(0xffebd1);
+          ambient.intensity = 0.052;
+          targetExposure = 1.16;
+        } else if (probe === 'retail') {
+          hemi.color.setHex(0xfffaf2);
+          hemi.groundColor.setHex(0x8e8980);
+          hemi.intensity = 0.46;
+          ambient.color.setHex(0xfffbf4);
+          ambient.intensity = 0.055;
+          targetExposure = 1.10;
+        } else {
+          hemi.color.setHex(0xfff4e3);
+          hemi.groundColor.setHex(0x9e9589);
+          hemi.intensity = 0.42;
+          ambient.color.setHex(0xfff8ef);
+          ambient.intensity = 0.05;
+          targetExposure = place === 'suite' ? 1.18 : 1.12;
+        }
         night.visible = false;
       } else {
-        const nightEnv = evening ? surfaces.nightEnvironment() : null;
+        const nightEnv = evening ? surfaces.nightEnvironment(mode.snow || weather.coverage.value > .12) : null;
         if (courtyard) night.visible = false;
         scene.background = evening ? nightEnv.sky : surfaces.sky;
-        scene.environment = evening ? nightEnv.target.texture : surfaces.environment;
-        scene.environmentIntensity = evening ? 0.42 : 0.42;
+        const floodlitBowl = probe === 'stadium-match' && (evening || !lowCache);
+        scene.environment = floodlitBowl
+          ? surfaces.indoorEnvironment('stadium-match', lowCache)
+          : (evening ? nightEnv.target.texture : surfaces.environment);
+        scene.environmentIntensity = floodlitBowl ? 0.62 : (evening ? 0.42 : mode.wet || mode.snow ? .42 : .34);
         scene.fog = streetFog;
         if (evening) {
-          sun.color.setHex(0x9eb4d8);
-          sun.intensity = 0.2;
+          const matchPitch = env?.zone === 'pitch' && env?.mode === 'matchday';
+          sun.color.setHex(matchPitch ? 0xeef3ff : 0x9eb4d8);
+          sun.intensity = matchPitch ? 1.45 : 0.2;
           aimSun(nightEnv.sunDirection);
-          hemi.color.setHex(0x3d4e68);
-          hemi.groundColor.setHex(0x5c4636);
-          hemi.intensity = 0.22;
+          hemi.color.setHex(matchPitch ? 0xc8d8f0 : 0x859ec4);
+          hemi.groundColor.setHex(matchPitch ? 0x3b5838 : 0x967760);
+          hemi.intensity = matchPitch ? 0.62 : 0.42;
           ambient.color.setHex(0x9baccc);
-          ambient.intensity = 0.04;
+          ambient.intensity = matchPitch ? 0.14 : 0.095;
           streetFog.color.setHex(0x1a2636);
           streetFog.density = 0.00068;
-          targetExposure = 1.22;
+          targetExposure = matchPitch ? 1.12 : 1.22;
         } else {
-          sun.color.setHex(0xffd2a2);
+          sun.color.setHex(0xffdfba);
           sun.intensity = 3.25;
           aimSun(surfaces.sunDirection);
           hemi.color.setHex(0x8eb0cc);
@@ -481,16 +783,31 @@ export function build(scene, renderer) {
         }
         weather.light(mode, evening, streetFog, sun, hemi);
       }
-      sun.shadow.needsUpdate = true;
     }
     const insideNow = place === 'lobby' || place === 'suite' || place === 'train' || place === 'platform';
     sun.castShadow = sun.visible && !evening && !insideNow;
-    sun.shadow.intensity = mode.wet ? 0.36 : 0.80;
-    placeSun(camera, lightingChanged);
-    placeLanterns(camera, evening && place === 'street');
-    const exposedWetness = mode.wet && (place === 'street' || place === 'courtyard') ? 1 : 0;
-    tickPhotoSurfaces(dt, sunDirection, exposedWetness);
-    weather.update(dt, mode, place, evening, ground, shelter, camera);
+    sun.shadow.intensity = mode.wet ? 0.36 : 0.89;
+    placeSun(camera);
+    if (place==='platform' && camera) platformLights(camera);
+    else placeLanterns(camera, evening && place === 'street', evening && (mode.snow || weather.coverage.value > .12));
+
+    if (evening && (mode.snow || weather.coverage.value > .12)) {
+      streetFog.color.setHex(0x26374d);
+      streetFog.density = Math.max(streetFog.density, .00086);
+      hemi.groundColor.setHex(0x8c9fb4);
+    }
+    setPhotoSun(sunDirection);
+    waterEnv.sunDir.copy(sunDirection);
+    waterEnv.sunColor.copy(sun.color);
+    waterEnv.sunIntensity = sun.visible ? sun.intensity : 0;
+    waterEnv.skyHorizon.copy(streetFog.color);
+    waterEnv.skyZenith.setHex(mode.fog ? mode.sky : (evening ? 0x07101f : 0x2665a4));
+    if (evening && mode.fog) waterEnv.skyZenith.multiplyScalar(0.068);
+    waterEnv.rain = mode.wet ? 1 : 0;
+    waterEnv.snow = weather.coverage.value;
+    waterEnv.ice = weather.history.ice.value;
+    waterEnv.wind = env?.wind ?? (mode.wet ? 1.7 : mode.snow ? 0.72 : 1.0);
+    waterEnv.evening = evening;
     const exposure = renderer.toneMappingExposure;
     const rate = targetExposure > exposure ? 1.8 : 4;
     renderer.toneMappingExposure += (targetExposure - exposure) * (1 - Math.exp(-dt * rate));
@@ -522,7 +839,7 @@ export function build(scene, renderer) {
     const material = S[key] || S.paint;
     if (isMetricSurface(key)) {
       const unit = new THREE.BoxGeometry();
-      scene.add(metricBoxes(unit, material, entries));
+      wembleyStatic.add(metricBoxes(unit, material, entries));
       unit.dispose();
       continue;
     }
@@ -534,12 +851,12 @@ export function build(scene, renderer) {
     mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
     if (mesh.instanceColor) mesh.instanceColor.setUsage(THREE.StaticDrawUsage);
     mesh.computeBoundingSphere();
-    scene.add(mesh);
+    wembleyStatic.add(mesh);
   }
 
   const noCast = new Set([S.glass, S['glass-dark'], S['window-warm'], S['window-cool']]);
   scene.traverse((obj3d) => {
-    if (!obj3d.isMesh || !obj3d.material?.isMeshStandardMaterial || obj3d.userData.noWorldShadows) return;
+    if (!obj3d.isMesh || !obj3d.material?.isMeshStandardMaterial) return;
     obj3d.receiveShadow = true;
     obj3d.castShadow = obj3d !== olympicProm && obj3d !== samovarPlaza && !noCast.has(obj3d.material);
   });
@@ -547,5 +864,44 @@ export function build(scene, renderer) {
   samovarPlaza.castShadow = false;
   updateLighting(0);
 
-  return { walls, furniture, surfaces, setEvening, setWeather, setSeason, setNightVisible, updateLighting };
+  let frame=0, lastZone='';
+  // The pitch is enclosed. Keep the sky, weather and lights while excluding
+  // both street districts from the colour and shadow passes.
+  for(const node of [stadium.group,...weather.skyObjects,sun,hemi,ambient,...lanterns])
+    node.traverse(o=>o.layers.enable(2));
+  function updateView(dt,camera,env){
+    const {quality,zone}=env;
+    camera.layers.set(zone==='pitch'?2:0);
+    if(zone==='street'||zone==='pitch'){
+      const baker=bakerStreetAt(camera.position.x,-camera.position.z);
+      const river=riverside(camera.position.x,-camera.position.z);
+      const showWembley=!river&&!baker&&zone!=='pitch';
+      bakerStreet.group.visible=baker;
+      park.update(dt,camera,baker,env,waterEnv);
+      wembleyStatic.visible=showWembley;
+      district.group.visible=showWembley;
+      stadium.group.visible=!river&&!baker;
+      if(district.group.visible)district.update(camera,quality);
+      if(!river&&!baker)stadium.update(dt,camera,env);
+    }
+    sun.shadow.autoUpdate=false;
+    sun.shadow.needsUpdate=lastZone!==zone||frame++%quality.shadowInterval===0;
+    lastZone=zone;
+  }
+  const reflectionHidden = weather.skyObjects.slice(1);
+  function renderParkReflection(camera, env, extraHidden = []) {
+    if (!bakerStreet.group.visible) return;
+    park.renderReflection(scene, camera, true, [...reflectionHidden, ...extraHidden], env?.quality);
+  }
+  function setQuality(q){
+    if(sun.shadow.mapSize.x!==q.shadow){
+      sun.shadow.map?.dispose();
+      sun.shadow.map=null;
+      sun.shadow.mapSize.set(q.shadow,q.shadow);
+      sun.shadow.needsUpdate=true;
+    }
+    stadium.setQuality(q);
+    furniture.setQuality?.(q);
+  }
+  return { stadium,updateView,renderParkReflection,reflectionHidden,waterEnv,setQuality,walls, furniture, surfaces, festiveWorld, bindWeather:weather.bind, groundWeather:weather.history, weatherCoverage:weather.coverage, restoreWeatherCoverage:weather.restoreCoverage, setEvening, setWeather, setNightVisible, updateLighting, dispose(){ park.dispose?.(); } };
 }
