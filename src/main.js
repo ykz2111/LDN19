@@ -15,7 +15,9 @@ const stage = document.getElementById('stage');
 const options = { antialias: true, powerPreference: 'high-performance' };
 const backend = new URLSearchParams(location.search).get('backend');
 async function createRenderer() {
-  if (backend !== 'webgl' && navigator.gpu) {
+  // Keep WebGPU opt-in: navigator.gpu can exist even when the browser cannot
+  // configure a WebGPU canvas, which otherwise fails repeatedly during render.
+  if (backend === 'webgpu' && navigator.gpu) {
     try {
       const { createNativeRenderer } = await import('./nativeRenderer.js');
       return await createNativeRenderer(options);

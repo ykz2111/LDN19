@@ -40,7 +40,6 @@ function particleField(parent, count, geometry, palette, seed, baseSize, fallRat
   const random = randomSource(seed);
   const material = new THREE.MeshBasicMaterial({
     color: 0xffffff,
-    vertexColors: true,
     side: THREE.DoubleSide,
     transparent: true,
     opacity: 0.9,
@@ -65,6 +64,10 @@ function particleField(parent, count, geometry, palette, seed, baseSize, fallRat
     });
     tint.setHex(palette[i % palette.length]);
     mesh.setColorAt(i, tint);
+  }
+  if (mesh.instanceColor) {
+    mesh.instanceColor.setUsage(THREE.StaticDrawUsage);
+    mesh.instanceColor.needsUpdate = true;
   }
   mesh.computeBoundingSphere();
   parent.add(mesh);

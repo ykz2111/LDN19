@@ -13,10 +13,8 @@ function playPhrase(season) {
   for (let i = 0; i < notes.length; i++) {
     soundNow({
       volume: christmas ? 0.045 : 0.026,
-      tone: {
-        oscillator: { type: christmas ? 'sine' : 'triangle', frequency: notes[i], detune: 0 },
-        envelope: { attack: 0.008, decay: 0.28, sustain: 0.035, release: 0.36 }
-      }
+      oscillator: { type: christmas ? 'sine' : 'triangle', frequency: notes[i], detune: 0 },
+      envelope: { attack: 0.008, decay: 0.28, sustain: 0.035, release: 0.36 }
     }, undefined, i * (christmas ? 0.19 : 0.22));
   }
 }

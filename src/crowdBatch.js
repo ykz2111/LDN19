@@ -45,14 +45,21 @@ export function createCrowdBatches(root, agents, pets) {
   for (const pet of pets) collect(pet.pet, pet);
 
   for (const pool of pools.values()) {
+    const colors = new Float32Array(pool.entries.length * 3);
+    pool.entries.forEach((entry, i) => {
+      const c = entry.color;
+      colors[i * 3] = c.r;
+      colors[i * 3 + 1] = c.g;
+      colors[i * 3 + 2] = c.b;
+    });
     const mesh = new THREE.InstancedMesh(pool.geometry, pool.material, pool.entries.length);
     mesh.castShadow = false;
     mesh.frustumCulled = false;
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(pool.entries.length * 3), 3);
+    mesh.instanceColor = new THREE.InstancedBufferAttribute(colors, 3);
     mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
     root.add(mesh);
-    batches.push({ mesh, entries: pool.entries });
+    batches.push({ mesh, entries: pool.entries, flags: new Uint8Array(pool.entries.length) });
   }
 
   const matrix = new THREE.Matrix4();
@@ -64,20 +71,29 @@ export function createCrowdBatches(root, agents, pets) {
       for (const group of actorGroups) {
         if (group.visible) group.updateWorldMatrix(false, true);
       }
-      for (const { mesh, entries } of batches) {
+      for (const { mesh, entries, flags } of batches) {
+        let colorsChanged = false;
+        for (let i = 0; i < entries.length; i++) {
+          const on = entries[i].entity.active ? 1 : 0;
+          if (flags[i] !== on) {
+            flags[i] = on;
+            colorsChanged = true;
+          }
+        }
         let count = 0;
-        for (const { source, entity, color } of entries) {
+        for (let i = 0; i < entries.length; i++) {
+          const { source, entity, color } = entries[i];
           if (!entity.active) continue;
           matrix.multiplyMatrices(rootInverse, source.matrixWorld);
           mesh.setMatrixAt(count, matrix);
-          mesh.setColorAt(count, color);
+          if (colorsChanged) mesh.setColorAt(count, color);
           count++;
         }
         mesh.count = count;
         mesh.visible = count > 0;
         if (count) {
           mesh.instanceMatrix.needsUpdate = true;
-          mesh.instanceColor.needsUpdate = true;
+          if (colorsChanged) mesh.instanceColor.needsUpdate = true;
         }
       }
     }

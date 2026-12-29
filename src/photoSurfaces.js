@@ -8,7 +8,6 @@ import * as THREE from 'three';
 
 import { cloneCityMap, loadCityScan } from './cityTextures.js';
 const DATA = THREE.NoColorSpace;
-const HIGH_RES_DIFFUSE = new Set(['asphalt', 'brick_red', 'brick_buff', 'panels']);
 
 const SETS = {
   paving: { file: 'paving', metres: 1.8, pom: 0.04, id: 1 },
@@ -50,17 +49,12 @@ function loadImage(url, colorSpace) {
 
 export async function preloadWembleyTextures() {
   const names = [...new Set(Object.values(SETS).map((set) => set.file))];
-  const coarsePointer = window.matchMedia?.('(any-pointer: coarse)').matches ?? false;
   await Promise.all(names.map(async (name) => {
     const base = `assets/textures/wembley/${name}`;
-    const diffuse = HIGH_RES_DIFFUSE.has(name) && !coarsePointer
-      ? loadImage(`assets/textures/wembley/2k/${name}_diff.jpg`, THREE.SRGBColorSpace)
-        .catch(() => loadImage(`${base}_diff.jpg`, THREE.SRGBColorSpace))
-      : loadImage(`${base}_diff.jpg`, THREE.SRGBColorSpace);
     try {
       const pack = await loadCityScan(name, async () => {
         const [map, normalMap, roughnessMap, height] = await Promise.all([
-          diffuse,
+          loadImage(`${base}_diff.jpg`, THREE.SRGBColorSpace),
           loadImage(`${base}_nor.jpg`, DATA),
           loadImage(`${base}_rough.jpg`, DATA),
           loadImage(`${base}_disp.jpg`, DATA)

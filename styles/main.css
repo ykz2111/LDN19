@@ -179,6 +179,9 @@ html, body {
 .map-street-walk{fill:none;stroke:#d8d1c4;stroke-linecap:round;stroke-linejoin:round}
 .map-street-label{fill:#707773;font:700 7px -apple-system,system-ui,sans-serif;letter-spacing:.8px;text-anchor:middle}
 .map-route{fill:none;stroke:#d84b42;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 1px #7a302b55)}
+.map-route.is-drawing{stroke-dasharray:1;stroke-dashoffset:1;animation:map-route-draw .7s cubic-bezier(.22,1,.36,1) forwards}
+@keyframes map-route-draw{to{stroke-dashoffset:0}}
+@media (prefers-reduced-motion:reduce){.map-route.is-drawing{animation:none;stroke-dasharray:none;stroke-dashoffset:0}}
 .map-marker-halo{fill:#fffefa;stroke:#fffefa;stroke-width:2}
 .map-marker-dot{stroke:#fffefa;stroke-width:1.5}
 .map-marker-index{fill:white;font:800 8px -apple-system,system-ui,sans-serif;text-anchor:middle;dominant-baseline:central}

@@ -33,9 +33,8 @@ Step 3 of the Wembley Park & Baker Street brief, built from
 `src/palette.js` holds the reference hex values; `src/bakerLandmarks.js` draws
 every sign, the 55 Baker Street wrap and the statue's plinth plaque into canvases
 at runtime. The Poly Haven CC0 scans in `assets/textures/wembley/` supply stone,
-brick, render, concrete and paving. The close-read asphalt, red/buff brick and
-panel diffuse maps now have bundled 2K desktop versions, with full 1K sets kept
-for coarse-pointer devices and the companion relief maps kept at 1K.
+brick, render, concrete and paving. The close-read asphalt, red/buff brick and panel diffuse maps use their 1K
+source versions on all devices; the paving scan retains its full 2K PBR set.
 
 The 3D-model generator is unavailable while the account is in Free mode, so the
 Holmes statue — the one recognisable figure this pass needed — is sculpted from

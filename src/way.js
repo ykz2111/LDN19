@@ -30,6 +30,7 @@ import { addStadium } from './stadium.js';
 import { addWestPrecinct } from './westPrecinct.js';
 import { addDistrictBuildings } from './buildings.js';
 import { buildBakerStreetScene } from './bakerStreet.js';
+import { addBakerLandmarks } from './bakerLandmarks.js';
 
 export function stationGround(s) {
   return stationStairsY(s);
@@ -501,6 +502,7 @@ export function build(scene, renderer) {
   walls.push(...furniture.walls);
 
   const bakerStreet = buildBakerStreetScene(scene, surfaces);
+  addBakerLandmarks(bakerStreet.group, S, walls);
   const park=buildPark(bakerStreet.group, furniture.lamps, renderer);
   walls.push(...bakerStreet.walls);
   furniture.lamps.push(...bakerStreet.lamps);

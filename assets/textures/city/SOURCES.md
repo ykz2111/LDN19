@@ -19,9 +19,10 @@ pack from the authored JPEGs and the matching Poly Haven AO maps:
   Wembley scans with a displacement map carry height in alpha (the parallax
   occlusion shader samples `.a`); transit scans without one use three channels.
   ORM is encoded to KTX2 UASTC with a full mip chain.
-- **Resolutions** — `512`, `1024` and (paving only) `2048`. `cityTextures.js`
-  streams `512` on mobile/performance, `1024` on auto/cinematic and `2048` for
-  paving in cinematic quality, replacing all three channels of a scan together.
+- **Resolutions** — `512` and `1024`. `cityTextures.js` streams `512` on
+  mobile/performance and `1024` on auto/cinematic, replacing all three channels
+  of a scan together. The authored 2K paving source is reduced to 1K for the
+  bundled runtime textures to keep the static site within its publishing limit.
 
 Surfaces included: `paving`, `asphalt`, `brick_red`, `brick_buff`,
 `brick_grey`, `render`, `concrete`, `panels`, `stone` (Wembley) and

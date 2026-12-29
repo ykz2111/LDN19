@@ -384,7 +384,8 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    this.game.postfx?.reset();
    return true;
   }
-  sleep(){`});
+  sleep(){
+   // Preserve the active visit context before transitioning into rest.
    sound('sleep');
    if(this.sleeping||!this.interiors.nearBed||this.teleport.isOpen||this.localMap.isOpen)return;
    try{localStorage.setItem('ldn19.sleep',JSON.stringify({suiteId:this.interiors.activeId,buildingId:this.interiors.parentId,pose:{x:this.interiors.x,s:this.interiors.s,yaw:this.yaw,pitch:this.pitch},weatherIndex:this.weatherIndex,evening:this.evening,festive:this.festive.enabled,coverage:this.world.groundWeather.snapshot()}))}catch{}
@@ -801,9 +802,10 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    // Absolute shelter underside heights in world metres: the station barrel
    // vault is about 12.2 m, Wharf ribs reach 6.1 m, and its B1 deck underside is -0.36 m.
    const coverHeight=courtView?(room.spec.courtyard.coverHeight??1e6):covered?-.36:autoShelter.ceilingY;
-   Object.assign(env,{zone,covered,mallBlend,evening:this.evening,film:this.world.groundWeather.film.value,rain:rainFactor,
-     winter,wind:forecast.wet?1.7:forecast.snow?.72:1,mode:this.stadiumMode,quality:this.game.quality.profile,
-     destination:this.interiors.activeId,coverHeight});
+   env.zone=zone;env.covered=covered;env.mallBlend=mallBlend;env.evening=this.evening;
+   env.film=this.world.groundWeather.film.value;env.rain=rainFactor;env.winter=winter;
+   env.wind=forecast.wet?1.7:forecast.snow?.72:1;env.mode=this.stadiumMode;
+   env.quality=this.game.quality.profile;env.destination=this.interiors.activeId;env.coverHeight=coverHeight;
    if(inEstate&&!this.estate){
     this.estate=buildWharf(this.world?.surfaces,this.game.renderer);this.root.add(this.estate.group);
     this.world.bindWeather(this.estate.group);

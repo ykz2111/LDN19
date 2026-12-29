@@ -36,12 +36,12 @@ async function pack(name) {
   }
   const orm = join(directory, 'orm.png');
   await sharp(pixels, { raw: { width, height: width, channels } }).png().toFile(orm);
-  for (let size = 512; size <= width; size *= 2) {
+  for (let size = 512; size <= Math.min(width, 1024); size *= 2) {
     const encode = (input, suffix, options) => execFileSync('basisu', [
       '-ktx2', '-mipmap', '-y_flip', '-resample', String(size), String(size), ...options,
       '-file', input, '-output_file', `${root}/city/${name}${suffix}-${size}.ktx2`
     ]);
-    encode(file('diff'), '', ['-q', size === 2048 ? '220' : '180']);
+    encode(file('diff'), '', ['-q', '180']);
     encode(file(scan ? 'nor' : 'nor_gl'), '-nor', [...data, '-mip_renorm']);
     encode(orm, '-orm', data);
   }
