@@ -734,6 +734,8 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    // The mall shares the street scene and its escalators, but has a roof.
    const inEstate=!this.interiors?.active&&this.tube?.mode==='street'&&atWharf(this.s);
    const covered=inEstate&&this.y<-1;
+   const depth=inEstate?Math.min(1,Math.max(0,-this.y/4.5)):0;
+   const mallBlend=depth*depth*(3-2*depth);
    this.vfx?.update(dt,this.game.camera.position,{rain:rainFactor,puddles:this.world.groundWeather.puddles.value,winter,evening:this.evening,outdoor:!covered&&!this.interiors?.active&&this.tube?.mode==='street'});
    soundTick();
    if(this.sleeping)this.updateSleep(dt);
@@ -744,8 +746,8 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    const plaza=this.interiors.activeId==='greenwich'&&this.interiors.s<61;
    const lightContext=plaza?'street':room?(room.spec.suite?'suite':courtView?'courtyard':'lobby'):this.tube?.mode==='street'?'street':this.tube?.onPlatform?'platform':'train';
    const zone=room?(plaza?'plaza':lightContext):lightContext==='street'&&onPitch(this.x,this.s)?'pitch':lightContext;
-   this.population.group.visible=zone==='street' && !covered;
-   if(this.population.group.visible)this.population.update(dt,this.game.camera.position,rainFactor,this.traffic.items,this.game.camera);
+   this.population.group.visible=zone==='street';
+   if(this.population.group.visible)this.population.update(dt,this.game.camera.position,rainFactor,this.traffic.items,this.game.camera,inEstate?this.y:0);
    const env=this.root.userData.environment??={};
    if(env.zone!==zone||env.covered!==covered)this.game.postfx?.reset();
    const autoShelter=courtView?null:nearestOverheadShelter(this.x,this.s,this.y);
@@ -753,7 +755,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    // Absolute shelter underside heights in world metres: the station barrel
    // vault is about 12.2 m, Wharf ribs reach 6.1 m, and its B1 deck underside is -0.36 m.
    const coverHeight=courtView?(room.spec.courtyard.coverHeight??1e6):covered?-.36:autoShelter.ceilingY;
-   Object.assign(env,{zone,covered,evening:this.evening,film:this.world.groundWeather.film.value,rain:rainFactor,
+   Object.assign(env,{zone,covered,mallBlend,evening:this.evening,film:this.world.groundWeather.film.value,rain:rainFactor,
      winter,wind:forecast.wet?1.7:forecast.snow?.72:1,mode:this.stadiumMode,quality:this.game.quality.profile,
      destination:this.interiors.activeId,coverHeight});
    if(inEstate&&!this.estate){
@@ -768,7 +770,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
      const prevGen=this.estate.generation;
      this.estate.update(dt,{film:this.world.groundWeather.film.value,
       puddles:this.world.groundWeather.puddles.value,snow:this.world.groundWeather.snow.value,
-      rain:rainFactor,evening:this.evening},this.world.waterEnv,this.game.camera,true);
+      rain:rainFactor,mallBlend,evening:this.evening},this.world.waterEnv,this.game.camera,true);
      env.wharfCellGen=this.estate.generation;
      if(this.estate.generation!==prevGen){
       this.world.bindWeather(this.estate.group);

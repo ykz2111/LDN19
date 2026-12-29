@@ -163,3 +163,19 @@ estate.update(0.016, {}, null, streamCam, false);
 assert.equal(streamedRoot.children.length, 0, 'Canary Wharf cells should unload cleanly when inactive');
 estate.dispose();
 console.log('Wharf metric surfaces, evening windows, live docks, escalators, clocks and cells passed');
+
+const fascias=estate.group.children.filter(o=>o.name.startsWith('Jubilee fascia '));
+assert.equal(new Set(fascias.map(o=>o.name)).size,7);
+const displays=details.filter(o=>o.name.startsWith('Jubilee displays'));
+assert(displays.length>0&&displays.length<=12);
+for(const batch of displays){
+  assert(batch.isInstancedMesh && batch.instanceMatrix.array.every(Number.isFinite));
+  batch.computeBoundingBox();
+  assert(batch.boundingBox.min.y>=-5.001 && batch.boundingBox.max.y<-.36);
+}
+const exterior=details.filter(o=>o.isPointLight);
+assert.equal(exterior.length,6);
+estate.updateWeather({evening:true,rain:1,mallBlend:1});
+assert(exterior.every(o=>o.intensity===0));
+estate.updateWeather({evening:true,rain:1,mallBlend:0});
+assert(exterior.every(o=>o.intensity>0));

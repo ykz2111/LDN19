@@ -78,3 +78,19 @@ export function beltSpeed(x,s){
   const g=ramp(x,s-origin);
   return g ? (x > g[0] ? .75 : -.75) : 0;
 }
+
+// Closed lanes stay inside the clear aisle. Cross the divider only beyond
+// the handrail returns. The landing determines which floor a rider is on.
+export const mallLoops = [
+  [[-67,49],[-5,49],[-5,51],[-67,51]],
+  [[-41,-38],[-41,48],[-39,48],[-39,-38]],
+  [[-39,-41],[98,-41],[98,-39],[-39,-39]]
+].map(loop=>loop.map(([x,z])=>[x,z+origin]));
+export function riderLoop([x,z]) {
+  const bottom=origin+z+2, top=origin+z+20;
+  return [[x+1.4,bottom],[x+1.4,top],[x-1.4,top],[x-1.4,bottom]];
+}
+export const mallFloor=()=>-5;
+export function riderFloor([,z]){
+  return (x,s)=>floor(x,s,s<origin+z+11 ? -5 : 0);
+}

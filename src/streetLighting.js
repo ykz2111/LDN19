@@ -127,3 +127,21 @@ export function pavementSpill(lamps, material) {
   mesh.renderOrder=3;
   return mesh;
 }
+
+// Reuse the lantern pool at fixed points on the B1 strip lights. Fade to
+// zero at the first unassigned fixture to avoid pops at aisle junctions.
+export function mallLighting(tiles,origin) {
+  const anchors=tiles.flatMap(([x,s])=>[-3,3].map(offset=>({x:x+offset,z:-origin-s,d:0})));
+  return (lights,camera,blend)=>{
+    for(const a of anchors)a.d=(a.x-camera.position.x)**2+(a.z-camera.position.z)**2;
+    anchors.sort((a,b)=>a.d-b.d);
+    const edge=Math.min(225,anchors[lights.length]?.d??225);
+    lights.forEach((light,i)=>{
+      const a=anchors[i];
+      light.color.setHex(0xffdfb8);
+      light.position.set(a.x,-.62,a.z);
+      light.distance=8;
+      light.intensity=blend*14*(1-THREE.MathUtils.smoothstep(a.d,edge*.35,edge));
+    });
+  };
+}

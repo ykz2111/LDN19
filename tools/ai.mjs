@@ -98,3 +98,29 @@ for(const {x,s} of stops){
   for(const a of viewers)assert.equal(a.char.group.position.y,floor(a.x,a.s));
 }
 console.log('Landmark photographers grounded at each Thames stop');
+
+// Both lanes keep moving when the camera changes floor. B1 never borrows
+// the outdoor walkers' weather poses or their street contact height.
+const {beltSpeed,walkable}=await import('../src/wharfPlan.js');
+const mallCam=new THREE.Vector3(-40,-3.4,-4040);
+const locals=pop.agents.filter(a=>a.mode==='mall');
+assert.equal(locals.filter(a=>a.rider).length,16);
+pop.update(0,mallCam,1,[],null,-5);
+assert(pop.agents.every(a=>!a.char.group.visible || a.mode==='mall'));
+assert(locals.some(a=>!a.rider && a.char.group.visible && a.y===-5));
+const levels=new Set();
+for(let i=0;i<1200;i++){
+  const rider=locals.find(a=>a.rider);
+  const old=rider.s, belt=beltSpeed(rider.x,old);
+  pop.update(.05,mallCam,1,[],null,-5);
+  if(belt)assert(Math.abs(rider.s-old-belt*.05)<1e-8);
+  levels.add(rider.y);
+  for(const a of locals){
+    assert(walkable(a.x,a.s,a.y),'off route '+[a.x,a.s,a.y]);
+    assert.equal(a.char.group.position.y,a.y);
+  }
+}
+assert(levels.has(-5)&&levels.has(0)&&levels.size>100);
+pop.update(0,mallCam,1,[],null,0);
+assert(locals.every(a=>a.rider||!a.char.group.visible));
+assert(pop.agents.some(a=>a.office&&a.char.group.visible));

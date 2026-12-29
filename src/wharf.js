@@ -1,3 +1,4 @@
+import { displayKit, finishes } from './mallDisplays.js';
 import { canopyRib } from '../assets/meshes/city.js';
 import * as T from 'three';
 import { origin, gates, towers, trees, tiles, clocks } from './wharfPlan.js';
@@ -1082,22 +1083,32 @@ export function buildWharf(surfaces = null, renderer = null) {
       wrap.name = 'Wharf florist wrapping';
     }
   }
+  const suitOutline=new T.Shape();
+  const half=[[0,.35],[.09,.35],[.29,.27],[.374,-.31],[.252,-.33],[.185,.08],[.203,-.36],[.032,-.36],[0,-.31]];
+  suitOutline.setFromPoints([...half,...half.slice(1,-1).reverse().map(([x,y])=>[-x,y])]
+    .map(([x,y])=>new T.Vector2(x,y)));
+  const suit=new T.ExtrudeGeometry(suitOutline,{depth:.13,bevelSize:.012,bevelThickness:.014,bevelSegments:2});
+  suit.center();
   function tailorDisplay(u, v, a) {
     const px = u - a * 0.62, pz = v;
     const rail = mesh(new T.CylinderGeometry(0.025, 0.025, 1.5, 8), warmMetal, px, -2.25, pz, { castShadow: false });
     rail.name = 'Wharf tailor rail';
     rail.rotation.x = Math.PI / 2;
-    const jacket = mesh(new T.BoxGeometry(0.22, 0.72, 0.42), tailorFabric, px, -3.02, pz + 0.25);
+    const jacket = mesh(suit, tailorFabric, px, -3.02, pz - 0.25);
+    jacket.rotation.y=-a*Math.PI/2;
     jacket.name = 'Wharf tailor jacket';
-    mesh(new T.BoxGeometry(0.18, 0.58, 0.16), tailorFabric, px, -3.12, pz - 0.02);
-    mesh(new T.BoxGeometry(0.18, 0.58, 0.16), tailorFabric, px, -3.12, pz + 0.52);
-    box(px, -4.55, pz - 0.55, 0.5, 0.8, 0.5, 0x6b4a32);
-    box(px, -4.12, pz - 0.55, 0.56, 0.08, 0.56, 0xb9a77f);
-    const fitting = mesh(new T.PlaneGeometry(0.62, 1.55), mirror, px - a * 0.18, -3.55, pz - 0.62, { castShadow: false });
+    box(px,-3.39,pz+.55,.084,1.44,.55,0xb9a77f);
+    box(px, -4.55, pz + 0.55, 0.5, 0.8, 0.5, 0x6b4a32);
+    box(px, -4.12, pz + 0.55, 0.56, 0.08, 0.56, 0xb9a77f);
+    const fitting = mesh(new T.PlaneGeometry(0.49, 1.36), mirror, px - a * 0.044, -3.39, pz + 0.55, { castShadow: false });
     fitting.name = 'Wharf fitting mirror';
-    fitting.rotation.y = a * Math.PI / 2;
+    fitting.rotation.y = -a * Math.PI / 2;
   }
-  const shops = ['BOOKS', 'FLORIST', 'CAFÉ', 'TAILOR', 'DELI', 'OPTICIANS', 'JEWELLERY'];
+  const shops=Object.keys(finishes);
+  const mallContacts=[];
+  const windowStart=details.children.length;
+  const windowBatch=createInstancedCollector(details,'Jubilee displays');
+  const display=displayKit(windowBatch,box);
   for (const [x, z] of tiles) {
     for (let i = -4; i <= 4; i += 2) {
       box(x + i, -4.999, z, 0.022, 0.002, 10, 0x948679);
@@ -1110,11 +1121,18 @@ export function buildWharf(surfaces = null, renderer = null) {
       if (tiles.some(([u, v]) => u === x + a * 10 && v === z + b * 10)) continue;
       const gate = b === 1 && gates.some(([u, v]) => x === u && z === v);
       const index = Math.abs(x / 10 + z / 10 + 2 * a + b) % shops.length;
-      const shop = shops[index];
+
       const florist = x === -40 && z === 30 && a === 1;
       const tailor = x === -40 && z === 30 && a === -1;
-      if (!gate && (x !== 0 || z !== 50)) {
-        const fascia = sign(shop, x + a * 4.76, -0.94, z + b * 4.76, 5, b === -1);
+      const shop=florist?'FLORIST':tailor?'TAILOR':shops[index];
+      const [frame,backing]=finishes[shop];
+      const retail=!gate && (x !== 0 || z !== 50);
+      if (retail) {
+        box(x+a*4.86,-.94,z+b*4.86,a?.14:10,.86,b?.14:10,frame);
+        const fascia = sign(shop, x + a * 4.76, -0.94, z + b * 4.76, 5, b === -1,{bg:'#'+frame.toString(16).padStart(6,'0')});
+        const cx=x+a*4.55,cz=z+b*4.55;
+        mallContacts.push([[cx-b*5,cz-a*5],[cx+b*5,cz+a*5]]);
+        fascia.name='Jubilee fascia '+shop;
         if (a) fascia.rotation.y = -a * Math.PI / 2;
       }
       for (let j = -4; j <= 4; j += 2) {
@@ -1125,31 +1143,27 @@ export function buildWharf(surfaces = null, renderer = null) {
           const pane = mesh(new T.BoxGeometry(a ? 0.1 : 1.88, 3, b ? 0.1 : 1.88), tailorWarm, u - a * 0.1, -3, v, { castShadow: false });
           pane.name = 'Wharf tailor warm window';
         } else {
-          box(u - a * 0.1, -3, v - b * 0.1, a ? 0.1 : 1.88, 3, b ? 0.1 : 1.88, j % 4 ? 0x6792a0 : 0xc2986c);
+          box(u - a * 0.1, -3, v - b * 0.1, a ? 0.1 : 1.88, 3, b ? 0.1 : 1.88, retail ? backing : steel);
         }
         if (x === 0 && z === 50) {
           box(u - a * 0.18, -2.72, v - b * 0.18, a ? 0.18 : 1.9, 4.4, b ? 0.18 : 1.9, 0x939fa1);
           continue;
         }
-        if (j && !gate) {
-          if (florist) floristDisplay(u, v, a);
-          else if (tailor) tailorDisplay(u, v, a);
-          else {
-            for (let row = 0; row < 3; row++) {
-              const h = -4.06 + row * 0.74;
-              box(u - a * 0.23, h, v - b * 0.23, a ? 0.29 : 1.88, 0.07, b ? 0.29 : 1.88, silver);
-              for (let k = -2; k <= 2; k++) {
-                const height = 0.18 + (Math.abs(x + z + k * 5 + j + row) % 4) * 0.085;
-                const tint = [0xa44230, 0xeed494, 0x345368, 0x55715d][Math.abs(row + j + k) % 4];
-                box(u - a * 0.24 + b * k * 0.31, h + height / 2, v - b * 0.24 + a * k * 0.31, 0.22, height, 0.22, tint);
-              }
-            }
-          }
+        if (retail) {
+          if (j && florist) floristDisplay(u, v, a);
+          if (j && tailor) tailorDisplay(u, v, a);
+          display(shop,u,v,a,b,j,florist||tailor);
         }
         box(u - a * 0.14, -1.34, v - b * 0.14, a ? 0.12 : 2, 0.13, b ? 0.12 : 2, gold, true);
       }
     }
   }
+  windowBatch.flush();
+  const contactStrip=groundContacts(mallContacts,()=>-5.032);
+  contactStrip.material.side=T.DoubleSide;
+  details.add(contactStrip);
+  const windowMeshes=details.children.slice(windowStart);
+  const fascias=group.children.filter(o=>o.name.startsWith('Jubilee fascia '));
   for (let i = -3; i <= 3; i += 2) {
     box(i, -4.45, 47.5, 0.4, 1.1, 1.7, silver);
     box(i, -3.86, 47.5, 0.42, 0.12, 1.73, steel);
@@ -1340,13 +1354,14 @@ export function buildWharf(surfaces = null, renderer = null) {
       area.snow.material.opacity = 0.2 + snow * 0.8;
     }
 
-    const glint = (night ? 0.85 : 0.16) + wet * 0.9;
+    const outside=1-T.MathUtils.smoothstep(state.mallBlend??0,0,.65);
+    const glint = outside*((night ? 0.85 : 0.16) + wet * 0.9);
     puddleLights[0].intensity = glint;
     puddleLights[1].intensity = glint * 0.7;
 
     // Warm overhead canopy downlights ramp smoothly at night & backlit clock dials brighten
     const canopyIntensity = night ? 16.0 : (wet > 0.3 ? 3.5 : 1.0);
-    for (const light of canopyLights) light.intensity = canopyIntensity;
+    for (const light of canopyLights) light.intensity = outside * canopyIntensity;
     for (const dMat of clockDialMats) dMat.emissiveIntensity = night ? 0.65 : 0.08;
 
     const nowSnow = weather.snow > 0.06;
@@ -1371,6 +1386,14 @@ export function buildWharf(surfaces = null, renderer = null) {
       const stepDt = Number.isFinite(dt) && dt > 0 ? Math.min(dt, 0.1) : 0;
       simTime += stepDt;
       if (envState) lastEnv = envState;
+      // The slab occludes window props from the plaza. Keep the four
+      // entrance sightlines live for anyone looking down a flight.
+      if(camera){
+        const show=camera.position.y<1 || gates.some(([x,z])=>
+          Math.abs(camera.position.x-x)<7 && Math.abs(-camera.position.z-origin-z-14)<16);
+        for(const m of windowMeshes)m.visible=show;
+        for(const m of fascias)m.visible=show && !group.userData.hideFascias;
+      }
       updateEscalators(simTime);
       updateClocks(simTime);
       updateWeather(state);

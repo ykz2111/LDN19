@@ -1,10 +1,10 @@
 import { stops as riverStops, walks as riverWalks, floor as riverFloor } from './thamesPlan.js';
-import { origin, walkable } from './wharfPlan.js';
+import { origin, walkable, gates, mallLoops, riderLoop, riderFloor, mallFloor, beltSpeed } from './wharfPlan.js';
 import { eastBank, westBank, york, gardenRing } from './regentsPlan.js';
 import * as THREE from 'three';
 import { createCharacter, createPet } from './characters.js';
 import { animatePerson, animatePet, leashes } from './crowdMotion.js';
-import { crowdBatches, distantCrowd } from './crowdBatches.js';
+import { crowdBatches, distantCrowd, mallContacts } from './crowdBatches.js';
 import { groundAt } from './coords.js';
 
 function mulberry32(seed) {
@@ -134,6 +134,7 @@ export class WorldPopulation {
       p.initial={x:p.x,s:p.s,yaw:p.yaw,phase:p.phase};
     }
     this.pose = crowdBatches(this.group);
+    this.mallContacts=mallContacts(this.group,this.agents);
     this.distant = distantCrowd(this.group,this.agents.length);
     this.leads = leashes(this.group,this.pets.filter(p=>p.owner).length);
     this.setMatchDay(false);
@@ -524,6 +525,32 @@ export class WorldPopulation {
       a.event=true;
       this._syncAgent(a);
     }
+    // Even headways keep the two narrow belt lanes clear of overtaking.
+    const addLoop=(loop,count,surface,rider=false)=>{
+      for(let i=0;i<count;i++){
+        const role=['employee','student','tourist','parent','couple'][i%5];
+        const horizontal=loop[0][1]===loop[1][1];
+        const offset=.78*this.rng()-.25;
+        const path=rider?loop:loop.map(([x,s],k)=>{
+          const delta=k<2?-offset:offset;
+          return horizontal?[x,s+delta]:[x+delta,s];
+        });
+        const a=this._spawnWalker(role,path,1.12);
+        const leg=i%2?2:0, t=(Math.floor(i/2)+(rider?.5:.2+.6*this.rng()))/(count/2);
+        a.mode='mall';
+        a.rider=rider;
+        a.groundAt=surface;
+        a.targetIdx=leg+1;
+        a.x=THREE.MathUtils.lerp(path[leg][0],path[leg+1][0],t);
+        a.s=THREE.MathUtils.lerp(path[leg][1],path[leg+1][1],t);
+        a.yaw=Math.atan2(path[leg+1][0]-a.x,a.s-path[leg+1][1]);
+        if(rider)a.speed=1.12;
+      }
+    };
+    for(const loop of mallLoops) addLoop(loop,Math.ceil(Math.hypot(
+      loop[1][0]-loop[0][0],loop[1][1]-loop[0][1])/16)*2,mallFloor);
+    for(const gate of gates) addLoop(riderLoop(gate),4,riderFloor(gate),true);
+
   }
 
   _chat(spot,one,two) {
@@ -559,7 +586,7 @@ export class WorldPopulation {
         }
       }
       const d=camera?Math.hypot(a.x-camera.x,a.s+camera.z):0;
-      const floorVisible = a.indoorFloor == null ? !this.coveredOnly : this.coveredOnly;
+      const floorVisible = a.rider || (a.mode==='mall' ? this.viewerY < -.5 : this.viewerY > -4.8);
       g.visible=floorVisible && (!a.event||this.matchDay)&&(a.leader?a.leader.char.group.visible:d<this.radius);
       if(!g.visible)continue;
       const cell=Math.floor(a.x/2)+8192*Math.floor(a.s/2);
@@ -680,7 +707,8 @@ export class WorldPopulation {
     return bb.state;
   }
 
-  update(dt, cameraPos = null, rainFactor = 0, cars = [], view = null) {
+  update(dt, cameraPos = null, rainFactor = 0, cars = [], view = null, viewerY = 0) {
+    this.viewerY=viewerY;
     this.cars=cars;
     const stepDt = Math.min(dt, 0.05);
     this._simTime = (this._simTime || 0) + stepDt;
@@ -691,7 +719,19 @@ export class WorldPopulation {
     for (const a of this.agents) {
       if(!a.char.group.visible)continue;
       const oldX=a.x, oldS=a.s;
-      if (a.mode === 'walk') {
+      const riding=a.rider && beltSpeed(a.x,a.s)!==0;
+      if(a.mode==='mall'){
+        const [x,s]=a.loop[a.targetIdx];
+        const dx=x-a.x, ds=s-a.s, distance=Math.hypot(dx,ds);
+        const travel=Math.min(distance,(riding?Math.abs(beltSpeed(a.x,a.s)):a.speed)*stepDt);
+        if(distance>0){
+          a.x+=dx*travel/distance;
+          a.s+=ds*travel/distance;
+          const turn=Math.atan2(dx,-ds)-a.yaw;
+          a.yaw+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-stepDt*9));
+        }
+        if(travel===distance)a.targetIdx=(a.targetIdx+1)%a.loop.length;
+      } else if (a.mode === 'walk') {
         const bb = this._perceive(a, now, cameraPos, rainFactor);
         const state = this._decide(a, bb, now);
         if(a.event) {
@@ -790,7 +830,7 @@ export class WorldPopulation {
           a.gaze=Math.sin(angle)*(1-a.distance/3);
         }else a.gaze=0;
       }
-      animatePerson(a,Math.hypot(a.x-oldX,a.s-oldS),stepDt,now,rainFactor,this.winter);
+      animatePerson(a,riding?0:Math.hypot(a.x-oldX,a.s-oldS),stepDt,now,a.mode==='mall'?0:rainFactor,this.winter);
     }
 
     for (const p of this.pets) {
@@ -849,6 +889,7 @@ export class WorldPopulation {
       }
       animatePet(p,Math.hypot(dx,ds),stepDt,now,lookYaw);
     }
+    this.mallContacts();
     this.pose(cameraPos);
     this.distant(this.agents);
     this.leads(this.pets);

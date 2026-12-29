@@ -1,7 +1,7 @@
 import {riverside} from './thamesPlan.js';
 import { bakerStreetAt } from './bakerPlan.js';
 import { buildPark } from './regentsPark.js';
-import {atWharf} from "./wharfPlan.js";
+import {atWharf, origin as wharfOrigin, tiles as mallTiles} from "./wharfPlan.js";
 import * as THREE from 'three';
 import { addTheatreEntrance } from './troubadourRoom.js';
 import { createWeather, forecasts } from './weather.js';
@@ -11,7 +11,7 @@ import { buildResidences } from './residences.js';
 import { buildOutlet } from './outlet.js';
 import { buildOlympic2019 } from './olympic2019.js';
 import { buildHotelFront } from './hotelFront.js';
-import { addStreetLighting, pavementSpill } from './streetLighting.js';
+import { addStreetLighting, pavementSpill, mallLighting } from './streetLighting.js';
 import { buildSnowOverlay } from './snowCaps.js';
 import { buildFurniture } from './furniture.js';
 import { createSurfaces } from './textures.js';
@@ -613,6 +613,7 @@ export function build(scene, renderer) {
     return {x,s,y,color,range:h*1.65+11,power:1.75*h*h+14,d:0};
   });
   const closest = [];
+  const lightMall=mallLighting(mallTiles,wharfOrigin);
   function placeLanterns(camera, on, snowNight = false) {
     closest.length = 0;
     if (on && camera) {
@@ -679,11 +680,13 @@ export function build(scene, renderer) {
     wind: 1,
     evening: false
   };
+  const retailSky=new THREE.Color(0xfffaf2),retailGround=new THREE.Color(0x8e8980),retailAmbient=new THREE.Color(0xfffbf4);
   function updateLighting(dt, place = 'street', rotation = 0, daylight = false, ground = 0, shelter, camera = null, winter = false) {
     const hadSnow = weather.coverage.value > .12;
     const env = scene.userData.environment;
-    if (place === 'street' && env?.covered) place = 'wharf-b1';
-    const exposurePlace = place === 'wharf-b1' ? 'covered' : place;
+    const blend=place==='street' ? (env?.mallBlend ?? (env?.covered?1:0)) : 0;
+    if (blend===1) place='wharf-b1';
+    const exposurePlace = place === 'wharf-b1' || (place==='street' && env?.covered) ? 'covered' : place;
     weather.update(dt, mode, exposurePlace, evening, ground, shelter, winter, env?.coverHeight);
     snowOverlay.visible = exposurePlace === 'street' && weather.coverage.value > .18;
     if (evening && hadSnow !== (weather.coverage.value > .12)) lightContext = null;
@@ -796,13 +799,34 @@ export function build(scene, renderer) {
         weather.light(mode, evening, streetFog, sun, hemi);
       }
     }
+    // Re-evaluate the outdoor baseline on the ramp so reversing direction
+    // produces the same lighting. Swap probes at zero specular weight.
+    if(blend>0 && blend<1){
+      lightContext=null;
+      const outside=1-THREE.MathUtils.smoothstep(blend,0,.65);
+      sun.intensity*=outside;
+      sun.visible=outside>0;
+      hemi.intensity=THREE.MathUtils.lerp(hemi.intensity,.46,blend)+.28*4*blend*(1-blend);
+      hemi.color.lerp(retailSky,blend);
+      hemi.groundColor.lerp(retailGround,blend);
+      ambient.intensity=THREE.MathUtils.lerp(ambient.intensity,.055,blend);
+      ambient.color.lerp(retailAmbient,blend);
+      targetExposure=THREE.MathUtils.lerp(targetExposure,1.10,blend);
+      if(blend<.5) scene.environmentIntensity*=1-2*blend;
+      else {
+        scene.environment=surfaces.indoorEnvironment('retail',lowCache);
+        scene.environmentIntensity=.86*(2*blend-1);
+      }
+      streetFog.density*=1-blend;
+    }
     sun.castShadow = sun.visible && !evening;
     sun.shadow.intensity = mode.wet ? 0.36 : 0.89;
     placeSun(camera);
     if (place==='platform' && camera) platformLights(camera);
+    else if(blend>0 && camera) lightMall(lanterns,camera,blend);
     else placeLanterns(camera, evening && place === 'street', evening && (mode.snow || weather.coverage.value > .12));
 
-    if (evening && (mode.snow || weather.coverage.value > .12)) {
+    if (!blend && evening && (mode.snow || weather.coverage.value > .12)) {
       streetFog.color.setHex(0x26374d);
       streetFog.density = Math.max(streetFog.density, .00086);
       hemi.groundColor.setHex(0x8c9fb4);

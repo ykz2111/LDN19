@@ -465,7 +465,14 @@ const VIEWS = [
   { id:'wharf-night', type:'street', x:0,s:4085,yaw:Math.PI,pitch:.24,level:0,evening:true },
   { id:'wharf-clocks', type:'street', x:36,s:4055,yaw:Math.PI,pitch:.12,level:0 },
   { id:'wharf-mall', type:'street', x:-40,s:4040,yaw:Math.PI,level:-5,compare:true },
-  { id:'wharf-mall-rain', type:'street', x:-40,s:4040,yaw:Math.PI,level:-5,rain:true },
+  ...['books','florist','cafe','tailor','deli','opticians','jewellery'].map((trade,i)=>({
+    id:'wharf-shop-'+trade,type:'street',x:-40,s:4000+[20,30,0,30,-20,-30,0][i],
+    yaw:(i===3||i===6?-1:1)*Math.PI/2,level:-5,noFascia:true,compare:true
+  })),
+  { id:'wharf-mall-bare', type:'street', x:-40,s:4040,yaw:Math.PI,level:-5,noFascia:true,compare:true },
+  { id:'wharf-ramp', type:'street', x:-1.4,s:4061.25,yaw:Math.PI,pitch:-.42,level:-2.5,compare:true },
+  { id:'wharf-ramp-up', type:'street', x:1.4,s:4061.25,yaw:0,pitch:.32,level:-2.5,evening:true },
+  { id:'wharf-mall-rain', type:'street', x:-40,s:4040,yaw:Math.PI,level:-5,rain:true,noFascia:true,compare:true },
   { id:'outlet-front',type:'street',x:382.5,s:659,yaw:0,pitch:.22,compare:true },
   { id:'night-baker', type:'street', x:84, s:2460, yaw:Math.PI, pitch:.1, evening:true },
   { id:'night-station', type:'street', x:6, s:2550, yaw:Math.PI-.39, pitch:.1, evening:true },
@@ -1444,6 +1451,11 @@ async function main() {
       check('wharf-b1-lighting',s.root.environment===retailProbe && s.root.environmentIntensity===.86 &&
         s.root.fog===null && wharfSun && !wharfSun.visible && !wharfSun.castShadow,
         'Covered B1 uses the retail probe without street fog or sunlight.');
+      const points=s.estate.details.children.filter(o=>o.isPointLight);
+      check('wharf-slab',points.length===6 && points.every(o=>o.intensity===0)
+        && s.population.agents.some(a=>a.mode==='mall' && a.y===-5 && a.char.group.visible)
+        && !s.population.agents.some(a=>a.office && a.char.group.visible),
+        'B1 isolates all exterior estate lights and street commuters.');
       const dryMall=s.estate.group.visible && s.world.reflectionHidden.every(o=>!o.visible);
       s.interact();s.update(0);
       check('wharf-street-lighting',wharfSun?.visible && s.root.fog && s.root.environment!==retailProbe &&
@@ -1451,6 +1463,20 @@ async function main() {
         'Street lighting and structural shadow casters are active after the lift.');
       check('wharf-shelter',raining && dryMall && s.y===0 && s.world.reflectionHidden.some(o=>o.visible),
         'Rain stops in B1 and resumes at the street landing.');
+      const landing=[s.x,s.s,s.y];
+      const sampleRamp=y=>{
+        s.x=1.4;s.s=4055+(y+5)/.4;s.y=y;s.update(0);
+        return [wharfSun.visible?wharfSun.intensity:0,s.root.environmentIntensity,
+          points.reduce((sum,p)=>sum+p.intensity,0)];
+      };
+      const rampHeights=[0,-.5,-1,-1.5,-2,-2.5,-3,-3.5,-4,-4.5,-5];
+      const descent=rampHeights.map(sampleRamp);
+      const ascent=rampHeights.slice().reverse().map(sampleRamp).reverse();
+      check('wharf-ramp-lighting',descent.every((row,i)=>row.every((v,k)=>
+        Number.isFinite(v) && Math.abs(v-ascent[i][k])<1e-6 && (k===1||!i||v<=descent[i-1][k])))
+        && descent[0][0]>descent[3][0] && descent.at(-1)[0]===0,
+        'Sun and plaza lights fade on descent and retrace the same values on ascent.');
+      [s.x,s.s,s.y]=landing;s.update(0);
       simulate(savedForecast,'street',0);s.setFestive(savedSeason);
       s.interact();
       s.x=0;s.s=4050;
@@ -1558,6 +1584,7 @@ async function main() {
             s.tube.show();
             s.tube.update=()=>verify.tubeUpdate(0,0,0);
           }
+          if(s.estate)s.estate.group.userData.hideFascias=!!v.noFascia;
           if (inspectMode==='clay') {
             verify.tints=new Map();
             s.root.traverseVisible(obj=>{

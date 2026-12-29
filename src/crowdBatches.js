@@ -139,3 +139,29 @@ export function distantCrowd(root,capacity) {
     }
   };
 }
+
+// Diffuse occlusion on the concourse where sunlight never casts a shadow.
+export function mallContacts(root,agents){
+  const locals=agents.filter(a=>a.mode==='mall');
+  const geo=new THREE.CircleGeometry(1,16).rotateX(-Math.PI/2);
+  const rgba=new Float32Array(geo.attributes.position.count*4).fill(1);
+  for(let i=7;i<rgba.length;i+=4)rgba[i]=0;
+  geo.setAttribute('color',new THREE.BufferAttribute(rgba,4));
+  const batch=new THREE.InstancedMesh(geo,new THREE.MeshBasicMaterial({
+    color:0x191620,transparent:true,opacity:.48,depthWrite:false,vertexColors:true
+  }),locals.length);
+  batch.userData.ownsGeometry=true;
+  batch.name='B1 pedestrian contacts';
+  batch.frustumCulled=false;
+  root.add(batch);
+  const m=new THREE.Matrix4().makeScale(.47,1,.52);
+  return ()=>{
+    batch.count=0;
+    for(const a of locals){
+      if(a.y!==-5||!a.char.group.visible||a.char.group.userData.culled)continue;
+      batch.setMatrixAt(batch.count++,m.setPosition(a.x,-4.99,-a.s));
+    }
+    batch.visible=batch.count>0;
+    if(batch.visible)batch.instanceMatrix.needsUpdate=true;
+  };
+}

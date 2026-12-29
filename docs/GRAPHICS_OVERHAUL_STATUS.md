@@ -45,13 +45,22 @@
 
 ---
 
+### ✅ C1.3 · Jubilee Place B1 shopfronts, lighting and pedestrians
+
+- **Shopfronts** — Seven shop types share a two-metre bay layout in [mallDisplays.js](../src/mallDisplays.js). Bouquets, hanging jackets, book spines, cups, striped bakery stalls, spectacle frames and necklace stands identify each shop with its fascia hidden. These are display fronts with closed doors.
+- **Lighting** — The four flights use player elevation to fade sun and plaza lights, change environment maps at zero reflection weight, and bring up fixed warm fixtures using the existing seven-light pool. The concourse uses the retail environment. The transition approximates light occlusion from the viewer's position.
+- **Population** — Walkers follow three concourse loops. Sixteen riders use four pairs of opposing lanes, stop walking on the moving treads and cross beyond the handrails. The crowd uses shared pose batches and B1 contact shadows. Routes are scripted and do not simulate queues or yielding.
+- **Verification** — 16 Node tests passed including a minute of simulated rider travel. Chromium Metal passed 88 checks with no warnings or failures. The ramp test compares eleven elevations in both directions. The 27 forward and postprocessed captures in `/tmp/ldn13final/` include seven sign-hidden storefronts, both ramp directions, the plaza and the dry mall during rain. Reproduce the close-ups with the `wharf-shop-*` view IDs in [verify.mjs](../tools/verify.mjs).
+
+---
+
+The mall and ramp also passed the runtime checks in clay and subpixel inspection mode (`/tmp/ldn13inspect/`) and eight-frame motion mode (`/tmp/ldn13motion/`). The motion diagnostics show the largest changes along the ceiling strips and shop trim.
+
 ## Up Next (Paused for Model Switch)
 
-### ⏭️ Next Milestone: C1.3 · Canary Wharf B1 (Jubilee Place) Distinct Shopfronts, Slab Lighting & Mall Crowd
-- **Recommended Lead Model**: **Gemini Carbon** (`gemini-4-carbon`, *Better Paseo Antigravity*) — or stay on **Gemini Neon** if you prefer maximum continuity across `wharf.js`!
-  - *Why **Gemini Carbon***: Ideal cost/speed/quality balance for building the 7 distinct procedural retail shopfront kits (`FLORIST`, `TAILOR`, `BOOKS`, `CAFÉ`, `DELI`, `OPTICIANS`, `JEWELLERY` legible with signs hidden), street-to-B1 ramp lighting transition & zero slab light-leak in `way.js` / `streetLighting.js`, and floor-aware B1 + escalator pedestrians in `population.js` / `BootScene.js`.
-  - *Fast Alternative*: **GPT-6.2-Sol** or **GPT-6.1 Terra** (*Office*) for rapid retail kit iteration.
-  - *Free Verifier*: **DeepSeek V4.1 Flash 1214 Free** / **Nemotron 3.5 Super VL (free)** for `wharf-mall` & `wharf-mall-rain` sign-hidden checks.
+### C1.4 · Regent’s Park botanical trees, carved lake basin and articulated park life
+
+**Suggested lead — Gemini Neon** for the geometry and visual iteration. Start with fixed views of the park paths, tree silhouettes and waterline. Check the shoreline against the walking surface before adding animation.
 
 ---
 
@@ -61,8 +70,8 @@
 | --- | --- | --- | --- |
 | **C1.1** | Cross-District Binding, Shelter-Aware VFX & 128 m Spatial Streaming Contract | ✅ **Done** | GPT-6.3-Astra / Gemini Carbon |
 | **C1.2** | Canary Wharf Plaza, Foster Canopy, Animated Escalators & Live Dock Water | ✅ **Done** | Gemini Neon |
-| **C1.3** | Canary Wharf B1 (Jubilee Place) Distinct Shopfronts, Slab Lighting & Mall Crowd | ⏭️ **Next Up** | **Gemini Carbon** *(alt: stay Gemini Neon / GPT-6.2-Sol)* |
-| **C1.4** | Regent’s Park Botanical Trees, Carved Lake Basin & Articulated Park Life | ⏳ **Queued** | **Gemini Neon** *(+ Grok 4.6)* |
+| **C1.3** | Canary Wharf B1 (Jubilee Place) Distinct Shopfronts, Slab Lighting & Mall Crowd | ✅ **Done** | Codex |
+| **C1.4** | Regent’s Park Botanical Trees, Carved Lake Basin & Articulated Park Life | ⏭️ **Next Up** | **Gemini Neon** *(+ Grok 4.6)* |
 | **C1.5** | Baker Street Night Glow, Street Props & Westminster Campus M35 Envelope | ⏳ **Queued** | **Gemini Carbon** *(+ GPT-6.2-Astra)* |
 | **C1.6** | Thames Walk & The O2 Material Split, Sculpted Boats, Landmarks & Dusk | ⏳ **Queued** | **GPT-6.3-Astra** *(+ Grok 4.6)* |
 | **C2.1** | Dual-Backend Three.js r187+ (WebGPU/TSL + WebGL2) & Velocity-Buffer Reactive TAA | 📋 **Planned** | **GPT-6.3-Astra** *(+ Gemini Neon)* |
