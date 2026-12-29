@@ -15,7 +15,9 @@ const stage = document.getElementById('stage');
 const options = { antialias: true, powerPreference: 'high-performance' };
 const backend = new URLSearchParams(location.search).get('backend');
 async function createRenderer() {
-  if (backend !== 'webgl' && navigator.gpu) {
+  // WebGL2 is the responsive default; WebGPU remains an explicit option while
+  // the native pipeline is validated across devices.
+  if (backend === 'webgpu' && navigator.gpu) {
     try {
       const { createNativeRenderer } = await import('./nativeRenderer.js');
       return await createNativeRenderer(options);
