@@ -756,6 +756,7 @@ export function buildBakerStreetScene(scene, surfaces) {
       const headS = ls + dir * 1.85;
       const headY = 9.28;
       box(lx, headY + 0.06, headS, 0.36, 0.14, 0.68, 0xa2abb4, 'metal-bright');
+      box(lx, headY - 0.04, headS, 0.28, 0.05, 0.52, 0xffe6c4, 'window-warm');
       lamps.push([lx, headS, 0.02, headY - 0.06]);
     }
   }
@@ -770,6 +771,30 @@ export function buildBakerStreetScene(scene, surfaces) {
     box(bx, 0.56, bs, 0.46, 1.08, 0.46, 0x1b2b24, 'metal-dark', true);
     box(bx, 1.06, bs, 0.48, 0.06, 0.48, 0xc8a24a, 'metal-bright');
   }
+
+  // Shelter sits on the south pavement, clear of the M35 ramp and crossings.
+  const shelterX = uniDoorX - 22.5, shelterS = uniFront - 2.55;
+  box(shelterX, 1.28, shelterS, 0.08, 2.46, 4.6, 0x7a8b96, 'glass');
+  box(shelterX, 2.58, shelterS, 4.4, 0.08, 4.8, 0x1d2833, 'metal-dark');
+  box(shelterX, 2.42, shelterS, 4.1, 0.04, 4.4, 0xffe6c4, 'window-warm');
+  for (const side of [-2.1, 2.1]) {
+    box(shelterX + side, 1.28, shelterS, 0.09, 2.46, 0.09, 0x232b34, 'metal-dark', true);
+  }
+  box(shelterX, 0.46, shelterS + 0.35, 3.4, 0.07, 0.48, 0x6d5642, 'timber');
+  box(shelterX, 0.82, shelterS + 0.52, 3.4, 0.32, 0.06, 0x6d5642, 'timber');
+  lamps.push([shelterX, shelterS, 0.02, 2.38]);
+
+  for (const cx of [stationDoorX, uniDoorX]) {
+    for (const side of [-3.4, 3.4]) {
+      box(cx + side, 0.48, roadS - kerbS + 0.55, 0.16, 0.92, 0.16, 0x2b323b, 'metal-dark', true);
+      box(cx + side, 0.48, roadS + kerbS - 0.55, 0.16, 0.92, 0.16, 0x2b323b, 'metal-dark', true);
+    }
+  }
+  box(stationDoorX + 4.4, 1.22, stationFront + 2.2, 1.05, 2.44, 1.05, 0x9b1c2c, 'paint');
+  box(stationDoorX + 4.4, 2.48, stationFront + 2.2, 1.08, 0.08, 1.08, 0x1a1d22, 'metal-dark');
+  box(stationDoorX + 4.4, 1.55, stationFront + 2.72, 0.72, 1.1, 0.04, 0x7a8b96, 'glass');
+  lamps.push([stationDoorX, stationFront + 1.2, 0.02, 3.6]);
+  lamps.push([uniDoorX, uniFront - 1.4, 0.02, 4.9]);
   // ------------------------------------------------ 4. Batch Streetscape Meshes (Metric Poly Haven Relief!)
   const unit = new THREE.BoxGeometry(1, 1, 1);
   const grouped = new Map();

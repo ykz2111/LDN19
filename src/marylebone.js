@@ -48,6 +48,7 @@ export function addMaryleboneDetails({ group, box, addBakerBuilding, signPlane, 
   box(97.78, 2, 2393, 0.48, 4, 12.8, 0x214735);
   for (const side of [-1, 1]) {
     const s = 2393 + side * 3.53;
+    box(97.62, 1.86, s, 0.04, 2.38, 4.2, 0xffe6c4, 'window-warm');
     box(97.5, 1.86, s, 0.13, 2.45, 4.35, 0x8c9e91, 'glass');
     for (let i = -2; i <= 2; i++) box(97.39, 1.86, s + i, 0.1, 2.5, 0.07, 0x21342c);
     box(97.38, 2.49, s, 0.1, 0.08, 4.44, 0x21342c);
@@ -75,6 +76,7 @@ export function addMaryleboneDetails({ group, box, addBakerBuilding, signPlane, 
     const s=2410+i*13, colour=['#27384a','#773731','#434e42','#33485d','#275244'][i];
     box(97.84,1.7,s,.36,3.4,12.9,Number('0x'+colour.slice(1)));
     for(const side of [-1,1]){
+      box(97.72,1.56,s+side*3.48,.04,2.28,4.7,0xffe6c4,'window-warm');
       box(97.62,1.56,s+side*3.48,.14,2.4,4.9,0x839497,'glass');
       for(let j=0;j<4;j++)box(97.5,1.56,s+side*(1+j*1.67),.2,2.55,.09,iron);
       box(97.47,1.6,s+side*6.2,.43,3.2,.34,cream,'stone');

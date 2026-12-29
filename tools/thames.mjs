@@ -60,6 +60,8 @@ for(const x of [-14584,-14576])for(let s=5989;s<=6051;s++)contact(x,s,true);
 // Boat transforms are relative to the district. The shader receives world-space wakes.
 const boats=scene.district.children.filter(o=>o.children[0]?.material?.name==='thames-boat');
 assert.equal(boats.length,6);
+const structureNames=[...new Set(scene.district.children.filter(o=>o.isInstancedMesh).map(o=>o.material?.name).filter(Boolean))];
+assert.ok(structureNames.includes('thames-stone')&&structureNames.includes('thames-iron'),structureNames.join(','));
 for(const dt of [0,14,73]){
  scene.update(dt);
  root.updateMatrixWorld(true);

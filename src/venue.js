@@ -54,7 +54,9 @@ export function buildArena(surfaces){
   const roof=new THREE.Mesh(new THREE.LatheGeometry(Array.from({length:33},(_,i)=>{
     const t=i/32;
     return new THREE.Vector2(182.5*t,52-42*t*t);
-  }),144),new THREE.MeshStandardMaterial({color:0xf5f2ea,side:THREE.DoubleSide}));
+  }),144),new THREE.MeshStandardMaterial({
+    color:0xf5f2ea,side:THREE.DoubleSide,roughness:0.78,metalness:0.04,name:'o2-membrane'
+  }));
   roof.position.z=-centre;
   group.add(roof);
   box(0x92979e,0,-.12,140,500,.24,520);

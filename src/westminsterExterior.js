@@ -31,7 +31,7 @@ export function buildCampusFront(box, slope) {
   for (const side of [-1,1]) {
     const x=uniDoorX+side*2.7;
     box(x,5.01,uniFront-1.57,.29,.1,2.52,steel,'metal-dark');
-    box(x,4.951,uniFront-1.57,.21,.023,2.45,0xffedc4);
+    box(x,4.951,uniFront-1.57,.21,.023,2.45,0xffedc4,'window-warm');
     box(uniDoorX+side*2.14,1.85,uniFront+4.41,.12,3,.2,steel,'metal');
     for(let i=0;i<10;i++)box(uniDoorX+side*3.13,3.66+i*.116,uniFront+4.38,1.97,.048,.22,steel,'metal');
   }
@@ -58,6 +58,10 @@ export function buildCampusFront(box, slope) {
   for (const y of floors.slice(2)) {
     const roof = y === floors.at(-1), depth = roof ? 3.15 : 1.76;
     box(uniDoorX, y, uniFront-depth/2, span, roof ? 0.82 : 0.42, depth, concrete, 'concrete');
+    if (!roof) {
+      box(uniDoorX, y + 1.72, uniFront - 0.08, span - 4.2, 2.55, 0.04, 0xffe6c4, 'window-warm');
+      box(uniDoorX, y + 1.72, uniFront - 0.02, span - 4.2, 2.55, 0.05, 0x78949d, 'glass');
+    }
     for(let x=uniX0+3.25;x<uniX1;x+=3.25){
       box(x,y,uniFront-depth-.012,.018,roof?.81:.41,.019,0x807e76,'metal-dark');
       if(!roof)box(x,y+1.78,uniFront-.26,.071,3.1,.61,steel,'metal');

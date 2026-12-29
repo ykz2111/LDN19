@@ -64,13 +64,27 @@ The mall and ramp also passed the runtime checks in clay and subpixel inspection
 - **Checks** — All 16 Node tests passed. The park tests sample the deck, cutout area, basin depth, terrain clearance, tree counts across streaming transitions and 30 seconds of bird motion. Chromium Metal passed 90 checks with no warnings or failures on the main, inspection and motion runs. Local reports are in `/tmp/park14verified/`, `/tmp/park14inspect/` and `/tmp/park14motion/`. The close-up views are `park-bank`, `park-birds` and `park-swan`.
 - **Rendering cost** — At 960 × 540 with postprocessing, the bridge view rose from 306 to 411 draw calls and the rose garden from 183 to 337. Distant batching reduced the first iteration’s cost. The checks do not establish sustained mobile performance.
 
+### ✅ C1.5 · Baker Street night glow, street props and Westminster campus M35
+
+- **Night** — Lamp heads emit into the shared lantern pool. Station, M35 soffit and the Marylebone Road shelter register extra emitters. Shop interiors and campus floor bands use `window-warm`, which evening mode already drives.
+- **Street** — A TfL shelter, crossing bollards and a kiosk sit on the pavement. The M35 ramp, foyer threshold and three station approaches stay clear. `marylebone-routes` and `m35-ramp` still pass.
+- **Campus** — Horizontal glazing sits on the teaching block above the podium. Recessed soffit strips use the evening window material.
+- **Checks** — 16 Node tests passed. Chromium Metal passed 90 checks with no warnings. Captures are in `/tmp/ldn156/` (`night-baker`, `campus`, `holmes`, `marylebone`, `snow-baker`).
+
+### ✅ C1.6 · Thames Walk material split, sculpted boats, landmarks and dusk
+
+- **Materials** — River structures batch by stone, brick, iron, gold and paint instead of one roughness. The O2 membrane uses a named PTFE material separate from the yellow masts and steel cables.
+- **Boats** — Six hulls use tapered geometry, cabins, glazing and funnels. Wake direction still matches boat forward. `tools/thames.mjs` checks the split materials and the six wakes.
+- **Landmarks** — Tower Bridge dusk strips remain. London Eye capsules carry unlit warm points. Clock faces stay readable at night.
+- **Checks** — Same 90 Metal checks include `thames-stops`, both Tower lifts and North Greenwich. Views: `thames-clock`, `thames-eye`, `thames-tower`, `thames-night`, `thames-rain`.
+
 ---
 
 ## Up Next (Paused for Model Switch)
 
-### C1.5 · Baker Street night lighting, street props and Westminster campus M35
+### C2.1 · Dual-backend Three.js r187+ (WebGPU/TSL + WebGL2) and velocity-buffer TAA
 
-**Suggested lead — Gemini Carbon** for street fixtures, window lighting and façade details. Start with day and dusk views of the station exits and the campus entrance. Preserve pedestrian access and the existing canopy shelter boundaries.
+**Suggested lead — GPT-6.3-Astra** with Gemini Neon for the renderer switch. Keep the vendored build and the existing WebGL2 path as fallback. Do not start this until C1.5 and C1.6 are committed.
 
 ---
 
@@ -82,9 +96,9 @@ The mall and ramp also passed the runtime checks in clay and subpixel inspection
 | **C1.2** | Canary Wharf Plaza, Foster Canopy, Animated Escalators & Live Dock Water | ✅ **Done** | Gemini Neon |
 | **C1.3** | Canary Wharf B1 (Jubilee Place) Distinct Shopfronts, Slab Lighting & Mall Crowd | ✅ **Done** | Codex |
 | **C1.4** | Regent’s Park Botanical Trees, Carved Lake Basin & Articulated Park Life | ✅ **Done** | Codex |
-| **C1.5** | Baker Street Night Glow, Street Props & Westminster Campus M35 Envelope | ⏭️ **Next Up** | **Gemini Carbon** *(+ GPT-6.2-Astra)* |
-| **C1.6** | Thames Walk & The O2 Material Split, Sculpted Boats, Landmarks & Dusk | ⏳ **Queued** | **GPT-6.3-Astra** *(+ Grok 4.6)* |
-| **C2.1** | Dual-Backend Three.js r187+ (WebGPU/TSL + WebGL2) & Velocity-Buffer Reactive TAA | 📋 **Planned** | **GPT-6.3-Astra** *(+ Gemini Neon)* |
+| **C1.5** | Baker Street Night Glow, Street Props & Westminster Campus M35 Envelope | ✅ **Done** | Gemini Carbon *(+ GPT-6.2-Astra)* |
+| **C1.6** | Thames Walk & The O2 Material Split, Sculpted Boats, Landmarks & Dusk | ✅ **Done** | GPT-6.3-Astra *(+ Grok 4.6)* |
+| **C2.1** | Dual-Backend Three.js r187+ (WebGPU/TSL + WebGL2) & Velocity-Buffer Reactive TAA | ⏭️ **Next Up** | **GPT-6.3-Astra** *(+ Gemini Neon)* |
 | **C2.2** | 3-Cascade CSM, True Screen-Space GTAO + Bent Normals & GI Probe Grids | 📋 **Planned** | **GPT-6.3-Astra** *(+ Gemini Carbon)* |
 | **C2.3** | Rayleigh/Mie Sky, Aerial Perspective, Volumetric Clouds & Light Shafts | 📋 **Planned** | **Gemini Neon** *(+ GPT-6.3-Astra)* |
 | **C2.4** | Modern Asset Pipeline (Full KTX2 ORM, CC0/`img2threejs` GLB Props & Wet Glass) | 📋 **Planned** | **Gemini Carbon** *(+ Gemini Helium)* |

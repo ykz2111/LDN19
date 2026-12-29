@@ -117,10 +117,20 @@ export function buildThames(root, renderer = null){
  district.rotation.y=Math.PI;
  root.add(district);
  const stone=0xc8b69b,iron=0x293d48,blue=0x438ab1,gold=0xd4a15b,white=0xe8e5d9,brick=0x955643;
+ const lit=new T.MeshBasicMaterial({color:0xffdb91,name:'thames-dusk'});
  const batches=new Map(),tmp=new T.Object3D();
+ function surfaceSlot(c){
+  if(c===iron||c===0x344452||c===0x102333)return 'iron';
+  if(c===gold||c===0xb38a51||c===0xd4a15b)return 'gold';
+  if(c===brick||c===0x955643||c===0x87674e||c===0x947460)return 'brick';
+  if(c===blue||c===0x438ab1)return 'paint';
+  if(c===white||c===0xe8e5d9||c===0xe1d6c1||c===0xe0d4bc)return 'paint';
+  if(c===stone||c===0xc8b69b||c===0xb99865||c===0xb18a54||c===0x72695e)return 'stone';
+  return 'paint';
+ }
  function box(x,y,z,w,h,d,c,ry=0,rx=0,rz=0){
   tmp.position.set(x,y,z);tmp.rotation.set(rx,ry,rz,'YXZ');tmp.scale.set(w,h,d);tmp.updateMatrix();
-  const id=Math.floor(x/128);
+  const id=Math.floor(x/128)+':'+surfaceSlot(c);
   if(!batches.has(id))batches.set(id,[]);
   batches.get(id).push([tmp.matrix.clone(),new T.Color(c)]);
  }
@@ -278,6 +288,7 @@ export function buildThames(root, renderer = null){
   const t=j*Math.PI/16,y=75+60*Math.sin(t),z=-290+60*Math.cos(t);
   beam([380,75,-290],[380,y,z],.17,.17,white);
   const pod=mesh(new T.SphereGeometry(1,12,8),380,y,z,0x89b2bc);pod.scale.set(4,2,2);
+  mesh(new T.SphereGeometry(0.28,8,6),380,y,z,lit);
  }
  for(const z of [-320,-260])beam([437,4,z],[380,75,-290],3,3,white);
  facade(695,-544,110,24,80,0xb4aea2);
@@ -387,7 +398,6 @@ export function buildThames(root, renderer = null){
  }
  box(3580,16,-584,25,.5,46,iron);box(3580,10,-561,25,12,1,brick);
  panel(3580,14,-608,'ENGINE ROOMS',Math.PI,14);
- const lit=new T.MeshBasicMaterial({color:0xffdb91});
  for(const z of lifts)for(const x of [3568,3592])for(const side of [-1,1]){
   for(const y of [16,36,50])mesh(new T.BoxGeometry(5,.25,.25),x,y,z+side*8.6,lit);
  }
@@ -396,9 +406,17 @@ export function buildThames(root, renderer = null){
   box(x,y+2,z,.14,4,.14,iron);
   mesh(new T.BoxGeometry(.52,.75,.52),x,y+4,z,lit);
  }
- const cube=new T.BoxGeometry(),mat=new T.MeshStandardMaterial({roughness:.78,name:'thames-structures'});
- for(const entries of batches.values()){
-  const m=new T.InstancedMesh(cube,mat,entries.length);
+ const cube=new T.BoxGeometry();
+ const slotMats={
+  stone:new T.MeshStandardMaterial({roughness:.86,metalness:.04,name:'thames-stone'}),
+  brick:new T.MeshStandardMaterial({roughness:.9,metalness:.02,name:'thames-brick'}),
+  iron:new T.MeshStandardMaterial({roughness:.38,metalness:.62,name:'thames-iron'}),
+  gold:new T.MeshStandardMaterial({roughness:.42,metalness:.55,name:'thames-gold'}),
+  paint:new T.MeshStandardMaterial({roughness:.72,metalness:.08,name:'thames-paint'})
+ };
+ for(const [id,entries] of batches){
+  const slot=id.split(':')[1];
+  const m=new T.InstancedMesh(cube,slotMats[slot]||slotMats.paint,entries.length);
   entries.forEach(([matrix,color],i)=>{m.setMatrixAt(i,matrix);m.setColorAt(i,color)});
   m.castShadow=true;m.receiveShadow=true;district.add(m);
  }
@@ -418,12 +436,38 @@ export function buildThames(root, renderer = null){
  waterMesh.frustumCulled=false;
 
  const path=new T.CatmullRomCurve3(south.map(([x,z],i)=>new T.Vector3((x+north[i][0])/2,0,(z+north[i][1])/2)));
- const boats=Array.from({length:6},()=>{
-  const boat=new T.Group();district.add(boat);
-  for(const [w,h,d,y,c] of [[6,1,23,.4,iron],[5,1.8,17,1.8,white],[5.1,.8,15,2,blue],[5.4,.2,18,2.8,brick]]){
-   const part=new T.Mesh(cube,new T.MeshStandardMaterial({color:c,name:'thames-boat'}));
-   part.position.y=y;part.scale.set(w,h,d);part.castShadow=true;part.receiveShadow=true;boat.add(part);
+ function hullGeometry(){
+  const g=new T.BoxGeometry(1,1,1,1,2,10);
+  const pos=g.attributes.position;
+  for(let i=0;i<pos.count;i++){
+   const z=pos.getZ(i),y=pos.getY(i);
+   const taper=1-Math.pow(Math.abs(z)*2,2.15)*0.72;
+   pos.setX(pos.getX(i)*Math.max(0.12,taper));
+   if(y<0)pos.setY(y*(0.35+0.65*taper));
+   if(Math.abs(z)>0.42)pos.setY(pos.getY(i)+0.08);
   }
+  g.computeVertexNormals();
+  return g;
+ }
+ const hullGeo=hullGeometry();
+ const boats=Array.from({length:6},(_,i)=>{
+  const boat=new T.Group();district.add(boat);
+  const hullMat=new T.MeshStandardMaterial({
+   color:[iron,0x1f3a4d,0x243028,0x3a2a22,0x2c3640,0x1c2c38][i],
+   roughness:0.4,metalness:0.22,name:'thames-boat'
+  });
+  const hull=new T.Mesh(hullGeo,hullMat);
+  hull.scale.set(5.4,1.15,22);
+  hull.position.y=0.55;
+  hull.castShadow=hull.receiveShadow=true;
+  boat.add(hull);
+  const cabin=new T.Mesh(cube,new T.MeshStandardMaterial({color:white,roughness:0.55,metalness:0.08,name:'thames-cabin'}));
+  cabin.position.set(0,1.85,-1.2);cabin.scale.set(4.2,1.55,9.5);
+  cabin.castShadow=cabin.receiveShadow=true;boat.add(cabin);
+  const glass=new T.Mesh(cube,new T.MeshStandardMaterial({color:0x89b4c4,roughness:0.18,metalness:0.35,name:'thames-cabin-glass'}));
+  glass.position.set(0,1.95,-1.2);glass.scale.set(4.28,0.85,9.2);boat.add(glass);
+  const funnel=new T.Mesh(new T.CylinderGeometry(0.42,0.48,1.4,12),new T.MeshStandardMaterial({color:i%2?blue:brick,roughness:0.48,metalness:0.2}));
+  funnel.position.set(0,2.95,2.4);funnel.castShadow=true;boat.add(funnel);
   return boat;
  });
  const tmpPos=new T.Vector3(),tmpTan=new T.Vector3();
