@@ -1,6 +1,7 @@
 import {riverside} from './thamesPlan.js';
 import { bakerStreetAt } from './bakerPlan.js';
 import { buildPark } from './regentsPark.js';
+import {atWharf} from "./wharfPlan.js";
 import * as THREE from 'three';
 import { addTheatreEntrance } from './troubadourRoom.js';
 import { createWeather, forecasts } from './weather.js';
@@ -873,16 +874,17 @@ export function build(scene, renderer) {
     const {quality,zone}=env;
     camera.layers.set(zone==='pitch'?2:0);
     if(zone==='street'||zone==='pitch'){
+      const estate=atWharf(-camera.position.z);
       const baker=bakerStreetAt(camera.position.x,-camera.position.z);
       const river=riverside(camera.position.x,-camera.position.z);
-      const showWembley=!river&&!baker&&zone!=='pitch';
+      const showWembley=!estate&&!river&&!baker&&zone!=='pitch';
       bakerStreet.group.visible=baker;
       park.update(dt,camera,baker,env,waterEnv);
       wembleyStatic.visible=showWembley;
       district.group.visible=showWembley;
-      stadium.group.visible=!river&&!baker;
+      stadium.group.visible=!estate&&!river&&!baker;
       if(district.group.visible)district.update(camera,quality);
-      if(!river&&!baker)stadium.update(dt,camera,env);
+      if(!estate&&!river&&!baker)stadium.update(dt,camera,env);
     }
     sun.shadow.autoUpdate=false;
     sun.shadow.needsUpdate=lastZone!==zone||frame++%quality.shadowInterval===0;

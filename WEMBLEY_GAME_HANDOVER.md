@@ -326,3 +326,9 @@ src/thamesPlan.js owns the bank lines, bridge profile, stops, lift volumes and d
 Use the Tube to Baker Street or open G and choose a Marylebone landmark. From the front door turn west on the north pavement and north by the side entrance. Continue past 221B, across Outer Circle and through Clarence Gate. At the path fork turn towards Clarence Bridge. Walk to Queen Mary’s Gardens, then take the southern route over York Bridge and follow the shore back to Clarence Gate. M plots routes. P or the map’s Pace button switches between 5 and 1.4 m/s in this district. Wembley challenge timing is unchanged.
 
 The old gate wall and station label at the northern boundary have been replaced. src/regentsPlan.js owns paths, water, bridge heights and park props. src/regentsPark.js draws these and updates visible detail. src/bakerPlan.js connects the station graph. The placement data drives both navigation and walkers. Read docs/LONDON_ATLAS.md for ODbL attribution and fidelity limits. Run node tools/regents.mjs and the checks in docs/IMPLEMENTATION_PROGRESS.md after editing either bank.
+
+## Phase V checkpoint — Canary Wharf
+
+Use G and choose Canary Wharf, or use F at the Baker Street main entrance. The opposing escalator lanes carry the walker between the street and B1. Stand by a lift door and use F or the touch door button to change floors. At the B1 station sign F returns to Baker Street. Normal rail boarding remains on the existing Tube controls. M selects routes on the current level.
+
+The district is built once on first use and hidden outside the estate. See src/wharfPlan.js for coordinates, paths and collisions, src/wharf.js for geometry and src/scenes/BootScene.js for movement and actions. Run node tools/wharf.mjs after changing any entrance. The compressed model and outstanding work are documented in docs/LONDON_ATLAS.md and docs/IMPLEMENTATION_PROGRESS.md.

@@ -441,6 +441,8 @@ const VIEWS = [
   { id:'night-fulton', type:'street', x:0, s:230, yaw:Math.PI/2, pitch:.04, evening:true },
   { id:'night-arena', type:'street', x:86, s:574, yaw:-Math.PI/2, pitch:.04, evening:true },
   { id:'night-outlet', type:'street', x:342, s:662, yaw:-Math.PI/2, pitch:.08, evening:true },
+  { id:'wharf', type:'street', x:0,s:4085,yaw:Math.PI,pitch:.24,level:0 },
+  { id:'wharf-mall', type:'street', x:-40,s:4040,yaw:Math.PI,level:-5 },
   { id:'night-baker', type:'street', x:84, s:2460, yaw:Math.PI, pitch:.1, evening:true },
   { id:'night-station', type:'street', x:6, s:2550, yaw:Math.PI-.39, pitch:.1, evening:true },
   { id: 'bollard-pair', label: 'Olympic Way crossing bollard pair', type: 'street', x: 15.7, s: 227, yaw: Math.PI, pitch: -.18 },
@@ -704,7 +706,7 @@ async function main() {
         return origRender(...args);
       };
       return true;
-    })()`);
+    })()`, opts.timeoutMs);
 
     const journeyChecks = opts.journey ? await playJourney(cdp, opts) : [];
     // Runtime geometry & state checks
@@ -1296,6 +1298,16 @@ async function main() {
         check('tower-lift-'+visit,above && below && district && district===s.thames.district && !district.visible,
           'Lift up, upper glass and void collision, lift down and return to Wembley.');
       }
+      s.teleportTo('street-baker');
+      s.interact();
+      check('wharf-arrival',s.s===4073 && s.allowed(s.x,s.s),'Baker Street to Canary Wharf entrance.');
+      s.x=4;s.s=4053;
+      s.interact();
+      check('wharf-lift',s.y===-5 && s.allowed(s.x,s.s),'Lift to Jubilee concourse.');
+      s.x=0;s.s=4050;
+      s.interact();
+      check('wharf-return',s.s===2544 && s.allowed(s.x,s.s),'Return to Baker Street.');
+      s.teleportTo('street-station');
 
       // 7. WebGL postfx capability & active state
       checks.push({
@@ -1354,7 +1366,7 @@ async function main() {
             if (s.interiors?.active) s.leaveBuilding();
             s.setEvening(!!v.evening);
             s.upperBridge=false;
-            s.x = v.x; s.s = v.s; s.y = s.groundAt(v.x, v.s); s.v = 0;
+            s.x = v.x; s.s = v.s; s.y = v.level ?? s.groundAt(v.x, v.s); s.v = 0;
             if(v.glass){s.interact();s.s=6024;}
             s.yaw = v.yaw || 0; s.pitch = v.pitch || 0.02; s.bob = 0;
             s.free = true;
