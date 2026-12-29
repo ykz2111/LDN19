@@ -1,5 +1,6 @@
 import { finishWalls,groundFittings } from './roomFinishes.js';
 import { roomActivity } from './roomActivity.js';
+import { createInteriorPopulation } from './interiorPopulation.js';
 import { buildArena } from './venue.js';
 import { SURVEY } from './coords.js';
 import { buildTroubadour } from './troubadourRoom.js';
@@ -290,6 +291,10 @@ export class Interiors {
     sun.shadow.needsUpdate = true;
   }
 
+  update(dt) {
+    this.active?.people?.update(dt, this.x, this.s);
+  }
+
   dispose() {
     this.activity?.dispose();
     this.daylight.dispose();
@@ -305,6 +310,7 @@ export class Interiors {
         : SPECS[id]?.outlet ? buildOutletRoom(id, this.surfaces, SPECS[id])
         : MARKET_SPECS[id] ? buildMarketRoom(id, this.surfaces) : buildRoom(id, this.surfaces);
       built.group.visible = false;
+      built.people = createInteriorPopulation(id, built.group);
       if (this.festive) this.festive.attachTo(built.group, 'interior');
       this.root.add(built.group);
       this.rooms.set(id, built);

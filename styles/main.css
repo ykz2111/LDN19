@@ -354,6 +354,11 @@ html, body {
 }
 #hud .weather-toggle {left: max(18px,env(safe-area-inset-left)); top: calc(111px + env(safe-area-inset-top))}
 #hud .festive-toggle {position:absolute;left:max(18px,env(safe-area-inset-left));top:calc(234px + env(safe-area-inset-top));z-index:12;width:45px;height:45px;border:1px solid #ffffff2b;border-radius:50%;background:#173654 center/21px no-repeat var(--icon-gift);color:transparent;box-shadow:0 5px 18px #081c2e55}
+#hud .season-toggle{position:absolute;z-index:12;left:max(18px,env(safe-area-inset-left));top:calc(289px + env(safe-area-inset-top));width:auto;height:45px;padding:0 16px 0 43px;border:1px solid #ffffff2b;border-radius:24px;background-color:#173654;background-repeat:no-repeat;background-size:21px;background-position:13px center;color:#fff;box-shadow:0 5px 18px #081c1e55;font:650 13px system-ui,sans-serif}
+#hud .season-toggle[hidden]{display:none!important}
+@media(max-height:430px){#hud .season-toggle{top:calc(184px + env(safe-area-inset-top))}}
+@media (any-pointer: coarse) and (max-height: 500px) and (orientation: portrait){#hud .season-toggle{left:50%;top:calc(289px + env(safe-area-inset-top));width:45px;height:45px;padding:0;border-radius:50%;background-position:center;font-size:0}}
+@media (max-height: 560px) and (orientation: landscape){#hud .season-toggle{left:auto;right:calc(76px + env(safe-area-inset-right));top:calc(126px + env(safe-area-inset-top))}}
 #hud .sleep-toggle {right: max(18px,env(safe-area-inset-right)); bottom: calc(105px + env(safe-area-inset-bottom))}
 #hud .rest-screen {
   inset: 0;

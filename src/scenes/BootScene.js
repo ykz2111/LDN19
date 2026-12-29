@@ -6,6 +6,9 @@ import {presentation} from '../presentation.js';
 import { stepWalker } from '../physics.js';
 import { BAKER_STOPS } from '../bakerPlan.js';
 import {forecasts} from '../weather.js';
+import {SEASONS,DEFAULT_SEASON,resolveSeason} from '../seasons.js';
+import {createSeasonalDecorations} from '../seasonalDecorations.js';
+import {createSeasonalAudio} from '../seasonalAudio.js';
 import {Scene} from '../scene.js';
 import {addText,addButton,clearHUD} from '../hud.js';
 import {registerIcons} from '../icons.js';
@@ -30,7 +33,8 @@ import {TeleportMenu} from '../teleport.js';
 import {marketWalk} from '../olympic2019.js';
 import {BAKER,bakerStreetAt,bakerPlace,bakerBlocked} from '../bakerStreet.js';
 import {soundDispose, sound, soundUnlock, soundAttachListener, soundTick, soundPosition, soundAmbient} from '../sounds.js';
-import {radioContext, radioPlayback, radioUnlock, radioDispose} from '../radio.js';
+import {radioLocation, radioPlayback, radioUnlock, radioTick, radioDispose} from '../radio.js';
+import {haptic} from '../haptics.js';
 import {WorldPopulation} from '../population.js';
 import {createProceduralVfx} from '../vfx.js';
 import {nearestOverheadShelter} from '../districtCells.js';
@@ -55,7 +59,7 @@ export class BootScene extends Scene {
    this.bicycleCanRide=(x,s,yaw)=>this.rideAllowed(x,s,yaw,.42,1.05);
     this.scooterCanRide=(x,s,yaw)=>this.rideAllowed(x,s,yaw,.25,.62);
    
-  registerIcons(['rotate-ccw','footprints','arrow-up','door-open','log-out','zap','bike','car-front','bed-double','cooking-pot','moon','sun','gift',...forecasts.map(f=>f.icon)]);
+  registerIcons(['rotate-ccw','footprints','arrow-up','door-open','log-out','zap','bike','car-front','bed-double','cooking-pot','moon','sun','gift',...SEASONS.map(season=>season.icon),...forecasts.map(f=>f.icon)]);
   const touch=matchMedia('(any-pointer: coarse)').matches;
   this.touch=touch;
   this.bar=addText('');this.bar.className='route';this.bar.innerHTML='<small>WEMBLEY PARK</small><strong>Olympic Way</strong><b></b><section><i></i><span></span></section>';
@@ -108,6 +112,7 @@ export class BootScene extends Scene {
    if(e.code==='KeyC'&&this.tube?.mode==='street'){e.preventDefault();if(!e.repeat)this.cycleWeather();return}
    if(e.code==='KeyZ'){e.preventDefault();if(!e.repeat)this.sleep();return}
    if(e.code==='KeyN'){e.preventDefault();if(!e.repeat)this.toggleEvening();return}
+   if(e.code==='KeyX'){e.preventDefault();if(!e.repeat)this.cycleSeason();return}
    if(!/^(Key[WASDFREVB]|Arrow\w+|Enter|Space|ShiftLeft|ShiftRight)$/.test(e.code))return;e.preventDefault();
    if(e.code==='ShiftLeft'||e.code==='ShiftRight'){
     if(!e.repeat&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!this.done)this.setSprint(!this.sprinting);
@@ -167,6 +172,14 @@ export class BootScene extends Scene {
   }
   this.timeButton=addButton({icon:'moon',label:'Switch to evening',className:'hud-button time-toggle',onPress:()=>this.toggleEvening()});
   this.weatherIndex=0;
+  this.season=DEFAULT_SEASON;
+  this.seasonCycleIndex=SEASONS.findIndex(season=>season.id===this.season);
+  this.seasonDecorations=createSeasonalDecorations(this.root);
+  this.seasonDecorations.setSeason(this.season);
+  this.seasonAudio=createSeasonalAudio(this.season);
+  this.seasonButton=addButton({className:'hud-button season-toggle',label:'Change season',onPress:()=>this.cycleSeason()});
+  this.seasonButton.setAttribute('aria-keyshortcuts','X');
+  this.seasonLabel();
   this.weatherButton=addButton({className:'hud-button weather-toggle',label:'Change weather',onPress:()=>this.cycleWeather()});
   this.festive=createFestive();
   this.festive.decorateLamps(world.festiveWorld,this.furniture.lamps);
@@ -224,8 +237,8 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
   if(this.sprintButton)this.sprintButton.hidden=!walking;
   if(this.sprintBadge)this.sprintBadge.hidden=!walking||!this.sprinting;
  }
-  setMapOpen(open){if(!this.localMap||open===this.localMap.isOpen)return;if(open)this.release();this.localMap.setOpen(open)}
-  setTeleportOpen(open){if(!this.teleport||open===this.teleport.isOpen)return;if(open){if(this.localMap?.isOpen)this.setMapOpen(false);this.release()}this.teleport.setOpen(open)}
+  setMapOpen(open){if(!this.localMap||open===this.localMap.isOpen)return;if(open){this.release();haptic('tick')}this.localMap.setOpen(open)}
+  setTeleportOpen(open){if(!this.teleport||open===this.teleport.isOpen)return;if(open){if(this.localMap?.isOpen)this.setMapOpen(false);this.release();haptic('tick')}this.teleport.setOpen(open)}
   teleportDestinations(){
    const door=id=>DOORS.find(item=>item.id===id);
    const list=[
@@ -343,7 +356,35 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    this.weatherLabel();
    this.game.postfx?.reset();
   }
-  sleep(){
+  seasonLabel(){
+   const mode=SEASONS.find(entry=>entry.id===this.season)||SEASONS.find(entry=>entry.id===DEFAULT_SEASON);
+   const button=this.seasonButton;
+   if(!button||!mode)return;
+   button.textContent=mode.label;
+   button.style.backgroundImage=`var(--icon-${mode.icon})`;
+   button.title=this.touch?`${mode.label} · Tap to change season`:`${mode.label} · X to change season`;
+   button.setAttribute('aria-label',button.title);
+  }
+  cycleSeason(){
+   if(this.tube?.mode!=='street'||(this.interiors?.active&&!this.interiors.inCourtyard))return false;
+   this.seasonCycleIndex=(this.seasonCycleIndex+1)%SEASONS.length;
+   const requested=SEASONS[this.seasonCycleIndex].id;
+   const id=resolveSeason(requested,this.seasonDecorations.available);
+   const mode=SEASONS.find(entry=>entry.id===id)||SEASONS.find(entry=>entry.id===DEFAULT_SEASON);
+   this.season=id;
+   this.seasonDecorations.setSeason(id);
+   const forecastIndex=forecasts.findIndex(entry=>entry.label===mode.forecast);
+   if(forecastIndex>=0){
+    this.weatherIndex=forecastIndex;
+    this.world.setWeather(forecasts[forecastIndex]);
+    this.weatherLabel();
+   }
+   this.seasonAudio.select(id);
+   this.seasonLabel();
+   this.game.postfx?.reset();
+   return true;
+  }
+  sleep(){`});
    sound('sleep');
    if(this.sleeping||!this.interiors.nearBed||this.teleport.isOpen||this.localMap.isOpen)return;
    try{localStorage.setItem('ldn19.sleep',JSON.stringify({suiteId:this.interiors.activeId,buildingId:this.interiors.parentId,pose:{x:this.interiors.x,s:this.interiors.s,yaw:this.yaw,pitch:this.pitch},weatherIndex:this.weatherIndex,evening:this.evening,festive:this.festive.enabled,coverage:this.world.groundWeather.snapshot()}))}catch{}
@@ -379,6 +420,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    this.world.setNightVisible(this.evening&&street&&!(atWharf(this.s)&&this.y<-1));
    if(this.timeButton)this.timeButton.hidden=!(street||court);
    this.weatherButton.hidden=!(street||court);
+   if(this.seasonButton)this.seasonButton.hidden=!(street||court);
    this.festiveButton.hidden=!(street||court||!!this.interiors?.active||this.tube?.mode!=='street');
    this.sleepButton.hidden=!this.interiors?.nearBed;
    if(!this.sleepButton.hidden){
@@ -743,6 +785,10 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    this.festive?.update(dt,this.evening);
    const room=this.interiors?.active;
    const courtView=!!room&&!room.spec.suite&&this.interiors.inCourtyard;
+   this.interiors?.update(dt);
+   const seasonalOutdoors=this.tube?.mode==='street'&&(!room||courtView);
+   this.seasonAudio?.update(dt,seasonalOutdoors);
+   this.seasonDecorations?.update(dt,this.game.camera,this.y||0,seasonalOutdoors);
    const plaza=this.interiors.activeId==='greenwich'&&this.interiors.s<61;
    const lightContext=plaza?'street':room?(room.spec.suite?'suite':courtView?'courtyard':'lobby'):this.tube?.mode==='street'?'street':this.tube?.onPlatform?'platform':'train';
    const zone=room?(plaza?'plaza':lightContext):lightContext==='street'&&onPitch(this.x,this.s)?'pitch':lightContext;
@@ -796,11 +842,12 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    }
    const ambient=onRiver?(this.upperBridge?'lobby':this.s>6193&&this.x<-14570?'station':'courtyard'):room?.spec.train?'station':lightContext;
    if(ambient!==this._lastAmbient){this._lastAmbient=ambient;soundAmbient(ambient);}
-   const radio=radioContext({
+   const radio=radioLocation({
     roomId:this.interiors?.activeId,spec:room?.spec,inCourtyard:this.interiors?.inCourtyard,
     tubeMode:this.tube?.mode,street:!room&&this.tube?.mode==='street'?streetAt(this.x,this.s):''
    });
-   if(radio!==this._lastRadio){this._lastRadio=radio;radioPlayback(radio);}
+   radioPlayback(radio);
+   radioTick(dt,room?this.interiors.x:0,room?this.interiors.s:0);
    if(courtView && !room.weatherBound){
     this.world.bindWeather(room.group.getObjectByName(this.interiors.activeId+'-resident-courtyard'));
     this.game.postfx?.refreshContacts?.();
@@ -946,7 +993,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    if(!this.free&&!onRiver&&!inEstate&&!bakerStreetAt(x,s)){
     if(!this.cp&&Math.abs(x)<=16.5&&s>=230&&s<245)this.cp=1;
     if(this.cp===1&&Math.abs(x)<=22&&s>=OLYMPIC_STEPS.sStart)this.cp=2;
-   if(this.cp===2&&((spanish&&x>=SPANISH_STEPS.xBottom-1.5)||(inStadiumPodium(x,s)&&s>=OLYMPIC_STEPS.sEnd))){this.cp=3;this.done=true;sound('complete');this.release();this.best=Math.min(this.best,this.t);
+   if(this.cp===2&&((spanish&&x>=SPANISH_STEPS.xBottom-1.5)||(inStadiumPodium(x,s)&&s>=OLYMPIC_STEPS.sEnd))){this.cp=3;this.done=true;sound('complete');haptic('impact');this.release();this.best=Math.min(this.best,this.t);
     this.result.innerHTML=`<small>3 / 3 · WEMBLEY STADIUM &amp; SPANISH STEPS</small>
      <h2>Walk complete</h2><div>${time(this.t)} · Best ${time(this.best)}</div>
      <div class="finish-controls"></div>`;
@@ -1055,5 +1102,5 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    this.world?.renderParkReflection(camera,this.root.userData.environment,extraHidden);
   }
  }
- dispose(){this.presentation?.dispose();this.thames?.dispose();this.estate?.dispose?.();this.world?.dispose?.();this.world?.stadium.dispose();radioDispose();soundDispose();this.ctrl.abort();this.interiors?.dispose();this.teleport?.dispose();this.localMap?.dispose();this.bicycle?.dispose();this.scooters?.dispose();clearHUD();if(this.surfaces)this.surfaces.dispose()}
+ dispose(){this.presentation?.dispose();this.thames?.dispose();this.estate?.dispose?.();this.world?.dispose?.();this.world?.stadium.dispose();radioDispose();soundDispose();this.seasonAudio?.dispose();this.ctrl.abort();this.interiors?.dispose();this.teleport?.dispose();this.localMap?.dispose();this.bicycle?.dispose();this.scooters?.dispose();clearHUD();if(this.surfaces)this.surfaces.dispose()}
 }
