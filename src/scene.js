@@ -1,3 +1,5 @@
+import {CameraHistory} from './cameraHistory.js';
+
 // The unit of structure, and the scene manager that runs one at a time.
 //
 // Three.js has no scene lifecycle of its own — it gives you a scene graph and
@@ -48,13 +50,14 @@ export class SceneManager {
     // which case the loop falls back to the plain forward render.
     this.quality=new AdaptiveQuality(matchMedia('(any-pointer: coarse)').matches,readPreference('quality'));
     this.postfx = renderer.isWebGPURenderer ? renderer.createPipeline() : createPostFX(renderer);
+    this.cameraHistory = new CameraHistory(this.postfx);
     this.applyQuality();
     renderer.domElement.addEventListener('webglcontextrestored',()=>{
       this._shaderError=false;
-      this.postfx?.reset();
+      this.cameraHistory.cut();
       this.resize();
     });
-    document.addEventListener('visibilitychange',()=>this.postfx?.reset());
+    document.addEventListener('visibilitychange',()=>this.cameraHistory.cut());
     // If any shader fails to link, stop using the composite path and fall back
     // to drawing the scene straight to the canvas on the next frame.
     this._shaderError = false;
@@ -83,7 +86,7 @@ export class SceneManager {
     this.scene.create();
     this.applyQuality();
     this.resize();
-    this.postfx?.reset();
+    this.cameraHistory.cut();
     return this.scene;
   }
 
@@ -139,6 +142,7 @@ export class SceneManager {
       const active = post && !this._shaderError ? post : null;
       if (this.scene) {
         this.scene.update(dt);
+        this.cameraHistory.beforeRender(this.scene.root.userData.environment);
         this.scene.preRender?.(this.renderer, this.camera);
         if (active) active.render(this.scene.root, this.camera, dt);
         else this.renderer.render(this.scene.root, this.camera);

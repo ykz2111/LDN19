@@ -48,7 +48,7 @@ export function presentation(scene) {
     scene.population.setMatchDay?.(match);
     scene.tube.setMatchDay(match);
     savePreference('stadium',scene.stadiumMode);
-    scene.game.postfx?.reset();
+    scene.game.cameraHistory.cut();
     sync();
   };
   scene.setStadiumMode(readPreference('stadium'));

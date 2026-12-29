@@ -195,7 +195,7 @@ export class BootScene extends Scene {
    this.weatherIndex=winter?forecasts.findIndex(mode=>mode.snow):0;
    this.world.setWeather(forecasts[this.weatherIndex]);
    this.weatherLabel();
-   this.game.postfx?.reset();
+   this.game.cameraHistory.cut();
   }});
   this.sleepButton=addButton({className:'hud-button sleep-toggle',icon:'bed-double',label:'Sleep',onPress:()=>this.sleep()});
   this.sleepButton.hidden=true;
@@ -301,7 +301,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    if(this.traffic?.mounted)this.toggleCar();
    if(this.tube?.mode!=='street')this.tube.exitToStreet();
    if(this.interiors?.active)this.leaveBuilding();
-   this.game.postfx?.reset();
+   this.game.cameraHistory.cut();
    if(destination.type==='venue'){
     this.enterBuilding(destination.id);
     return true;
@@ -338,7 +338,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
     this.timeButton.setAttribute('aria-label',this.evening?'Switch to daytime':'Switch to evening');
    }
    this.syncNight();
-   this.game.postfx?.reset();
+   this.game.cameraHistory.cut();
   }
   weatherLabel(){
    const mode=forecasts[this.weatherIndex],button=this.weatherButton;
@@ -354,7 +354,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    this.setFestive(!!forecasts[this.weatherIndex].snow);
    sound('weather');
    this.weatherLabel();
-   this.game.postfx?.reset();
+   this.game.cameraHistory.cut();
   }
   seasonLabel(){
    const mode=SEASONS.find(entry=>entry.id===this.season)||SEASONS.find(entry=>entry.id===DEFAULT_SEASON);
@@ -381,7 +381,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    }
    this.seasonAudio.select(id);
    this.seasonLabel();
-   this.game.postfx?.reset();
+   this.game.cameraHistory.cut();
    return true;
   }
   sleep(){
@@ -403,7 +403,6 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    if(t>=.65&&rest.evening!==this.evening){
     this.setEvening(rest.evening);
     this.restScreen.textContent=rest.evening?'Good evening':'Good morning';
-    this.game.postfx?.reset();
    }
    if(t>=1.8){
     sound('wake');
@@ -462,7 +461,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    this.s=this.s<6020?5989:6051;
    this.y=this.groundAt(this.x,this.s);this.v=0;this.walker=null;
    this.yaw=this.s<6020?0:Math.PI;
-   this.game.postfx?.reset();sound('doorOpen');return;
+   this.game.cameraHistory.cut();sound('doorOpen');return;
   }
    if(this.bicycle.mounted||this.scooters.mounted||this.traffic.mounted)return;
   if(this.done)return;
@@ -472,7 +471,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
       if(action.tubeStop!=null)return this.tube.enterAt(action.tubeStop);
       if(action.dest)return this.teleportTo(action.dest);
       Object.assign(this,{x:action.x,s:action.s,y:action.y,v:0,walker:null,yaw:Math.PI});
-      this.game.postfx?.reset();
+      this.game.cameraHistory.cut();
       return;
     }
   }
@@ -592,7 +591,6 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
   const I=this.interiors;
   I.x=.3;I.s=I.active.spec.depth-4.6;
   this.yaw+=Math.PI;this.pitch=.02;this.bob=0;this.release();
-  this.resetView();
  }
  toggleScooter(){
    if(this.done||this.bicycle.mounted||this.traffic.mounted)return false;
@@ -648,7 +646,6 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
  leaveBuilding(){
   this._greenwichReturnToTube=false;
   this.suiteReturn.hidden=true;
-  
   sound('doorClose');
   this.tourMenu?.remove();this.tourMenu=null;
   const pose=this.interiors.leave();
@@ -688,7 +685,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
  }
  resetView(){
   this.resize(this.game.stage.clientWidth,this.game.stage.clientHeight);
-  this.game.postfx?.reset();
+  this.game.cameraHistory.cut();
  }
  resize(w,h){
   const c=this.game.camera, touring=this.interiors?.active?.spec.suite;
@@ -784,7 +781,6 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    this.population.group.visible=zone==='street';
    if(this.population.group.visible)this.population.update(dt,this.game.camera.position,rainFactor,this.traffic.items,this.game.camera,inEstate?this.y:0,this.estate?.elapsed??0);
    const env=this.root.userData.environment??={};
-   if(env.zone!==zone||env.covered!==covered)this.game.postfx?.reset();
    env.zone=zone;env.covered=covered;env.mallBlend=mallBlend;env.evening=this.evening;
    env.film=this.world.groundWeather.film.value;env.rain=rainFactor;env.winter=winter;
    env.wind=forecast.wet?1.7:forecast.snow?.72:1;env.mode=this.stadiumMode;
@@ -814,7 +810,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    }
    if(districtDirty){
     this.game.postfx?.refreshContacts?.();
-    this.game.postfx?.reset();
+    this.game.cameraHistory.cut();
    }
    this.world.updateView(dt,this.game.camera,env);
    if(zone==='street'||zone==='pitch'){
@@ -836,7 +832,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    if(courtView && !room.weatherBound){
     this.world.bindWeather(room.group.getObjectByName(this.interiors.activeId+'-resident-courtyard'));
     this.game.postfx?.refreshContacts?.();
-    this.game.postfx?.reset();
+    this.game.cameraHistory.cut();
     room.weatherBound=true;
    }
    this.world.updateLighting(dt,lightContext,room?.spec.rot||0,!!room?.group.userData.daylight,

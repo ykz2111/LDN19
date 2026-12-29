@@ -588,7 +588,7 @@ export class Tube {
       p.interiors.s = 6;
       p.yaw = 0;
       p.pitch = .14;
-      p.game.postfx?.reset();
+      p.game.cameraHistory.cut();
       this.syncVenueEntry(true);
       return;
     }
@@ -624,7 +624,7 @@ export class Tube {
     p.v = 0;
     p.pitch = .055;
     this.phase('street');
-    p.game.postfx?.reset();
+    p.game.cameraHistory.cut();
     this.update(0, 0, 0);
     if (viaHall && stop === WEMBLEY_INDEX) p.arriveInStationHall?.();
   }
@@ -643,7 +643,7 @@ export class Tube {
     this.p.pitch = .055;
     this.p.yaw = this.side * .45;
     this.phase('platform');
-    this.p.game.postfx?.reset();
+    this.p.game.cameraHistory.cut();
   }
 
   act(i) {
@@ -661,13 +661,13 @@ export class Tube {
       this.layers.setExitSign('Way out  ↑', exitMeta.exitLabel || JUB_STOPS[this.stop]);
       p.yaw = 0; p.pitch = .34;
       this.phase('exit');
-      p.game.postfx?.reset();
+      p.game.cameraHistory.cut();
     } else if (i === 3) {
       if (this.mode === 'heritage') return this.stand(true);
       this.x = 0; this.s = -4;
       p.yaw = .28; p.pitch = .23;
       this.phase('heritage');
-      p.game.postfx?.reset();
+      p.game.cameraHistory.cut();
     } else if (this.mode === 'platform') {
       if (i === 1) {
         if (this.interchange) this.met = !this.met;
