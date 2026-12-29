@@ -366,8 +366,27 @@ export function addBakerLandmarks(scene, S, walls) {
       sash(64, 1, y, s, 1.35, 1.9, { warm: (f + c) % 4 === 0 });
     }
   }
-  // Mansard roof and chimney stacks above the cornice.
-  box(36, 27.6, 2722, 50, 4.2, 38, PORTLAND.slate, 'paint-matte');
+  // The return facing the approach was a blank gable. Projecting red-brick
+  // bays and pale sill bands catch the light before the side sashes are visible.
+  for (let bay = 0; bay < 7; bay++) {
+    const bx = 13.2 + bay * 7.6;
+    box(bx, 12.5, 2700, 4.9, 24.7, 1.4, 0x965944, 'brick-red');
+    for (let floor = 0; floor < 6; floor++) {
+      const y = 2.45 + floor * 3.95;
+      box(bx, y - 1.18, 2699.29, 5.1, 0.21, 0.44, GEORGIAN.stone, 'stone');
+      for (const dx of [-1.22, 1.22]) {
+        box(bx + dx, y, 2699.28, 1.63, 2.18, 0.15, 0xaca99c, 'stone');
+        box(bx + dx, y, 2699.18, 1.41, 1.94, 0.075, (floor + bay) % 4 ? 0x47535b : 0x837464, 'glass');
+        box(bx + dx, y + 0.19, 2699.13, 1.43, 0.075, 0.055, 0xd7d1bc, 'paint-matte');
+      }
+    }
+  }
+  // Sloping slate sides, not a second rectangular storey.
+  const roof = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.18, 4.2, 4, 1, false, Math.PI / 4), (S['paint-matte'] || S.paint).clone());
+  roof.material.color.setHex(PORTLAND.slate);
+  roof.scale.set(33.3, 1, 26.1);
+  roof.position.set(36, 27.6, -2722);
+  group.add(roof);
   for (const s of [2708, 2721, 2734]) box(36, 30.2, s, 2.2, 2.0, 1.2, 0x6b4a3a, 'brick-red');
 
   // ------------------------------------------------ 5. Holmes statue
