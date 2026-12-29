@@ -530,9 +530,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
   }
   enterAccommodationRoom(id=this.interiors?.roomTour,courtDoor=null){
    if(this.done||this.bicycle.mounted||this.scooters.mounted||this.traffic.mounted||this.localMap?.isOpen||!id||(this.interiors?.inCourtyard&&!courtDoor))return false;
-   const yaw=this.interiors.enterSuite(id,courtDoor);if(yaw==null)return false;
-   this.lobbyView=courtDoor?null:{yaw:this.yaw,pitch:this.pitch};
-   this._fromCourtDoor=!!courtDoor;
+   const yaw=this.interiors.enterSuite(id,courtDoor,{yaw:this.yaw,pitch:this.pitch});if(yaw==null)return false;
    if(this.tourMenu)this.tourMenu.hidden=true;
    this.yaw=yaw;this.pitch=this.interiors.active.spec.entry.pitch;this.bob=0;this.release();
    this.bar.classList.add('suite');this.tip.classList.add('suite');
@@ -557,7 +555,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
   exitToBridgeRoad(){
    if(!this.interiors?.nearBridgeExit)return false;
    sound('doorClose');
-   this.tourMenu?.remove();this.tourMenu=null;this.lobbyView=null;
+   this.tourMenu?.remove();this.tourMenu=null;
    const pose=this.interiors.leaveToBridgeRoad();
    this.tip.classList.remove('suite');
    this.resetView();
@@ -573,13 +571,12 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    return true;
   }
   leaveAccommodationRoom(){
-   const yaw=this.interiors.leaveSuite();if(yaw==null)return false;
+   const pose=this.interiors.leaveSuite();if(!pose)return false;
    this.suiteReturn.hidden=true;
    sound('doorClose');
-   const toCourt=this._fromCourtDoor;this._fromCourtDoor=false;
    this.bar.classList.remove('suite','representative');this.tip.classList.remove('suite');
    this.resetView();
-   this.yaw=this.lobbyView?.yaw??yaw;this.pitch=this.lobbyView?.pitch??(toCourt?-.08:.02);this.lobbyView=null;
+   this.yaw=pose.yaw;this.pitch=pose.pitch;
    this.bob=0;this.release();
    if(this.tourMenu)this.tourMenu.hidden=!!this.interiors.inCourtyard;
    this.prompt.hidden=true;
@@ -651,9 +648,9 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
  leaveBuilding(){
   this._greenwichReturnToTube=false;
   this.suiteReturn.hidden=true;
-  this._fromCourtDoor=false;
+  
   sound('doorClose');
-  this.tourMenu?.remove();this.tourMenu=null;this.lobbyView=null;
+  this.tourMenu?.remove();this.tourMenu=null;
   const pose=this.interiors.leave();
   if(pose)soundPosition('doorClose',pose.x,pose.s,0);
   this.tip.classList.remove('suite');

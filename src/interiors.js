@@ -1,3 +1,5 @@
+import {suiteReturn} from './suiteReturn.js';
+
 import { finishWalls,groundFittings } from './roomFinishes.js';
 import { roomActivity } from './roomActivity.js';
 import { createInteriorPopulation } from './interiorPopulation.js';
@@ -465,13 +467,13 @@ export class Interiors {
     return !!(spec && !spec.suite && spec.courtyard && this.s > spec.depth + 0.1);
   }
 
-  enterSuite(id, courtDoor = null) {
+  enterSuite(id, courtDoor, view) {
     if ((this.inCourtyard && !courtDoor) || !this.active || this.active.spec.suite || !this.roomTours?.some(tour => tour.id === id)) return null;
     const suite = this.suite(id);
     if (!suite) return null;
     this.parentLobby = this.active;
     this.parentId = this.activeId;
-    this.parentPose = courtDoor ? { ...courtDoor.returnPose, fromCourt: true } : { x: this.x, s: this.s };
+    this.parentPose = suiteReturn(this, courtDoor, view);
     this.active.group.visible = false;
     this.active = suite;
     this.activeId = id;
@@ -500,7 +502,7 @@ export class Interiors {
     this.parentPose = null;
     this.rot = this.active.spec.rot;
     this.atTrain = false;
-    return pose.yaw != null ? pose.yaw - this.rot : -this.rot;
+    return pose;
   }
 
   leaveToBridgeRoad() {
