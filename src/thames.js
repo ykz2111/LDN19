@@ -26,6 +26,104 @@ function minShoreDistance(px, pz, northLine, southLine) {
   return Math.sqrt(minSq);
 }
 
+function makeClockDialTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 512;
+  const g = canvas.getContext('2d');
+  g.fillStyle = '#17365c';
+  g.fillRect(0, 0, 512, 512);
+  if (g.beginPath && g.arc && g.fill && g.stroke) {
+    g.fillStyle = '#1d4674';
+    g.beginPath(); g.arc(256, 256, 248, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#d7b76b'; g.lineWidth = 7;
+    g.beginPath(); g.arc(256, 256, 240, 0, Math.PI * 2); g.stroke();
+    g.strokeStyle = '#a98b4c'; g.lineWidth = 2;
+    g.beginPath(); g.arc(256, 256, 205, 0, Math.PI * 2); g.stroke();
+    if (g.save && g.translate && g.rotate && g.restore) {
+      for (let i = 0; i < 60; i++) {
+        g.save(); g.translate(256, 256); g.rotate(i * Math.PI / 30);
+        g.fillStyle = '#e2c36e';
+        g.fillRect(-1.5, -232, i % 5 ? 3 : 5, i % 5 ? 12 : 20);
+        g.restore();
+      }
+    }
+  }
+  g.fillStyle = '#f0d47a';
+  g.font = 'bold 31px Georgia, serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  const numerals = ['XII', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
+  numerals.forEach((value, i) => {
+    const a = i * Math.PI / 6;
+    g.fillText(value, 256 + Math.sin(a) * 174, 256 - Math.cos(a) * 174);
+  });
+  g.fillStyle = '#e0c371';
+  g.font = 'bold 15px Georgia, serif';
+  g.fillText('WESTMINSTER', 256, 322);
+  const texture = new T.CanvasTexture(canvas);
+  texture.colorSpace = T.SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
+}
+
+function makePointedArchGeometry() {
+  const shape = new T.Shape();
+  shape.moveTo(-0.5, 0);
+  shape.lineTo(-0.5, 0.68);
+  shape.quadraticCurveTo(-0.46, 0.94, 0, 1);
+  shape.quadraticCurveTo(0.46, 0.94, 0.5, 0.68);
+  shape.lineTo(0.5, 0);
+  shape.closePath();
+  return new T.ShapeGeometry(shape, 12);
+}
+
+function makeShardGlassTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 512;
+  const g = canvas.getContext('2d');
+  g.fillStyle = '#526b7a';
+  g.fillRect(0, 0, 256, 512);
+  for (let y = 0; y < 512; y += 6) {
+    g.fillStyle = y % 24 === 0 ? '#a8bdc6' : '#263f50';
+    g.fillRect(0, y, 256, y % 24 === 0 ? 2 : 1);
+    for (let x = 4; x < 256; x += 18) {
+      const tone = (Math.floor(y / 6) * 7 + Math.floor(x / 18) * 11) % 13;
+      g.fillStyle = tone < 2 ? '#c1d1d2' : tone < 5 ? '#7892a0' : '#304e60';
+      g.fillRect(x, y + 2, 13, 3);
+    }
+  }
+  const texture = new T.CanvasTexture(canvas);
+  texture.colorSpace = T.SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
+}
+
+function buildShardGeometry() {
+  const levels = [
+    [[-23, 0, -18], [23, 0, -18], [23, 0, 18], [-23, 0, 18]],
+    [[-18, 138, -14], [19, 143, -14], [16, 140, 15], [-17, 136, 15]],
+    [[-11, 225, -9], [13, 220, -8], [10, 229, 9], [-12, 223, 10]],
+    [[-3, 306, -2], [4, 291, -3], [6, 304, 3], [-5, 296, 4]]
+  ];
+  const positions = [], uvs = [], indices = [];
+  for (let level = 0; level < levels.length - 1; level++) {
+    for (let side = 0; side < 4; side++) {
+      const next = (side + 1) % 4;
+      const base = positions.length / 3;
+      positions.push(...levels[level][side], ...levels[level][next], ...levels[level + 1][next], ...levels[level + 1][side]);
+      uvs.push(0, 0, 1, 0, 1, 1, 0, 1);
+      indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+  }
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 // Build a continuous channel-following river mesh between the north and south
 // embankment walls, with dense wave tessellation along the walkable corridor
 // and baked shore distance for wave damping, bathymetry, and bank foam.
@@ -216,7 +314,7 @@ export function buildThames(root, renderer = null){
   const [x,z]=north[i],dx=south[i][0]-x,dz=south[i][1]-z,L=Math.hypot(dx,dz);
   const w=i===8?8:18,c=i===0?0x548973:i===17?blue:iron;
   const p=(t,r,h)=>[x+t*dx+r*dz/L,deck(i,L,t)+h,z+t*dz-r*dx/L];
-  const ts=[landing/L,1/3.25,1-1/3.25,1-landing/L];
+  const ts=i===0?[landing/L,...Array.from({length:6},(_,j)=>(j+1)/7),1-landing/L]:[landing/L,1/3.25,1-1/3.25,1-landing/L];
   for(let k=1;k<ts.length;k++){
    const a=ts[k-1],b=ts[k];
    beam(p(a,0,-.5),p(b,0,-.5),w,1,0x797b7a);
@@ -227,9 +325,21 @@ export function buildThames(root, renderer = null){
     const count=Math.ceil((b-a)*L/2);
     for(let j=0;j<count;j++)box(...p(a+(b-a)*j/count,r,.6),.11,1.2,.11,c);
    }
+   if(i===0){
+    for(const r of [-w*.42,0,w*.42]){
+     let previous=null;
+     for(let j=0;j<=8;j++){
+      const u=j/8,t=a+(b-a)*u,deckY=deck(i,L,t);
+      const archY=Math.max(.45,deckY-5.3+4.4*Math.sin(Math.PI*u));
+      const current=p(t,r,archY-deckY);
+      if(previous)beam(previous,current,.28,.36,0x446e65);
+      previous=current;
+     }
+    }
+   }
   }
   const ry=Math.atan2(dx,dz);
-  for(const t of i===17?[.376,.624]:[.16,.34,.66,.84]){
+  for(const t of i===0?Array.from({length:6},(_,j)=>(j+1)/7):i===17?[.376,.624]:[.16,.34,.66,.84]){
    const [a,y,b]=p(t,0,-1);
    box(a,y/2-1,b,w+1,y+2,5,stone,ry);
    pierBoxes.push(new T.Vector4(-11000-a,-6800-b,(w+1)*.5,2.5));
@@ -237,60 +347,154 @@ export function buildThames(root, renderer = null){
   }
  }
  // Westminster
- facade(-65,162,66,28,234,0xb99865);
+ const palaceX=-65,palaceZ=162,palaceW=66,palaceD=234;
+ facade(palaceX,palaceZ,palaceW,28,palaceD,0xb99865);
+ for(const side of [-1,1])for(let i=0;i<14;i++){
+  const z=palaceZ-palaceD/2+9+i*16.5;
+  box(palaceX+side*(palaceW/2+.18),18,z,.5,22,1.1,0xd7c8aa);
+  box(palaceX+side*(palaceW/2+.46),17,z,.18,12,3.4,0x344452);
+  box(palaceX+side*(palaceW/2+.48),24,z,.19,1,3.8,0xe2d2b0);
+ }
+ box(palaceX,33.2,palaceZ,palaceW+2,1.4,palaceD+2,0x344452);
+ for(let i=0;i<13;i++){
+  const z=palaceZ-96+i*16;
+  box(palaceX,35.5,z,palaceW+1,3.2,1.4,0xc8b69b);
+  box(palaceX,37.4,z,palaceW+2,.28,2.1,0xd8c59d);
+ }
  for(let i=0;i<20;i++)box(-31,20,52+i*11,3,33,1.8,gold);
  facade(-258,99,51,28,96,stone);
  for(const x of [-274,-242]){
   facade(x,48,15,62,15,stone);
   for(const a of [-6,6])for(const b of [-6,6])round(x+a,71,48+b,1.4,10,stone,0,4);
  }
- box(-34,36,46,12,68,12,0xb18a54);
- for(const a of [-1,1]){
-  for(let i=-5;i<=5;i++){
-   for(const axis of [0,1]){
-    const x=-34+(axis?i:6.06*a),z=46+(axis?6.06*a:i);
-    box(x,31,z,axis?.54:.14,46,axis?.14:.54,0x614d3c);
-    box(x,31,z,axis?.15:.26,46,axis?.26:.15,gold);
-   }
+ // Elizabeth Tower: 12 m square sandstone shaft, 7 m blue-and-gold dials and an open belfry.
+ const clockX=-34,clockZ=46;
+ box(clockX,1.8,clockZ,14.4,3.6,14.4,0x8e795b);
+ box(clockX,34.8,clockZ,12.2,66,12.2,0xbba77f);
+ for(const y of [5,13,21,29,37,45,53,66.8])for(const yaw of [0,Math.PI/2,Math.PI,-Math.PI/2]){
+  const nx=Math.sin(yaw),nz=Math.cos(yaw);
+  box(clockX+nx*6.14,y,clockZ+nz*6.14,12.4,.36,.52,0xd5c39f,yaw);
+ }
+ for(const sx of [-1,1])for(const sz of [-1,1]){
+  box(clockX+sx*5.72,35,clockZ+sz*5.72,.92,64,.92,0xd9c7a2);
+  box(clockX+sx*6.15,68,clockZ+sz*6.15,1.12,2.2,1.12,0x867453);
+  box(clockX+sx*5.9,75,clockZ+sz*5.9,.86,13,.86,0xd9c7a2);
+ }
+ const pointedArch=makePointedArchGeometry();
+ const archStone=new T.MeshStandardMaterial({color:0xe2d3b4,roughness:.86,metalness:.02});
+ const darkWindow=new T.MeshStandardMaterial({color:0x293d4b,roughness:.42,metalness:.2});
+ const bodyWindows=[],belfryWindows=[];
+ function recordArch(list,yaw,lateral,y,w,h,front=6.17){
+  const nx=Math.sin(yaw),nz=Math.cos(yaw),tx=Math.cos(yaw),tz=-Math.sin(yaw);
+  list.push({x:clockX+nx*front+tx*lateral,y,z:clockZ+nz*front+tz*lateral,yaw,w,h});
+ }
+ for(const yaw of [0,Math.PI/2,Math.PI,-Math.PI/2]){
+  for(const y of [8.2,20.5,32.8,45.1])for(const lateral of [-3.6,0,3.6])recordArch(bodyWindows,yaw,lateral,y,2.5,6.1);
+  for(const lateral of [-2.15,2.15])recordArch(belfryWindows,yaw,lateral,70,1.85,7.2,6.2);
+ }
+ function archBatch(records,material,name,scaleX=1,scaleY=1,normalOffset=0,verticalOffset=0){
+  const inst=new T.InstancedMesh(pointedArch,material,records.length);
+  records.forEach((r,i)=>{
+   tmp.position.set(r.x+Math.sin(r.yaw)*normalOffset,r.y+verticalOffset,r.z+Math.cos(r.yaw)*normalOffset);
+   tmp.rotation.set(0,r.yaw,0);tmp.scale.set(r.w*scaleX,r.h*scaleY,1);tmp.updateMatrix();
+   inst.setMatrixAt(i,tmp.matrix);
+  });
+  inst.name=name;inst.instanceMatrix.setUsage(T.StaticDrawUsage);inst.computeBoundingSphere();district.add(inst);
+  return inst;
+ }
+ archBatch(bodyWindows,archStone,'Elizabeth Tower carved window surrounds');
+ archBatch(bodyWindows,darkWindow,'Elizabeth Tower lancet glazing',.78,.86,.12,.38);
+ archBatch(belfryWindows,archStone,'Elizabeth Tower belfry arches');
+ archBatch(belfryWindows,darkWindow,'Elizabeth Tower belfry shadow',.72,.83,.14,.42);
+ for(const record of bodyWindows){
+  const nx=Math.sin(record.yaw),nz=Math.cos(record.yaw),mid=record.y+record.h*.48;
+  box(record.x+nx*.17,mid,record.z+nz*.17,.1,record.h*.7,.16,0x8d754f,record.yaw);
+  box(record.x+nx*.17,record.y+record.h*.44,record.z+nz*.17,record.w*.78,.13,.16,0x8d754f,record.yaw);
+ }
+ for(const record of belfryWindows)for(let y=1.5;y<5.7;y+=1.35){
+  box(record.x+Math.sin(record.yaw)*.2,record.y+y,record.z+Math.cos(record.yaw)*.2,record.w*.68,.13,.16,0x78684d,record.yaw);
+ }
+ for(const y of [67.8,82.4])box(clockX,y,clockZ,13.1,.9,13.1,0x8b7654);
+ const pinnacleGeo=new T.ConeGeometry(.78,5.4,6);
+ const pinnacleMat=new T.MeshStandardMaterial({color:0x8b7654,roughness:.62,metalness:.15});
+ const pinnacles=new T.InstancedMesh(pinnacleGeo,pinnacleMat,4);
+ for(let i=0;i<4;i++){
+  const a=i*Math.PI/2;tmp.position.set(clockX+Math.sin(a)*5.45,85.1,clockZ+Math.cos(a)*5.45);
+  tmp.rotation.set(0,0,0);tmp.scale.set(1,1,1);tmp.updateMatrix();pinnacles.setMatrixAt(i,tmp.matrix);
+ }
+ pinnacles.name='Elizabeth Tower corner pinnacles';pinnacles.instanceMatrix.setUsage(T.StaticDrawUsage);district.add(pinnacles);
+ const towerRoof=mesh(new T.ConeGeometry(8.8,14,4),clockX,89.2,clockZ,0x344452);
+ towerRoof.rotation.y=Math.PI/4;towerRoof.name='Elizabeth Tower slate spire';
+
+ const dialTexture=makeClockDialTexture();
+ const dialMaterial=new T.MeshStandardMaterial({map:dialTexture,emissive:0x27446a,emissiveMap:dialTexture,emissiveIntensity:.07,roughness:.62,metalness:.16});
+ const dialGold=new T.MeshStandardMaterial({color:0xd8b963,roughness:.34,metalness:.58});
+ const dialGeo=new T.CircleGeometry(3.5,64),dialRimGeo=new T.TorusGeometry(3.66,.22,10,64);
+ const innerRimGeo=new T.TorusGeometry(3.18,.045,8,64);
+ const hourGeo=new T.BoxGeometry(.2,2.05,.1);hourGeo.translate(0,1.025,0);
+ const minuteGeo=new T.BoxGeometry(.13,2.75,.09);minuteGeo.translate(0,1.375,0);
+ const handMaterial=new T.MeshStandardMaterial({color:0xe0c36d,roughness:.38,metalness:.62});
+ const hubGeo=new T.SphereGeometry(.24,12,8);
+ const faceSlots=[];
+ const dialBatch=new T.InstancedMesh(dialGeo,dialMaterial,4);
+ const rimBatch=new T.InstancedMesh(dialRimGeo,dialGold,4);
+ const innerRimBatch=new T.InstancedMesh(innerRimGeo,dialGold,4);
+ const hubBatch=new T.InstancedMesh(hubGeo,dialGold,4);
+ const hourBatch=new T.InstancedMesh(hourGeo,handMaterial,4);
+ const minuteBatch=new T.InstancedMesh(minuteGeo,handMaterial,4);
+ dialBatch.name='Elizabeth Tower blue clock dials';
+ rimBatch.name='Elizabeth Tower brass clock rims';
+ innerRimBatch.name='Elizabeth Tower inner clock rings';
+ hubBatch.name='Elizabeth Tower clock hubs';
+ hourBatch.name='Elizabeth Tower hour hands';minuteBatch.name='Elizabeth Tower minute hands';
+ for(let i=0;i<4;i++){
+  const yaw=i*Math.PI/2,nx=Math.sin(yaw),nz=Math.cos(yaw);
+  const slot={x:clockX+nx*6.22,y:60.8,z:clockZ+nz*6.22,nx,nz,yaw};
+  faceSlots.push(slot);
+  const rotation=new T.Quaternion().setFromEuler(new T.Euler(0,yaw,0));
+  for(const [batch,offset] of [[dialBatch,.05],[rimBatch,.1],[innerRimBatch,.12],[hubBatch,.25]]){
+   tmp.position.set(slot.x+nx*offset,slot.y,slot.z+nz*offset);
+   tmp.quaternion.copy(rotation);tmp.scale.set(1,1,1);tmp.updateMatrix();batch.setMatrixAt(i,tmp.matrix);
   }
-  for(const b of [-1,1]){
-   box(-34+6*a,37,46+6*b,.9,67,.9,gold);
-   round(-34+6*a,72,46+6*b,.72,5,iron,0,4);
+ }
+ for(const batch of [dialBatch,rimBatch,innerRimBatch,hubBatch]){
+  batch.instanceMatrix.setUsage(T.StaticDrawUsage);batch.instanceMatrix.needsUpdate=true;
+  batch.castShadow=false;batch.receiveShadow=true;district.add(batch);
+ }
+ hourBatch.instanceMatrix.setUsage(T.DynamicDrawUsage);minuteBatch.instanceMatrix.setUsage(T.DynamicDrawUsage);
+ hourBatch.castShadow=false;minuteBatch.castShadow=false;district.add(hourBatch,minuteBatch);
+ function updateClockHands(seconds){
+  const minutePhase=((seconds/60)%60)/60,hourPhase=((seconds/3600)%12)/12;
+  for(let i=0;i<faceSlots.length;i++){
+   const slot=faceSlots[i];
+   tmp.position.set(slot.x+slot.nx*.18,slot.y,slot.z+slot.nz*.18);
+   tmp.rotation.set(0,slot.yaw,-hourPhase*Math.PI*2,'YXZ');tmp.scale.set(1,1,1);tmp.updateMatrix();hourBatch.setMatrixAt(i,tmp.matrix);
+   tmp.position.set(slot.x+slot.nx*.22,slot.y,slot.z+slot.nz*.22);
+   tmp.rotation.set(0,slot.yaw,-minutePhase*Math.PI*2,'YXZ');tmp.scale.set(1,1,1);tmp.updateMatrix();minuteBatch.setMatrixAt(i,tmp.matrix);
   }
+  hourBatch.instanceMatrix.needsUpdate=true;minuteBatch.instanceMatrix.needsUpdate=true;
  }
- for(const y of [8,19,30,41,52,55,67,69])box(-34,y,46,13.4,.62,13.4,gold);
- for(let i=0;i<20;i++)for(let j=0;j<4;j++)for(let k=0;k<3;k++){
-  box(-31.8,10+j*5.7,55+i*11+k*2,1.1,4,1.35,iron);
- }
- for(const [h,r,t,c] of [[5,10,6,iron],[9,6,5,gold],[17.3,6,0,iron]]){
-  const y=h===5?72.5:h===9?79.5:92.65;
-  round(-34,y,46,r,h,c,t,4).rotation.y=Math.PI/4;
- }
- for(let a=0;a<4;a++){
-  const theta=a*Math.PI/2,dx=Math.sin(theta),dz=Math.cos(theta);
-  const dial=mesh(new T.CircleGeometry(3.5,48),-34+dx*6.6,61,46+dz*6.6,white);
-  dial.rotation.y=theta;
-  const rim=mesh(new T.TorusGeometry(3.64,.24,8,48),-34+dx*6.6,61,46+dz*6.6,gold);
-  rim.rotation.y=theta;
-  for(let j=0;j<12;j++){
-   const t=j*Math.PI/6;
-   box(-34+dx*6.65+dz*3*Math.sin(t),61+3*Math.cos(t),46+dz*6.65-dx*3*Math.sin(t),.13,.6,.1,iron,theta,0,-t);
-  }
-  box(-34+dx*6.7,62.35,46+dz*6.7,.17,2.7,.1,iron,theta);
-  box(-34+dx*6.7+dz,61,46+dz*6.7-dx,2,.2,.1,iron,theta);
- }
+ updateClockHands(16*3600+45*60);
  facade(-55,-27,46,20,26,stone);panel(-55,9,-13.6,'WESTMINSTER',0,14);
  box(-170,5.04,-35,115,.08,72,0x658153);
  facade(445,-95,65,27,135,stone);
- const wheel=mesh(new T.TorusGeometry(60,1,8,112),380,75,-290,white);
+ const eyeX=380,eyeZ=-290,eyeRadius=67.5;
+ const wheel=mesh(new T.TorusGeometry(eyeRadius,1,8,128),eyeX,eyeRadius,eyeZ,white);
  wheel.rotation.y=Math.PI/2;
+ const eyePodGeo=new T.SphereGeometry(1,12,8),eyeLightGeo=new T.SphereGeometry(.28,8,6);
+ const eyePodMat=new T.MeshStandardMaterial({color:0x89b2bc,roughness:.38,metalness:.14});
+ const eyePods=new T.InstancedMesh(eyePodGeo,eyePodMat,32),eyeLights=new T.InstancedMesh(eyeLightGeo,lit,32);
+ eyePods.name='London Eye capsules';eyeLights.name='London Eye capsule lights';
  for(let j=0;j<32;j++){
-  const t=j*Math.PI/16,y=75+60*Math.sin(t),z=-290+60*Math.cos(t);
-  beam([380,75,-290],[380,y,z],.17,.17,white);
-  const pod=mesh(new T.SphereGeometry(1,12,8),380,y,z,0x89b2bc);pod.scale.set(4,2,2);
-  mesh(new T.SphereGeometry(0.28,8,6),380,y,z,lit);
+  const t=j*Math.PI/16,y=eyeRadius+eyeRadius*Math.sin(t),z=eyeZ+eyeRadius*Math.cos(t);
+  beam([eyeX,eyeRadius,eyeZ],[eyeX,y,z],.17,.17,white);
+  tmp.position.set(eyeX,y,z);tmp.rotation.set(0,0,0);tmp.scale.set(4,2,2);tmp.updateMatrix();eyePods.setMatrixAt(j,tmp.matrix);
+  tmp.scale.set(1,1,1);tmp.updateMatrix();eyeLights.setMatrixAt(j,tmp.matrix);
  }
- for(const z of [-320,-260])beam([437,4,z],[380,75,-290],3,3,white);
+ eyePods.instanceMatrix.setUsage(T.StaticDrawUsage);eyeLights.instanceMatrix.setUsage(T.StaticDrawUsage);
+ eyePods.castShadow=true;eyePods.receiveShadow=true;eyeLights.castShadow=false;eyeLights.receiveShadow=false;
+ district.add(eyePods,eyeLights);
+ for(const z of [-320,-260])beam([437,4,z],[eyeX,eyeRadius,eyeZ],3,3,white);
  facade(695,-544,110,24,80,0xb4aea2);
  for(let i=0;i<9;i++){
   const x=620+i*5,z=-607-i*3;
@@ -322,7 +526,17 @@ export function buildThames(root, renderer = null){
   mesh(new T.TorusGeometry(.78,.18,8,32),x,9.9,z,0xd22939).rotation.y=ry;
   panel(x+Math.sin(ry)*.26,9.9,z+Math.cos(ry)*.26,label,ry,4.6);
  }
- for(let j=0;j<4;j++)round(2870+j*6,155,-715+j*4,36,300+j*3,0x80a1b1,1,4);
+ // London Bridge: the Shard's broken, tapering glass planes own the skyline; shorter office blocks sit behind it.
+ const shardX=2810,shardZ=-850,shardTexture=makeShardGlassTexture();
+ box(shardX,5.5,shardZ,54,1,44,0x596a70);
+ const shard=new T.Mesh(buildShardGeometry(),new T.MeshStandardMaterial({
+  map:shardTexture,color:0xd9e4e6,roughness:.2,metalness:.42,side:T.DoubleSide,name:'shard-faceted-glass'
+ }));
+ shard.position.set(shardX,6,shardZ);shard.name='The Shard';district.add(shard);
+ for(const [x,z,w,d,h,c] of [
+  [2870,-682,28,24,112,0x81949d],[2920,-682,31,26,142,0x899da5],
+  [2970,-682,26,25,98,0x728a94],[3020,-684,34,29,124,0x91a3a9]
+ ])facade(x,z,w,h,d,c);
  for(const x of [2980,3060])facade(x,-750,52,30,80,brick);
  mesh(new T.CylinderGeometry(16,16,80,24,1,true,0,Math.PI),3020,31,-750,new T.MeshStandardMaterial({color:0x95b5bd,side:T.DoubleSide})).rotation.set(Math.PI/2,0,Math.PI/2);
  panel(3020,14,-790,'HAY’S GALLERIA',Math.PI,18);
@@ -477,6 +691,8 @@ export function buildThames(root, renderer = null){
   waterMesh,
   update(dt,envState=null){
    time.value+=dt;
+   const clockSeconds=16*3600+45*60+time.value;
+   updateClockHands(clockSeconds);
    if(envState)lastEnv=envState;
    const u=water.uniforms;
    boats.forEach((boat,i)=>{

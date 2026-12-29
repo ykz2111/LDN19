@@ -108,6 +108,12 @@ export function routeReadout() {
   let lastAngle;
   function show(area, place, value, instruction = '', angle = 0) {
     text(district, area);
+    const areaName = String(area ?? '').toUpperCase();
+    const theme = areaName.includes('THAMES WALK') ? 'thames' : areaName.includes('CANARY WHARF') ? 'wharf' : '';
+    if (bar.dataset.theme !== theme) {
+      if (theme) bar.dataset.theme = theme;
+      else delete bar.dataset.theme;
+    }
     text(title, place);
     text(stat, value);
     hide(section, !instruction);

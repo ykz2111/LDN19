@@ -557,7 +557,7 @@ export function buildWharf(surfaces = null, renderer = null) {
       }
     }
 
-    // Crown parapet or One Canada Square iconic pyramid + louvred lantern band
+    // Crown parapet or One Canada Square's stepped pyramid + louvred lantern band.
     if (roof) {
       const top = new T.Mesh(
         new T.ConeGeometry(w / Math.SQRT2, roof, 4),
@@ -568,7 +568,25 @@ export function buildWharf(surfaces = null, renderer = null) {
       top.castShadow = true;
       top.receiveShadow = true;
       details.add(top);
-      // Glowing louvered fascia ring below pyramid + red aviation beacon
+
+      // Five projecting aluminium courses break the pyramid into its recognisable roof tiers.
+      for (let tier = 0; tier < 5; tier++) {
+        const rise = 2.8 + tier * 5;
+        const ratio = 1 - rise / roof + 0.055;
+        box(x, H + rise, z, w * ratio, 0.24, d * ratio, tier % 2 ? 0xb7c5ca : 0xe0e7e9);
+      }
+      const roofTrim = mat(0xe4ecef, 0.28, 0.72, { envMapIntensity: 1.35 });
+      const roofPeak = new T.Vector3(x, h, -z);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        const roofBase = new T.Vector3(x + sx * w * 0.5, H + 0.3, -z + sz * d * 0.5);
+        const axis = roofPeak.clone().sub(roofBase);
+        const rib = new T.Mesh(new T.CylinderGeometry(0.13, 0.13, axis.length(), 6), roofTrim);
+        rib.position.copy(roofBase).add(roofPeak).multiplyScalar(0.5);
+        rib.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), axis.normalize());
+        rib.castShadow = false;
+        details.add(rib);
+      }
+      // Glowing louvred fascia ring below pyramid + red aviation beacon
       box(x, H - 1.2, z, w + 0.65, 1.4, d + 0.65, 0xd8e4ea, true);
       box(x, h + 0.4, z, 0.85, 1.1, 0.85, 0xff3322, true);
     } else {
