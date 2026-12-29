@@ -1,3 +1,4 @@
+import { Minimap } from './minimap.js';
 import { lake, paths, roads } from './regentsPlan.js';
 import {riverside, walks, stops as riverStops} from './thamesPlan.js';
 import {atWharf,mallStops,surfaceStops,paths as estatePaths,mallPaths} from './wharfPlan.js';
@@ -258,7 +259,7 @@ const STREET_LABELS = [
 ];
 
 export class LocalMap {
-  constructor(bicycle, onToggle, touch) {
+  constructor(bicycle, onToggle, touch, walls = []) {
     this.onToggle = onToggle;
     this.isOpen = false;
     this.player = { x: 0, s: 0, yaw: 0 };
@@ -283,12 +284,17 @@ export class LocalMap {
       ...shops.map(door => ({ id: door.id, name: door.label, type: 'shop', x: door.x, s: door.s }))
     ];
 
-    registerIcons(['map', 'x']);
+    registerIcons(['map', 'x', 'circle-x']);
     this.toggleButton = addButton({
       icon: 'map', label: 'Open local map', className: 'hud-button local-map-toggle',
       onPress: () => this.onToggle(!this.isOpen)
     });
+    this.toggleButton.title = touch ? 'Open local map' : 'Open local map (M)';
+    this.toggleButton.setAttribute('aria-keyshortcuts','M');
+    this.toggleButton.setAttribute('aria-haspopup','dialog');
+    this.minimap = new Minimap(this.toggleButton,walls);
     this.panel = addText('');
+    this.panel.addEventListener('click', e => { if (e.target === this.panel) this.onToggle(false); });
     this.panel.className = 'local-map-overlay';
     this.panel.hidden = true;
     this.panel.setAttribute('role', 'dialog');
@@ -317,6 +323,9 @@ export class LocalMap {
     this.destination = this.route = this.routeOrigin = null;
     this.destinations = zone==='mall' ? mallStops : estate ? surfaceStops : river ? riverStops : zone ? BAKER_STOPS : this.wembleyStops;
     const map = this.map = estate ? {left:20,top:15,west:180,north:3840,scale:1.85,scaleX:2.6} : river ? {left:32,top:50,west:-10700,north:5550,scale:.235} : zone ? ZONE_MAP : MAP;
+    const streets = estate ? (zone==='mall'?mallPaths:estatePaths) : river ? walks : zone ? ZONE_ROADS : MAP_PATHS;
+    const water = river ? [...walks[0].points,...walks[1].points.slice().reverse()] : zone===true ? lake : null;
+    this.minimap.district(zone,streets,water,this.destinations);
     const touch = this.touch;
     const district = estate ? 'Canary Wharf · '+(zone==='mall'?'B1':'E14') : river ? 'Thames Walk' : zone ? 'Marylebone · Zone 1' : 'Wembley Park · HA9';
     this.panel.innerHTML = `<div class="local-map-card">
@@ -326,7 +335,7 @@ export class LocalMap {
           <svg class="local-map-svg ${zone ? 'zone-map'+(zone===true?' zone-map--baker':'') : ''}" viewBox="${river ? '0 0 1000 430' : zone ? '0 0 1000 1000' : '0 0 548 650'}" role="img" aria-label="Local street map of ${district} with your heading and destination markers">
             <rect class="local-map-canvas" x="0" y="0" width="100%" height="100%" rx="12"/>
             ${estate ? '' : river ? `<path fill="#316681" d="${pathData([...walks[0].points,...walks[1].points.slice().reverse()].map(([x,s])=>({x,s})),map)}Z"/>` : zone ? `<path fill="#316681" d="${pathData(lake.map(([x,s])=>({x,s})),map)}Z"/>` : `<ellipse cx="${mapPoint(-1.4, 786.6).x.toFixed(1)}" cy="${mapPoint(-1.4, 786.6).y.toFixed(1)}" rx="${(151 * MAP.scale).toFixed(1)}" ry="${(128 * MAP.scale).toFixed(1)}" fill="rgba(166,29,36,0.12)" stroke="rgba(230,234,239,0.42)" stroke-width="2" aria-hidden="true"/>`}
-            <g aria-hidden="true">${streetSvg(estate ? (zone==='mall'?mallPaths:estatePaths) : river ? walks : zone ? ZONE_ROADS : MAP_PATHS, map)}</g>
+            <g aria-hidden="true">${streetSvg(streets, map)}</g>
             <g class="map-street-names" aria-hidden="true">${(estate ? [] : river ? [['THAMES',-13000,5820]] : zone ? ZONE_LABELS : STREET_LABELS).map(([name, x, s]) => {
               const p = mapPoint(x, s, this.map);
               return `<text class="map-street-label" x="${p.x.toFixed(1)}" y="${p.y.toFixed(1)}">${name}</text>`;
@@ -389,6 +398,26 @@ export class LocalMap {
     this.playerMarker = this.panel.querySelector('#local-map-player');
     this.distanceLabel = this.panel.querySelector('.local-map-distance');
     this.routeLabel = this.panel.querySelector('.local-map-route-label');
+    this.clearButton = addButton({icon:'circle-x',label:'Clear route',className:'hud-button clear-route',onPress:()=>this.clearRoute()});
+    this.clearButton.title = 'Clear route';
+    this.clearButton.hidden = true;
+    this.distanceLabel.after(this.clearButton);
+    this.markers = this.panel.querySelectorAll('.map-marker');
+    this.markers.forEach((marker,index)=>marker.addEventListener('click',()=>{
+      this.selectIndex(index);
+      this.destinationButtons[index].scrollIntoView({block:'nearest'});
+    }));
+  }
+
+  clearRoute(){
+    this.route = this.destination = this.routeOrigin = null;
+    this.routePath.setAttribute('d','');
+    this.routeLabel.textContent = 'Choose a destination to plot a route';
+    this.distanceLabel.textContent = '—';
+    this.clearButton.hidden = true;
+    this.destinationButtons.forEach(button=>button.setAttribute('aria-pressed','false'));
+    this.markers.forEach(marker=>marker.classList.remove('is-selected'));
+    if(this.isOpen)this.closeButton.focus({preventScroll:true});
   }
 
   setOpen(open) {
@@ -396,6 +425,7 @@ export class LocalMap {
     setDirectoryOpen(this.panel, this.toggleButton, this.isOpen, this.closeButton);
     this.toggleButton.setAttribute('aria-label', this.isOpen ? 'Close local map' : 'Open local map');
     if (this.isOpen) this.update(this.player.x, this.player.s, this.player.yaw, true);
+    else this.minimap.next = 0;
   }
 
   selectIndex(index) {
@@ -405,18 +435,19 @@ export class LocalMap {
 
   selectDestination(id) {
     this.destination = this.destinations.find(destination => destination.id === id) || null;
-    if (!this.destination) return;
+    if (!this.destination) return this.clearRoute();
+    this.clearButton.hidden = false;
     for (let i = 0; i < this.destinationButtons.length; i++) {
       const selected = this.destinations[i].id === id;
       this.destinationButtons[i].setAttribute('aria-pressed', String(selected));
-      this.panel.querySelector(`[data-destination="${this.destinations[i].id}"]`)?.classList.toggle('is-selected', selected);
+      this.markers[i].classList.toggle('is-selected', selected);
     }
     this.routeOrigin = null;
     this.update(this.player.x, this.player.s, this.player.yaw, true);
-    // Replay the stroke draw every time a new destination is chosen.
-    this.routePath.classList.remove('is-drawing');
-    void this.routePath.getBoundingClientRect();
-    this.routePath.classList.add('is-drawing');
+    if (this.isOpen && this.route && this.routePath.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this.routePath.getAnimations?.().forEach(animation=>animation.cancel());
+      this.routePath.animate([{strokeDasharray:'1',strokeDashoffset:1},{strokeDasharray:'1',strokeDashoffset:0}],{duration:420,easing:'ease-out'});
+    }
   }
 
   update(x, s, yaw, forceRoute = false, y=this.level??0) {
@@ -426,14 +457,18 @@ export class LocalMap {
     this.player.x = x;
     this.player.s = s;
     this.player.yaw = yaw;
-    const p = mapPoint(x, s, this.map);
-    this.playerMarker.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${(180 + yaw * 180 / Math.PI).toFixed(1)}) scale(${zone ? 1.5 : 1})`);
+    if (this.isOpen) {
+      const p = mapPoint(x, s, this.map);
+      this.playerMarker.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${(180 + yaw * 180 / Math.PI).toFixed(1)}) scale(${zone ? 1.5 : 1})`);
+    }
 
     if (!this.destination) return;
     const moved = !this.routeOrigin || Math.hypot(x - this.routeOrigin.x, s - this.routeOrigin.s) >= 0.30;
     if (!forceRoute && !moved) return;
     this.routeOrigin = { x, s };
     this.route = routeBetween({ x, s }, this.destination, zone==='mall'?mallNetwork:zone==='estate'?estateNetwork:zone==='river'?RIVER_NETWORK:zone ? ZONE_NETWORK : NETWORK);
+    // The collapsed HUD reads the route directly; the hidden SVG can wait.
+    if(!this.isOpen && !forceRoute)return;
     if (!this.route) {
       this.routePath.setAttribute('d', '');
       this.distanceLabel.textContent = '—';

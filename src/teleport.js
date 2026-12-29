@@ -14,7 +14,7 @@ export class TeleportMenu {
     this.selected = -1;
     this.buttons = [];
 
-    registerIcons(['map-pin', 'x']);
+    registerIcons(['map-pin', 'x', 'search']);
     this.toggleButton = addButton({
       icon: 'map-pin', label: 'Open teleport destinations', className: 'hud-button teleport-toggle',
       onPress: () => this.onToggle(!this.isOpen)
@@ -30,8 +30,10 @@ export class TeleportMenu {
     this.panel.setAttribute('aria-label', 'Teleport destinations');
     this.panel.addEventListener('click', event => { if (event.target === this.panel) this.onToggle(false); });
     this.panel.innerHTML = `<div class="teleport-card">
-      <header class="teleport-head"><div><div class="teleport-kicker">LONDON · QUICK TRAVEL</div><h2>Teleport</h2></div></header>
+      <header class="teleport-head"><div><div class="teleport-kicker">LONDON · QUICK TRAVEL</div><h2>Fast travel</h2></div></header>
+      <input type="search" class="travel-search" placeholder="Search places" aria-label="Search places" autocomplete="off" enterkeyhint="go">
       <div class="teleport-list"></div>
+      <div class="travel-empty" role="status" hidden>No matching places</div>
       <footer class="teleport-foot"><span>STREET · INTERIORS · COURTYARDS</span><span>${touch ? 'TAP TO GO' : 'ARROWS · ENTER · G/ESC'}</span></footer>
     </div>`;
 
@@ -43,6 +45,20 @@ export class TeleportMenu {
     card.querySelector('.teleport-head').appendChild(this.closeButton);
 
     this.list = this.panel.querySelector('.teleport-list');
+    this.search = this.panel.querySelector('.travel-search');
+    this.empty = this.panel.querySelector('.travel-empty');
+    this.search.addEventListener('input', () => this.filter());
+    this.search.addEventListener('keydown', e => {
+      e.stopPropagation(); // Letter shortcuts must not close the directory while typing.
+      if (e.isComposing) return;
+      if (e.code === 'Escape') { e.preventDefault(); this.onToggle(false); }
+      if (e.key === 'Enter') { e.preventDefault(); this.confirm(); }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        this.highlight(e.key === 'ArrowDown' ? this.matches[0] : this.matches.at(-1));
+      }
+    });
+    this.groups = [];
     let lastGroup = null;
     destinations.forEach((destination, index) => {
       if (destination.group !== lastGroup) {
@@ -51,6 +67,7 @@ export class TeleportMenu {
         heading.textContent = destination.group;
         heading.style.setProperty('--i', String(Math.min(index, 12)));
         this.list.appendChild(heading);
+        this.groups.push({heading, rows:[]});
         lastGroup = destination.group;
       }
       const button = addButton({
@@ -60,10 +77,27 @@ export class TeleportMenu {
       button.style.setProperty('--i', String(Math.min(index, 12)));
       button.innerHTML = `<strong>${destination.name}</strong><span>${destination.kind}</span>`;
       button.setAttribute('aria-pressed', 'false');
-      button.addEventListener('focus', () => this.highlight(index));
+      button.addEventListener('focus', () => this.highlight(index, false));
       this.list.appendChild(button);
+      this.groups.at(-1).rows.push(button);
       this.buttons.push(button);
     });
+    this.matches = this.buttons.map((_,i) => i);
+  }
+
+  filter() {
+    const words = this.search.value.trim().toLowerCase().split(/\s+/);
+    this.matches = [];
+    this.buttons.forEach((button,i) => {
+      const d = this.destinations[i];
+      const label = `${d.name} ${d.kind ?? ''} ${d.group}`.toLowerCase();
+      button.hidden = !words.every(word => label.includes(word));
+      if (!button.hidden) this.matches.push(i);
+    });
+    for (const {heading,rows} of this.groups) heading.hidden = rows.every(row=>row.hidden);
+    this.empty.hidden = this.matches.length > 0;
+    this.list.scrollTop = 0;
+    this.highlight(this.matches[0], false);
   }
 
   destination(id) {
@@ -72,9 +106,14 @@ export class TeleportMenu {
 
   setOpen(open) {
     this.isOpen = !!open;
-    setDirectoryOpen(this.panel, this.toggleButton, this.isOpen, this.buttons[Math.max(0, this.selected)]);
+    if (this.isOpen && this.search.value) {
+      this.search.value = '';
+      this.filter();
+    }
+    const index = Math.max(0, this.selected);
+    setDirectoryOpen(this.panel, this.toggleButton, this.isOpen, this.buttons[index]);
     this.toggleButton.setAttribute('aria-label', this.isOpen ? 'Close teleport destinations' : 'Open teleport destinations');
-    if (this.isOpen) this.highlight(this.selected >= 0 ? this.selected : 0);
+    if (this.isOpen) this.highlight(index, this.touch);
   }
 
   choose(id) {
@@ -82,21 +121,23 @@ export class TeleportMenu {
     if (destination) this.onChoose(id, destination);
   }
 
-  highlight(index) {
-    if (!this.buttons.length) return;
-    this.selected = ((index % this.buttons.length) + this.buttons.length) % this.buttons.length;
-    this.buttons.forEach((button, i) => {
-      const selected = i === this.selected;
-      button.classList.toggle('is-selected', selected);
-      button.setAttribute('aria-pressed', String(selected));
-    });
-    this.buttons[this.selected].focus({ preventScroll: true });
-    this.buttons[this.selected].scrollIntoView?.({ block: 'nearest' });
+  highlight(index, focus = true) {
+    const previous = this.buttons[this.selected];
+    previous?.classList.remove('is-selected');
+    previous?.setAttribute('aria-pressed','false');
+    this.selected = index ?? -1;
+    const next = this.buttons[this.selected];
+    if (!next) return;
+    next.classList.add('is-selected');
+    next.setAttribute('aria-pressed','true');
+    if (focus) next.focus({preventScroll:true});
+    next.scrollIntoView?.({block:'nearest'});
   }
 
   step(delta) {
-    if (!this.isOpen) return;
-    this.highlight((this.selected < 0 ? 0 : this.selected) + delta);
+    if (!this.isOpen || !this.matches.length) return;
+    const position = this.matches.indexOf(this.selected);
+    this.highlight(this.matches[(position + delta + this.matches.length) % this.matches.length]);
   }
 
   confirm() {

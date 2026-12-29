@@ -87,6 +87,41 @@ export function setDirectoryOpen(panel, toggle, open, initialFocus) {
   (open ? initialFocus : toggle).focus({ preventScroll: true });
 }
 
+// Assigning even the same textContent replaces the text node. The same is
+// true of attribute mutations on many mobile browsers. Diff the hot HUD paths.
+export function text(element, value) {
+  const next = value ?? '';
+  if (element.textContent !== next) element.textContent = next;
+}
+export function hide(element, value) {
+  if (element && element.hidden !== !!value) element.hidden = !!value;
+}
+export function label(element, value) {
+  if (element.getAttribute('aria-label') !== value) element.setAttribute('aria-label', value);
+}
+
+export function routeReadout() {
+  const bar = addText('');
+  bar.className = 'route';
+  bar.innerHTML = '<small></small><strong></strong><b></b><section hidden><i></i><span></span></section>';
+  const [district, title, stat, section] = bar.children;
+  let lastAngle;
+  function show(area, place, value, instruction = '', angle = 0) {
+    text(district, area);
+    text(title, place);
+    text(stat, value);
+    hide(section, !instruction);
+    if (!instruction) return;
+    text(section.lastChild, instruction);
+    const degrees = Math.round(angle * 180 / Math.PI);
+    if (degrees !== lastAngle) {
+      lastAngle = degrees;
+      section.firstChild.style.transform = `rotate(${degrees}deg)`;
+    }
+  }
+  return { bar, show };
+}
+
 /// A text readout — score, timer, lives.
 export function addText(text, style = {}) {
   const element = document.createElement('div');

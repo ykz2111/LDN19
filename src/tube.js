@@ -743,7 +743,7 @@ export class Tube {
           if (chip) chip.textContent = p.touch ? 'Tube' : '';
         }
       }
-      action.hidden = hidden;
+      if (action.hidden !== hidden) action.hidden = hidden;
       return false;
     }
     if (this.loungeOpen) { a = 0; b = 0; }

@@ -118,10 +118,14 @@ export async function playJourney(cdp, options) {
     await until("!I.active&&s._lastAmbient==='street'");
     record('station-roundtrip','Street, ticket hall, platform and return via paid gates.');
     stage='winter';
+    await press('.presentation-toggle');
+    assert(await read('s.paused'));
     await press('.festive-toggle');
     assert(await read('s.festive.enabled && s.world.weatherCoverage.value>0'));
     await press('.festive-toggle');
     assert(!await read('s.festive.enabled'));
+    await press('.resume');
+    assert(!await read('s.paused'));
     record('winter-toggle','Two separate presses enable and disable winter.');
     for (const id of ['felda','raffles','scape']) {
       stage=id;

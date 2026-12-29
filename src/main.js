@@ -31,6 +31,7 @@ let renderer = null;
 try {
   renderer = await createRenderer();
 } catch {
+  document.getElementById('arrival')?.remove();
   const fallback = document.createElement('div');
   fallback.className = 'webgl-fallback';
   fallback.setAttribute('role', 'alert');
@@ -65,6 +66,7 @@ if (renderer) {
   // On window so the running game can be inspected from outside the module graph.
   window.game = new SceneManager(renderer, camera, stage);
   window.game.start(BootScene);
+  document.getElementById('arrival')?.remove();
   window.game.run();
 
   const phoneModel=new URLSearchParams(location.search).get('phoneCheck');
