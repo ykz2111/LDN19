@@ -254,7 +254,7 @@ export class Tube {
           <strong>${c.label}</strong><span>${c.desc}</span>
         </button>`
       ).join('');
-      bodyHtml = `${buskerHtml}<div class="lounge-section-title">AUDIO CHANNEL (U TO CYCLE)</div><div class="lounge-list">${channelsHtml}</div>`;
+      bodyHtml = `${buskerHtml}<div class="lounge-section-title">UK RADIO</div><a class="lounge-channel" href="https://www.bbc.co.uk/sounds/play/live:bbc_radio_fourfm" target="_blank" rel="noopener noreferrer"><strong>BBC Radio 4</strong><span>Listen live on the BBC site · opens separately</span></a><div class="lounge-section-title">AUDIO CHANNEL (U TO CYCLE)</div><div class="lounge-list">${channelsHtml}</div>`;
     } else if (tab === 'chat') {
       const items = this.life.chatHistory.length
         ? this.life.chatHistory.map(c =>
