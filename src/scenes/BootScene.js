@@ -384,7 +384,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    this.game.postfx?.reset();
    return true;
   }
-  sleep(){`});
+  sleep(){
    sound('sleep');
    if(this.sleeping||!this.interiors.nearBed||this.teleport.isOpen||this.localMap.isOpen)return;
    try{localStorage.setItem('ldn19.sleep',JSON.stringify({suiteId:this.interiors.activeId,buildingId:this.interiors.parentId,pose:{x:this.interiors.x,s:this.interiors.s,yaw:this.yaw,pitch:this.pitch},weatherIndex:this.weatherIndex,evening:this.evening,festive:this.festive.enabled,coverage:this.world.groundWeather.snapshot()}))}catch{}
