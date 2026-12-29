@@ -71,6 +71,17 @@ console.log('Wharf moving lanes and scene transforms passed');
 const T=await import('three');
 const deck=estate.group.children.filter(o=>o.isInstancedMesh);
 const ray=new T.Raycaster(new T.Vector3(),new T.Vector3(0,-1,0),0,1.1);
+const structure=estate.group.getObjectByName('Wharf structure');
+const ribs=estate.group.getObjectByName('Wharf canopy ribs');
+assert(structure.castShadow && structure.receiveShadow && structure.count<=64);
+assert(ribs.castShadow && ribs.count===7*gates.length);
+assert.deepEqual(deck.filter(o=>o.castShadow).map(o=>o.name).sort(),['Wharf canopy ribs','Wharf structure']);
+for(const [x,z] of gates){
+  ray.ray.origin.set(x,1,-origin-z-10);
+  assert.equal(ray.intersectObject(structure).length,0,'Deck caster closes an escalator well');
+  ray.ray.origin.x-=4;
+  assert(ray.intersectObject(structure).length,'Missing deck caster beside escalator');
+}
 for(const [x,z] of gates)for(const lane of [-1,1]){
   for(const offset of [17.375,17.625,17.875,18.125]){
     const s=origin+z+offset;

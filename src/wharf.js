@@ -4,13 +4,18 @@ import {streetTreePrototypes,createFoliageMaterial,createBarkMaterial} from './v
 import {createCharacter} from './characters.js';
 
 export function buildWharf(){
-  const group=new T.Group(), blocks=[], lights=[], details=new T.Group();
+  const group=new T.Group(), blocks=[], structure=[], lights=[], details=new T.Group();
   group.name='Canary Wharf';
   details.name='Canary Wharf sculpted detail';group.add(details);
   group.position.z=-origin;
   const steel=0x465964, silver=0xb6c4ca, glass=0x39647b, stone=0xbcb7aa, gold=0xffdb94;
   function box(x,y,z,w,h,d,color,lit=false){
     (lit?lights:blocks).push([x,y,-z,w,h,d,color]);
+  }
+  // One extra draw per pass for opaque architecture. Keep detail and glass out
+  // of this shadow batch and use the actual split deck to preserve the wells.
+  function structuralBox(x,y,z,w,h,d,color){
+    structure.push([x,y,-z,w,h,d,color]);
   }
   function sign(text,x,y,z,w,back=false){
     const c=document.createElement('canvas');c.width=768;c.height=96;
@@ -93,7 +98,7 @@ export function buildWharf(){
     seat.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
   }
   // Split the deck around each escalator well.
-  function deck(l,r,n,s){box((l+r)/2,-.18,(n+s)/2,r-l,.36,s-n,stone)}
+  function deck(l,r,n,s){structuralBox((l+r)/2,-.18,(n+s)/2,r-l,.36,s-n,stone)}
   deck(-180,180,-110,-35);deck(-180,180,-22,55);deck(-180,180,68,113);
   for(const z of [-40,50]){
     let left=-180;
@@ -121,7 +126,7 @@ export function buildWharf(){
   }
   for(const [x,z,w,d,h,name] of towers){
     const roof=h===235?28:0,H=h-roof;
-    box(x,H/2,z,w,H,d,h===235?0x798f99:glass);
+    structuralBox(x,H/2,z,w,H,d,h===235?0x798f99:glass);
     for(let i=4;i<H;i+=4){
       box(x,i,z,w+.45,.47,d+.45,silver);
       for(let j=-18;j<18;j+=3)if((i*7+j*11+200)%17<4)
@@ -136,7 +141,7 @@ export function buildWharf(){
       top.rotation.y=Math.PI/4;top.position.set(x,H+roof/2,-z);group.add(top);
       box(x,h,z,.85,1,.85,0xff3322,true);
     }
-    box(x,3,z+d/2+1,17,6,2,steel);sign(name,x,4.4,z+d/2+2.03,13,true);
+    structuralBox(x,3,z+d/2+1,17,6,2,steel);sign(name,x,4.4,z+d/2+2.03,13,true);
   }
   // Reuters Plaza, Cabot Square and the converted dock warehouses.
   for(const [x,z] of clocks){
@@ -155,7 +160,7 @@ export function buildWharf(){
     basin.position.set(fountainX,y,-fountainS);group.add(basin);
   }
   for(let x=40;x<=172;x+=22){
-    box(x,9,-157,21.9,18,13,0x985e43);
+    structuralBox(x,9,-157,21.9,18,13,0x985e43);
     for(let i=-8;i<=8;i+=4)for(let y=2;y<18;y+=4)
       box(x+i,y,-150.4,2.2,2.8,.3,steel);
   }
@@ -282,15 +287,20 @@ export function buildWharf(){
     const crown=new T.Mesh(new T.DodecahedronGeometry(3.2),new T.MeshStandardMaterial({color:x%2?0xa6662e:0x787634,flatShading:true}));
     crown.position.set(x,5,-z);group.add(crown);
   }
+  const ribOffsets=[5,7,9,11,13,15,17];
+  const ribs=new T.InstancedMesh(new T.TorusGeometry(5,.12,6,24,Math.PI),
+    new T.MeshStandardMaterial({color:silver}),gates.length*ribOffsets.length);
+  ribs.name='Wharf canopy ribs';
+  ribs.castShadow=ribs.receiveShadow=true;
+  group.add(ribs);
+  let ribIndex=0;
   for(const [x,z,name] of gates){
     const shell=new T.Mesh(new T.CylinderGeometry(5,5,14,32,1,true,0,Math.PI),
       new T.MeshStandardMaterial({color:0x8bc4db,transparent:true,opacity:.38,side:T.DoubleSide}));
     shell.rotation.order='ZXY';shell.rotation.z=Math.PI/2;shell.rotation.x=Math.PI/2;
     shell.position.set(x,1,-z-11.5);group.add(shell);
-    for(let i=5;i<=18;i+=2){
-      const rib=new T.Mesh(new T.TorusGeometry(5,.12,6,24,Math.PI),new T.MeshStandardMaterial({color:silver}));
-      rib.position.set(x,1,-z-i);group.add(rib);
-    }
+    for(const offset of ribOffsets)
+      ribs.setMatrixAt(ribIndex++,new T.Matrix4().makeTranslation(x,1,-z-offset));
     for(const k of [-1,1]){
       box(x+k*5,.5,z+11.5,.25,1,14,steel);
       box(x+k*3,-2.5,z+11.5,.12,5,13,steel);
@@ -300,7 +310,7 @@ export function buildWharf(){
       box(x,y-.1,z+5.125+i/4,5.9,.2,.25,i%2?steel:silver);
       for(const k of [-1,1])box(x+k*2.9,y+.5,z+5.125+i/4,.2,1,.25,silver);
     }
-    box(x+6,-.6,z+7,3,8.8,3,steel);
+    structuralBox(x+6,-.6,z+7,3,8.8,3,steel);
     for(const y of [0,-5]){
       for(const k of [-1,1])box(x+6+k*.56,y+1.25,z+5.46,1.07,2.5,.08,silver);
       sign('LIFT',x+6,y+2.85,z+5.4,2.6);
@@ -363,12 +373,15 @@ export function buildWharf(){
     box(i,-2.7,45.45,.52,4.6,.6,steel);
   }
   sign('Jubilee   ·   Baker Street',0,-1.45,46,7,true);
-  for(const [items,mat] of [[blocks,new T.MeshStandardMaterial()],[lights,new T.MeshBasicMaterial()]]){
+  const opaque=new T.MeshStandardMaterial();
+  for(const [items,mat] of [[structure,opaque],[blocks,opaque],[lights,new T.MeshBasicMaterial()]]){
     const batch=new T.InstancedMesh(new T.BoxGeometry(),mat,items.length);
     items.forEach(([x,y,z,w,h,d,c],i)=>{
       batch.setMatrixAt(i,new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z));
       batch.setColorAt(i,new T.Color(c));
     });
+    batch.castShadow=items===structure;
+    if(batch.castShadow)batch.name='Wharf structure';
     batch.receiveShadow=true;group.add(batch);
   }
   const people=[];

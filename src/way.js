@@ -653,6 +653,7 @@ export function build(scene, renderer) {
     }
   }
   function probeIdentity(place, env) {
+    if (place === 'wharf-b1') return 'retail';
     const dest = env?.destination || '';
     if (place === 'platform' || place === 'train') return 'tube';
     if (place === 'lobby' || place === 'suite') {
@@ -680,7 +681,8 @@ export function build(scene, renderer) {
   function updateLighting(dt, place = 'street', rotation = 0, daylight = false, ground = 0, shelter, camera = null, winter = false) {
     const hadSnow = weather.coverage.value > .12;
     const env = scene.userData.environment;
-    const exposurePlace = place==='street' && env?.covered ? 'covered' : place;
+    if (place === 'street' && env?.covered) place = 'wharf-b1';
+    const exposurePlace = place === 'wharf-b1' ? 'covered' : place;
     weather.update(dt, mode, exposurePlace, evening, ground, shelter, winter);
     snowOverlay.visible = exposurePlace === 'street' && (!!mode.snow || weather.coverage.value > .18);
     if (evening && hadSnow !== (weather.coverage.value > .12)) lightContext = null;
@@ -691,9 +693,9 @@ export function build(scene, renderer) {
       windowLight = daylight;
       lightContext = contextKey;
       lightRotation = rotation;
-      const inside = place === 'lobby' || place === 'suite' || place === 'train' || place === 'platform';
+      const inside = place === 'wharf-b1' || place === 'lobby' || place === 'suite' || place === 'train' || place === 'platform';
       const courtyard = place === 'courtyard';
-      scene.userData.closeInterior = place === 'suite' || place === 'lobby';
+      scene.userData.closeInterior = place === 'wharf-b1' || place === 'suite' || place === 'lobby';
       sun.visible = !inside && !(courtyard && daylight);
       scene.environmentRotation.y = inside ? rotation + (place === 'lobby' ? Math.PI : 0) : 0;
       if (inside) {
@@ -786,8 +788,7 @@ export function build(scene, renderer) {
         weather.light(mode, evening, streetFog, sun, hemi);
       }
     }
-    const insideNow = place === 'lobby' || place === 'suite' || place === 'train' || place === 'platform';
-    sun.castShadow = sun.visible && !evening && !insideNow;
+    sun.castShadow = sun.visible && !evening;
     sun.shadow.intensity = mode.wet ? 0.36 : 0.89;
     placeSun(camera);
     if (place==='platform' && camera) platformLights(camera);
@@ -888,8 +889,11 @@ export function build(scene, renderer) {
       if(!estate&&!river&&!baker)stadium.update(dt,camera,env);
     }
     sun.shadow.autoUpdate=false;
-    sun.shadow.needsUpdate=lastZone!==zone||frame++%quality.shadowInterval===0;
-    lastZone=zone;
+    // Lazy Wharf construction and returning from B1 both invalidate the map.
+    const shadowZone=zone==='street'&&atWharf(-camera.position.z)
+      ? (env.covered?'wharf-b1':'wharf') : zone;
+    sun.shadow.needsUpdate=lastZone!==shadowZone||frame++%quality.shadowInterval===0;
+    lastZone=shadowZone;
   }
   const reflectionHidden = weather.skyObjects.slice(1);
   function renderParkReflection(camera, env, extraHidden = []) {

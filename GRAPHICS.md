@@ -10,6 +10,17 @@ The game uses Three.js r185 with locally bundled textures. The pipeline in [post
 - **Clashing massing fixed.** Generic boulevard blocks no longer intersect Novotel London Wembley, BOXPARK, the market frontage or each other; Wembley Park Market gets its own host mass with upper-storey windows only, and the eastern terrace starts beyond BOXPARK.
 - **Higher-poly models.** All curved primitives were raised in tessellation: street lamp bulbs and turret cylinders, furniture cylinders and tree/planting icosahedra, courtyard planters/café sets/trunks/arbour and planting (96-segment arch), interior rods, discs, rings, cushions and rounded shells, plus the bicycle and scooter tyres, rims, tubes, spokes and hubs. The buildings themselves remain exact polygon footprints extruded with additional curve segments where shapes are curved.
 
+## Photo relief diagnostics
+
+In the browser console, run `const photo = await import('./src/photoSurfaces.js')` and then `photo.setPhotoDiagnostic('height')`. Call `photo.setPhotoDiagnostic()` to restore shading. These modes apply to photographed finishes with relief enabled.
+
+- `height` samples the height at the final UV using the march mip level.
+- `final-uv` shows the repeating UV coordinates in red and green.
+- `hit-miss` shows intersections in green, exhausted marches in red and skipped pixels in black.
+- `normal` shows the view-space shading normal encoded as RGB.
+- `coverage` shows the active relief weight, including distance fade. Tiled surfaces have no silhouette cutouts.
+- `self-shadow` shows the sun visibility factor, with white for unoccluded pixels.
+
 ## Existing surface work retained
 
 - AgX display rendering with eased exposure between street, evening, interiors and train; the tone map still runs once, now in the output pass.

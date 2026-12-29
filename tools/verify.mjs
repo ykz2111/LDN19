@@ -1335,8 +1335,17 @@ async function main() {
       s.x=4;s.s=4053;
       s.interact();s.update(0);
       check('wharf-lift',s.y===-5 && s.allowed(s.x,s.s),'Lift to Jubilee concourse.');
+      const wharfSun=s.root.children.find(o=>o.isDirectionalLight);
+      const mallQuality=s.game.quality.profile;
+      const retailProbe=s.world.surfaces.indoorEnvironment('retail',!!(mallQuality.mobile||mallQuality.preference==='performance'));
+      check('wharf-b1-lighting',s.root.environment===retailProbe && s.root.environmentIntensity===.86 &&
+        s.root.fog===null && wharfSun && !wharfSun.visible && !wharfSun.castShadow,
+        'Covered B1 uses the retail probe without street fog or sunlight.');
       const dryMall=s.estate.group.visible && s.world.reflectionHidden.every(o=>!o.visible);
       s.interact();s.update(0);
+      check('wharf-street-lighting',wharfSun?.visible && s.root.fog && s.root.environment!==retailProbe &&
+        s.estate.group.getObjectByName('Wharf structure')?.castShadow,
+        'Street lighting and structural shadow casters are active after the lift.');
       check('wharf-shelter',raining && dryMall && s.y===0 && s.world.reflectionHidden.some(o=>o.visible),
         'Rain stops in B1 and resumes at the street landing.');
       simulate(savedForecast,'street',0);s.setFestive(savedSeason);

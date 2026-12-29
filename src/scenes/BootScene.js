@@ -371,7 +371,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    const court=!!this.interiors?.inCourtyard&&this.tube?.mode==='street';
    // The instanced street lamps sit on the Wembley street layout, not at the
    // distant staged interior origins; the court gets the sky/moon lighting only.
-   this.world.setNightVisible(this.evening&&street);
+   this.world.setNightVisible(this.evening&&street&&!(atWharf(this.s)&&this.y<-1));
    if(this.timeButton)this.timeButton.hidden=!(street||court);
    this.weatherButton.hidden=!(street||court);
    this.festiveButton.hidden=!(street||court||!!this.interiors?.active||this.tube?.mode!=='street');
@@ -708,7 +708,8 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    if(winter!==this.lastWinter){this.population.setWinter?.(winter);this.lastWinter=winter;}
    if (this.population?.group.visible)this.population.update(dt,this.game.camera.position,rainFactor,this.traffic.items);
    // The mall shares the street scene and its escalators, but has a roof.
-   const covered=atWharf(this.s)&&this.y<-1;
+   const inEstate=!this.interiors?.active&&this.tube?.mode==='street'&&atWharf(this.s);
+   const covered=inEstate&&this.y<-1;
    this.vfx?.update(dt,this.game.camera.position,{rain:rainFactor,puddles:this.world.groundWeather.puddles.value,winter,evening:this.evening,outdoor:!covered&&!this.interiors?.active&&this.tube?.mode==='street'});
    soundTick();
    if(this.sleeping)this.updateSleep(dt);
@@ -720,11 +721,10 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    const lightContext=plaza?'street':room?(room.spec.suite?'suite':courtView?'courtyard':'lobby'):this.tube?.mode==='street'?'street':this.tube?.onPlatform?'platform':'train';
    const zone=room?(plaza?'plaza':lightContext):lightContext==='street'&&onPitch(this.x,this.s)?'pitch':lightContext;
    const env=this.root.userData.environment??={};
-   if(env.zone!==zone)this.game.postfx?.reset();
+   if(env.zone!==zone||env.covered!==covered)this.game.postfx?.reset();
    Object.assign(env,{zone,covered,evening:this.evening,film:this.world.groundWeather.film.value,rain:rainFactor,
      winter,wind:forecast.wet?1.7:forecast.snow?.72:1,mode:this.stadiumMode,quality:this.game.quality.profile,
      destination:this.interiors.activeId});
-   const inEstate=zone==='street'&&atWharf(this.s);
    if(inEstate&&!this.estate){this.estate=buildWharf();this.root.add(this.estate.group)}
    if(this.estate){
     this.estate.group.visible=inEstate;

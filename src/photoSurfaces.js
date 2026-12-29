@@ -1,7 +1,7 @@
 // Photographed Wembley surfaces. CC0 Poly Haven scans in assets/textures/wembley.
 // Relief is unbounded tiled parallax occlusion: a view-ray march in the
 // tangent frame, one marched UV shared by colour, normal and roughness, a
-// height-derived self-shadow on direct light only. Flat flags and wall faces
+// height-derived self-shadow on the sun only. Flat flags and wall faces
 // do not need silhouette clipping.
 
 import * as THREE from 'three';
@@ -130,38 +130,54 @@ export function photoFinish(key) {
   };
 }
 
+const diagnostics = ['off', 'height', 'final-uv', 'hit-miss', 'normal', 'coverage', 'self-shadow'];
+const diagnostic = { value: 0 };
+
+export function setPhotoDiagnostic(mode = 'off') {
+  const index = diagnostics.indexOf(mode);
+  if (index < 0) throw new RangeError(`Unknown photo diagnostic: ${mode}`);
+  diagnostic.value = index;
+}
+
+// Patch only the directional loop, before Three applies the shadow map and BRDF.
+const directionalInfo = 'getDirectionalLightInfo( directionalLight, directLight );';
+const reliefLights = THREE.ShaderChunk.lights_fragment_begin.replace(directionalInfo, `
+  ${directionalInfo}
+  if (dot(directLight.direction, pomSunView) > 0.99999) directLight.color *= pomShadow;
+`);
+
 const RELIEF = /* glsl */`
 uniform sampler2D pomHeight;
 uniform float pomScale;
-uniform float pomId;
+uniform int pomDiagnostic;
 uniform vec3 pomSun;
-vec4 pomFetch(sampler2D atlas, vec2 coord) {
-  #if __VERSION__ >= 300
-    return texture(atlas, coord);
-  #else
-    return texture2D(atlas, coord);
-  #endif
-}
 `;
 
 function injectRelief(shader, finish) {
   shader.uniforms.pomHeight = { value: finish.height };
   shader.uniforms.pomScale = { value: finish.pom };
-  shader.uniforms.pomId = { value: finish.id };
+  shader.uniforms.pomDiagnostic = diagnostic;
   shader.uniforms.pomSun = { value: sunWorld };
 
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', `#include <common>\n${RELIEF}`)
     .replace('#include <map_fragment>', `
+      // Capture the undisturbed footprint before any divergent control flow.
+      vec2 pomDu1 = dFdx(vMapUv);
+      vec2 pomDu2 = dFdy(vMapUv);
+      vec3 pomDp1 = dFdx(vViewPosition);
+      vec3 pomDp2 = dFdy(vViewPosition);
+      vec2 pomSize = vec2(textureSize(pomHeight, 0));
+      vec2 pomDx = pomDu1 * pomSize, pomDy = pomDu2 * pomSize;
+      float pomLod = 0.5 * log2(max(1.0, max(dot(pomDx,pomDx), dot(pomDy,pomDy))));
+      vec3 pomSunView = normalize(mat3(viewMatrix) * pomSun);
       vec2 pomUv = vMapUv;
       float pomShadow = 1.0;
+      float pomCoverage = 0.0;
+      bool pomIntersected = false;
       {
         float pomAway = length(vViewPosition);
-        if (pomAway < 42.0) {
-          vec3 pomDp1 = dFdx(vViewPosition);
-          vec3 pomDp2 = dFdy(vViewPosition);
-          vec2 pomDu1 = dFdx(vMapUv);
-          vec2 pomDu2 = dFdy(vMapUv);
+        if (pomAway < 38.0) {
           float pomDet = pomDu1.x * pomDu2.y - pomDu1.y * pomDu2.x;
           if (abs(pomDet) > 1e-5) {
             vec3 pomT = normalize(pomDp1 * pomDu2.y - pomDp2 * pomDu1.y);
@@ -171,6 +187,7 @@ function injectRelief(shader, finish) {
             vec3 pomView = normalize(vViewPosition);
             vec3 pomV = normalize(vec3(dot(pomView, pomT), dot(pomView, pomB), dot(pomView, pomN)));
             float pomFade = 1.0 - smoothstep(14.0, 38.0, pomAway);
+            pomCoverage = pomFade;
             float pomLayers = mix(20.0, 8.0, clamp(abs(pomV.z), 0.0, 1.0));
             float pomLayer = 1.0 / pomLayers;
             vec2 pomDelta = pomV.xy / max(abs(pomV.z), 0.08) * pomScale * pomFade / pomLayers;
@@ -180,8 +197,9 @@ function injectRelief(shader, finish) {
             float pomPrevH = 0.0;
             for (int pomI = 0; pomI < 20; pomI++) {
               if (float(pomI) >= pomLayers) break;
-              float pomH = 1.0 - pomFetch(pomHeight, pomCoord).r;
+              float pomH = 1.0 - textureLod(pomHeight, pomCoord, pomLod).r;
               if (pomRay >= pomH) {
+                pomIntersected = true;
                 float pomA = pomRay - pomH;
                 float pomBn = (pomRay - pomLayer) - pomPrevH;
                 pomCoord = mix(pomCoord, pomPrev, clamp(pomA / max(pomA - pomBn, 1e-4), 0.0, 1.0));
@@ -193,10 +211,9 @@ function injectRelief(shader, finish) {
               pomRay += pomLayer;
             }
             pomUv = pomCoord;
-            vec3 pomSunView = normalize((viewMatrix * vec4(pomSun, 0.0)).xyz);
             vec3 pomLight = normalize(vec3(dot(pomSunView, pomT), dot(pomSunView, pomB), dot(pomSunView, pomN)));
             if (pomLight.z > 0.05 && pomFade > 0.02) {
-              float pomRise = pomFetch(pomHeight, pomUv).r + 0.035;
+              float pomRise = textureLod(pomHeight, pomUv, pomLod).r + 0.035;
               float pomStepH = (1.0 - pomRise) / 12.0;
               vec2 pomStep = pomLight.xy / max(pomLight.z, 0.12) * pomScale * pomStepH;
               vec2 pomShadowUv = pomUv;
@@ -206,7 +223,7 @@ function injectRelief(shader, finish) {
                 pomShadowUv += pomStep;
                 pomRise += pomStepH;
                 pomNear -= 1.0 / 12.0;
-                pomOcc = max(pomOcc, (pomFetch(pomHeight, pomShadowUv).r - pomRise) * pomNear);
+                pomOcc = max(pomOcc, (textureLod(pomHeight, pomShadowUv, pomLod).r - pomRise) * pomNear);
               }
               float pomHit = clamp(1.0 - pomOcc * 7.0, 0.45, 1.0);
               pomShadow = mix(1.0, pomHit, 0.7 * pomFade * clamp(pomLight.z * 8.0, 0.0, 1.0));
@@ -215,7 +232,7 @@ function injectRelief(shader, finish) {
         }
       }
       #ifdef USE_MAP
-        vec4 sampledDiffuseColor = texture2D( map, pomUv );
+        vec4 sampledDiffuseColor = textureGrad( map, pomUv, pomDu1, pomDu2 );
         #ifdef DECODE_VIDEO_TEXTURE
           sampledDiffuseColor = sRGBTransferEOTF( sampledDiffuseColor );
         #endif
@@ -224,11 +241,11 @@ function injectRelief(shader, finish) {
     .replace('#include <roughnessmap_fragment>', `
       float roughnessFactor = roughness;
       #ifdef USE_ROUGHNESSMAP
-        roughnessFactor *= texture2D( roughnessMap, pomUv ).g;
+        roughnessFactor *= textureGrad( roughnessMap, pomUv, pomDu1, pomDu2 ).g;
       #endif`)
     .replace('#include <normal_fragment_maps>', `
       #ifdef USE_NORMALMAP_OBJECTSPACE
-        normal = texture2D( normalMap, pomUv ).xyz * 2.0 - 1.0;
+        normal = textureGrad( normalMap, pomUv, pomDu1, pomDu2 ).xyz * 2.0 - 1.0;
         #ifdef FLIP_SIDED
           normal = - normal;
         #endif
@@ -237,16 +254,28 @@ function injectRelief(shader, finish) {
         #endif
         normal = normalize( normalMatrix * normal );
       #elif defined( USE_NORMALMAP_TANGENTSPACE )
-        vec3 mapN = texture2D( normalMap, pomUv ).xyz * 2.0 - 1.0;
+        vec3 mapN = textureGrad( normalMap, pomUv, pomDu1, pomDu2 ).xyz * 2.0 - 1.0;
         mapN.xy *= normalScale;
         normal = normalize( tbn * mapN );
       #elif defined( USE_BUMPMAP )
         normal = perturbNormalArb( - vViewPosition, normal, dHdxy_fwd(), faceDirection );
       #endif
       `)
-    .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-      reflectedLight.directDiffuse *= pomShadow;
-      reflectedLight.directSpecular *= pomShadow;`);
+    .replace('#include <lights_fragment_begin>', reliefLights)
+    .replace('#include <opaque_fragment>', `
+      #include <opaque_fragment>
+      if (pomDiagnostic != 0) {
+        vec3 debugColor = vec3(pomShadow);
+        if (pomDiagnostic == 1) debugColor = vec3(textureLod(pomHeight, pomUv, pomLod).r);
+        if (pomDiagnostic == 2) debugColor = vec3(fract(pomUv), 0.0);
+        if (pomDiagnostic == 3) debugColor = pomCoverage == 0.0 ? vec3(0.0)
+          : (pomIntersected ? vec3(0,1,0) : vec3(1,0,0));
+        if (pomDiagnostic == 4) debugColor = normal * 0.5 + 0.5;
+        // Tiled faces have no cutouts. Show active relief including distance fade.
+        if (pomDiagnostic == 5) debugColor = vec3(pomCoverage);
+        gl_FragColor = vec4(debugColor, 1.0);
+        return;
+      }`);
 }
 
 export function attachRelief(material, finish) {
