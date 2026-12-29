@@ -1,7 +1,6 @@
-import { bakerStreetAt } from './bakerPlan.js';
+import { BAKER, bakerStreetAt } from './bakerPlan.js';
 import * as THREE from 'three';
 import { MAP_ROADS, dist2 } from './streets.js';
-import { BAKER } from './bakerPlan.js';
 import { terrainY } from './coords.js';
 import { batchFittings, silhouette } from './vehicleKit.js';
 import { buildBus } from './busModel.js';
@@ -337,9 +336,12 @@ const roadSegments=MAP_ROADS.filter(([,width])=>width>0).flatMap(([,width,points
 export function onRoad(x,s){
   if(x>BAKER.x0+3&&x<BAKER.x1-3&&s>BAKER.s0+3&&s<BAKER.s1-3){
     if(Math.abs(s-BAKER.roadS)<BAKER.roadW/2-1.1)return true;
-    for(const [cx,w] of [[BAKER.bakerX,12.4],[BAKER.allsopX,10],[BAKER.chilternStX,10]])
-      if(Math.abs(x-cx)<w/2-1.1&&Math.abs(s-BAKER.roadS)>BAKER.roadW/2-1.5)return true;
-    return false;
+    // Only Baker Street crosses Marylebone Road. Match the side streets in bakerStreet.js.
+    if(Math.abs(x-BAKER.bakerX)<6.2-1.1)return true;
+    const sideLimit=5-1.1;
+    if(s<BAKER.roadS)return Math.abs(x-BAKER.allsopX)<sideLimit;
+    return Math.abs(x-BAKER.chilternStX)<sideLimit ||
+      Math.abs(x-BAKER.luxboroughX)<sideLimit || Math.abs(x-BAKER.nottinghamX)<sideLimit;
   }
   return roadSegments.some(e=>dist2(e,x,s)<(e.width/2-1.1)**2);
 }

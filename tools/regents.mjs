@@ -6,8 +6,27 @@ import {approach, crossing, eastBank, westBank, york, northBank, gardenWalk, pat
 registerHooks({resolve(id,ctx,next){
   return next(id==='three'?new URL('../vendor/three/three.module.min.js',import.meta.url).href:id,ctx);
 }});
-const {bakerStreetAt,bakerBlocked,bakerPlace}=await import('../src/bakerStreet.js');
+const {BAKER,bakerStreetAt,bakerBlocked,bakerPlace}=await import('../src/bakerStreet.js');
+const {Traffic}=await import('../src/traffic.js');
 const allowed=(x,s)=>bakerStreetAt(x,s)&&!bakerBlocked(x,s);
+
+// Drive from Marylebone Road with the real four-corner checks and no renderer.
+for(const [x,north,south] of [
+  [BAKER.bakerX,true,true], [BAKER.allsopX,true,false],
+  [BAKER.chilternStX,false,true], [BAKER.luxboroughX,false,true], [BAKER.nottinghamX,false,true]
+]){
+  for(const [yaw,open] of [[Math.PI,north],[0,south]]){
+    const car={x,s:BAKER.roadS,yaw,speed:0};
+    const traffic=Object.assign(Object.create(Traffic.prototype),{time:0,items:[car],rider:car,place(){}});
+    for(let i=0;i<300;i++) traffic.update(1/60,1,0,0,car);
+    const distance=Math.abs(car.s-BAKER.roadS);
+    assert(open ? distance>30 : distance<BAKER.roadW/2,
+      `Unexpected ${yaw?'north':'south'} access from x=${x}, stopped at s=${car.s}`);
+    assert(!bakerBlocked(car.x,car.s),'Car entered a building at '+[car.x,car.s]);
+  }
+}
+console.log('Marylebone Road junctions passed in both directions.');
+
 assert.equal(bakerPlace(74,2398),'Baker Street North');
 for(const {a,b} of spans){
   const [x,s]=a.map((v,i)=>(v+b[i])/2);

@@ -1,3 +1,69 @@
+# Greater London expansion · merged implementation review
+
+**29 December 2026** · Reviewed the *LDN19 — Greater London Expansion & Graphics Overhaul* plan against `main` at `4b194e2866906110e0e2768edb6f022fdfaf335e`, then retested the local fixes below. Git fetched and fast-forwarded from `51925c0`. The expansion plan starts at `f85157e`. Its Roman numerals describe a different scope from the older numbered milestones in the handover. The Tube extension is a separate, unnumbered section of the plan.
+
+**Decision** — Keep I, IV and V as playable checkpoints. Schedule the campus and Wembley reconstructions as outstanding work. No district has the independent route survey, matched photographic comparisons and sustained device results needed to close the whole brief. The [Phase VII graphics guide](PHASE_VII_GRAPHICS.md) proposes two passes, starting with the walk from Reuters Plaza to the B1 shops.
+
+## Health by phase
+
+### I · Baker Street to Regent’s Park — strongest playable checkpoint
+
+The connected approach, two bridges, lakeside loop, Queen Mary’s Gardens, local map, optional pace and streamed park detail are present. The browser sampled all 169 ordered pairs of Marylebone destinations and routes from three extra points on the banks. The controller and bridge raycasts passed in [regents.mjs](../tools/regents.mjs).
+
+The map gives 354.78 m from the main entrance to Clarence Gate, 282.78 m from the side entrance and 470.27 m from the main entrance to the far landing. All fall within 2% of the provisional 354, 278 and 464 m. The [atlas](LONDON_ATLAS.md) records the source limitations. Verify the period frontages, path lengths, planting and lake clearance before sign-off. The slower pace currently applies only in Marylebone.
+
+### II · University of Westminster — earlier campus retained
+
+M35, the foyer and ramp, a podium garden, Ambika P3 and a combined 4F/5F studio work. [bakerPlan.js](../src/bakerPlan.js) and [bakerStreet.js](../src/bakerStreet.js) still describe a rectangular 104 × 62 m envelope. [interiors.js](../src/interiors.js) routes visitors to representative rooms. The tests verify those existing rooms. A directory label alone gives no access to the named floor.
+
+**Next build** — Redraw the irregular footprint from the brief’s campus references, keeping the ramp and accessible street approach. Define floors and lift stops before making rooms. Replace the garden interpretation with the roofed Learning Platform. Add P1 fabrication and print, distinct 4F and 5F circulation, library, food, teaching and student spaces. Test every floor from reception and back, including a step-free route.
+
+### III · Wembley — substantial existing game, reconstruction pending
+
+- **Walk and groceries.** A local map probe measured 906.17 m from the station door to Raffles House against the provisional 920 m. The game has Olympic Way, Engineers Way, Arena Square, Lakeside Way and Fulton Road. The Bobby Moore Bridge underpass and a complete alternative route to the requested shop remain unverified. [groceryPlan.js](../src/groceryPlan.js) defines Sainsbury’s only. Its exclusion comment concerns a different Tesco on Wembley Park Boulevard. Wembley Quadrant Express has no pin, entrance or interior. The next 190 m leg cannot be measured yet.
+- **Stadium.** Pitch access, tiers, cables, match-day systems and a nominal 315 m span exist. The arch in [stadium.js](../src/stadium.js) uses a 129 m rise and then applies a 22° tilt. Its centreline peaks about 123.6 m above the nominal −4 m pitch, before chord offsets. Resolve the apex datum against the 133 m brief and measure the final outer geometry. A 3.7 m modelling radius and the 25 decorative glow hoops do not establish the specified 7.4 m diameter and 41 structural diaphragms. Audit roof clearance, concessions and public circulation as well.
+- **OVO and outlet.** [westPrecinct.js](../src/westPrecinct.js) provides an arena exterior and south loggia. Check the frontage orientation against the square and build the public foyer and bowl. The browser test named `arena-entrance` visits **The O2 at Greenwich**. The four outlet shops survive, but the main portal is closed in [streets.js](../src/streets.js). Add the multi-level shopping streets, lifts, escalators and Level Four cinema. Use the new `outlet-front` camera at the current portal.
+
+### IV · Existing places and central London — continuous riverside blockout
+
+The [source register](LONDON_ATLAS.md) and changed prompts show an address pass. Building footprints and period interiors across the older neighbourhoods still need checking. [thamesPlan.js](../src/thamesPlan.js) connects 15 stops, two banks and four public crossings. [thames.mjs](../tools/thames.mjs) sampled 39,909 points, checked support at representative points and measured 4,161 m on the authored Westminster-to-Tower route. Both gallery lanes and two lift round trips passed. Six boats follow the inferred channel.
+
+The banks, bridge gradients and landmarks are simplified. Prioritise measured bank lines, approaches and station entrances, then the tower openings, exhibition, machinery, stalls, local walkers and lighting. Keep the existing water and glass-floor tests when replacing geometry. Westminster and London Bridge station fronts have no working rail connection.
+
+### V · Canary Wharf — playable estate and B1, limited integration
+
+There are ten street destinations, four lower-level stops, four pairs of escalator lanes, lifts and linked shopping corridors in [wharfPlan.js](../src/wharfPlan.js). [wharf.js](../src/wharf.js) adds a skyline, entrances, docks, squares, weather response and twelve local figures. The later detail commit supersedes the earlier note about absent pedestrians. The figures still lack destination-based journeys. The estate is compressed and remains resident after first use.
+
+Prioritise the walkable quay crossing, the station canopy, two retail bays, covered lighting and reliable surface-to-mall wayfinding. Check decorative beds, posts and the two isolated dock spans against the walkable map. The current estate route checks cover the modelled paths. They cannot establish accuracy against a surveyed estate.
+
+### Tube and shared systems
+
+[railPlan.js](../src/railPlan.js) still ends the Jubilee at Baker Street and derives that station from the last array index. The Metropolitan also uses that endpoint. Separate station identity, platform choice and service termini before adding Bond Street through North Greenwich. Preserve the Finchley Road challenge and test announcements, boards, controls, exits and both directions. Wharf uses fast travel, Thames Walk uses the directory and Greenwich opens the venue directly.
+
+The shared spatial contract is incomplete. Hardcoded district predicates still choose navigation, rendering and movement independently. Only the park unloads nearby detail cells. Thames batches its structures by strip and Wharf retains the whole group. The route finder can still return a straight line for disconnected networks outside Marylebone. Validate segment walkability, floor and support before trusting a finite distance.
+
+## Local debugging and evidence
+
+- **Routes and vehicles.** From (−24, 2278) the nearest map edge led through the lake to Clarence Bridge. [navigation.js](../src/navigation.js) now samples the approach and checks up to eight nearby alternatives. If all nine fail, it clears the line and requests a closer path. [traffic.js](../src/traffic.js) now respects the ends of the Marylebone side streets. Driving south from Allsop previously entered the campus. Ten controller cases cover both directions.
+- **Travel state.** [tube.js](../src/tube.js) blocks platform entry while driving, including a key press before the HUD refresh. [BootScene.js](../src/scenes/BootScene.js) prevents Baker Street or Wharf visits awarding the Olympic Steps checkpoint. The northbound test now leaves the paid hall and checks the street landing.
+- **Water and structures.** [thames.js](../src/thames.js) uses a local tangent for boats under the rotated district. [wharf.js](../src/wharf.js) closes the 0.5 m gap above all four flights, restores the dock rail positions, aligns Cabot fountain effects and retains puddle dimensions. [wharfPlan.js](../src/wharfPlan.js) supplies floor-specific stops to the map and HUD. The station view previously read South Dock. [way.js](../src/way.js) and BootScene now keep rain, snow, blowing leaves and outdoor slip off the covered floor.
+- **Regression evidence.** The new boat and landing assertions failed before the geometry fixes. Chromium reproduced the car, indoor rain and false checkpoint defects before their fixes. [verify.mjs](../tools/verify.mjs) adds those checks, map coverage, station labels, accurate outlet framing and new Wharf cameras. Tests changed in [regents.mjs](../tools/regents.mjs), [thames.mjs](../tools/thames.mjs) and [wharf.mjs](../tools/wharf.mjs).
+
+**Verification on this working tree** — All seven Node suites passed using Node 26.15.1. Chromium requested Metal. The 960 × 540 desktop and 390 × 844 emulated portrait runs passed 89 checks each including the input journey. The 844 × 390 emulated landscape and 800 × 450 inspection runs passed 81 each without the journey. No reported warnings in the browser checks, page exceptions, console errors or failed requests. The separate Node module-type warning comes from loading native ES modules without a local package type.
+
+A one-off probe called `LocalMap.update` with stubbed HUD elements and checked every route segment at intervals of at most 25 cm against the relevant floor or walkability function. It found no blocked samples among 225 ordered river pairs, 100 estate pairs and 16 mall pairs, including same-stop pairs. This measures plan geometry. It excludes dynamic obstacles and visual intersections. Temporary probe and reports are under `/tmp/opencode/ldn19/` in `route-audit.mjs`, `route-audit.log`, `unit.xml` and the `final`, `portrait`, `landscape` and `inspect` directories. The [graphics guide](PHASE_VII_GRAPHICS.md) preserves three captures and the browser commands.
+
+```sh
+node --test tools/ai.mjs tools/physics.mjs tools/weather.mjs tools/flats.mjs tools/regents.mjs tools/thames.mjs tools/wharf.mjs
+node tools/verify.mjs --metal --strict --timeout 360000 --touch --mode forward --width 844 --height 390 --views bridge,wharf,wharf-mall,thames-tower --out /tmp/ldn19-vii-landscape
+git diff --check
+```
+
+The GitHub connector reported no push workflow runs for the merge. The checked-in release workflow calls npm in a repository without a local package manifest. Add a separate push and pull-request workflow for the actual Node suites. Physical phones, prolonged memory behaviour, target GPU frame rates, archival comparisons and speaker output remain unverified.
+
+## Earlier branch checkpoints
+
+These are historical records from separate branches. Use the merged review above for current status.
 
 ## Phase IV · playable blockout, 2026-12-29
 

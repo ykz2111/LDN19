@@ -14,6 +14,7 @@ const clamp = (x,lo,hi) => Math.min(hi,Math.max(lo,x));
 const ease = t => .5-.5*Math.cos(Math.PI*clamp(t,0,1));
 const keys = ['KeyT','KeyC','KeyX','KeyH'];
 const doorway = DOORS[2];
+const riding = p => p.bicycle?.mounted || p.scooters?.mounted || p.traffic?.mounted;
 
 export class Tube {
   constructor(p,on) {
@@ -222,7 +223,7 @@ export class Tube {
     if (this.actions[i]?.hidden || p.done || p.interiors?.active) return;
     soundUnlock();
     if (this.mode==='street') {
-      if (i!==0 || p.bicycle?.mounted || p.scooters?.mounted) return;
+      if (i!==0 || riding(p)) return;
       if (!this.world) this.buildRailway();
       this.street.forEach(o=>o.visible=false);
       this.world.visible=true;
@@ -294,7 +295,7 @@ export class Tube {
     if (m==='street') {
       const baker=nearBakerEntry(p.x,p.s);
       const action=this.actions[0];
-      const hidden=p.done || !!p.interiors?.active || p.bicycle?.mounted || p.scooters?.mounted || (p.s>7&&!baker);
+      const hidden=p.done || !!p.interiors?.active || riding(p) || (p.s>7&&!baker);
       if (!hidden && action.hidden) {
         action.title='Enter '+(baker?'Baker Street':'Wembley Park')+' platforms';
         action.setAttribute('aria-label',action.title);

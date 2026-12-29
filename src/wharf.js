@@ -5,6 +5,7 @@ import {createCharacter} from './characters.js';
 
 export function buildWharf(){
   const group=new T.Group(), blocks=[], lights=[], details=new T.Group();
+  group.name='Canary Wharf';
   details.name='Canary Wharf sculpted detail';group.add(details);
   group.position.z=-origin;
   const steel=0x465964, silver=0xb6c4ca, glass=0x39647b, stone=0xbcb7aa, gold=0xffdb94;
@@ -98,6 +99,8 @@ export function buildWharf(){
     let left=-180;
     for(const x of gates.filter(g=>g[1]===z).map(g=>g[0]).sort((a,b)=>a-b)){
       deck(left,x-3,z+5,z+18);left=x+3;
+      // The final tread reaches street height half a metre before the well ends.
+      deck(x-3,x+3,z+17.5,z+18);
     }
     deck(left,180,z+5,z+18);
   }
@@ -146,9 +149,10 @@ export function buildWharf(){
       box(x+.19,4,z-k*.13,.38,.07,.035,steel);
     }
   }
+  const fountainX=91,fountainS=-52;
   for(const [r,h,y,color] of [[5,.5,.25,silver],[4.65,.08,.51,glass],[.65,2,1.5,silver],[2,.15,2.5,glass]]){
     const basin=new T.Mesh(new T.CylinderGeometry(r,r,h,40),new T.MeshStandardMaterial({color}));
-    basin.position.set(91,y,52);group.add(basin);
+    basin.position.set(fountainX,y,-fountainS);group.add(basin);
   }
   for(let x=40;x<=172;x+=22){
     box(x,9,-157,21.9,18,13,0x985e43);
@@ -171,8 +175,7 @@ export function buildWharf(){
         new T.Vector3(x+w*.15,1,-z+side*2.7),new T.Vector3(x+w*.35,.7,-z+side*2.7),
         new T.Vector3(x+w/2,-.25,-z+side*2.7)
       ]);
-      const rail=mesh(new T.TubeGeometry(railCurve,88,.055,10,false),warmMetal,0,0,0);
-      rail.geometry.translate(-x,0,z);
+      mesh(new T.TubeGeometry(railCurve,88,.055,10,false),warmMetal,0,0,0);
       for(let i=0;i<=Math.floor(w/2);i++){
         const px=x-w/2+i*2,pier=mesh(new T.CylinderGeometry(.035,.045,.58,10),benchFrame,px,.05,z+side*2.7);
         pier.castShadow=false;
@@ -203,11 +206,11 @@ export function buildWharf(){
   }
   // Stone paving, brass inlays and understated pool light rings at Cabot Square.
   for(let i=0;i<4;i++){
-    const ring=mesh(new T.TorusGeometry(5.5+i*1.35,.055,10,128),warmMetal,91,.09,52);
+    const ring=mesh(new T.TorusGeometry(5.5+i*1.35,.055,10,128),warmMetal,fountainX,.09,fountainS);
     ring.rotation.x=Math.PI/2;
   }
   for(let i=0;i<64;i++){
-    const a=i/64*Math.PI*2,x=91+Math.cos(a)*7.15,z=52+Math.sin(a)*7.15;
+    const a=i/64*Math.PI*2,x=fountainX+Math.cos(a)*7.15,z=fountainS+Math.sin(a)*7.15;
     const lamp=mesh(new T.SphereGeometry(.075,16,10),new T.MeshBasicMaterial({color:0xc2e8ef}),x,.14,z,{castShadow:false});
     lamp.material.toneMapped=false;
   }
@@ -221,15 +224,15 @@ export function buildWharf(){
   const puddleMat=new T.MeshStandardMaterial({color:0x738a91,roughness:.12,metalness:.3,transparent:true,opacity:.36});
   const snowMat=new T.MeshStandardMaterial({color:0xf0f4f3,roughness:.92});
   const reflectiveAreas=[];
-  for(const [x,z,w,d] of [[0,18,38,7],[-42,48,36,3],[36,50,24,7],[-104,50,28,8],[91,52,22,22],[0,-40,35,7]]){
+  for(const [x,z,w,d] of [[0,18,38,7],[-42,48,36,3],[36,50,24,7],[-104,50,28,8],[fountainX,fountainS,22,22],[0,-40,35,7]]){
     const puddle=mesh(new T.CircleGeometry(1,48),puddleMat,x,.035,z,{castShadow:false});puddle.rotation.x=-Math.PI/2;
     puddle.scale.set(w*.5,d*.5,1);
     const slick=mesh(new T.PlaneGeometry(w,d,20,8),wetPaving,x,.012,z,{castShadow:false});slick.rotation.x=-Math.PI/2;
     const snow=mesh(new T.PlaneGeometry(w,d,1,1),snowMat,x,.042,z,{castShadow:false});snow.rotation.x=-Math.PI/2;
-    reflectiveAreas.push({puddle,slick,snow,phase:x*1.17+z*.43});
+    reflectiveAreas.push({puddle,slick,snow,rx:w*.5,rz:d*.5,phase:x*1.17+z*.43});
   }
   for(let i=0;i<4;i++){
-    const ripple=mesh(new T.TorusGeometry(1,.018,6,64),new T.MeshBasicMaterial({color:0xd9eef3,transparent:true,opacity:.28}),91,.62,52,{castShadow:false});
+    const ripple=mesh(new T.TorusGeometry(1,.018,6,64),new T.MeshBasicMaterial({color:0xd9eef3,transparent:true,opacity:.28}),fountainX,.62,fountainS,{castShadow:false});
     ripple.rotation.x=Math.PI/2;reflectiveAreas.push({ripple,phase:i*Math.PI*.5});
   }
   const puddleLights=[
@@ -254,7 +257,8 @@ export function buildWharf(){
       area.puddle.material=puddleMat;area.puddle.visible=weather.puddles>.025;
       area.slick.material=wetPaving;area.slick.visible=wet>.025;
       area.snow.material=snowMat;area.snow.visible=snow>.06;
-      area.puddle.scale.set(1+Math.sin(performance.now()*.00045+area.phase)*weather.rain*.018,1+Math.cos(performance.now()*.00037+area.phase)*weather.rain*.022,1);
+      area.puddle.scale.set(area.rx*(1+Math.sin(performance.now()*.00045+area.phase)*weather.rain*.018),
+        area.rz*(1+Math.cos(performance.now()*.00037+area.phase)*weather.rain*.022),1);
       area.snow.material.opacity=.2+snow*.8;
     }
     const glint=(night?.7:.16)+wet*.9;

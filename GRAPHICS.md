@@ -1,10 +1,12 @@
 # Wembley graphics pass
 
-The render remains native Three.js r185 with locally bundled textures and no external runtime downloads. `src/postfx.js` adds one small in-project pipeline built from built-in Three.js render targets and two full-screen passes:
+The [Phase VII production guide](docs/PHASE_VII_GRAPHICS.md) compares Olympic Way, Canary Wharf station and Jubilee Place with post-processing disabled. It proposes a first pass using the existing Wembley renderer and a higher-fidelity pass with device checks.
 
-- **Temporal upscaling / DLSS-like path.** The world renders into a linear half-float target at an adaptive internal resolution (0.55–1.0, stepping with frame time), with a Halton sub-pixel projection jitter. A full-resolution history pass reprojects the previous frame, validates depth to reject disocclusions, clamps against the current neighbourhood and fades accumulation with screen-space motion. An output pass applies a light contrast-adaptive-style sharpening kernel, the renderer's AgX tone map (`#include <tonemapping_fragment>`), sRGB transfer (`#include <colorspace_fragment>`) and dithering. If the device cannot render to a half-float target the scene manager falls back to the direct forward render.
-- **Ambient occlusion.** The accumulation pass reconstructs view-space positions from the depth texture, estimates normals from depth derivatives and evaluates a 10-sample rotated hemisphere per pixel inside a 0.8 m radius, faded from 70–170 m. Combined with the existing packed cavity AO maps and static ground-contact strips, it adds contact darkening where walls, kerbs, furniture and reveals meet.
-- **Fog and ground mist.** `FogExp2` density is raised to 0.00125 by day and 0.00165 at night, while the composite adds a ground-hugging exponential mist (5.5 m scale height) whose colour and density follow the active scene fog — so interiors and carriages stay mist-free automatically.
+The game uses Three.js r185 with locally bundled textures. The pipeline in [postfx.js](src/postfx.js) combines a temporal resolve, optional bloom and a final output pass. Devices without renderable half-float targets use direct forward rendering.
+
+- **Temporal upscaling.** The scene renders in linear colour at an adaptive resolution with Halton projection jitter. The full-resolution pass reprojects the previous frame, checks depth, clamps history to the current neighbourhood and reduces accumulation during motion. The output pass sharpens the result and applies AgX tone mapping, sRGB transfer and dithering.
+- **Contact shading.** [contactLight.js](src/contactLight.js) samples eight positions in the previous frame’s depth history. It attenuates indirect diffuse and specular light on eligible opaque standard materials. The radius is 0.8 m outdoors and 0.4 m in close interiors. The effect fades between 22 and 48 m. Static contact strips and cavity maps also work in forward mode.
+- **Fog and ground mist.** [way.js](src/way.js) starts with exponential fog density of 0.00044 by day and 0.00068 in the evening. Weather can override these values. The temporal pass adds mist with a 5.5 m scale height when the scene uses exponential squared fog.
 - **Clashing massing fixed.** Generic boulevard blocks no longer intersect Novotel London Wembley, BOXPARK, the market frontage or each other; Wembley Park Market gets its own host mass with upper-storey windows only, and the eastern terrace starts beyond BOXPARK.
 - **Higher-poly models.** All curved primitives were raised in tessellation: street lamp bulbs and turret cylinders, furniture cylinders and tree/planting icosahedra, courtyard planters/café sets/trunks/arbour and planting (96-segment arch), interior rods, discs, rings, cushions and rounded shells, plus the bicycle and scooter tyres, rims, tubes, spokes and hubs. The buildings themselves remain exact polygon footprints extruded with additional curve segments where shapes are curved.
 
@@ -35,7 +37,11 @@ The renderer behaviour relied on here was checked against the official Three.js 
 
 ### Thames Walk
 
-The Phase IV blockout batches box instances in 128 m east-west strips, using the renderer's frustum culling. The reflected instances share transform and colour attributes. The water material animates with simulation delta. Detail is retained in memory after first visit. The district does not yet have distance-based unloading, PBR ground layers, full scene reflections or dedicated lighting for evening.
+The Phase IV blockout batches box instances in 128 m east-west strips, using the renderer's frustum culling. The river and park lake share the wave and planar reflection system in `src/waterOptics.js`. Boat headings use the local path tangent and their wakes use world coordinates. Detail is retained in memory after first visit. The district still needs distance-based unloading, layered ground materials and dedicated evening lighting.
+
+### Canary Wharf
+
+The estate is one lazy group named `Canary Wharf` in the profiler. The mall remains in the street scene with covered weather below the entrance. The new `wharf-landing`, `wharf-clocks`, `wharf-rain`, `wharf-night` and `wharf-mall-rain` views supplement the station and mall cameras. The dedicated retail lighting, segmented façade materials and streaming in the Phase VII guide are proposed work.
 
 ## Regent’s Park streaming and verification
 

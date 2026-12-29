@@ -1,7 +1,9 @@
 # Wembley Game Handover & Expansion Master Plan
 
+**Greater London expansion · 29 December 2026** — See the [merged phase audit and test results](docs/IMPLEMENTATION_PROGRESS.md) for the current I–V plan. Regent’s Park, Thames Walk and Canary Wharf have playable checkpoints. The campus and Wembley reconstructions and the southbound Tube extension remain open. The [Phase VII graphics guide](docs/PHASE_VII_GRAPHICS.md) starts at Canary Wharf and includes reference captures from this game.
+
 > **Document role:** Consolidated handover, repository reconciliation, future-step plan (including `903fefc9`, `e2f575f7`, QA stabilisation, and Baker Street / University of Westminster / Tube expansion), plus documented real-world research and fidelity baselines for the November 2019 London target.
-> **Current status · 28 December 2026** — Phases 0 through 6 are implemented on main. The numbered audits below preserve the starting state. For current controls and limitations, see [Interiors](INTERIORS.md), [Troubadour](TROUBADOUR.md) and [the Tube journey guide](WEMBLEY_STATION.md). The earlier cloud working tree was unavailable, so the baseline was the committed project.
+> **Earlier roadmap · 28 December 2026** — Phases 0 through 6 are implemented on main. The numbered audits below preserve the starting state. For current controls and limitations, see [Interiors](INTERIORS.md), [Troubadour](TROUBADOUR.md) and [the Tube journey guide](WEMBLEY_STATION.md). The earlier cloud working tree was unavailable, so the baseline was the committed project.
 
 ---
 
@@ -319,7 +321,7 @@ Using `src/coords.js` (`x = (-0.27962 - lon) * 69202` → **`+x` = West, `-x` = 
 
 Open quick travel (G or map pin), choose Thames Walk and start at Westminster Underground. M opens local routes. Cross Westminster Bridge, follow the South Bank past the Eye to Bankside and continue east. At Tower Bridge use F or the door button under either tower, follow one of the two glazed lanes and use the opposite lift to return. Engine Rooms are south of the road crossing. Quick travel returns to the original districts. Tube service remains unchanged.
 
-src/thamesPlan.js owns the bank lines, bridge profile, stops, lift volumes and deck collision. src/thames.js builds the district on first entry and reuses it on subsequent visits. Reflections mirror batched architecture under translucent water. Boats follow the inferred channel. The existing ambient bus uses courtyard outside, lobby on the high walkways and station in the engine hall. See docs/LONDON_ATLAS.md and docs/IMPLEMENTATION_PROGRESS.md for limits.
+src/thamesPlan.js owns the bank lines, bridge profile, stops, lift volumes and deck collision. src/thames.js builds the district on first entry and reuses it on subsequent visits. The shared water shader blends planar reflections with sky reflections. Boats follow the inferred channel. The existing ambient bus uses courtyard outside, lobby on the high walkways and station in the engine hall. See docs/LONDON_ATLAS.md and docs/IMPLEMENTATION_PROGRESS.md for limits.
 
 ## Phase I · Baker Street to Regent’s Park, 2026-12-29
 

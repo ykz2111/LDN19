@@ -1,3 +1,11 @@
+# London atlas
+
+## Route checks · 29 December 2026
+
+The [implementation review](IMPLEMENTATION_PROGRESS.md) uses distances from the playable graph. They measure in-game paths and include estimated links to entrances. The plan’s 5% goal requires independent, period-appropriate pedestrian distances.
+
+- Wembley Park station’s Olympic Way door to Raffles House measures 906.17 m through Engineers Way and the western precinct. The plan’s 920 m is provisional. The requested Tesco is **Quadrant Express**. The different Wembley Park Boulevard shop excluded in `src/groceryPlan.js` does not resolve the historical Quadrant Court location. Check the frontage, trading dates and both approaches before placing a new door.
+- The Wharf street and B1 maps use different landing positions for the same four entrances. Their 23 m southward offset at street level is an authored approach around the stairwell. The station sign marks a fast-travel connection.
 
 ## Phase IV · Thames Walk
 
@@ -25,8 +33,6 @@ Checked 2026-12-29. The playable district uses metres with x increasing west and
 - [Royal Parks visitor map, August 2024](https://www.royalparks.org.uk/sites/default/files/2024-08/Regents-Park-Map-English.pdf) informed landmark order, lake access and the York Bridge return. [Westminster park management plan](https://www.westminster.gov.uk/media/document/regents-park---management-plan#page=73) identifies the 1885 bridge's stone and lattice construction. [Hurst Peirce + Malcolm](https://hurstpm.net/con-clarencebridge) shows close views of the lattice, supports and painted iron. These are visual references only. Their photos and artwork are excluded from the build.
 - Medium confidence in the northern junctions and terrace massing. The museum position is adjusted to the game frontage. Signage, historic shop tenants, architectural details, bed geometry, garden links, rail heights, planting, path widths and deck profiles are illustrative. No surveyed 2019 plans or measured elevation data were available. The park beyond the southern loop is scenery.
 - In-game graph lengths from the main and side entrances to Clarence Gate are 354.78 m and 282.78 m. The main entrance to the far landing is 470.27 m. All are within 2% of the supplied provisional 354, 278 and 464 m values. This checks the design targets only. Independent route surveying remains open.
-
-# London atlas
 
 ## Canary Wharf in November 2019
 

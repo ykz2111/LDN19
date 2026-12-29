@@ -66,3 +66,28 @@ estate.group.traverse(object=>{
   if(object.isInstancedMesh)assert(object.instanceMatrix.array.every(Number.isFinite));
 });
 console.log('Wharf moving lanes and scene transforms passed');
+
+// Verify the actual geometry under the controller at the street end of each flight.
+const T=await import('three');
+const deck=estate.group.children.filter(o=>o.isInstancedMesh);
+const ray=new T.Raycaster(new T.Vector3(),new T.Vector3(0,-1,0),0,1.1);
+for(const [x,z] of gates)for(const lane of [-1,1]){
+  for(const offset of [17.375,17.625,17.875,18.125]){
+    const s=origin+z+offset;
+    ray.ray.origin.set(x+lane,1,-s);
+    assert(ray.intersectObjects(deck,false).some(hit=>Math.abs(hit.point.y-floor(x+lane,s,0))<.06),
+      'Missing escalator landing at '+[x+lane,s]);
+  }
+}
+const rails=estate.details.children.filter(o=>o.geometry?.type==='TubeGeometry'&&o.geometry.parameters.radius===.055);
+assert.equal(rails.length,4);
+for(const [x,z] of [[-42,-122],[73,137]])for(const side of [-1,1]){
+  assert(rails.some(rail=>{
+    const c=new T.Box3().setFromObject(rail).getCenter(new T.Vector3());
+    return Math.hypot(c.x-x,c.z+origin+z+side*2.7)<.01;
+  }),'Dock handrail missing at '+[x,z,side]);
+}
+estate.updateWeather({film:.95,puddles:.7,rain:1});
+const pool=estate.details.children.find(o=>o.geometry?.type==='CircleGeometry'&&o.position.x===91);
+assert.equal(pool.position.z,52,'Wet paving must surround the Cabot Square fountain');
+assert(pool.scale.x>10 && pool.scale.y>10,'Rain must preserve the authored puddle footprint');

@@ -679,10 +679,11 @@ export function build(scene, renderer) {
   };
   function updateLighting(dt, place = 'street', rotation = 0, daylight = false, ground = 0, shelter, camera = null, winter = false) {
     const hadSnow = weather.coverage.value > .12;
-    weather.update(dt, mode, place, evening, ground, shelter, winter);
-    snowOverlay.visible = place === 'street' && (!!mode.snow || weather.coverage.value > .18);
-    if (evening && hadSnow !== (weather.coverage.value > .12)) lightContext = null;
     const env = scene.userData.environment;
+    const exposurePlace = place==='street' && env?.covered ? 'covered' : place;
+    weather.update(dt, mode, exposurePlace, evening, ground, shelter, winter);
+    snowOverlay.visible = exposurePlace === 'street' && (!!mode.snow || weather.coverage.value > .18);
+    if (evening && hadSnow !== (weather.coverage.value > .12)) lightContext = null;
     const probe = probeIdentity(place, env);
     const lowCache = !!(env?.quality?.mobile || env?.quality?.preference === 'performance');
     const contextKey = `${place}:${probe}:${evening ? 1 : 0}`;

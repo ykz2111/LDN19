@@ -428,7 +428,7 @@ function runStaticChecks() {
 const VIEWS = [
   {id:'thames-clock',type:'street',x:-11105,s:6820.32,yaw:1.39,pitch:.28,compare:true},
   {id:'thames-eye',type:'street',x:-11125,s:6420,yaw:-1.22,pitch:.24},
-  {id:'thames-tower',type:'street',x:-14400,s:6088,yaw:-2.0,pitch:.1},
+  {id:'thames-tower',type:'street',x:-14400,s:6088,yaw:-2.0,pitch:.1,compare:true},
   {id:'thames-snow',type:'street',x:-12790,s:5890,yaw:0,pitch:.23,winter:true},
   {id:'thames-glass',type:'street',x:-14580,s:6051,yaw:Math.PI,pitch:-.5,glass:true},
   {id:'thames-rain',type:'street',x:-14400,s:6088,yaw:-2,pitch:.1,rain:true},
@@ -441,8 +441,14 @@ const VIEWS = [
   { id:'night-fulton', type:'street', x:0, s:230, yaw:Math.PI/2, pitch:.04, evening:true },
   { id:'night-arena', type:'street', x:86, s:574, yaw:-Math.PI/2, pitch:.04, evening:true },
   { id:'night-outlet', type:'street', x:342, s:662, yaw:-Math.PI/2, pitch:.08, evening:true },
-  { id:'wharf', type:'street', x:0,s:4085,yaw:Math.PI,pitch:.24,level:0 },
-  { id:'wharf-mall', type:'street', x:-40,s:4040,yaw:Math.PI,level:-5 },
+  { id:'wharf', type:'street', x:0,s:4085,yaw:Math.PI,pitch:.24,level:0,compare:true },
+  { id:'wharf-landing', type:'street', x:1,s:4070,yaw:Math.PI,pitch:-.55,level:0 },
+  { id:'wharf-rain', type:'street', x:0,s:4085,yaw:Math.PI,pitch:.24,level:0,rain:true,groundState:{film:.95,puddles:.7} },
+  { id:'wharf-night', type:'street', x:0,s:4085,yaw:Math.PI,pitch:.24,level:0,evening:true },
+  { id:'wharf-clocks', type:'street', x:36,s:4055,yaw:Math.PI,pitch:.12,level:0 },
+  { id:'wharf-mall', type:'street', x:-40,s:4040,yaw:Math.PI,level:-5,compare:true },
+  { id:'wharf-mall-rain', type:'street', x:-40,s:4040,yaw:Math.PI,level:-5,rain:true },
+  { id:'outlet-front',type:'street',x:382.5,s:659,yaw:0,pitch:.22,compare:true },
   { id:'night-baker', type:'street', x:84, s:2460, yaw:Math.PI, pitch:.1, evening:true },
   { id:'night-station', type:'street', x:6, s:2550, yaw:Math.PI-.39, pitch:.1, evening:true },
   { id: 'bollard-pair', label: 'Olympic Way crossing bollard pair', type: 'street', x: 15.7, s: 227, yaw: Math.PI, pitch: -.18 },
@@ -943,7 +949,15 @@ async function main() {
       let triangles=0;
       parked.group.traverse(object=>{if(object.isMesh){const geometry=object.geometry;triangles+=geometry.index?geometry.index.count/3:geometry.attributes.position.count/3;}});
       s.x=parked.x;s.s=parked.s;s.y=s.groundAt(s.x,s.s);
+      s.tube.update(0,0,0);
+      const offered=s.tube.actions[0].hidden===false;
       const mounted=s.toggleCar(),start=s.traffic.x;
+      s.tube.act(0); // A key press can precede the next HUD refresh.
+      const driving=s.tube.mode==='street' && s.traffic.mounted;
+      if(!driving) s.tube.exitToStreet();
+      s.tube.update(0,0,0);
+      check('car-blocks-tube',offered && driving && s.tube.actions[0].hidden,
+        'Bridge Road drivers must leave the car before entering the Tube.');
       s.traffic.update(1,1,0,0,{x:s.x,s:s.s,car:true});
       const moved=s.traffic.x>start+.2;
       const left=s.toggleCar();
@@ -954,10 +968,12 @@ async function main() {
       const failures = [];
       const stops = map.destinations;
       if (map.zone && stops.length === 13) {
-        for (const from of stops) {
+        const banks=[{id:'east-bank',x:-24,s:2278},{id:'west-bank',x:3,s:2278},{id:'york-bank',x:-303,s:2383}];
+        for (const from of [...stops,...banks]) {
           map.update(from.x, from.s, 0);
           for (const to of stops) {
             map.selectDestination(to.id);
+            if(!map.route){failures.push([from.id,to.id,'missing route']);continue;}
             const points = map.route.points;
             for (let i = 1; i < points.length; i++) {
               const a = points[i-1], b = points[i];
@@ -1117,9 +1133,13 @@ async function main() {
         }
         tube.act(2);
         if(!back) tube.update(5.1,0,0);
+        if(back){
+          if(s.interiors.activeId!=='station')return false;
+          s.interact();
+        }
         return facing && limit && closed && stock.count===(met?8:7) && stock.width===(met?2.92:2.63)
           && names.join()===expect.join() && arrival===(back?(met?2:3):(met?3:7))
-          && platform && tube.mode==='street' && s.s===(back?0:2544);
+          && platform && tube.mode==='street' && !s.interiors.active && s.allowed(s.x,s.s) && s.s===(back?0:2544);
       }
       for(const met of [true,false]) for(const back of [false,true]) {
         check('tube-'+(met?'met':'jubilee')+(back?'-north':'-south'),ride(met,back),
@@ -1298,15 +1318,36 @@ async function main() {
         check('tower-lift-'+visit,above && below && district && district===s.thames.district && !district.visible,
           'Lift up, upper glass and void collision, lift down and return to Wembley.');
       }
-      s.teleportTo('street-baker');
-      s.interact();
+      const priorWalk={free:s.free,cp:s.cp,t:s.t};
+      s.free=false;
+      s.cp=0;
+      s.teleportTo('street-olympic');s.update(0);
+      const firstCheckpoint=s.cp===1;
+      s.teleportTo('street-baker');s.update(0);
+      s.interact();s.update(0);
       check('wharf-arrival',s.s===4073 && s.allowed(s.x,s.s),'Baker Street to Canary Wharf entrance.');
+      s.s=4085;s.update(0);
+      check('wharf-station-label',s.bar.querySelector('strong').textContent==='Canary Wharf',
+        'The station approach uses the street landing for its location label.');
+      const stayedAtOne=s.cp===1;
+      simulate(2,'street',0);s.update(0);
+      const raining=s.world.reflectionHidden.some(o=>o.visible);
       s.x=4;s.s=4053;
-      s.interact();
+      s.interact();s.update(0);
       check('wharf-lift',s.y===-5 && s.allowed(s.x,s.s),'Lift to Jubilee concourse.');
+      const dryMall=s.estate.group.visible && s.world.reflectionHidden.every(o=>!o.visible);
+      s.interact();s.update(0);
+      check('wharf-shelter',raining && dryMall && s.y===0 && s.world.reflectionHidden.some(o=>o.visible),
+        'Rain stops in B1 and resumes at the street landing.');
+      simulate(savedForecast,'street',0);s.setFestive(savedSeason);
+      s.interact();
       s.x=0;s.s=4050;
       s.interact();
       check('wharf-return',s.s===2544 && s.allowed(s.x,s.s),'Return to Baker Street.');
+      s.teleportTo('street-steps');s.x=5.5;s.s=575;s.update(0);
+      check('wembley-checkpoints',firstCheckpoint && stayedAtOne && s.cp===2,
+        'Only the Wembley steps advance the walk after Fulton Road.');
+      Object.assign(s,priorWalk);
       s.teleportTo('street-station');
 
       // 7. WebGL postfx capability & active state

@@ -56,3 +56,18 @@ for(const {points} of walks)for(let i=1;i<points.length;i++){
  for(let j=0;j<=10;j++)contact(x+(a-x)*j/10,s+(b-s)*j/10);
 }
 for(const x of [-14584,-14576])for(let s=5989;s<=6051;s++)contact(x,s,true);
+
+// Boat transforms are relative to the district. The shader receives world-space wakes.
+const boats=scene.district.children.filter(o=>o.children[0]?.material?.name==='thames-boat');
+assert.equal(boats.length,6);
+for(const dt of [0,14,73]){
+ scene.update(dt);
+ root.updateMatrixWorld(true);
+ const wakes=scene.waterMesh.material.uniforms.uWakePosDir.value;
+ boats.forEach((boat,i)=>{
+  const p=boat.getWorldPosition(new T.Vector3()),wake=wakes[i];
+  assert(Math.hypot(p.x-wake.x,p.z-wake.y)<.01);
+  const forward=boat.getWorldDirection(new T.Vector3());
+  assert(forward.x*wake.z+forward.z*wake.w>.99,'Boat '+i+' faces away from its wake direction');
+ });
+}

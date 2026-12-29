@@ -1,7 +1,8 @@
 import { lake, paths, roads } from './regentsPlan.js';
 import {riverside, walks, stops as riverStops} from './thamesPlan.js';
-import {atWharf,stops,surfaceStops,paths as estatePaths,mallPaths} from './wharfPlan.js';
+import {atWharf,mallStops,surfaceStops,paths as estatePaths,mallPaths} from './wharfPlan.js';
 import { BAKER, BAKER_STOPS, BAKER_WALKS, bakerStreetAt } from './bakerPlan.js';
+import { bakerBlocked } from './bakerStreet.js';
 import { addButton, addText, setDirectoryOpen } from './hud.js';
 import { registerIcons } from './icons.js';
 import { MAP_ROADS } from './streets.js';
@@ -144,9 +145,21 @@ const RIVER_NETWORK = buildNetwork(walks);
 const estateNetwork=buildNetwork(estatePaths),mallNetwork=buildNetwork(mallPaths);
 const ZONE_NETWORK = buildNetwork(BAKER_WALKS);
 
+// A nearby bridge can be closer than the path along the bank. Check the
+// approach at the same 25 cm spacing used by the walking route tests.
+function clearApproach(from, { point, distance }) {
+  const steps = Math.ceil(distance * 4);
+  for (let i = 1; i <= steps; i++) {
+    const x = from.x + (point.x - from.x) * i / steps;
+    const s = from.s + (point.s - from.s) * i / steps;
+    if (!bakerStreetAt(x, s) || bakerBlocked(x, s)) return false;
+  }
+  return true;
+}
+
 function nearestEdge(point, network) {
+  const candidates = network === ZONE_NETWORK ? [] : null;
   let best = null;
-  let bestDistance = Infinity;
   for (const edge of network.edges) {
     const a = network.nodes[edge.from], b = network.nodes[edge.to];
     const dx = b.x - a.x, ds = b.s - a.s;
@@ -154,18 +167,21 @@ function nearestEdge(point, network) {
     const t = lengthSquared ? Math.max(0, Math.min(1, ((point.x - a.x) * dx + (point.s - a.s) * ds) / lengthSquared)) : 0;
     const projection = { x: a.x + dx * t, s: a.s + ds * t };
     const d = distance(point, projection);
-    if (d < bestDistance) {
-      bestDistance = d;
-      best = { edge, point: projection, distance: d };
-    }
+    if (!candidates && best && d >= best.distance) continue;
+    const candidate = { edge, point: projection, distance: d };
+    if (!best || d < best.distance) best = candidate;
+    candidates?.push(candidate);
   }
-  return best;
+  if (!candidates || !best || clearApproach(point, best)) return best;
+  // Only test nearby alternatives when the closest approach is obstructed.
+  candidates.sort((a, b) => a.distance - b.distance);
+  return candidates.slice(1, 9).find(candidate => clearApproach(point, candidate)) ?? null;
 }
 
 function routeBetween(origin, destination, network) {
   const start = nearestEdge(origin, network);
   const end = nearestEdge(destination, network);
-  if (!start || !end) return { points: [origin, destination], distance: distance(origin, destination) };
+  if (!start || !end) return null;
 
   const direct = start.edge === end.edge
     ? distance(origin, start.point) + distance(start.point, end.point) + distance(end.point, destination)
@@ -207,6 +223,7 @@ function routeBetween(origin, destination, network) {
     }
   }
   if (bestNode < 0 || !Number.isFinite(networkDistance)) {
+    if (network === ZONE_NETWORK) return null;
     return { points: [origin, destination], distance: distance(origin, destination) };
   }
 
@@ -295,7 +312,7 @@ export class LocalMap {
     const river = zone === 'river';
     const estate=zone==='estate'||zone==='mall';
     this.destination = this.route = this.routeOrigin = null;
-    this.destinations = zone==='mall' ? stops.slice(0,4) : estate ? surfaceStops : river ? riverStops : zone ? BAKER_STOPS : this.wembleyStops;
+    this.destinations = zone==='mall' ? mallStops : estate ? surfaceStops : river ? riverStops : zone ? BAKER_STOPS : this.wembleyStops;
     const map = this.map = estate ? {left:20,top:15,west:180,north:3840,scale:1.85,scaleX:2.6} : river ? {left:32,top:50,west:-10700,north:5550,scale:.235} : zone ? ZONE_MAP : MAP;
     const touch = this.touch;
     const district = estate ? 'Canary Wharf · '+(zone==='mall'?'B1':'E14') : river ? 'Thames Walk' : zone ? 'Marylebone · Zone 1' : 'Wembley Park · HA9';
@@ -411,6 +428,12 @@ export class LocalMap {
     if (!forceRoute && !moved) return;
     this.routeOrigin = { x, s };
     this.route = routeBetween({ x, s }, this.destination, zone==='mall'?mallNetwork:zone==='estate'?estateNetwork:zone==='river'?RIVER_NETWORK:zone ? ZONE_NETWORK : NETWORK);
+    if (!this.route) {
+      this.routePath.setAttribute('d', '');
+      this.distanceLabel.textContent = '—';
+      this.routeLabel.textContent = 'Move closer to a path to start routing';
+      return;
+    }
     this.routePath.setAttribute('d', pathData(this.route.points, this.map));
     this.distanceLabel.textContent = `${Math.ceil(this.route.distance)} m`;
     this.routeLabel.textContent = `ROUTE TO ${this.destination.name.toUpperCase()}`;

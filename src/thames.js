@@ -438,7 +438,8 @@ export function buildThames(root, renderer = null){
     const fwdX=-tmpTan.x/tLen,fwdZ=-tmpTan.z/tLen;
     const wave=sampleWaveCPU(WATER_PRESETS.thames,wx,wz,time.value,1,24);
     boat.position.set(tmpPos.x,wave.dy*.65,tmpPos.z);
-    boat.lookAt(tmpPos.x+tmpTan.x,wave.dy*.65,tmpPos.z+tmpTan.z);
+    // Both the path and the hull live in the rotated district's local frame.
+    boat.rotation.set(0,Math.atan2(tmpTan.x,tmpTan.z),0);
     const rightX=-fwdZ,rightZ=fwdX;
     const pitch=(fwdX*wave.normalX+fwdZ*wave.normalZ)*.45;
     const roll=(rightX*wave.normalX+rightZ*wave.normalZ)*.55;

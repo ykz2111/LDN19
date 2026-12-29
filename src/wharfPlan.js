@@ -21,6 +21,7 @@ export const stops = [
 ].map(([x,z,name],i)=>({id:'wharf-'+i,x,s:origin+z,name,type:i?'theatre':'station',yaw:Math.PI}));
 // Route to the street landing around the stairwell wall.
 // The concourse marker stays at the lower end of the flight.
+export const mallStops=stops.slice(0,gates.length);
 export const surfaceStops=stops.map((stop,i)=>i<gates.length
   ? {...stop,s:stop.s+23} : stop);
 export const paths = [

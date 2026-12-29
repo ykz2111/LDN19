@@ -1,6 +1,6 @@
 import {buildThames} from '../thames.js';
 import {stops as riverStops, riverside, floor as riverFloor, lift as riverLift, riverPlace} from '../thamesPlan.js';
-import {atWharf,stops,surfaceStops,walkable,floor,wharfAction,beltSpeed} from '../wharfPlan.js';
+import {atWharf,mallStops,surfaceStops,walkable,floor,wharfAction,beltSpeed} from '../wharfPlan.js';
 import {buildWharf} from '../wharf.js';
 import {presentation} from '../presentation.js';
 import { stepWalker } from '../physics.js';
@@ -707,7 +707,9 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    this.bicycle.setWeather?.(rainFactor,this.evening);
    if(winter!==this.lastWinter){this.population.setWinter?.(winter);this.lastWinter=winter;}
    if (this.population?.group.visible)this.population.update(dt,this.game.camera.position,rainFactor,this.traffic.items);
-   this.vfx?.update(dt,this.game.camera.position,{rain:rainFactor,puddles:this.world.groundWeather.puddles.value,winter,evening:this.evening,outdoor:!(atWharf(this.s)&&this.y<-1)&&!this.interiors?.active&&this.tube?.mode==='street'});
+   // The mall shares the street scene and its escalators, but has a roof.
+   const covered=atWharf(this.s)&&this.y<-1;
+   this.vfx?.update(dt,this.game.camera.position,{rain:rainFactor,puddles:this.world.groundWeather.puddles.value,winter,evening:this.evening,outdoor:!covered&&!this.interiors?.active&&this.tube?.mode==='street'});
    soundTick();
    if(this.sleeping)this.updateSleep(dt);
    this.syncNight();
@@ -719,7 +721,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    const zone=room?(plaza?'plaza':lightContext):lightContext==='street'&&onPitch(this.x,this.s)?'pitch':lightContext;
    const env=this.root.userData.environment??={};
    if(env.zone!==zone)this.game.postfx?.reset();
-   Object.assign(env,{zone,evening:this.evening,film:this.world.groundWeather.film.value,rain:rainFactor,
+   Object.assign(env,{zone,covered,evening:this.evening,film:this.world.groundWeather.film.value,rain:rainFactor,
      winter,wind:forecast.wet?1.7:forecast.snow?.72:1,mode:this.stadiumMode,quality:this.game.quality.profile,
      destination:this.interiors.activeId});
    const inEstate=zone==='street'&&atWharf(this.s);
@@ -870,7 +872,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
     this.walker={x,s,vx:0,vs:0};
    Object.assign(this.walker,{y:this.y,v:this.v});
    stepWalker(this.walker,dt,(a*v+b*u)*speed,(b*v-a*u)*speed+(atWharf(s)?beltSpeed(x,s):0),
-    this.world.groundWeather.slip,(px,ps)=>this.moveAllowed(px,ps),(px,ps)=>this.groundAt(px,ps));
+    covered?0:this.world.groundWeather.slip,(px,ps)=>this.moveAllowed(px,ps),(px,ps)=>this.groundAt(px,ps));
    ({x:this.x,s:this.s,y:this.y,v:this.v}=this.walker);
    x=this.x;s=this.s;spanish=isSpanish(x,s);
    const ground=this.groundAt(x,s);
@@ -883,7 +885,9 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
   this.furniture.update(cam);
   }
    x=this.x;s=this.s;spanish=isSpanish(x,s);
-   if(!this.free&&!riverside(x,s)){if(!this.cp&&Math.abs(x)<=16.5&&s>=230&&s<245)this.cp=1;if(this.cp===1&&Math.abs(x)<=22&&s>=OLYMPIC_STEPS.sStart){this.cp=2}
+   if(!this.free&&!onRiver&&!inEstate&&!bakerStreetAt(x,s)){
+    if(!this.cp&&Math.abs(x)<=16.5&&s>=230&&s<245)this.cp=1;
+    if(this.cp===1&&Math.abs(x)<=22&&s>=OLYMPIC_STEPS.sStart)this.cp=2;
    if(this.cp===2&&((spanish&&x>=SPANISH_STEPS.xBottom-1.5)||(inStadiumPodium(x,s)&&s>=OLYMPIC_STEPS.sEnd))){this.cp=3;this.done=true;sound('complete');this.release();this.best=Math.min(this.best,this.t);
     this.result.innerHTML=`<small>3 / 3 · WEMBLEY STADIUM &amp; SPANISH STEPS</small>
      <h2>Walk complete</h2><div>${time(this.t)} · Best ${time(this.best)}</div>
@@ -943,7 +947,8 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    if(this.scooterReadout){this.scooterReadout.hidden=!this.scooters.mounted&&!this.traffic.mounted;if(this.scooters.mounted)this.scooterReadout.innerHTML=`<small>SHARED E-SCOOTER</small><strong>${(this.scooters.speed*3.6).toFixed(0)}</strong><span>km/h</span>`;else if(this.traffic.mounted)this.scooterReadout.innerHTML=`<small>UK CAR</small><strong>${Math.abs(this.traffic.speed*2.23694).toFixed(0)}</strong><span>mph</span>`;}
    const bar=this.bar;bar.querySelector('b').textContent=this.free?'Free walk':time(this.t);
   if(atWharf(s)){
-   const nearest=stops.reduce((a,b)=>Math.hypot(x-a.x,s-a.s)<Math.hypot(x-b.x,s-b.s)?a:b);
+   const nearby=this.y<-4?mallStops:surfaceStops;
+   const nearest=nearby.reduce((a,b)=>Math.hypot(x-a.x,s-a.s)<Math.hypot(x-b.x,s-b.s)?a:b);
    bar.querySelector('small').textContent=this.y<-4?'CANARY WHARF · B1':'ISLE OF DOGS · E14';
    bar.querySelector('strong').textContent=nearest.name;
    bar.querySelector('section').hidden=true;
