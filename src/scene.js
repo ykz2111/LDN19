@@ -58,7 +58,13 @@ export class SceneManager {
     // If any shader fails to link, stop using the composite path and fall back
     // to drawing the scene straight to the canvas on the next frame.
     this._shaderError = false;
-    renderer.debug.onShaderError = () => { this._shaderError = true; };
+    renderer.debug.onShaderError = (gl, program, vs, fs) => {
+      this._shaderError = true;
+      try {
+        console.warn('Shader compile failed', gl.getProgramInfoLog(program),
+          gl.getShaderInfoLog(vs), gl.getShaderInfoLog(fs));
+      } catch {}
+    };
 
     // The panel can be any shape, a phone's or a wide window's, and can change
     // while the game runs, so the canvas follows the element rather than the

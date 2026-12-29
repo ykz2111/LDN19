@@ -232,6 +232,7 @@ async function launchBrowser(chromePath, width, height, metal) {
     '--use-gl=angle',
     ...(metal ? ['--use-angle=metal'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']),
     '--enable-webgl',
+    '--enable-unsafe-webgpu',
     `--window-size=${width},${height}`,
     `--user-data-dir=${userDataDir}`,
     '--remote-debugging-port=0',
@@ -339,6 +340,62 @@ function runStaticChecks() {
       detail: hasSamples
         ? 'Scene WebGLRenderTarget declares MSAA samples.'
         : 'Scene WebGLRenderTarget omits samples (0× MSAA), bypassing main.js antialias: true.'
+    });
+  }
+
+  // 2b. C2 module graph and feature owners present
+  {
+    const required = [
+      'src/cityLighting.js', 'src/cityShadows.js', 'src/irradianceGrid.js', 'src/contactLight.js',
+      'src/atmosphere.js', 'src/atmosphereFields.js', 'src/weatherNodes.js', 'src/nativeRenderer.js',
+      'src/nativeLighting.js', 'src/nativeGrade.js', 'src/cityTextures.js', 'src/assetLoader.js',
+      'src/heroProps.js', 'src/crowdSkin.js', 'src/crowdMotion.js', 'src/wharfEscalator.js',
+      'src/finish.js', 'tools/playground.html',
+      'vendor/three/three.webgpu.min.js', 'vendor/three/three.tsl.min.js', 'vendor/three/three.core.js',
+      'vendor/three/addons/tsl/display/TRAANode.js', 'vendor/three/addons/tsl/display/BloomNode.js',
+      'vendor/three/addons/tsl/display/GTAONode.js', 'vendor/three/addons/csm/CSMShadowNode.js',
+      'vendor/three/loaders/GLTFLoader.js', 'vendor/three/libs/meshopt_decoder.module.js',
+      'assets/models/modular_street_seating.glb', 'assets/models/planter_box_02.glb',
+      'assets/models/SOURCES.md', 'assets/textures/city/SOURCES.md'
+    ];
+    const missing = required.filter(file => !fs.existsSync(path.join(ROOT, file)));
+    checks.push({
+      id: 'c2-module-graph', kind: 'static', file: 'src/nativeRenderer.js',
+      status: missing.length === 0 ? 'pass' : 'fail',
+      detail: missing.length === 0
+        ? 'Dual-backend, C2.2–C2.6 modules, vendored decoders, GLBs and playground sources resolve.'
+        : 'Missing C2 dependency file(s): ' + missing.join(', ')
+    });
+    const post = read('src/postfx.js');
+    checks.push({
+      id: 'c2-city-lighting-owner', kind: 'static', file: 'src/cityLighting.js',
+      status: post.includes("from './cityLighting.js'") &&
+        fs.readFileSync(path.join(ROOT, 'src/cityLighting.js'), 'utf8').includes('CityShadow') &&
+        fs.readFileSync(path.join(ROOT, 'src/cityLighting.js'), 'utf8').includes('createIrradianceGrid')
+        ? 'pass' : 'fail',
+      detail: 'postfx delegates CSM/GTAO/GI ownership to cityLighting (CityShadow + irradiance grid + horizon buffer).'
+    });
+    const native = read('src/nativeRenderer.js');
+    checks.push({
+      id: 'c2-native-pipeline', kind: 'static', file: 'src/nativeRenderer.js',
+      status: native.includes('crossorigin') ? 'fail' : (native.includes('TRAANode') || native.includes('traa')) &&
+        native.includes('BloomNode') && native.includes('nativeLighting') && native.includes('nativeAtmosphere') &&
+        native.includes('nativeGrade') ? 'pass' : 'fail',
+      detail: 'WebGPU pipeline wires TSL TRAANode, BloomNode, native lighting (CSM + GTAO), atmosphere and grade.'
+    });
+    const loader = read('src/assetLoader.js');
+    checks.push({
+      id: 'c2-asset-loader-paths', kind: 'static', file: 'src/assetLoader.js',
+      status: !loader.includes('three/addons/loaders/') && loader.includes('../vendor/three/loaders/GLTFLoader.js') &&
+        loader.includes('MeshoptDecoder') && !loader.includes('DRACOLoader.js') ? 'pass' : 'fail',
+      detail: 'GLTFLoader/KTX2/Meshopt resolve to vendored files; no missing DRACOLoader import remains.'
+    });
+    const playground = read('tools/playground.html');
+    checks.push({
+      id: 'c2-finish-playground', kind: 'static', file: 'tools/playground.html',
+      status: playground.includes('createPostFX') && playground.includes('postfx.finish.settings') &&
+        playground.includes('postfx.views') && playground.includes('setView') ? 'pass' : 'fail',
+      detail: 'C2.6 playground drives the live finish settings, bloom/eye-adaptation and city diagnostic views.'
     });
   }
 
@@ -1516,6 +1573,44 @@ async function main() {
         status: g.postfx ? 'pass' : 'warn',
         detail: g.postfx ? 'Half-float '+backend+' postfx pipeline initialized.' : 'postfx returned null (using direct forward fallback).'
       });
+
+      // C2 execution evidence (only when the composite pipeline is active).
+      const cityDiag = g.postfx?.diagnostics?.city;
+      if (backend === 'webgl') {
+        check('c2-city-lighting', Boolean(cityDiag?.active && cityDiag?.gridReady && cityDiag?.horizonReady &&
+          cityDiag?.split?.[2] > 50),
+          'cityLighting: CSM splits=' + JSON.stringify(cityDiag?.split ?? null) +
+          ' grid=' + cityDiag?.gridReady + ' horizon=' + cityDiag?.horizonReady);
+        const csm = s.root.children.find(o => o.isDirectionalLight)?.shadow;
+        check('c2-csm-atlas', csm?.isCityShadow === true && csm?.mapSize?.x > 0,
+          'Sun shadow atlas owns ' + (csm?.getViewportCount?.() ?? 0) + ' cascade viewport(s), tile=' + csm?.mapSize?.x);
+        const finishSettings = g.postfx?.finish?.settings;
+        check('c2-finish-grade', Boolean(finishSettings) && g.postfx.views.includes('city-ao') &&
+          g.postfx.views.includes('clipping') && typeof g.postfx.finish.diagnostics?.exposure === 'number',
+          'Finish stage exposes grade/adaptation settings and ' + (g.postfx?.views?.length ?? 0) + ' diagnostic views.');
+        const paving = s.world?.surfaces?.materials?.paving;
+        check('c2-orm-textures', Boolean(paving?.roughnessMap && paving?.metalnessMap &&
+          paving.roughnessMap === paving.metalnessMap && paving.roughnessMap.isCompressedTexture),
+          'City scans use packed KTX2 ORM channels (roughness/metalness share the compressed atlas).');
+      } else {
+        check('c2-webgpu-pipeline', Boolean(g.renderer.isWebGPURenderer && g.postfx?.views?.includes('history') &&
+          g.postfx?.views?.includes('bloom') && g.postfx?.finish?.diagnostics),
+          'WebGPU native pipeline: TAA/velocity, bloom, grade/finish and diagnostic views active.');
+        const sun = s.root.children.find(o => o.isDirectionalLight);
+        check('c2-webgpu-csm', Boolean(sun?.shadow?.shadowNode),
+          'WebGPU sun uses CSMShadowNode; casts shadow=' + Boolean(sun?.castShadow));
+      }
+      const heroTemplates = await import('/src/heroProps.js').then(m => ['seating', 'planter']
+        .map(k => Boolean(m.heroTemplate(k)))).catch(() => [false, false]);
+      check('c2-hero-glbs', heroTemplates.every(Boolean),
+        'Hero GLB templates loaded: seating=' + heroTemplates[0] + ', planter=' + heroTemplates[1]);
+      const skinned = s.population?.group?.children?.filter(c => c.isSkinnedMesh) ?? [];
+      check('c2-crowd-skinning', skinned.length > 0 && skinned.every(m => m.isSkinnedMesh && m.skeleton?.bones?.length > 0),
+        'Crowd garments render through shared SkinnedMesh skeleton (' + skinned.length + ' mesh(es), ' +
+        (skinned[0]?.skeleton?.bones?.length ?? 0) + ' bones); VAT rescoped.');
+      const sky = s.root.children.some(o => o.material?.name === 'LondonSky');
+      check('c2-atmosphere-sky', sky && Boolean(s.root.fog),
+        'Sky dome + cloud volume present with fog/aerial owners on the street scene.');
 
       return checks;
     })()`,opts.timeoutMs);

@@ -256,7 +256,8 @@ export class WorldPopulation {
       yaw,
       speed: speed * (0.88 + rng() * 0.24),
       phase: rng() * Math.PI * 2,
-      idleTimer: 0
+      idleTimer: 0,
+      grip: new THREE.Vector3()
     };
     this.agents.push(agent);
     return agent;
@@ -526,30 +527,31 @@ export class WorldPopulation {
       this._syncAgent(a);
     }
     // Even headways keep the two narrow belt lanes clear of overtaking.
-    const addLoop=(loop,count,surface,rider=false)=>{
+    const addLoop=(loop,count,surface,riderGate=null)=>{
       for(let i=0;i<count;i++){
         const role=['employee','student','tourist','parent','couple'][i%5];
         const horizontal=loop[0][1]===loop[1][1];
         const offset=.78*this.rng()-.25;
-        const path=rider?loop:loop.map(([x,s],k)=>{
+        const path=riderGate?loop:loop.map(([x,s],k)=>{
           const delta=k<2?-offset:offset;
           return horizontal?[x,s+delta]:[x+delta,s];
         });
         const a=this._spawnWalker(role,path,1.12);
-        const leg=i%2?2:0, t=(Math.floor(i/2)+(rider?.5:.2+.6*this.rng()))/(count/2);
+        const leg=i%2?2:0, t=(Math.floor(i/2)+(riderGate?.5:.2+.6*this.rng()))/(count/2);
         a.mode='mall';
-        a.rider=rider;
+        // Riders keep the escalator gate origin so foot IK can find the moving treads.
+        a.rider=riderGate ? [riderGate[0],riderGate[1]] : false;
         a.groundAt=surface;
         a.targetIdx=leg+1;
         a.x=THREE.MathUtils.lerp(path[leg][0],path[leg+1][0],t);
         a.s=THREE.MathUtils.lerp(path[leg][1],path[leg+1][1],t);
         a.yaw=Math.atan2(path[leg+1][0]-a.x,a.s-path[leg+1][1]);
-        if(rider)a.speed=1.12;
+        if(riderGate){a.speed=1.12;a.grip=new THREE.Vector3();}
       }
     };
     for(const loop of mallLoops) addLoop(loop,Math.ceil(Math.hypot(
       loop[1][0]-loop[0][0],loop[1][1]-loop[0][1])/16)*2,mallFloor);
-    for(const gate of gates) addLoop(riderLoop(gate),4,riderFloor(gate),true);
+    for(const gate of gates) addLoop(riderLoop(gate),4,riderFloor(gate),gate);
 
   }
 
@@ -707,7 +709,7 @@ export class WorldPopulation {
     return bb.state;
   }
 
-  update(dt, cameraPos = null, rainFactor = 0, cars = [], view = null, viewerY = 0) {
+  update(dt, cameraPos = null, rainFactor = 0, cars = [], view = null, viewerY = 0, beltTime = null) {
     this.viewerY=viewerY;
     this.cars=cars;
     const stepDt = Math.min(dt, 0.05);
@@ -830,7 +832,7 @@ export class WorldPopulation {
           a.gaze=Math.sin(angle)*(1-a.distance/3);
         }else a.gaze=0;
       }
-      animatePerson(a,riding?0:Math.hypot(a.x-oldX,a.s-oldS),stepDt,now,a.mode==='mall'?0:rainFactor,this.winter);
+      animatePerson(a,riding?0:Math.hypot(a.x-oldX,a.s-oldS),stepDt,now,a.mode==='mall'?0:rainFactor,this.winter,beltTime??now);
     }
 
     for (const p of this.pets) {

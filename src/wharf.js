@@ -8,6 +8,7 @@ import { metricBoxes, groundContacts } from './surfaceBoxes.js';
 import { KitMeshWriter, emitCompiledArchitecture } from './proceduralArchitecture.js';
 import { WATER_PRESETS, createWaterMaterial, createPlanarReflector } from './waterOptics.js';
 import { createCellStreamer } from './districtCells.js';
+import { createHeroProp, heroTemplate } from './heroProps.js';
 
 const CLOCK_ZONES = [
   { city: 'LONDON', offsetHours: 0 },
@@ -623,7 +624,14 @@ export function buildWharf(surfaces = null, renderer = null) {
     if (isOneCanada) {
       // One Canada Square signature flanked planters & warm vertical sconce bars
       for (const sx of [-9.4, 9.4]) {
-        plazaBatch.add(unitBoxGeo, planterMat, x + sx, 0.38, southFace + 3.2, 2.6, 0.74, 1.1, 0, 0, 0, null, true);
+        const heroPlanter = createHeroProp('planter');
+        if (heroPlanter) {
+          heroPlanter.position.set(x + sx, 0, -(southFace + 3.2));
+          heroPlanter.rotation.y = Math.PI / 2;
+          group.add(heroPlanter);
+        } else {
+          plazaBatch.add(unitBoxGeo, planterMat, x + sx, 0.38, southFace + 3.2, 2.6, 0.74, 1.1, 0, 0, 0, null, true);
+        }
         addContactRect(x + sx, southFace + 3.2, 2.6, 1.1);
         for (let j = 0; j < 7; j++) {
           plazaBatch.add(
@@ -991,6 +999,13 @@ export function buildWharf(surfaces = null, renderer = null) {
           col.add(smallRingGeo, bronze, x, 1.39, z, 0.175, 0.175, 0.175, Math.PI / 2, 0, 0, null, false);
         } else if (item.kind === 'bench') {
           const { x, s: z, rot } = item;
+          const heroSeating = createHeroProp('seating');
+          if (heroSeating) {
+            heroSeating.position.set(x, 0.02, -z);
+            heroSeating.rotation.y = rot;
+            cellGroup.add(heroSeating);
+            continue;
+          }
           const cosR = Math.cos(rot), sinR = Math.sin(rot);
           const toWorld = (lx, ly, lz) => [x + lx * cosR - lz * sinR, ly, z + lx * sinR + lz * cosR];
           for (const lx of [-1.16, 1.16]) {

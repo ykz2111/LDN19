@@ -319,11 +319,12 @@ export function createPostFX(renderer) {
     refreshContacts() { lighting.refresh(); },
     setView(name){
       finish.setView(name);
-      lighting.materialView(name==='materials');
+      lighting.materialView(name);
       reset();
     },
     get diagnostics(){return {width:state.rtW,height:state.rtH,scale:state.scale,
-      samples:state.samples,guard:state.guard,bloom:state.bloom,frames:state.frame};},
+      samples:state.samples,guard:state.guard,bloom:state.bloom,frames:state.frame,
+      city:lighting.diagnostics};},
     setSize,
     setRenderScale,
     reset,

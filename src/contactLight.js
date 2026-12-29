@@ -113,9 +113,20 @@ export function createContactLight(uniforms) {
       if (!water) shader.fragmentShader = shader.fragmentShader
         .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin)
         .replace(directionalSample, cascadedSample);
-      if (receiver) shader.fragmentShader = contactShader + '\n' + shader.fragmentShader
-        .replace('#include <aomap_fragment>', indirect)
-        .replace('#include <opaque_fragment>', inspect);
+      if (receiver) {
+        let frag = shader.fragmentShader.replace('#include <opaque_fragment>', inspect);
+        if (frag.includes('#include <aomap_fragment>')) {
+          frag = frag.replace('#include <aomap_fragment>', indirect);
+        } else {
+          // Photo relief expands aomap_fragment before this hook runs, so the
+          // trailing include in `indirect` must not be expanded a second time.
+          const expanded = indirect.replace('  #include <aomap_fragment>', '');
+          frag = frag.replace(
+            'vec3 outgoingLight = totalDiffuse + totalSpecular + totalEmissiveRadiance;',
+            `${expanded}\n  vec3 outgoingLight = totalDiffuse + totalSpecular + totalEmissiveRadiance;`);
+        }
+        shader.fragmentShader = contactShader + '\n' + frag;
+      }
     };
     mat.needsUpdate = true;
   }

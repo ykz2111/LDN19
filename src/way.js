@@ -937,10 +937,15 @@ export function build(scene, renderer) {
   }
   function setQuality(q){
     configureRelief(q);
-    if(sun.shadow.mapSize.x!==q.shadow){
+    // The three-cascade sun atlas splits one map across three tiles, so each
+    // tile uses half the single-map resolution (capped at 1024 to bound memory).
+    const shadowTile = sun.shadow.isCityShadow
+      ? Math.min(1024, Math.max(512, Math.round(q.shadow*.5)))
+      : q.shadow;
+    if(sun.shadow.mapSize.x!==shadowTile){
       sun.shadow.map?.dispose();
       sun.shadow.map=null;
-      sun.shadow.mapSize.set(q.shadow,q.shadow);
+      sun.shadow.mapSize.set(shadowTile,shadowTile);
       sun.shadow.normalBias = Math.min(.075,1.55*76/q.shadow);
       sun.shadow.radius = q.shadow/1536;
       sun.shadow.needsUpdate=true;

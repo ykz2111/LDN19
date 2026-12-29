@@ -51,7 +51,7 @@ function ride(a,time){
   const centre=i*treadPitch+phase;
   a.treadZ=(centre-d)*dir;
   a.treadY=treadTop(centre);
-  a.grip.set(x+dir*railOffset,railY(d)+.042,-a.s);
+  (a.grip ??= new THREE.Vector3()).set(x+dir*railOffset,railY(d)+.042,-a.s);
   return weight;
 }
 
@@ -106,6 +106,7 @@ export function drape(actor,parts,now,dt,pitch,sway){
     c.vSway=(c.vSway-w*s)*decay;
   }
   c.time=now;
+  if(!parts.hem)return;
   parts.hem.rotation.set(c.pitch,-.65*c.sway,c.sway);
   if(parts.scarfTail)parts.scarfTail.rotation.set(-.028-Math.abs(c.pitch)*1.25,0,c.sway*1.6);
 }

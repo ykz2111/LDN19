@@ -119,33 +119,40 @@ test('createCellStreamer enforces 195m/228m hysteresis and increments generation
   streamer.dispose();
 });
 
-test('contactLight binds newly revealed materials on Canary Wharf, Wharf B1, Thames, and cell transitions', () => {
-  const contacts = createContactLight(THREE);
+test('contactLight binds newly revealed materials on Canary Wharf, Wharf B1, Thames, and cell transitions', async () => {
+  const { createCityUniforms } = await import('../src/cityLighting.js');
+  const contacts = createContactLight(createCityUniforms());
   const scene = new THREE.Scene();
   scene.userData.environment = { zone: 'street', covered: false, cellGen: 0 };
-  const vp = new THREE.Matrix4();
-  const eye = new THREE.Vector3();
   const cam = new THREE.PerspectiveCamera();
 
   const wembleyMesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial({ name: 'wembley-stone' }));
   scene.add(wembleyMesh);
   cam.position.set(0, 1.7, -200);
-  contacts.begin(scene, null, vp, eye, cam);
-  assert.ok(wembleyMesh.material.customProgramCacheKey().includes('-contact1'));
+  contacts.begin(scene, cam);
+  assert.ok(wembleyMesh.material.customProgramCacheKey().includes('-city-light'));
 
   // Add Canary Wharf mesh while zone stays 'street' and move camera to Wharf (s = 4050 -> z = -4050)
   const wharfMesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial({ name: 'wharf-paving' }));
   scene.add(wharfMesh);
   cam.position.set(0, 1.7, -4050);
-  contacts.begin(scene, null, vp, eye, cam);
-  assert.ok(wharfMesh.material.customProgramCacheKey().includes('-contact1'), 'Wharf entry should auto-bind contactLight');
+  contacts.begin(scene, cam);
+  assert.ok(wharfMesh.material.customProgramCacheKey().includes('-city-light'), 'Wharf entry should auto-bind contactLight');
 
   // Stream a new cell inside Wharf (same district, cellGen increments)
   const cellMesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial({ name: 'wharf-cell-detail' }));
   scene.add(cellMesh);
   scene.userData.environment.cellGen = 1;
-  contacts.begin(scene, null, vp, eye, cam);
-  assert.ok(cellMesh.material.customProgramCacheKey().includes('-contact1'), 'Cell generation bump should auto-bind contactLight');
+  contacts.begin(scene, cam);
+  assert.ok(cellMesh.material.customProgramCacheKey().includes('-city-light'), 'Cell generation bump should auto-bind contactLight');
+
+  // Transparent/emissive receivers still get the cascaded shadow variant.
+  const glassMesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial({ name: 'glass', transparent: true }));
+  scene.add(glassMesh);
+  contacts.refresh();
+  contacts.begin(scene, cam);
+  assert.ok(glassMesh.material.customProgramCacheKey().includes('-city-csm'), 'Non-receiver should get shadow-only variant');
 
   contacts.dispose();
+  assert.ok(!wembleyMesh.material.customProgramCacheKey().includes('-city-light'), 'dispose restores original material hooks');
 });

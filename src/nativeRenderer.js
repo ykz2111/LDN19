@@ -86,8 +86,13 @@ export async function createNativeRenderer(options) {
   renderer.EnvironmentGenerator = PMREMGenerator;
   renderer.createPipeline = () => createPipeline(renderer);
   const converted = new WeakMap();
-  renderer.setRenderObjectFunction((object,scene,camera,geometry,material,group,lights,clip,id) => {
-    if (material.isShaderMaterial) {
+  // Override renderObject itself rather than setRenderObjectFunction: the TSL
+  // RTT/TAA/GTAO passes temporarily clear the render-object hook while a nested
+  // PassNode renders the scene, which would otherwise leak raw ShaderMaterials
+  // into the NodeBuilder.
+  const renderObject = renderer.renderObject.bind(renderer);
+  renderer.renderObject = function(object,scene,camera,geometry,material,group,lights,clip,id) {
+    if (material?.isShaderMaterial) {
       const source = material;
       if (!converted.has(source)) {
         const node = shaderNode(source);
@@ -97,8 +102,8 @@ export async function createNativeRenderer(options) {
       }
       material = converted.get(source);
     }
-    renderer.renderObject(object,scene,camera,geometry,material,group,lights,clip,id);
-  });
+    return renderObject(object,scene,camera,geometry,material,group,lights,clip,id);
+  };
   return renderer;
 }
 
@@ -123,7 +128,7 @@ function createPipeline(renderer) {
     const outputs = {final:grade.color,lighting:world.getTextureNode('output'),history:temporal,
       velocity:vec3(vectors.xy.abs().mul(30),0),bloom:glare,pregrade:resolved};
     const pipeline = new RenderPipeline(renderer,outputs[view]);
-    pipeline.outputColorTransform = view !== 'final';
+    pipeline.outputColorTransform = view === 'final';
     return {scene,camera,world,beauty,temporal,lighting,air,grade,glare,pipeline,outputs,
       dispose() {
         for (const pass of [pipeline,grade,film,glare,temporal,beauty,lighting,world]) pass.dispose();
@@ -141,7 +146,7 @@ function createPipeline(renderer) {
       view = views.includes(name) ? name : 'final';
       if (graph) {
         graph.pipeline.outputNode = graph.outputs[view];
-        graph.pipeline.outputColorTransform = view !== 'final';
+        graph.pipeline.outputColorTransform = view === 'final';
         graph.pipeline.needsUpdate = true;
       }
       reset();

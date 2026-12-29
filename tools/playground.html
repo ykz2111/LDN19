@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LDN19 · C2.6 Finish Playground</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0b1016; color: #e6edf3; font: 13px/1.45 system-ui, sans-serif; overflow: hidden; }
+  #stage { position: fixed; inset: 0; }
+  #stage canvas { display: block; width: 100%; height: 100%; }
+  #panel {
+    position: fixed; top: 14px; right: 14px; width: 300px; max-height: calc(100% - 28px);
+    overflow: auto; padding: 14px 16px 16px; border-radius: 14px;
+    background: rgba(11, 17, 24, .82); border: 1px solid rgba(255, 255, 255, .14);
+    backdrop-filter: blur(12px); box-shadow: 0 14px 38px rgba(0, 0, 0, .45);
+  }
+  #panel h1 { margin: 0 0 4px; font-size: 15px; letter-spacing: .02em; }
+  #panel p { margin: 0 0 12px; color: #9fb1c1; font-size: 12px; }
+  .row { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: center; margin-bottom: 10px; }
+  .row label { color: #cbd8e3; }
+  .row output { font-variant-numeric: tabular-nums; color: #8fd3ff; min-width: 44px; text-align: right; }
+  input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: #64c8ff; }
+  select, button {
+    font: inherit; color: inherit; background: #142131; border: 1px solid rgba(255, 255, 255, .16);
+    border-radius: 8px; padding: 6px 9px; cursor: pointer;
+  }
+  button.active { background: #1d4a6b; border-color: #64c8ff; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .readout { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.12);
+    font-family: ui-monospace, monospace; font-size: 11px; color: #9fb1c1; white-space: pre-wrap; }
+  .hint { position: fixed; left: 14px; bottom: 12px; color: #6f8396; font-size: 11px; }
+</style>
+<div id="stage"></div>
+<aside id="panel">
+  <h1>C2.6 Finish Playground</h1>
+  <p>Postfx + finish stage controls on a synthetic HDR test scene (AgX, bloom, eye adaptation, film grade and diagnostic views).</p>
+  <div class="row">
+    <label for="view">Diagnostic view</label>
+    <select id="view"></select>
+    <select id="sceneMode" aria-label="Scene mode">
+      <option value="day">Day test scene</option>
+      <option value="evening">Evening test scene</option>
+      <option value="night">Night test scene</option>
+    </select>
+  </div>
+  <div class="buttons" id="views"></div>
+  <div class="row"><label for="bloom">Veiling bloom</label><output id="o_bloom"></output>
+    <input id="bloom" type="range" min="0" max="2" step="1" value="2"></div>
+  <div class="row"><label for="threshold">Highlight threshold</label><output id="o_threshold"></output>
+    <input id="threshold" type="range" min="0.8" max="4" step="0.05" value="1.7"></div>
+  <div class="row"><label for="grade">Film stock grade</label><output id="o_grade"></output>
+    <input id="grade" type="range" min="0" max="1" step="0.01" value="0.85"></div>
+  <div class="row"><label for="contrast">Contrast</label><output id="o_contrast"></output>
+    <input id="contrast" type="range" min="0.85" max="1.25" step="0.005" value="1.025"></div>
+  <div class="row"><label for="adaptation">Eye adaptation</label><output id="o_adaptation"></output>
+    <input id="adaptation" type="range" min="0" max="0.6" step="0.01" value="0.24"></div>
+  <div class="row"><label for="compensation">Exposure trim (stops)</label><output id="o_compensation"></output>
+    <input id="compensation" type="range" min="-2" max="2" step="0.05" value="0"></div>
+  <div class="row">
+    <label for="cityLight">C2.2 city lighting (CSM / GTAO / GI)</label>
+    <input id="cityLight" type="checkbox" checked>
+  </div>
+  <div class="readout" id="readout">initialising…</div>
+</aside>
+<div class="hint">Local vendored Three.js r188 · runs with the game's src/postfx.js + src/finish.js</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "../vendor/three/three.module.min.js",
+    "three/webgpu": "../vendor/three/three.webgpu.min.js",
+    "three/tsl": "../vendor/three/three.tsl.min.js",
+    "three/addons/": "../vendor/three/addons/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { createPostFX } from '../src/postfx.js';
+
+const stage = document.getElementById('stage');
+const readout = document.getElementById('readout');
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.AgXToneMapping;
+renderer.toneMappingExposure = 1;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+stage.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0a1018);
+scene.userData.environment = {
+  zone: 'street', covered: false, evening: false,
+  quality: { bloom: 2, mobile: false, preference: 'auto', level: 0, shadow: 1024 }
+};
+
+const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 220);
+camera.position.set(7.5, 4.6, 12.5);
+camera.lookAt(0, 1.5, 0);
+
+const hemi = new THREE.HemisphereLight(0x9fb8d8, 0x2a2620, 0.55);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffe0b8, 3.1);
+sun.position.set(8, 12, 6);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.near = 1;
+sun.shadow.camera.far = 50;
+sun.shadow.camera.left = -16;
+sun.shadow.camera.right = 16;
+sun.shadow.camera.top = 16;
+sun.shadow.camera.bottom = -16;
+scene.add(sun);
+
+const floor = new THREE.Mesh(
+  new THREE.PlaneGeometry(60, 60),
+  new THREE.MeshStandardMaterial({ color: 0x4a4e55, roughness: 0.72, metalness: 0.08, name: 'playground-paving' })
+);
+floor.rotation.x = -Math.PI / 2;
+floor.receiveShadow = true;
+scene.add(floor);
+
+// Diffuse colour chart for white balance and grade, plus HDR emitters for
+// highlight clipping, bloom and veiling glare.
+const chart = [
+  [0xb84a3a, -4.6], [0xc9a13b, -3.1], [0x5a9a5f, -1.6], [0x5f86b8, 0], [0x8f62a8, 1.6],
+  [0xdad7cf, 3.1], [0x8d949c, 4.6]
+].map(([color, x]) => {
+  const mesh = new THREE.Mesh(
+    new THREE.SphereGeometry(0.42, 32, 20),
+    new THREE.MeshStandardMaterial({ color, roughness: 0.48, metalness: 0.06 })
+  );
+  mesh.position.set(x, 0.42, 2.6);
+  mesh.castShadow = true;
+  scene.add(mesh);
+  return mesh;
+});
+
+const emitters = [
+  { color: 0xffb36b, intensity: 34, x: -5.2, y: 2.4, z: -2.8, r: 0.34 },
+  { color: 0x7fd4ff, intensity: 18, x: -1.8, y: 3.1, z: -3.4, r: 0.26 },
+  { color: 0xfff1d6, intensity: 11, x: 2.2, y: 2.0, z: -2.6, r: 0.5 },
+  { color: 0xff5d5d, intensity: 46, x: 5.0, y: 2.8, z: -3.0, r: 0.2 }
+].map(def => {
+  const mesh = new THREE.Mesh(
+    new THREE.SphereGeometry(def.r, 24, 16),
+    new THREE.MeshStandardMaterial({
+      color: 0x000000, emissive: def.color, emissiveIntensity: def.intensity, roughness: 0.35
+    })
+  );
+  mesh.position.set(def.x, def.y, def.z);
+  mesh.userData.baseIntensity = def.intensity;
+  scene.add(mesh);
+  return mesh;
+});
+
+const mirror = new THREE.Mesh(
+  new THREE.TorusKnotGeometry(1.05, 0.27, 200, 24),
+  new THREE.MeshStandardMaterial({ color: 0xb9c8d6, roughness: 0.18, metalness: 0.85 })
+);
+mirror.position.set(0, 1.7, 0);
+mirror.castShadow = true;
+scene.add(mirror);
+
+const postfx = createPostFX(renderer);
+const profile = scene.userData.environment.quality;
+postfx.setQuality(profile);
+
+const settings = postfx.finish.settings;
+settings.bloom = 2;
+settings.threshold = 1.7;
+settings.grade = 0.85;
+settings.contrast = 1.025;
+settings.adaptation = 0.24;
+settings.compensation = 0;
+
+const viewSelect = document.getElementById('view');
+for (const name of postfx.views) {
+  const option = document.createElement('option');
+  option.value = name;
+  option.textContent = name;
+  viewSelect.append(option);
+}
+viewSelect.value = 'final';
+viewSelect.addEventListener('change', () => postfx.setView(viewSelect.value));
+
+const controls = ['bloom', 'threshold', 'grade', 'contrast', 'adaptation', 'compensation'];
+for (const name of controls) {
+  const input = document.getElementById(name);
+  const output = document.getElementById('o_' + name);
+  const sync = () => {
+    settings[name] = Number(input.value);
+    if (name === 'bloom') {
+      profile.bloom = settings.bloom;
+      postfx.setQuality(profile);
+    }
+    output.textContent = name === 'bloom' ? ['off', '1 mip', '4 mip'][settings.bloom] : Number(input.value).toFixed(2);
+  };
+  input.addEventListener('input', sync);
+  sync();
+}
+
+document.getElementById('sceneMode').addEventListener('change', event => {
+  const mode = event.target.value;
+  const env = scene.userData.environment;
+  env.evening = mode !== 'day';
+  const scale = mode === 'night' ? 0.09 : mode === 'evening' ? 0.42 : 1;
+  sun.intensity = 3.1 * (mode === 'night' ? 0.12 : mode === 'evening' ? 0.55 : 1);
+  sun.color.setHex(mode === 'night' ? 0x9eb4d8 : mode === 'evening' ? 0xffc890 : 0xffe0b8);
+  hemi.intensity = 0.55 * scale;
+  for (const emitter of emitters) emitter.material.emissiveIntensity = emitter.userData.baseIntensity * (mode === 'day' ? 1 : mode === 'evening' ? 0.8 : 0.65);
+  postfx.reset();
+});
+
+document.getElementById('cityLight').addEventListener('change', event => {
+  scene.userData.environment.zone = event.target.checked ? 'street' : 'studio';
+  postfx.refreshContacts();
+  postfx.reset();
+});
+
+function resize() {
+  const width = stage.clientWidth || window.innerWidth;
+  const height = stage.clientHeight || window.innerHeight;
+  renderer.setSize(width, height, false);
+  camera.aspect = width / height;
+  camera.updateProjectionMatrix();
+  const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+  postfx.setSize(size.x, size.y);
+}
+new ResizeObserver(resize).observe(stage);
+resize();
+postfx.setSize(renderer.domElement.width, renderer.domElement.height);
+
+let last = performance.now();
+let elapsed = 0;
+let diagnosticsTick = 0;
+renderer.setAnimationLoop(() => {
+  const now = performance.now();
+  const dt = Math.min((now - last) / 1000, 0.1);
+  last = now;
+  elapsed += dt;
+  mirror.rotation.y = elapsed * 0.45;
+  mirror.rotation.x = Math.sin(elapsed * 0.35) * 0.35;
+  for (const [i, mesh] of chart.entries()) {
+    mesh.position.y = 0.42 + Math.sin(elapsed * 1.3 + i * 0.7) * 0.06;
+  }
+  postfx.render(scene, camera, dt);
+  diagnosticsTick += dt;
+  if (diagnosticsTick > 0.12) {
+    diagnosticsTick = 0;
+    const f = postfx.finish.diagnostics;
+    const d = postfx.diagnostics;
+    const city = d.city;
+    readout.textContent =
+      `view      ${viewSelect.value}\n` +
+      `backend   ${renderer.capabilities.isWebGL2 ? 'WebGL2' : 'WebGL1'}\n` +
+      `frame     ${d.frames}  ${d.width}×${d.height}  scale ${d.scale.toFixed(2)}\n` +
+      `exposure  ${f.exposure?.toFixed?.(3) ?? '—'}  eyeEV ${f.eyeEV?.toFixed?.(3) ?? '—'}\n` +
+      `luminance ${f.luminance != null ? f.luminance.toExponential(2) : 'measuring…'}\n` +
+      `glare     ${f.levels ?? 0} mip(s)\n` +
+      `city      ${city ? `on=${city.active} grid=${city.gridReady} horizon=${city.horizonReady} split=${city.split.map(v => v.toFixed(0)).join('/')}` : 'n/a'}`;
+  }
+});
+</script>
+</html>

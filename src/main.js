@@ -8,6 +8,7 @@ import { themeColor } from './theme.js';
 import { preloadWembleyTextures } from './photoSurfaces.js';
 
 import { initCityTextures } from './cityTextures.js';
+import { preloadHeroModels } from './heroProps.js';
 
 const stage = document.getElementById('stage');
 
@@ -27,7 +28,7 @@ async function createRenderer() {
 const renderer = await createRenderer();
 
 initCityTextures(renderer);
-await preloadWembleyTextures();
+await Promise.all([preloadWembleyTextures(), preloadHeroModels(renderer)]);
 
 // Phones report a device pixel ratio of 3, which means rendering nine times the
 // pixels for a difference nobody can see and a frame rate everybody can. The

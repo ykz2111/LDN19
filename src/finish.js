@@ -2,7 +2,7 @@
 // quad sees AgX and sRGB; neither glare nor adaptation feeds back into TAA.
 import * as THREE from 'three';
 
-const VIEWS = ['final', 'lighting', 'history', 'bloom', 'linear', 'materials', 'pregrade', 'meter', 'weights', 'clipping'];
+const VIEWS = ['final', 'lighting', 'history', 'bloom', 'linear', 'materials', 'pregrade', 'meter', 'weights', 'clipping', 'city-ao', 'city-bent', 'city-gi', 'city-cascade'];
 const VERTEX = /* glsl */`
 varying vec2 vUv;
 void main() {
@@ -99,10 +99,11 @@ void main() {
   if (uView == 5) c = texture2D(tColor, uv).rgb;
   if (uView == 7) c = vec3(texture2D(tMeter, vUv).r);
   if (uView == 8) c = vec3(texture2D(tMeter, vUv).g);
+  if (uView >= 10) c = texture2D(tColor, uv).rgb;
   gl_FragColor = vec4(max(c, vec3(0.)), 1.);
 `;
 const OUTPUT = LINEAR_OUTPUT + /* glsl */`
-  if (uView != 4 && uView != 5 && uView != 7 && uView != 8) {
+  if (uView != 4 && uView != 5 && uView != 7 && uView != 8 && uView < 10) {
     #include <tonemapping_fragment>
   }
   if (uView == 0 || uView == 9) {

@@ -5,6 +5,7 @@ import * as THREE from 'three';
 export class CityShadow extends THREE.LightShadow {
   constructor() {
     super(new THREE.OrthographicCamera());
+    this.isCityShadow = true;
     this.cameras = [this.camera, new THREE.OrthographicCamera(), new THREE.OrthographicCamera()];
     this.frustums = [new THREE.Frustum(), new THREE.Frustum(), new THREE.Frustum()];
     this.matrices = [this.matrix, new THREE.Matrix4(), new THREE.Matrix4()];

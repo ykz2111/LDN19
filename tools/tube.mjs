@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { registerHooks } from 'node:module';
 
 registerHooks({
@@ -88,7 +89,7 @@ assert.equal(stationExit(FINCHLEY), null);
 assert.equal(stationExit(BERMONDSEY_INDEX), null);
 
 // 5. Announcements routing + every clip file exists on disk
-const audioDir = path.resolve(new URL('../assets/audio/tube', import.meta.url).pathname);
+const audioDir = path.resolve(fileURLToPath(new URL('../assets/audio/tube', import.meta.url)));
 const referencedClips = new Set(['doors', 'gap']);
 for (const met of [false, true]) {
   for (const stop of serviceIndices(met)) {
