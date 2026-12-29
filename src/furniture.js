@@ -1,3 +1,4 @@
+import {litterBin} from '../assets/meshes/city.js';
 import * as THREE from 'three';
 import { terrainY } from './coords.js';
 import { revolve, cleanMesh, toGeometry } from './procedural-mesh.js';
@@ -261,8 +262,7 @@ export function buildFurniture(scene, surfaces) {
   function bin(s, x) {
     const b = block(s);
     const y0 = terrainY(x, s);
-    b.bodyBatch.add(CYLINDER, S['metal-dark'], trs(x, y0 + 0.55, -s, 0.28, 1.1, 0.28));
-    b.bodyBatch.add(CYLINDER, S['metal'], trs(x, y0 + 1.13, -s, 0.3, 0.07, 0.3));
+    b.detailBatch.add(litterBin, S['metal-dark'], trs(x,y0,-s,1,1,1));
     castShadow(s, x, y0, 1.2, 0.7);
   }
 

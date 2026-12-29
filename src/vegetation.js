@@ -149,7 +149,7 @@ function scatterLeaves(acc, path, crownCenter, spec, rand, fromT = 0.22) {
       const jitter = new THREE.Vector3(rand() - 0.5, rand() * 0.55 + 0.15, rand() - 0.5).normalize();
       const normal = jitter.lerp(outward, 0.48).normalize();
       const petiole = sample.p.clone().addScaledVector(normal, 0.015 + rand() * 0.02);
-      appendLeafCard(acc, petiole, normal, spec.leaf * (0.82 + rand() * 0.32), spec.tint, rand);
+      appendLeafCard(acc, petiole, normal, spec.leaf * (1.96 + rand() * 0.72), spec.tint, rand);
     }
   }
 }
@@ -303,10 +303,11 @@ export function buildTreeVariantGeometries(variantIndex, seed = 17) {
   };
 }
 
+const prototypes=[];
 export function streetTreePrototypes(count = 8) {
-  const out = [];
-  for (let i = 0; i < count; i++) out.push(buildTreeVariantGeometries(i % SPECIES.length, 40 + i * 89));
-  return out;
+  for (let i=prototypes.length;i<count;i++)
+    prototypes.push(buildTreeVariantGeometries(i % SPECIES.length,40+i*89));
+  return prototypes.slice(0,count);
 }
 
 function canvasMap(draw) {
@@ -404,14 +405,36 @@ function drawOvate(g, w, h) {
   g.restore();
 }
 
+const leafWind={value:new THREE.Vector2()};
+export function setLeafWind(time,strength){
+  leafWind.value.set(time,strength);
+}
 const foliageCache = new Map();
 export function createFoliageMaterial(kind = 'palmate') {
   const key = kind === 'ovate' ? 'ovate' : 'palmate';
   if (foliageCache.has(key)) return foliageCache.get(key);
-  const map = canvasMap(key === 'ovate' ? drawOvate : drawPalmate);
+  // A short spray occupies each card. Overlap the base of each leaf
+  // with the stem and retain coverage when distant mip levels merge.
+  const leaf=document.createElement('canvas');
+  leaf.width=leaf.height=256;
+  const draw=key==='ovate'?drawOvate:drawPalmate;
+  draw(leaf.getContext('2d'),256,256);
+  const map=canvasMap(g=>{
+    g.strokeStyle='#635828';
+    g.lineWidth=4;
+    g.beginPath(); g.moveTo(128,256); g.lineTo(128,74); g.stroke();
+    for(const [y,angle,size] of [[237,-.95,142],[210,.89,155],[177,-.78,154],
+      [155,.73,142],[121,-.41,134],[105,.38,120]]){
+      g.save();
+      g.translate(128,y);
+      g.rotate(angle);
+      g.drawImage(leaf,-size*.5,-size*.9,size,size);
+      g.restore();
+    }
+  });
   const material = new THREE.MeshStandardMaterial({
     map,
-    alphaTest: 0.42,
+    alphaTest: 0.29,
     side: THREE.DoubleSide,
     roughness: 0.62,
     metalness: 0,
@@ -420,6 +443,23 @@ export function createFoliageMaterial(kind = 'palmate') {
     envMapIntensity: 0.38
   });
   material.name = `foliage-${key}`;
+  // Diffuse leaf transmission on the shaded underside.
+  material.onBeforeCompile = shader => {
+    shader.uniforms.leafWind=leafWind;
+    shader.vertexShader='uniform vec2 leafWind;\n'+shader.vertexShader.replace('#include <begin_vertex>', `
+      #include <begin_vertex>
+      // Card v=0 stays attached to the petiole. Phase follows the branch.
+      if(leafWind.y>0.0){
+        float phase=position.x*1.7+position.z+position.y*.7;
+        #ifdef USE_INSTANCING
+          phase+=instanceMatrix[3].x*.22+instanceMatrix[3].z*.14;
+        #endif
+        transformed.xz+=vec2(.014,.007)*leafWind.y*uv.y*sin(phase+leafWind.x*3.2);
+      }`);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>',  `
+      if (!gl_FrontFacing) outgoingLight += diffuseColor.rgb * reflectedLight.indirectDiffuse * vec3(.32,.54,.19);
+      #include <opaque_fragment>`);
+  };
   foliageCache.set(key, material);
   return material;
 }

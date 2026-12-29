@@ -27,3 +27,24 @@ for(const [index,mode] of ['off','height','final-uv','hit-miss','normal','covera
 setPhotoDiagnostic();
 assert.equal(shader.uniforms.pomDiagnostic.value,0);
 console.log('Photo relief sampling, directional light and diagnostics passed');
+
+const {qualityProfile,AdaptiveQuality}=await import('../src/quality.js');
+const {configureRelief}=await import('../src/photoSurfaces.js');
+const {albedo}=await import('../src/cityTextures.js');
+assert.equal(await albedo('paving',()=>42),42,'without Worker the JPEG path is used');
+for(const [mobile,name,range] of [[true,'auto',0],[false,'performance',0],[false,'auto',38],[false,'cinematic',52]]){
+  configureRelief(qualityProfile(mobile,name));
+  assert.equal(shader.uniforms.pomRange.value,range);
+}
+for(const mobile of [true,false]){
+  const controller=new AdaptiveQuality(mobile,'auto');
+  const start=controller.scale;
+  for(let i=0;i<45;i++) controller.sample(1/(mobile?30:60));
+  assert.equal(controller.scale,start);
+  for(let i=0;i<45;i++) controller.sample(1/20);
+  assert(controller.scale<start);
+  for(let i=0;i<45*10;i++) controller.sample(1/20);
+  assert.equal(controller.scale,controller.profile.minScale);
+  assert.equal(controller.profile.level,4);
+}
+console.log('Texture fallback, relief budgets and adaptive quality checks passed');

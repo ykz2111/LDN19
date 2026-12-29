@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { lake, paths, roads, approach, spans, deckHeight, props, fences, garden, inLake } from './regentsPlan.js';
+import { createCellStreamer } from './districtCells.js';
 import {
   WATER_PRESETS,
   sampleWaveCPU,
@@ -363,39 +364,29 @@ function dress({part,box,beam},items,detail){
 }
 
 function stream(root,lamps){
-  const cells=new Map();
   for(const item of props){
-    const x=Math.floor(item.x/128)*128+64,s=Math.floor(item.s/128)*128+64;
-    const key=x+':'+s;
-    if(!cells.has(key))cells.set(key,{x,s,items:[],far:new T.Group()});
-    const cell=cells.get(key);
-    cell.items.push(item);
     if(item.kind==='lamp')lamps.push([item.x,item.s,0,4.4,0xffd69a,true]);
   }
-  for(const cell of cells.values()){
-    const writer=batch(cell.far);
-    dress(writer,cell.items.filter(p=>p.kind==='tree'),false);
-    writer.finish();
-    root.add(cell.far);
-  }
-  return (camera,active)=>{
-    for(const cell of cells.values()){
-      const distance=Math.hypot(cell.x-camera.position.x,cell.s+camera.position.z);
-      const near=active && distance<(cell.detail?228:195);
-      cell.far.visible=!near;
-      if(near && !cell.detail){
-        cell.detail=new T.Group();
-        const writer=batch(cell.detail);
-        dress(writer,cell.items,true);
-        writer.finish();
-        root.add(cell.detail);
-      }else if(!near && cell.detail){
-        for(const m of cell.detail.children)m.dispose();
-        root.remove(cell.detail);
-        cell.detail=null;
-      }
+  return createCellStreamer({
+    root,
+    items: props,
+    cellSize: 128,
+    enter: 195,
+    leave: 228,
+    getCoords: item => [item.x, item.s],
+    buildFar(farGroup, cellItems) {
+      const treesOnly = cellItems.filter(p => p.kind === 'tree');
+      if (!treesOnly.length) return;
+      const writer = batch(farGroup);
+      dress(writer, treesOnly, false);
+      writer.finish();
+    },
+    buildNear(detailGroup, cellItems) {
+      const writer = batch(detailGroup);
+      dress(writer, cellItems, true);
+      writer.finish();
     }
-  };
+  });
 }
 
 function flock(root){
@@ -491,12 +482,13 @@ export function buildPark(root,lamps,renderer=null){
   bridges(fixed);
   gates(fixed);
   fixed.finish();
-  const updateCells=stream(root,lamps), swim=flock(root);
+  const cellStreamer=stream(root,lamps), swim=flock(root);
   let t=0, lastEnv=null;
   return {
     lakeMesh,
+    get generation(){ return cellStreamer.generation; },
     update(dt,camera,active,env,envState=null){
-      updateCells(camera,active);
+      cellStreamer.update(camera,active);
       if(!active)return;
       t+=dt;
       if(envState)lastEnv=envState;

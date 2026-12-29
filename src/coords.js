@@ -1,3 +1,5 @@
+import { riverside, floor as riverFloor } from './thamesPlan.js';
+import { atWharf } from './wharfPlan.js';
 import { parkAt, parkFloor } from './regentsPlan.js';
 import { m35Floor } from './bakerPlan.js';
 
@@ -252,6 +254,8 @@ export function onPitch(x,s) {
 
 // Authoritative walkable floor elevation at any (x, s)
 export function groundAt(x, s) {
+  if (atWharf(s)) return 0;
+  if (riverside(x,s)) return riverFloor(x,s) ?? 5;
   if (parkAt(x,s)) return parkFloor(x,s) ?? .055;
   if (onPitch(x,s)) return -3.98;
   // Station upper terrace & grand stairs + Bridge Road (A4089) overbridge deck

@@ -1,26 +1,6 @@
 import * as THREE from 'three';
 
-// Two tiles in a shared monochrome atlas. UVs on the batch, not the source
-// model, select brushed fur or jersey. No per-person texture allocations.
-let atlas;
-function clothAtlas() {
-  if (atlas) return atlas;
-  const bytes = new Uint8Array(128*64*4);
-  for (let y=0;y<64;y++) for (let x=0;x<128;x++) {
-    const n = (y*128+x)*4;
-    const value = x < 64
-      ? 202+23*Math.sin((x+y%2)*Math.PI/2)+16*Math.cos(y*Math.PI)
-      : 200+26*Math.sin(x*5+.09*y)+24*Math.cos(x*13+y*.28);
-    bytes[n]=bytes[n+1]=bytes[n+2]=value;
-    bytes[n+3]=255;
-  }
-  atlas = new THREE.DataTexture(bytes,128,64);
-  atlas.generateMipmaps=true;
-  atlas.minFilter=THREE.LinearMipmapLinearFilter;
-  atlas.magFilter=THREE.LinearFilter;
-  atlas.needsUpdate=true;
-  return atlas;
-}
+import {textileMap} from '../assets/meshes/textiles.js';
 
 // Pose skeletons in root space and submit their parts together. Group
 // visibility matters too (e.g. a folded umbrella and its shaft).
@@ -50,9 +30,7 @@ export function crowdBatches(root) {
         surface.color.set(0xffffff);
         if (fabric) {
           template=template.clone();
-          const uv=template.attributes.uv;
-          for(let i=0;i<uv.count;i++) uv.setX(i,.02+.46*uv.getX(i)+(fabric==='fur'?.5:0));
-          surface.map=clothAtlas();
+          surface.map=textileMap(template,fabric);
         }
         bucket = {geometry:template, surface, owned: template!==geometry, capacity:0, shadows:false};
         buckets.set(key, bucket);
@@ -136,7 +114,7 @@ export function distantCrowd(root,capacity) {
     batch.count=0;
     for(const a of agents){
       const g=a.char.group;
-      if(!g.visible || g.userData.lod<2)continue;
+      if(!g.visible || g.userData.culled || g.userData.lod<2)continue;
       const {skin,hair,topColor,pantsColor}=g.userData.palette;
       g.updateMatrix();
       world.copy(g.matrix);
@@ -153,8 +131,11 @@ export function distantCrowd(root,capacity) {
     }
     batch.visible=batch.count>0;
     if(batch.visible){
-      batch.instanceMatrix.needsUpdate=true;
-      batch.instanceColor.needsUpdate=true;
+      for(const attribute of [batch.instanceMatrix,batch.instanceColor]){
+        attribute.clearUpdateRanges();
+        attribute.addUpdateRange(0,batch.count*attribute.itemSize);
+        attribute.needsUpdate=true;
+      }
     }
   };
 }

@@ -22,7 +22,9 @@ export function radioContext({ roomId = null, spec = null, inCourtyard = false,
     if (spec?.outlet) return 'mall';
     return null;
   }
-  if (tubeMode && tubeMode !== 'street') return tubeMode === 'ride' ? null : 'station';
+  // Underground platforms and carriages use the local procedural busker &
+  // commuter music channels in tubeAudio.js rather than an external stream.
+  if (tubeMode && tubeMode !== 'street') return null;
   return street === 'London Designer Outlet' ? 'mall' : null;
 }
 

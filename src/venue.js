@@ -91,6 +91,35 @@ export function buildArena(surfaces){
   box(m.white,0,9,59,46,.55,10);
   sign('The O₂',0,10.8,53.9,13,4);
   sign('ARENA',0,6,118.92,9,2);
+  // North Greenwich Underground (Jubilee line) station entrance pavilion on Peninsula Square.
+  // Placed clear of the s >= 9 lampposts/planters and the central avenue.
+  {
+    const sx = -14.2, ss = 4.4;
+    wall(sx - 2.2, ss, 1.1, 5.4, 5.0, 0x164191);
+    box(0x2054b5, sx - 1.55, 2.4, ss, .18, 4.4, 5.0);
+    box(steel, sx + .3, 4.75, ss, 5.2, .36, 5.6);
+    box(m.glass, sx + .3, 4.97, ss, 4.8, .08, 5.2);
+    for (const dz of [-2.3, 2.3]) {
+      rod(0x1b4ca8, sx + 2.3, 0, ss + dz, sx + 1.6, 4.7, ss + dz, .18);
+      obstacles.push([sx + 1.9, sx + 2.7, ss + dz - .35, ss + dz + .35]);
+    }
+    box(0x102336, sx - 1.5, 1.7, ss, .22, 3.2, 3.4);
+    box(m.light, sx + .3, 4.52, ss, 3.8, .07, 4.2);
+    const ngSign = print(1024, 256, g => {
+      g.fillStyle = '#0e2854'; g.fillRect(0, 0, 1024, 256);
+      g.fillStyle = '#7b858f'; g.fillRect(0, 0, 1024, 18);
+      g.beginPath(); g.arc(130, 134, 68, 0, Math.PI * 2); g.lineWidth = 22; g.strokeStyle = '#dc241f'; g.stroke();
+      g.fillStyle = '#0019a8'; g.fillRect(34, 110, 192, 48);
+      g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = 'bold 24px Arial'; g.fillText('UNDERGROUND', 130, 135, 178);
+      g.textAlign = 'left';
+      g.font = 'bold 72px Arial'; g.fillText('NORTH GREENWICH', 258, 104, 730);
+      g.fillStyle = '#ffd670'; g.font = 'bold 42px Arial';
+      g.fillText('JUBILEE LINE  ·  PLATFORMS ↓', 258, 184, 730);
+    }, true);
+    panel(ngSign, sx + 2.95, 4.75, ss, 5.4, 1.35, Math.PI / 2);
+    panel(ngSign, sx + .3, 4.75, ss + 2.85, 4.8, 1.2, 0);
+  }
   for(let s=68;s<119;s+=6){
     box(steel,0,9.5,s,19,.26,.34);
     for(const x of [-6,0,6])box(m.white,x,9.29,s,3,.12,.35);

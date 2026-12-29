@@ -5,7 +5,8 @@ import {atWharf} from "./wharfPlan.js";
 import * as THREE from 'three';
 import { addTheatreEntrance } from './troubadourRoom.js';
 import { createWeather, forecasts } from './weather.js';
-import { setPhotoSun } from './photoSurfaces.js';
+import {setLeafWind} from './vegetation.js';
+import { configureRelief, setPhotoSun } from './photoSurfaces.js';
 import { buildResidences } from './residences.js';
 import { buildOutlet } from './outlet.js';
 import { buildOlympic2019 } from './olympic2019.js';
@@ -688,7 +689,8 @@ export function build(scene, renderer) {
     if (evening && hadSnow !== (weather.coverage.value > .12)) lightContext = null;
     const probe = probeIdentity(place, env);
     const lowCache = !!(env?.quality?.mobile || env?.quality?.preference === 'performance');
-    const contextKey = `${place}:${probe}:${evening ? 1 : 0}`;
+    setLeafWind(weather.clock.value,lowCache?0:env?.wind??1);
+    const contextKey = `${place}:${probe}:${evening}:${mode.wet}:${mode.fog}:${lowCache}`;
     if (contextKey !== lightContext || rotation !== lightRotation || windowLight !== daylight) {
       windowLight = daylight;
       lightContext = contextKey;
@@ -747,6 +749,12 @@ export function build(scene, renderer) {
           ambient.color.setHex(0xfff8ef);
           ambient.intensity = 0.05;
           targetExposure = place === 'suite' ? 1.18 : 1.12;
+        }
+        if (daylight && (mode.wet || mode.fog || evening)) {
+          // Cooler overcast window bounce, warmer practicals after dusk.
+          hemi.color.lerp(new THREE.Color(evening?0xffd5a4:0xd9e6f4),.42);
+          hemi.intensity *= evening?.72:.88;
+          scene.environmentIntensity *= evening?.84:.94;
         }
         night.visible = false;
       } else {
@@ -881,7 +889,10 @@ export function build(scene, renderer) {
       const river=riverside(camera.position.x,-camera.position.z);
       const showWembley=!estate&&!river&&!baker&&zone!=='pitch';
       bakerStreet.group.visible=baker;
+      const prevParkGen = park.generation;
       park.update(dt,camera,baker,env,waterEnv);
+      if (park.generation !== prevParkGen) weather.bind(bakerStreet.group);
+      env.cellGen = (park.generation || 0) + (env.wharfCellGen || 0) + (env.thamesCellGen || 0);
       wembleyStatic.visible=showWembley;
       district.group.visible=showWembley;
       stadium.group.visible=!estate&&!river&&!baker;
@@ -901,10 +912,13 @@ export function build(scene, renderer) {
     park.renderReflection(scene, camera, true, [...reflectionHidden, ...extraHidden], env?.quality);
   }
   function setQuality(q){
+    configureRelief(q);
     if(sun.shadow.mapSize.x!==q.shadow){
       sun.shadow.map?.dispose();
       sun.shadow.map=null;
       sun.shadow.mapSize.set(q.shadow,q.shadow);
+      sun.shadow.normalBias = Math.min(.075,1.55*76/q.shadow);
+      sun.shadow.radius = q.shadow/1536;
       sun.shadow.needsUpdate=true;
     }
     stadium.setQuality(q);

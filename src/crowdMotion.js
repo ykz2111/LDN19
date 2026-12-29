@@ -15,7 +15,7 @@ function placeFoot(actor,hip,phase){
   const g=actor.char.group;
   const x=hip.position.x*g.scale.x;
   const z=hip.zStep*g.scale.z;
-  const floor=groundAt(actor.x+x*cos(actor.yaw)+z*sin(actor.yaw),
+  const floor=(actor.groundAt||groundAt)(actor.x+x*cos(actor.yaw)+z*sin(actor.yaw),
                        actor.s+x*sin(actor.yaw)-z*cos(actor.yaw));
   hip.yStep=.056+clamp((floor-g.position.y)/g.scale.y,-.24,.24);
   if(swing) hip.yStep-=sin(PI*u)*(.105+.044*actor.jog)*actor.stride;
@@ -36,7 +36,7 @@ export function animatePerson(a,travel,dt,now,rain,winter){
   const speed=travel/max(dt,.0001);
   a.jog+=(smoothstep(speed,1.52,2.1)-a.jog)*response(dt,8);
   a.stride+=(smoothstep(speed,.08,.92)-a.stride)*response(dt,12);
-  a.reach=.279+a.jog*.073;
+  a.reach=.279+.026*sin(a.seed*3)+a.jog*.073;
   a.phase=(a.phase+travel*tau/(4*a.reach*group.scale.z))%tau;
   if(group.userData.lod>=2)return;
 
@@ -49,8 +49,9 @@ export function animatePerson(a,travel,dt,now,rain,winter){
   flex(rightLeg,height);
   torso.position.y=height;
   torso.rotation.set(.025+.093*rain+.118*a.jog+.012*sin(t*2.2),-.105*stride,.023*sin(t)+.027*stride);
-  leftArm.rotation.x=.39*stride;
-  rightArm.rotation.x=-.39*stride;
+  const swing=(.37+.08*cos(a.seed))*stride;
+  leftArm.rotation.x=swing;
+  rightArm.rotation.x=-swing;
   leftArm.elbow.rotation.x=rightArm.elbow.rotation.x=-.13-.71*a.jog;
   leftArm.rotation.z=-.064;
   rightArm.rotation.z=.064;
@@ -87,6 +88,17 @@ export function animatePerson(a,travel,dt,now,rain,winter){
     p.cup.rotation.x=-rightArm.rotation.x-rightArm.elbow.rotation.x-torso.rotation.x;
   }
   if(p.winter)p.winter.visible=winter;
+  if(p.purchase){
+    p.purchase.visible=!!a.purchased;
+    rightArm.rotation.x*=.35;
+    if(a.activity==='browse')head.rotation.y=.46*sin(1.42*t);
+  }
+  if(p.model){
+    leftArm.rotation.x=rightArm.rotation.x=-.26;
+    leftArm.elbow.rotation.x=rightArm.elbow.rotation.x=-1.24;
+    head.rotation.x+=.12;
+  }
+  head.rotation.y+=.75*(a.gaze||0);
   if(p.umbrella){
     p.umbrella.visible=rain>.32;
     if(p.umbrella.visible){

@@ -31,3 +31,7 @@ filtered, levelled and encoded as 24 kHz mono MP3.
 
 - [London Underground — train at Finchley Road, kwahmah_02](https://freesound.org/people/kwahmah_02/sounds/266917/) ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)). The Finchley Road arrival and Wembley Park departure use excerpts from 8–16 seconds. The Wembley Park arrival joins “This is” and the destination from the same recording.
 - [Metropolitan Line S8 Train Announcements at Baker Street Station](https://www.youtube.com/watch?v=0y2HHPzv2a0). The approaching Baker Street, Baker Street arrival and next stop Finchley Road clips use excerpts around 17–22, 46–47 and 69–73 seconds. Redistribution permission is unverified.
+
+## Jubilee extension and ambient commuter clips
+
+Station name and interchange announcements for Bond Street through North Greenwich (`bond-street.mp3` through `north-greenwich.mp3` and `*-change.mp3`), plus the short commuter chatter snippets (`chatter-01.mp3` through `chatter-12.mp3`), were synthesised locally with macOS British English voices (`say`) and filtered with `ffmpeg` as 24 kHz mono MP3 files for offline playback.

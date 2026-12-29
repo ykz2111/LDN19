@@ -10,6 +10,7 @@ import {Scene} from '../scene.js';
 import {addText,addButton,clearHUD} from '../hud.js';
 import {registerIcons} from '../icons.js';
 import {Tube} from '../tube.js';
+import {BAKER_INDEX, WESTMINSTER_INDEX, LONDON_BRIDGE_INDEX, NORTH_GREENWICH_INDEX} from '../railPlan.js';
 import {Interiors,DOORS,TOURS} from '../interiors.js';
 import {COURTYARD_PROFILES} from '../courtyards.js';
 import {tourMenu} from '../tourMenu.js';
@@ -32,6 +33,7 @@ import {soundDispose, sound, soundUnlock, soundAttachListener, soundTick, soundP
 import {radioContext, radioPlayback, radioUnlock, radioDispose} from '../radio.js';
 import {WorldPopulation} from '../population.js';
 import {createProceduralVfx} from '../vfx.js';
+import {nearestOverheadShelter} from '../districtCells.js';
 import {createFestive} from '../festive.js';
 const time=t=>`${String(Math.floor(t/60)).padStart(2,'0')}:${(t%60).toFixed(1).padStart(4,'0')}`;
 const BIKE_CORNERS=[[-1,-1],[1,-1],[-1,1],[1,1],[0,0]];
@@ -86,13 +88,14 @@ export class BootScene extends Scene {
     if(/^Digit[0-9]$/.test(e.code)){e.preventDefault();if(!e.repeat)this.localMap.selectIndex(e.code==='Digit0'?9:Number(e.code.slice(-1))-1);return}
     return;
    }
+   if(this.tube?.loungeOpen)return;
    if(e.code==='Escape' && this.interiors?.active?.spec.suite) {
     e.preventDefault();
     if(!e.repeat) this.leaveAccommodationRoom();
     return;
    }
    if(e.code==='KeyG'){e.preventDefault();if(!e.repeat)this.setTeleportOpen(true);return}
-   if(this.tube?.mode!=='street'&&['KeyB','KeyV','KeyF','KeyM'].includes(e.code))return;
+   if(this.tube?.mode!=='street'&&['KeyB','KeyV','KeyF','KeyM','KeyR'].includes(e.code))return;
    if(e.code==='KeyQ'&&this.interiors?.roomTours?.[1]&&!this.interiors.inCourtyard&&!this.interiors.active?.spec.suite){
     e.preventDefault();if(!e.repeat)this.enterAccommodationRoom(this.interiors.roomTours[1].id);return;
    }
@@ -403,7 +406,11 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
  /// platforms from the ticket hall.
  estateAction(){
    if(atWharf(this.s))return wharfAction(this.x,this.s,this.y);
-   if(Math.hypot(this.x-BAKER_STOPS[0].x,this.s-BAKER_STOPS[0].s)<3)return {label:'Jubilee · Fast travel to Canary Wharf',dest:'wharf-0'};
+   if(Math.hypot(this.x-BAKER_STOPS[0].x,this.s-BAKER_STOPS[0].s)<3)return {label:'Baker Street · Underground platforms',tubeStop:BAKER_INDEX};
+   if(riverside(this.x,this.s)&&!this.upperBridge){
+     if(Math.hypot(this.x+10945,this.s-6792)<6)return {label:'Westminster · Jubilee platforms',tubeStop:WESTMINSTER_INDEX};
+     if(Math.hypot(this.x+13810,this.s-5982)<6)return {label:'London Bridge · Jubilee platforms',tubeStop:LONDON_BRIDGE_INDEX};
+   }
  }
  interact(){
   if(riverLift(this.x,this.s,this.upperBridge)&&!this.interiors.active){
@@ -419,6 +426,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
   if(!this.interiors.active&&this.tube.mode==='street'){
     const action=this.estateAction();
     if(action){
+      if(action.tubeStop!=null)return this.tube.enterAt(action.tubeStop);
       if(action.dest)return this.teleportTo(action.dest);
       Object.assign(this,{x:action.x,s:action.s,y:action.y,v:0,walker:null,yaw:Math.PI});
       this.game.postfx?.reset();
@@ -433,7 +441,15 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    }else if(!this.interiors.active.spec.flatExit) this.leaveAccommodationRoom();
    return;
   }
-   if(this.interiors.active){this.leaveBuilding();return}
+   if(this.interiors.active){
+    if(this.interiors.activeId==='greenwich'&&this._greenwichReturnToTube){
+     this._greenwichReturnToTube=false;
+     this.tube.enterAt(NORTH_GREENWICH_INDEX);
+     return;
+    }
+    this.leaveBuilding();
+    return;
+   }
   if(onPitch(this.x,this.s)){this.teleportTo('street-stadium',this.teleport.destination('street-stadium'));return}
   if(Math.abs(this.x)<7 && Math.abs(this.s-655)<4){this.teleportTo('stadium-pitch',this.teleport.destination('stadium-pitch'));return}
   const door=this.interiors.nearDoor(this.x,this.s);
@@ -573,6 +589,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    this.tip.hidden=false;return true;
   }
   enterBuilding(id){
+   this._greenwichReturnToTube=false;
    sound('doorOpen');
    if(this.bikeButton)this.bikeButton.hidden=true;
    if(this.scooterButton)this.scooterButton.hidden=true;
@@ -589,6 +606,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
   this.setPrompt(true);
  }
  leaveBuilding(){
+  this._greenwichReturnToTube=false;
   this.suiteReturn.hidden=true;
   this._fromCourtDoor=false;
   sound('doorClose');
@@ -713,7 +731,6 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    this.scooters.setWeather?.(rainFactor,this.evening);
    this.bicycle.setWeather?.(rainFactor,this.evening);
    if(winter!==this.lastWinter){this.population.setWinter?.(winter);this.lastWinter=winter;}
-   if (this.population?.group.visible)this.population.update(dt,this.game.camera.position,rainFactor,this.traffic.items);
    // The mall shares the street scene and its escalators, but has a roof.
    const inEstate=!this.interiors?.active&&this.tube?.mode==='street'&&atWharf(this.s);
    const covered=inEstate&&this.y<-1;
@@ -727,26 +744,40 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    const plaza=this.interiors.activeId==='greenwich'&&this.interiors.s<61;
    const lightContext=plaza?'street':room?(room.spec.suite?'suite':courtView?'courtyard':'lobby'):this.tube?.mode==='street'?'street':this.tube?.onPlatform?'platform':'train';
    const zone=room?(plaza?'plaza':lightContext):lightContext==='street'&&onPitch(this.x,this.s)?'pitch':lightContext;
+   this.population.group.visible=zone==='street' && !covered;
+   if(this.population.group.visible)this.population.update(dt,this.game.camera.position,rainFactor,this.traffic.items,this.game.camera);
    const env=this.root.userData.environment??={};
    if(env.zone!==zone||env.covered!==covered)this.game.postfx?.reset();
-   const shelter=courtView?room.spec.courtyard.shelter:[0,6,23,7];
+   const autoShelter=courtView?null:nearestOverheadShelter(this.x,this.s,this.y);
+   const shelter=courtView?room.spec.courtyard.shelter:covered?[this.x,-this.s,220,220]:autoShelter.rect;
    // Absolute shelter underside heights in world metres: the station barrel
-   // vault is about 12.2 m, Wharf ribs reach 6 m, and its B1 deck underside is -0.36 m.
-   const coverHeight=courtView?(room.spec.courtyard.coverHeight??1e6):covered?-.36:inEstate?6:12.2;
+   // vault is about 12.2 m, Wharf ribs reach 6.1 m, and its B1 deck underside is -0.36 m.
+   const coverHeight=courtView?(room.spec.courtyard.coverHeight??1e6):covered?-.36:autoShelter.ceilingY;
    Object.assign(env,{zone,covered,evening:this.evening,film:this.world.groundWeather.film.value,rain:rainFactor,
      winter,wind:forecast.wet?1.7:forecast.snow?.72:1,mode:this.stadiumMode,quality:this.game.quality.profile,
      destination:this.interiors.activeId,coverHeight});
    if(inEstate&&!this.estate){
-    this.estate=buildWharf(this.world?.surfaces);this.root.add(this.estate.group);
+    this.estate=buildWharf(this.world?.surfaces,this.game.renderer);this.root.add(this.estate.group);
     this.world.bindWeather(this.estate.group);
     districtDirty=true;
    }
    if(this.estate){
     if(this.estate.group.visible!==inEstate)districtDirty=true;
     this.estate.group.visible=inEstate;
-    if(inEstate)this.estate.update(dt,{film:this.world.groundWeather.film.value,
+    if(inEstate){
+     const prevGen=this.estate.generation;
+     this.estate.update(dt,{film:this.world.groundWeather.film.value,
       puddles:this.world.groundWeather.puddles.value,snow:this.world.groundWeather.snow.value,
-      rain:rainFactor,evening:this.evening});
+      rain:rainFactor,evening:this.evening},this.world.waterEnv,this.game.camera,true);
+     env.wharfCellGen=this.estate.generation;
+     if(this.estate.generation!==prevGen){
+      this.world.bindWeather(this.estate.group);
+      districtDirty=true;
+     }
+    }else if(env.wharfCellGen){
+     this.estate.update(0,{},this.world.waterEnv,this.game.camera,false);
+     env.wharfCellGen=this.estate.generation;
+    }
    }
    if(districtDirty){
     this.game.postfx?.refreshContacts?.();
@@ -796,6 +827,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    cam.position.set(position.x,position.y+(spec.entry?.eye??1.66),position.z);
    cam.rotation.set(this.pitch,-this.yaw,0,'YXZ');
    this.bob=0;
+   if(spec.id==='greenwich')this.tube.syncVenueEntry(this.interiors.s<=18);
    if(this.interiors.atTrain){this.descend();return}
    this.bar.hidden=false;
    this.bar.classList.toggle('representative',!!spec.representative&&!spec.suite);
@@ -829,7 +861,9 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
     this.tip.hidden=this.touch;
    }else{
     if(!spec.suite){
-     if(spec.id==='greenwich')this.tip.textContent=this.touch?'Return via the door button':'F · Return to previous location';
+     if(spec.id==='greenwich')this.tip.textContent=this.interiors.s<=18
+       ?(this.touch?'Tap Tube icon for North Greenwich · door button returns':'T · North Greenwich platforms  ·  F · Return')
+       :(this.touch?'Return via the door button':'F · Return to previous location');
      else if(this.tourMenu)this.tip.textContent=this.touch?'':'F · Leave building';
      else this.tip.textContent=this.touch?'Walk around · exit button steps outside':'Walk around · F steps outside';
     }
@@ -1009,12 +1043,15 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
  }
  preRender(renderer,camera){
   const onRiver=riverside(this.x,this.s)&&!this.interiors.active&&this.tube.mode==='street';
+  const inEstate=!this.interiors.active&&this.tube.mode==='street'&&atWharf(this.s)&&this.y>=-1;
   const extraHidden=this.vfx?.group?[this.vfx.group]:[];
   if(onRiver&&this.thames){
    this.thames.renderReflection(this.root,camera,[...(this.world?.reflectionHidden??[]),...extraHidden],this.game.quality.profile);
+  }else if(inEstate&&this.estate){
+   this.estate.renderReflection(this.root,camera,[...(this.world?.reflectionHidden??[]),...extraHidden],this.game.quality.profile);
   }else if(!this.interiors.active&&this.tube.mode==='street'){
    this.world?.renderParkReflection(camera,this.root.userData.environment,extraHidden);
   }
  }
- dispose(){this.presentation?.dispose();this.thames?.dispose();this.world?.dispose?.();this.world?.stadium.dispose();radioDispose();soundDispose();this.ctrl.abort();this.interiors?.dispose();this.teleport?.dispose();this.localMap?.dispose();this.bicycle?.dispose();this.scooters?.dispose();clearHUD();if(this.surfaces)this.surfaces.dispose()}
+ dispose(){this.presentation?.dispose();this.thames?.dispose();this.estate?.dispose?.();this.world?.dispose?.();this.world?.stadium.dispose();radioDispose();soundDispose();this.ctrl.abort();this.interiors?.dispose();this.teleport?.dispose();this.localMap?.dispose();this.bicycle?.dispose();this.scooters?.dispose();clearHUD();if(this.surfaces)this.surfaces.dispose()}
 }

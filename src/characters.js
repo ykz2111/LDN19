@@ -1,3 +1,4 @@
+import {face,jacket} from '../assets/meshes/city.js';
 import * as THREE from 'three';
 
 // Shared geometry and material caches so 100+ characters & pets stay lightweight.
@@ -49,6 +50,8 @@ const HAIR_COLORS = [0x1c1714, 0x3b281e, 0x6b4423, 0xb58545, 0x8c3b23, 0x9aa0a6]
 const PANTS_COLORS = [0x1f2937, 0x2c3e50, 0x374151, 0x1e293b, 0x4b5563, 0x3b2f2f];
 
 const ROLE_PALETTES = {
+  shopper: [0xad543b,0x356875,0x733e59],
+  jogger: [0xced34f,0x376b8a,0x96405c],
   supporter: [0xb12932, 0xeee7d9, 0x79222d, 0x1b2b44],
   steward: [0xced43e, 0xe9a235],
   tourist: [0xb44f29, 0x586546, 0xa98149, 0x456183, 0x683747],
@@ -147,12 +150,16 @@ export function createCharacter(role = 'student', rng = Math.random, opts = {}) 
   }
   group.add(torso);
 
-  const chest = new THREE.Mesh(cylGeo(.19,.168,.52,12), mat(topColor, 0.8));
-  chest.scale.z=.68;
-  chest.position.y = 0.26;
+  const chest = new THREE.Mesh(jacket, mat(topColor, 0.8));
+  chest.scale.x=.96+.025*(style%4);
+  if(style%3===1 && role!=='jogger'){
+    taper(torso,topColor,0,-.041,0,.199,.195,.134,42).rotation.x=Math.PI;
+    for(const side of [-1,1])block(torso,0x363638,side*.12,.123,.093,.076,.013,.012,16).rotation.z=side*.3;
+  }
   chest.castShadow = true;
   torso.add(chest);
-  chest.userData.fabric = 'knit';
+  chest.userData.fabric = role==='employee'||role==='teacher'?'twill'
+    : role==='jogger'||role==='steward'?'shell':'knit';
 
   // Collar / scarf / lanyard detail
   if (role === 'employee' || role === 'teacher') {
@@ -175,9 +182,8 @@ export function createCharacter(role = 'student', rng = Math.random, opts = {}) 
   head.position.set(0, 0.58, 0);
   torso.add(head);
 
-  const skull = new THREE.Mesh(sphGeo(0.125, 10, 8), mat(skin, 0.72));
-  skull.position.y = 0.11;
-  skull.scale.set(.84,1.08,.96);
+  const skull = new THREE.Mesh(face, mat(skin, 0.72));
+  skull.scale.x=.96+.023*(style%5);
   skull.castShadow = true;
   head.add(skull);
 
@@ -209,7 +215,10 @@ export function createCharacter(role = 'student', rng = Math.random, opts = {}) 
   }
   for(const side of [-1,1]) {
     feature(side*.104,.097,-.004,1.45,2.55,1.9,skin,30);
-    eyes.push(feature(side*.044,.114,.11,.82,.62,.56,0x352926));
+    feature(side*.04,.113,.104,1.39,.59,.39,0xd4c7b9,10);
+    eyes.push(feature(side*.04,.114,.108,.69,.62,.44,0x352926));
+    feature(side*.053,.082,.088,3.8,2.1,1.6,skin,13);
+    if(style%4===3) oval(head,hair,side*.091,.132,-.048,.029,.092,.073,20);
     if (role==='student' && style%3===0) {
       feature(side*.123,.108,0,2.1,4.6,4.1,0x242c38);
       feature(side*.11,.17,-.017,1.7,6.6,1.6,0x242c38).rotation.z=side*.16;
@@ -255,7 +264,7 @@ export function createCharacter(role = 'student', rng = Math.random, opts = {}) 
   const rightArm = makeArm(0.235);
   torso.add(leftArm, rightArm);
 
-  let camera, cup, phone, umbrella, winter;
+  let camera, cup, phone, umbrella, winter, purchase, model;
   // Role-specific props
   if (role === 'student' && !isChild) {
     // Backpack
@@ -267,7 +276,17 @@ export function createCharacter(role = 'student', rng = Math.random, opts = {}) 
       block(torso,0x2d3442,.117*side,.353,.096,.033,.345,.034).rotation.z=side*.12;
     }
     block(torso,0x30373f,0,.196,-.237,.23,.112,.033);
-    if (rng() > 0.5) {
+    if (opts.model) {
+      model=new THREE.Group();
+      torso.add(model);
+      model.position.set(0,.22,.33);
+      block(model,0xcba985,0,0,0,.48,.023,.32);
+      for(const side of [-1,1]){
+        block(model,0xfff3dd,side*.12,.068,0,.14,.12,.19);
+        for(let i=0;i<3;i++) block(model,0x586673,side*.12,.046+.027*i,.096,.105,.014,.004);
+      }
+      block(model,0xe4ddca,0,.103,0,.11,.029,.082);
+    } else if (rng() > 0.5) {
       // Coffee cup in right hand
       cup = new THREE.Mesh(cylGeo(0.036, 0.028, 0.11, 8), mat(0xf8fafc, 0.4));
       cup.position.set(0, -.265, .053);
@@ -293,19 +312,23 @@ export function createCharacter(role = 'student', rng = Math.random, opts = {}) 
     const book = new THREE.Mesh(boxGeo(0.06, 0.22, 0.18), mat(0x7c2d12, 0.75));
     book.position.set(-0.02, -0.34, 0.06);
     leftArm.add(book);
-  } else if (role === 'parent' && !isChild && rng() > 0.5) {
+  } else if (role==='shopper' || (role === 'parent' && !isChild && rng() > 0.5)) {
     // Shopping bag
     const bag = new THREE.Mesh(boxGeo(0.12, 0.26, 0.24), mat(pick([0xd97706, 0x2563eb, 0x16a34a], rng), 0.8));
-    bag.position.set(0.03, -.4, 0.02);
-    rightArm.elbow.add(bag);
+    bag.position.set(0.055, -.46, 0.02);
+    const parcel=new THREE.Group();
+    parcel.add(bag);
+    if(role==='shopper') purchase=parcel;
+    for(const z of [-.045,.045]) block(parcel,0x574639,.046,-.307,z,.01,.095,.01);
+    rightArm.elbow.add(parcel);
   }
 
   if (opts.outdoor) {
-    if (!isChild && (role==='student' || role==='couple') && !cup) {
+    if (!isChild && (role==='student' || role==='couple') && !cup && !model) {
       phone = block(rightArm.elbow,0x12161a,0,-.307,.016,.067,.135,.012);
       block(phone,0x6a8393,0,0,-.51,.91,.89,.1);
     }
-    if (style % 3 === 0 && !isChild && role !== 'couple') {
+    if (style % 3 === 0 && !model && !isChild && role !== 'couple') {
       umbrella = new THREE.Group();
       leftArm.elbow.add(umbrella);
       umbrella.position.y = -.264;
@@ -330,7 +353,7 @@ export function createCharacter(role = 'student', rng = Math.random, opts = {}) 
   }
   return {
     group,
-    parts: { torso, head, leftArm, rightArm, leftLeg, rightLeg, eyes, umbrella, winter, camera, cup, phone },
+    parts: { torso, head, leftArm, rightArm, leftLeg, rightLeg, eyes, umbrella, winter, camera, cup, phone, model, purchase },
     scale,
     isChild
   };

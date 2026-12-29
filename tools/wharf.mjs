@@ -30,7 +30,7 @@ for(const [x,z] of gates){
 assert(!walkable(0,origin,0));
 assert(!walkable(0,origin-120,0));
 assert(!walkable(0,origin,-5));
-assert.equal(wharfAction(0,origin+50,-5).dest,'street-baker');
+assert.equal(wharfAction(0,origin+50,-5).tubeStop,18);
 console.log('Wharf routes, escalators, lifts and boundaries passed');
 
 // Exercise the actual fixed-step controller, including an unattended ride.
@@ -128,4 +128,38 @@ assert.equal(sharedEstate.group.getObjectByName('Wharf street paving').material.
 assert.equal(sharedEstate.group.getObjectByName('Wharf mall paving').material.color.getHex(),sharedGranite.color.getHex());
 sharedEstate.updateWeather({evening:true});
 assert.equal(sharedEstate.group.getObjectByName('Wharf tower windows').visible,true);
-console.log('Wharf metric surfaces, evening windows and shop identities passed');
+
+// C1.2 checks: live dock water (+Y upward normals), animated escalator treads,
+// world-time Reuters Plaza clocks, ground contacts, and 128 m cell streaming.
+const dockWater = estate.group.getObjectByName('WharfDockWater');
+assert(dockWater?.isMesh && dockWater.material.name === 'wharf-dock-water');
+assert(dockWater.geometry.attributes.aShoreDist.count > 100);
+{
+  const pos = dockWater.geometry.attributes.position;
+  const idx = dockWater.geometry.index.array;
+  const a = new T.Vector3().fromBufferAttribute(pos, idx[0]);
+  const b = new T.Vector3().fromBufferAttribute(pos, idx[1]);
+  const c = new T.Vector3().fromBufferAttribute(pos, idx[2]);
+  const triN = b.clone().sub(a).cross(c.clone().sub(a)).normalize();
+  assert(triN.y > 0.99, 'Dock water triangles must face +Y upward');
+}
+assert(estate.details.getObjectByName('Wharf ground contacts')?.isMesh);
+
+const treads = estate.details.getObjectByName('Wharf escalator treads');
+assert(treads?.isInstancedMesh && treads.count === gates.length * 2 * 34);
+const mBefore = new T.Matrix4(), mAfter = new T.Matrix4();
+treads.getMatrixAt(0, mBefore);
+estate.update(0.5, { evening: true });
+treads.getMatrixAt(0, mAfter);
+assert(Math.abs(mAfter.elements[14] - mBefore.elements[14]) > 0.1, 'Escalator treads should advance over time');
+
+const streamCam = new T.PerspectiveCamera();
+streamCam.position.set(0, 1.7, -(origin + 60));
+const streamedRoot = estate.group.getObjectByName('Canary Wharf streamed cells');
+const gen0 = estate.generation;
+estate.update(0.016, {}, null, streamCam, true);
+assert(estate.generation > gen0 && streamedRoot.children.length > 0, 'Canary Wharf cells should stream in near camera');
+estate.update(0.016, {}, null, streamCam, false);
+assert.equal(streamedRoot.children.length, 0, 'Canary Wharf cells should unload cleanly when inactive');
+estate.dispose();
+console.log('Wharf metric surfaces, evening windows, live docks, escalators, clocks and cells passed');

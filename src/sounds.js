@@ -792,10 +792,29 @@ export function traction(met, speed) {
 // One PA channel. Schedule sentence fragments against the audio clock so
 // slow decodes cannot reverse the words or speak after the rider leaves.
 let pa;
+const paListeners = new Set();
+function notifyPA(active) {
+  for (const fn of paListeners) {
+    try { fn(active); } catch {}
+  }
+}
+
+export function onPAState(fn) {
+  paListeners.add(fn);
+  return () => paListeners.delete(fn);
+}
+
+export function soundGraph() {
+  const audio = playbackContext();
+  if (!audio || !masterGain) return null;
+  return { audio, masterGain, loadBuffer: src => loadBuffer(src, audio), buffers };
+}
+
 export function silencePA() {
   const channel = pa;
   if (!channel) return;
   pa = null;
+  notifyPA(false);
   const audio = channel.audio;
   if (!audio || audio.state === 'closed') {
     for (const source of channel.sources) try { source.stop(); } catch (error) {}
@@ -836,6 +855,7 @@ export async function playPA(clips, delay = 0) {
   }
   try {
     channel.bus.connect(masterGain);
+    notifyPA(true);
     const volume = clips[0].startsWith('met-') ? .84 : .48;
     channel.bus.gain.setValueAtTime(0, audio.currentTime);
     channel.bus.gain.setTargetAtTime(volume, audio.currentTime, .02);
@@ -850,13 +870,13 @@ export async function playPA(clips, delay = 0) {
     }
     channel.sources.at(-1).onended = () => {
       try { channel.bus.disconnect(); } catch (error) {}
-      if (pa === channel) pa = null;
+      if (pa === channel) { pa = null; notifyPA(false); }
     };
     return true;
   } catch (error) {
     for (const source of channel.sources) try { source.stop(); } catch (stopError) {}
     try { channel.bus.disconnect(); } catch (disconnectError) {}
-    if (pa === channel) pa = null;
+    if (pa === channel) { pa = null; notifyPA(false); }
     console.warn('Tube announcement could not start.', error);
     return false;
   }

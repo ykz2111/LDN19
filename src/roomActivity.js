@@ -22,7 +22,10 @@ const placements = {
     ['student',-6.35,2.60,Math.PI,.51],['student',-4.25,4.7,0,.51],
     ['student',4.25,7.15,Math.PI,.51],['teacher',2.52,8.48,2.9],
     ['student',-23,2.1,Math.PI,.51],['student',31,2.1,Math.PI,.51],
-    ['student',-33,9.5,Math.PI,.51],['student',44,2.1,Math.PI,.51]
+    ['student',-33,9.5,Math.PI,.51],['student',44,2.1,Math.PI,.51],
+    ['teacher',2.4,17.1,0,0,'lecture'],
+    ...[0,1,2,3].flatMap(row=>[-1,1].map(side=>
+      ['student',side*(1.6+.88*((row+(side>0?1:0))%4)),13+row*1.1,Math.PI,.51+(4-row)*.15,'listen']))
   ],
   ambika: [
     ['tourist',-3.3,4.32,3.04],['teacher',5.73,10.6,-2.36],
@@ -65,12 +68,12 @@ export function roomActivity(id,room) {
   const random = () => (seed = (Math.imul(seed,1664525)+1013904223)>>>0) / 4294967296;
   const group = new THREE.Group();
   group.name = 'Indoor visitors';
-  const poses = layout.map(([role,x,s,yaw,seat])=>{
+  const poses = layout.map(([role,x,s,yaw,seat,task])=>{
     const actor = createCharacter(role,random,{seated:!!seat});
     actor.group.position.set(x,seat ? seat+.08*actor.scale : 0,-s);
     actor.group.rotation.y = yaw;
     group.add(actor.group);
-    return {...actor, phase:random()*Math.PI*2, seat, x, s};
+    return {...actor, task, role, phase:random()*Math.PI*2, seat, x, s};
   });
   const flush = crowdBatches(group);
   room.group.add(group);
@@ -94,6 +97,21 @@ export function roomActivity(id,room) {
         torso.rotation.y = .061*Math.sin(t*.84);
         leftArm.rotation.x = (actor.seat ? -.36 : -.08) - .07*nod;
         rightArm.rotation.x = (actor.seat ? -.39 : -.15) - .28*Math.max(0,Math.sin(t*1.12));
+        if(actor.task==='lecture'){
+          rightArm.rotation.z=.55+.3*nod;
+          rightArm.rotation.x=-1.24+.52*Math.sin(.82*t);
+          head.rotation.y=.48*Math.sin(.82*t);
+        }else if(actor.task==='listen'){
+          head.rotation.y=Math.atan2(actor.x,18-actor.s)*.75;
+          head.rotation.x=-.14+.09*nod;
+          torso.rotation.x=.025;
+        }else if(actor.role==='student' && actor.seat){
+          head.rotation.x=.39+.09*nod;
+          rightArm.elbow.rotation.x=-1.13;
+          rightArm.rotation.z=.09*Math.sin(t*5);
+        }else if(id==='station' && actor.role==='employee'){
+          head.rotation.x=-.27+.06*nod;
+        }
       }
       flush(local.set(x,0,-s));
     },

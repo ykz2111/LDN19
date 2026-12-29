@@ -35,3 +35,66 @@ pop.update(0.05, new THREE.Vector3(petSample.x + 1.2, 1.6, -petSample.s - 1.2), 
 assert.ok(Number.isFinite(petSample.pet.parts.head.rotation.y), 'pet head tracking rotation should stay finite');
 
 console.log(`AI checks passed: ${pop.agents.length} agents, ${pop.pets.length} pets, ${hurrying.length} tested in hurry/yield/progress`);
+
+// A logical pedestrian keeps its identity while pose slots are recycled.
+pop.reset();
+const slots=[...pop.rigPools.values()].flatMap(pool=>pool.styles.flatMap(style=>style.slots));
+assert(slots.length<pop.agents.length);
+function simulate(x,s,seconds,inspect){
+  const at=new THREE.Vector3(x,1.6,-s);
+  for(let i=0;i<seconds*20;i++){
+    pop.update(.05,at);
+    const near=pop.agents.filter(a=>a.char.group.visible && a.char.group.userData.lod<2);
+    assert.equal(new Set(near.map(a=>a.rig)).size,near.length);
+    assert(near.length<=pop.maxActors);
+    inspect?.(near);
+  }
+}
+const shopping=new Set(),office=new Set();
+let longest=0;
+simulate(361,655,70,near=>{
+  longest=Math.max(longest,pop.queue.length);
+  for(const a of near)if(a.role==='shopper'){
+    shopping.add(a.activity);
+    assert.equal(a.char.parts.purchase.visible,!!a.purchased);
+  }
+});
+assert(longest>=2 && ['browse','collect','carry'].every(task=>shopping.has(task)));
+simulate(0,4046,100,near=>{
+  for(const a of near)if(a.office)office.add(a.activity);
+});
+assert(office.has('station') && office.has('office'));
+pop.setMatchDay(true);
+simulate(0,600,1);
+const fan=pop.agents.find(a=>a.event && a.char.group.visible);
+assert.equal(fan.activity,'gather');
+pop.matchTime=105;
+simulate(0,600,1);
+assert.equal(fan.activity,'disperse');
+pop.reset();
+assert.equal(pop.queue.length,0);
+assert.equal(pop.matchTime,0);
+console.log('Pose reuse, retail queue, Wharf journeys and match phases passed');
+
+const {passengerGroup}=await import('../src/railPassengers.js');
+const platform=passengerGroup(new THREE.Group());
+const camera=new THREE.PerspectiveCamera();
+camera.position.set(0,1.6,0);
+function passengerCount(time,open){
+  platform.update(camera,time,false,0,1,open);
+  return platform.root.children.reduce((sum,m)=>sum+m.count,0);
+}
+const waiting=passengerCount(0,false);
+passengerCount(1,true);
+assert(passengerCount(3.5,true)>waiting,'transfer walkers should appear in the open-door interval');
+assert.equal(passengerCount(4,false),waiting,'no transfers through closed doors');
+console.log('Platform transfer checks passed');
+
+const {stops,floor}=await import('../src/thamesPlan.js');
+for(const {x,s} of stops){
+  pop.update(.05,new THREE.Vector3(x,6,-s));
+  const viewers=pop.agents.filter(a=>a.char.group.visible && a.distance<8 && a.role==='tourist');
+  assert(viewers.length>0);
+  for(const a of viewers)assert.equal(a.char.group.position.y,floor(a.x,a.s));
+}
+console.log('Landmark photographers grounded at each Thames stop');

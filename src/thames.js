@@ -305,6 +305,12 @@ export function buildThames(root, renderer = null){
   mesh(new T.TorusGeometry(1.05,.25,8,36),x,11.3,z+.8*side,0xd22939);
   panel(x,11.3,z+1.15*side,'UNDERGROUND',side===1?0:Math.PI,3.7);
  }
+ // Waterloo (Southbank) & Southwark (Bankside) Jubilee line entrance totems beside the promenade.
+ for(const [x,z,label,ry] of [[427,-290,'WATERLOO · JUBILEE',-Math.PI/2],[1790,-898,'SOUTHWARK · JUBILEE',Math.PI]]){
+  box(x,7.2,z,.24,4.4,.24,iron);
+  mesh(new T.TorusGeometry(.78,.18,8,32),x,9.9,z,0xd22939).rotation.y=ry;
+  panel(x+Math.sin(ry)*.26,9.9,z+Math.cos(ry)*.26,label,ry,4.6);
+ }
  for(let j=0;j<4;j++)round(2870+j*6,155,-715+j*4,36,300+j*3,0x80a1b1,1,4);
  for(const x of [2980,3060])facade(x,-750,52,30,80,brick);
  mesh(new T.CylinderGeometry(16,16,80,24,1,true,0,Math.PI),3020,31,-750,new T.MeshStandardMaterial({color:0x95b5bd,side:T.DoubleSide})).rotation.set(Math.PI/2,0,Math.PI/2);

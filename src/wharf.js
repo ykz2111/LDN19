@@ -1,474 +1,1402 @@
+import { canopyRib } from '../assets/meshes/city.js';
 import * as T from 'three';
-import {origin,gates,towers,trees,tiles,clocks} from './wharfPlan.js';
-import {streetTreePrototypes,createFoliageMaterial,createBarkMaterial} from './vegetation.js';
-import {createCharacter} from './characters.js';
-import {metricBoxes} from './surfaceBoxes.js';
+import { origin, gates, towers, trees, tiles, clocks } from './wharfPlan.js';
+import { streetTreePrototypes, createFoliageMaterial, createBarkMaterial } from './vegetation.js';
+import { metricBoxes, groundContacts } from './surfaceBoxes.js';
+import { KitMeshWriter, emitCompiledArchitecture } from './proceduralArchitecture.js';
+import { WATER_PRESETS, createWaterMaterial, createPlanarReflector } from './waterOptics.js';
+import { createCellStreamer } from './districtCells.js';
 
-export function buildWharf(surfaces=null){
-  const S=surfaces?.materials??{};
-  const group=new T.Group(), blocks=[], structure=[], lights=[], towerWindows=[], streetPaving=[], mallPaving=[], details=new T.Group();
-  let towerWindowBatch=null;
-  group.name='Canary Wharf';
-  details.name='Canary Wharf sculpted detail';group.add(details);
-  group.position.z=-origin;
-  const steel=0x465964, silver=0xb6c4ca, glass=0x39647b, stone=0xbcb7aa, gold=0xffdb94;
-  function box(x,y,z,w,h,d,color,lit=false){
-    (lit?lights:blocks).push([x,y,-z,w,h,d,color]);
-  }
-  function towerBox(x,y,z,w,h,d,color){
-    towerWindows.push([x,y,-z,w,h,d,color]);
-  }
-  // One extra draw per pass for opaque architecture. Keep detail and glass out
-  // of this shadow batch and use the actual split deck to preserve the wells.
-  function structuralBox(x,y,z,w,h,d,color){
-    structure.push([x,y,-z,w,h,d,color]);
-  }
-  function pavingBox(list,x,y,z,w,h,d,color){
-    list.push([new T.Matrix4().makeScale(w,h,d).setPosition(x,y,-z),color]);
-  }
-  function sign(text,x,y,z,w,back=false){
-    const c=document.createElement('canvas');c.width=768;c.height=96;
-    const ctx=c.getContext('2d');
-    ctx.fillStyle='#102842';ctx.fillRect(0,0,768,96);
-    ctx.fillStyle='#fff6df';ctx.font='bold 54px sans-serif';ctx.textAlign='center';
-    ctx.fillText(text,384,67,732);
-    const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;
-    const mesh=new T.Mesh(new T.PlaneGeometry(w,w/8),new T.MeshBasicMaterial({map}));
-    mesh.position.set(x,y,-z);mesh.rotation.y=back?Math.PI:0;group.add(mesh);return mesh;
-  }
-  const mat=(color,roughness=.65,metalness=0,extra={})=>new T.MeshStandardMaterial({color,roughness,metalness,...extra});
-  function mesh(geo,material,x,y,z,opts={}){
-    const m=new T.Mesh(geo,material);m.position.set(x,y,-z);m.castShadow=opts.castShadow??true;m.receiveShadow=true;details.add(m);return m;
-  }
-  const pavingMaterial=S.paving??mat(0xffffff,.86),mallPavingMaterial=S.granite??S.paving??mat(0xffffff,.82);
-  const towerWindowMaterial=S['window-warm']??new T.MeshBasicMaterial({color:gold});
-  const tailorWarm=mat(0x6b4a32,.48,0,{emissive:0xffc98a,emissiveIntensity:.22}),
-    tailorFabric=mat(0x273b4a,.82),mirror=mat(0x9fb5bd,.08,.75,{envMapIntensity:1.2}),
-    floristWrap=mat(0xe7d9bd,.75,0,{transparent:true,opacity:.58,side:T.DoubleSide,depthWrite:false}),
-    wetStone=mat(0x53656b,.18,.08);
-  const bronze=mat(0x65584b,.3,.78),warmMetal=mat(0xb9a77f,.25,.8),darkStone=mat(0x465451,.88),
-    leafMats=[0x526d42,0x687a48,0x77865a,0x9a8b5a].map(c=>mat(c,.82)),
-    planterMat=mat(0xaaa79a,.72),bark=createBarkMaterial(),
-    foliage={palmate:createFoliageMaterial('palmate'),ovate:createFoliageMaterial('ovate')};
-  // Dense, grown London planes give Jubilee Park a mature canopy silhouette.
-  const treePrototypes=streetTreePrototypes(8);
-  const treePlacements=[];
-  for(const [x,z] of [[-144,82],[-128,83],[-112,81],[-96,84],[-82,91],[-124,105],[-100,104],[-76,104],
-    [35,87],[57,88],[80,88],[104,88],[128,88],[151,87],[45,101],[70,102],[98,102],[127,101]]){
-    if(Math.hypot(x,z-50)<23)continue;
-    const variant=(Math.abs(Math.round(x*3+z))%treePrototypes.length),proto=treePrototypes[variant];
-    const o=new T.Object3D();o.position.set(x,.04,-z);o.rotation.y=(x*17+z*9)*.017;o.scale.setScalar(.9+((Math.abs(x+z)%6)*.035));o.updateMatrix();
-    treePlacements.push({proto,matrix:o.matrix.clone()});
-  }
-  const buckets=new Map();
-  for(const item of treePlacements){const key=item.proto;if(!buckets.has(key))buckets.set(key,[]);buckets.get(key).push(item.matrix);}
-  for(const [proto,matrices] of buckets){
-    for(const [geo,material] of [[proto.woodGeo,bark],[proto.leafGeo,foliage[proto.foliage]]]){
-      const batch=new T.InstancedMesh(geo,material,matrices.length);matrices.forEach((m,i)=>batch.setMatrixAt(i,m));
-      batch.instanceMatrix.setUsage(T.StaticDrawUsage);batch.castShadow=true;batch.receiveShadow=true;batch.computeBoundingSphere();details.add(batch);
+const CLOCK_ZONES = [
+  { city: 'LONDON', offsetHours: 0 },
+  { city: 'NEW YORK', offsetHours: -5 },
+  { city: 'FRANKFURT', offsetHours: 1 },
+  { city: 'HONG KONG', offsetHours: 8 },
+  { city: 'TOKYO', offsetHours: 9 },
+  { city: 'SYDNEY', offsetHours: 11 }
+];
+
+// Build tessellated North & South Dock water surfaces in local estate coords
+// (Three.js z = -localS) at y = waterY with exact shore/quay distance per vertex.
+function buildDockWaterGeometry(waterY = -0.88) {
+  const positions = [];
+  const normals = [];
+  const shoreDist = [];
+  const indices = [];
+
+  function addBasin(x0, x1, s0, s1, nx, nz, bridgeCut = null) {
+    const base = positions.length / 3;
+    // In local Three.js space z = -s, so z0 = -s1 < z1 = -s0.
+    const zMin = -s1;
+    const zMax = -s0;
+    for (let j = 0; j <= nz; j++) {
+      const v = j / nz;
+      const z = zMin + (zMax - zMin) * v;
+      for (let i = 0; i <= nx; i++) {
+        const u = i / nx;
+        const x = x0 + (x1 - x0) * u;
+        let d = Math.min(z - zMin, zMax - z, x - x0, x1 - x);
+        if (bridgeCut) {
+          // West India Quay footbridge pier footprint narrows shore clearance cleanly.
+          const bx = Math.max(0, Math.abs(x - bridgeCut.x) - bridgeCut.halfW);
+          d = Math.min(d, Math.max(0.15, bx));
+        }
+        positions.push(x, waterY, z);
+        normals.push(0, 1, 0);
+        shoreDist.push(Math.max(0, d));
+      }
     }
-  }
-  // Raised beds have softened stone edges, dark soil and layered ornamental grasses.
-  const grasses=new T.InstancedMesh(new T.ConeGeometry(.14,1.35,7,2),new T.MeshStandardMaterial({color:0xffffff,roughness:.72,vertexColors:true}),720);
-  let grassIndex=0;
-  for(const [cx,cz,w,d] of [[-121,91,57,20],[-148,91,12,24],[68,91,66,19],[145,91,26,20]]){
-    const bed=mesh(new T.BoxGeometry(w,.62,d,4,1,2),planterMat,cx,.32,cz);bed.geometry.computeVertexNormals();
-    mesh(new T.BoxGeometry(w-1.3,.12,d-1.3),darkStone,cx,.68,cz,{castShadow:false});
-    for(let i=0;i<36;i++){
-      const px=cx-w*.44+((i*37)%101)/101*w*.88,pz=cz-d*.4+((i*61)%97)/97*d*.8;
-      for(let j=0;j<3;j++){
-        const n=grassIndex++,height=.55+(i*j%7)*.105,o=new T.Object3D();o.position.set(px+(j-1)*.18,.79+height*.48,-pz);
-        o.rotation.set((j-1)*.12,((i*7+j*3)%11)*.4,(j-1)*.3);o.scale.set(.55,height,.55);o.updateMatrix();grasses.setMatrixAt(n,o.matrix);
-        grasses.setColorAt(n,new T.Color(leafMats[(i+j)%leafMats.length].color));
+    const stride = nx + 1;
+    for (let j = 0; j < nz; j++) {
+      for (let i = 0; i < nx; i++) {
+        const a = base + j * stride + i;
+        const b = a + 1;
+        const c = a + stride;
+        const d = c + 1;
+        // Front face points +Y: (a -> c) x (a -> b) = (+Z) x (+X) = +Y.
+        indices.push(a, c, b, b, c, d);
       }
     }
   }
-  grasses.count=grassIndex;grasses.castShadow=true;details.add(grasses);
-  mesh(new T.CylinderGeometry(3.9,4.35,.48,64,3),darkStone,45,.24,42);
-  const bronzeFoot=mesh(new T.TorusGeometry(3.45,.16,14,96),warmMetal,45,.52,42);bronzeFoot.rotation.x=Math.PI/2;
-  // A sculptural, ribbon-like public-art gesture built from a refined tubular curve.
-  const gesturePts=[];
-  for(let i=0;i<=120;i++){
-    const t=i/120, a=t*Math.PI*3.2;
-    gesturePts.push(new T.Vector3(Math.cos(a)*(2.1-.85*t),.75+t*8.2,-Math.sin(a)*(2.1-.85*t)));
+
+  // North Dock: local s = -134..-110 (24 m wide), bridged at x = 105..115
+  addBasin(-215, 215, -134, -110, 64, 12, { x: 110, halfW: 5.2 });
+  // South Dock: local s = 113..161 (48 m wide)
+  addBasin(-215, 215, 113, 161, 64, 16, null);
+
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new T.Float32BufferAttribute(normals, 3));
+  geo.setAttribute('aShoreDist', new T.Float32BufferAttribute(shoreDist, 1));
+  geo.setIndex(indices);
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+function makeClockDialTexture(city) {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const g = c.getContext('2d');
+  g.fillStyle = '#f8f4e8';
+  g.fillRect(0, 0, 512, 512);
+  const cx = 256, cy = 256;
+  // Subtle recessed dial vignette (safe in headless Node canvas mocks)
+  const grad = g.createRadialGradient?.(cx, cy, 40, cx, cy, 248);
+  if (grad?.addColorStop) {
+    grad.addColorStop(0, '#fffdf5');
+    grad.addColorStop(0.84, '#f0eadb');
+    grad.addColorStop(1, '#d2cab8');
+    g.fillStyle = grad;
+  } else {
+    g.fillStyle = '#f6f1e4';
   }
-  const gesturePath=new T.CatmullRomCurve3(gesturePts,false,'centripetal');
-  mesh(new T.TubeGeometry(gesturePath,240,.29,16,false),bronze,45,.75,42);
-  for(const [x,z] of [[-151,52],[-131,59],[-111,52],[111,52],[131,59],[151,52]]){
-    mesh(new T.CylinderGeometry(.24,.34,.46,24),darkStone,x,.23,z);
-    const bollard=mesh(new T.CylinderGeometry(.17,.24,1.05,24,3),warmMetal,x,.98,z);
-    mesh(new T.SphereGeometry(.18,24,16),mat(0xe4cda0,.24,.46,{emissive:0x5b3e18,emissiveIntensity:.13}),x,1.53,z);
-    // Fine collar and machined base rings catch the low evening light.
-    for(const yy of [.57,1.39]){const ring=mesh(new T.TorusGeometry(yy===.57?.23:.175,.035,10,32),bronze,x,yy,z);ring.rotation.x=Math.PI/2;}
-    bollard.geometry.computeVertexNormals();
+  g.beginPath();
+  g.arc(cx, cy, 248, 0, Math.PI * 2);
+  g.fill();
+  // Outer chapter ring & 60 minute ticks + 12 bold hour batons
+  g.strokeStyle = '#18242e';
+  g.lineWidth = 4;
+  g.beginPath();
+  g.arc(cx, cy, 224, 0, Math.PI * 2);
+  g.stroke();
+  for (let i = 0; i < 60; i++) {
+    const a = (i / 60) * Math.PI * 2 - Math.PI / 2;
+    const hour = i % 5 === 0;
+    const major = i % 15 === 0;
+    const r0 = major ? 174 : hour ? 184 : 206;
+    const r1 = 220;
+    g.strokeStyle = hour ? '#121b24' : '#4a5560';
+    g.lineWidth = major ? 11 : hour ? 7 : 3;
+    g.beginPath();
+    g.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
+    g.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+    g.stroke();
   }
-  const benchWood=mat(0x594534,.48),benchFrame=mat(0x34434a,.32,.72);
-  for(const [x,z,rot] of [[-125,76,0],[-94,76,0],[58,76,0],[89,76,0],[119,76,0],[-144,101,Math.PI/2]]){
-    const seat=new T.Group();seat.position.set(x,0,-z);seat.rotation.y=rot;details.add(seat);
-    const legGeo=new T.BoxGeometry(.14,.72,.72),leg1=new T.Mesh(legGeo,benchFrame),leg2=new T.Mesh(legGeo,benchFrame);
-    leg1.position.set(-1.16,.37,0);leg2.position.set(1.16,.37,0);seat.add(leg1,leg2);
-    for(let i=0;i<5;i++){const slat=new T.Mesh(new T.BoxGeometry(.52,.13,2.7),benchWood);slat.rotation.y=Math.PI/2;slat.position.set(0,.68+i*.155,(i-2)*.49);seat.add(slat);}
-    const back=new T.Mesh(new T.BoxGeometry(.5,.82,2.78),benchFrame);back.position.set(0,1.58,-.52);seat.add(back);
-    for(let i=0;i<4;i++){const slat=new T.Mesh(new T.BoxGeometry(.18,.1,2.62),benchWood);slat.rotation.y=Math.PI/2;slat.position.set(0,1.28+i*.19,-.78);seat.add(slat);}
-    seat.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+  g.fillStyle = '#253442';
+  g.font = 'bold 28px sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(city, cx, cy - 86);
+  g.fillStyle = '#5c6975';
+  g.font = 'bold 17px sans-serif';
+  g.fillText('REUTERS PLAZA', cx, cy + 104);
+  const tex = new T.CanvasTexture(c);
+  tex.colorSpace = T.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+function makeLaneIndicatorTexture(allow) {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = '#111922';
+  g.fillRect(0, 0, 128, 128);
+  g.fillStyle = allow ? '#1fc468' : '#d82b34';
+  g.beginPath();
+  g.arc(64, 64, 48, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#ffffff';
+  if (allow) {
+    g.beginPath();
+    g.moveTo(64, 92);
+    g.lineTo(36, 56);
+    g.lineTo(52, 56);
+    g.lineTo(52, 34);
+    g.lineTo(76, 34);
+    g.lineTo(76, 56);
+    g.lineTo(92, 56);
+    g.closePath();
+    g.fill();
+  } else {
+    g.fillRect(32, 54, 64, 20);
   }
-  // Split the deck around each escalator well.
-  function deck(l,r,n,s){pavingBox(streetPaving,(l+r)/2,-.18,(n+s)/2,r-l,.36,s-n,stone)}
-  deck(-180,180,-110,-35);deck(-180,180,-22,55);deck(-180,180,68,113);
-  for(const z of [-40,50]){
-    let left=-180;
-    for(const x of gates.filter(g=>g[1]===z).map(g=>g[0]).sort((a,b)=>a-b)){
-      deck(left,x-3,z+5,z+18);left=x+3;
-      // The final tread reaches street height half a metre before the well ends.
-      deck(x-3,x+3,z+17.5,z+18);
+  const tex = new T.CanvasTexture(c);
+  tex.colorSpace = T.SRGBColorSpace;
+  return tex;
+}
+
+export function buildWharf(surfaces = null, renderer = null) {
+  const S = surfaces?.materials ?? {};
+  const group = new T.Group();
+  const blocks = [];
+  const structure = [];
+  const lights = [];
+  const towerWindows = [];
+  const streetPaving = [];
+  const mallPaving = [];
+  const contactRings = [];
+  const details = new T.Group();
+  const architecture = new T.Group();
+  const streamedRoot = new T.Group();
+  let towerWindowBatch = null;
+
+  group.name = 'Canary Wharf';
+  details.name = 'Canary Wharf sculpted detail';
+  architecture.name = 'Canary Wharf architectural lobbies';
+  streamedRoot.name = 'Canary Wharf streamed cells';
+  group.add(details, architecture, streamedRoot);
+  group.position.z = -origin;
+
+  const steel = 0x465964;
+  const silver = 0xb6c4ca;
+  const glass = 0x39647b;
+  const stone = 0xbcb7aa;
+  const gold = 0xffdb94;
+
+  function box(x, y, z, w, h, d, color, lit = false) {
+    (lit ? lights : blocks).push([x, y, -z, w, h, d, color]);
+  }
+  function towerBox(x, y, z, w, h, d, color) {
+    towerWindows.push([x, y, -z, w, h, d, color]);
+  }
+  // One opaque caster batch for towers, lift shafts, and warehouse cores (<= 64).
+  function structuralBox(x, y, z, w, h, d, color) {
+    structure.push([x, y, -z, w, h, d, color]);
+  }
+  function pavingBox(list, x, y, z, w, h, d, color) {
+    list.push([new T.Matrix4().makeScale(w, h, d).setPosition(x, y, -z), color]);
+  }
+  function addContactRect(cx, cz, w, d) {
+    const hw = w * 0.5, hd = d * 0.5;
+    contactRings.push([
+      [cx - hw, cz - hd],
+      [cx + hw, cz - hd],
+      [cx + hw, cz + hd],
+      [cx - hw, cz + hd]
+    ]);
+  }
+
+  const signCache = new Map();
+  function sign(text, x, y, z, w, back = false, opts = {}) {
+    const bg = opts.bg ?? '#102842';
+    const fg = opts.fg ?? '#fff6df';
+    const key = `${text}|${bg}|${fg}`;
+    let matSign = signCache.get(key);
+    if (!matSign) {
+      const c = document.createElement('canvas');
+      c.width = 768;
+      c.height = 96;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, 768, 96);
+      ctx.fillStyle = fg;
+      ctx.font = 'bold 54px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(text, 384, 67, 732);
+      const map = new T.CanvasTexture(c);
+      map.colorSpace = T.SRGBColorSpace;
+      map.anisotropy = 4;
+      matSign = new T.MeshBasicMaterial({ map });
+      signCache.set(key, matSign);
     }
-    deck(left,180,z+5,z+18);
+    const meshObj = new T.Mesh(new T.PlaneGeometry(w, w / 8), matSign);
+    meshObj.position.set(x, y, -z);
+    meshObj.rotation.y = back ? Math.PI : 0;
+    group.add(meshObj);
+    return meshObj;
   }
-  deck(-180,180,-160,-134);deck(105,115,-134,-110);
-  for(let i=-176;i<=176;i+=4){
-    for(const [n,s] of [[-110,-35],[-22,55],[68,113]])
-      box(i,.002,(n+s)/2,.035,.003,s-n,0x928e85);
+
+  const mat = (color, roughness = 0.65, metalness = 0, extra = {}) =>
+    new T.MeshStandardMaterial({ color, roughness, metalness, ...extra });
+
+  function mesh(geo, material, x, y, z, opts = {}) {
+    const m = new T.Mesh(geo, material);
+    m.position.set(x, y, -z);
+    m.castShadow = opts.castShadow ?? true;
+    m.receiveShadow = opts.receiveShadow ?? true;
+    (opts.parent ?? details).add(m);
+    return m;
   }
-  for(let z=-110;z<=112;z+=4)if(z<-35||z>-22&&z<55||z>68)
-    box(0,.002,z,360,.003,.035,0x928e85);
-  for(const z of [-122,137]){
-    box(0,-1,z,430,.3,z<0?24:48,0x23566b);
-    for(let i=0;i<130;i++)box(i*71%360-180,-.84,z+i*37%21-10,2+i%8,.02,.09,0x67929c);
-  }
-  for(const z of [-134,-110,113])for(let x=-179;x<180;x+=3){
-    if(z<0&&Math.abs(x-110)<6)continue;
-    box(x,.55,z,.09,1.1,.09,steel);box(x,1.1,z,3,.08,.08,silver);
-  }
-  for(const [x,z,w,d,h,name] of towers){
-    const roof=h===235?28:0,H=h-roof;
-    structuralBox(x,H/2,z,w,H,d,h===235?0x798f99:glass);
-    for(let i=4;i<H;i+=4){
-      box(x,i,z,w+.45,.47,d+.45,silver);
-      for(let j=-18;j<18;j+=3)if((i*7+j*11+200)%17<4)
-        towerBox(x+j,i-1.6,z+d/2+.03,2.7,2,.05,gold);
+
+  // Batch repeated small parts into InstancedMeshes to keep Wharf draw calls tight.
+  function createInstancedCollector(targetParent, namePrefix) {
+    const buckets = new Map();
+    const tmp = new T.Object3D();
+    function add(geo, material, x, y, z, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0, color = null, castShadow = true) {
+      const key = `${geo.uuid}|${material.uuid}|${castShadow ? 1 : 0}`;
+      let b = buckets.get(key);
+      if (!b) buckets.set(key, b = { geo, material, castShadow, items: [] });
+      tmp.position.set(x, y, -z);
+      tmp.rotation.set(rx, ry, rz);
+      tmp.scale.set(sx, sy, sz);
+      tmp.updateMatrix();
+      b.items.push([tmp.matrix.clone(), color != null ? new T.Color(color) : null]);
     }
-    for(const k of [-1,1])for(let i=-18;i<=18;i+=3){
-      box(x+i,H/2,z+k*d/2,.22,H,.45,silver);
-      box(x+k*w/2,H/2,z+i,.45,H,.22,silver);
-    }
-    if(roof){
-      const top=new T.Mesh(new T.ConeGeometry(w/Math.SQRT2,roof,4),new T.MeshStandardMaterial({color:silver}));
-      top.rotation.y=Math.PI/4;top.position.set(x,H+roof/2,-z);group.add(top);
-      box(x,h,z,.85,1,.85,0xff3322,true);
-    }
-    structuralBox(x,3,z+d/2+1,17,6,2,steel);sign(name,x,4.4,z+d/2+2.03,13,true);
-  }
-  // Reuters Plaza, Cabot Square and the converted dock warehouses.
-  for(const [x,z] of clocks){
-    box(x,2,z,.17,4,.17,steel);
-    for(const k of [-1,1]){
-      const face=new T.Mesh(new T.CircleGeometry(.73,32),new T.MeshBasicMaterial({color:0xfff9df}));
-      face.rotation.y=k<0?Math.PI:0;
-      face.position.set(x,4,-z+k*.1);group.add(face);
-      box(x,4.27,z-k*.13,.05,.54,.035,steel);
-      box(x+.19,4,z-k*.13,.38,.07,.035,steel);
-    }
-  }
-  const fountainX=91,fountainS=-52;
-  for(const [r,h,y,color] of [[5,.5,.25,silver],[4.65,.08,.51,glass],[.65,2,1.5,silver],[2,.15,2.5,glass]]){
-    const basin=new T.Mesh(new T.CylinderGeometry(r,r,h,40),new T.MeshStandardMaterial({color}));
-    basin.position.set(fountainX,y,-fountainS);group.add(basin);
-  }
-  for(let x=40;x<=172;x+=22){
-    structuralBox(x,9,-157,21.9,18,13,0x985e43);
-    for(let i=-8;i<=8;i+=4)for(let y=2;y<18;y+=4)
-      box(x+i,y,-150.4,2.2,2.8,.3,steel);
-  }
-  for(const [x,z,label] of [[36,38,'Reuters Plaza'],[-104,37,'Jubilee Park'],[91,-59,'Cabot Square'],
-    [-80,-56,'Canada Square'],[110,-149,'West India Quay'],[0,111,'South Dock']]){
-    box(x,1,z,.16,2,.16,steel);
-    sign(label,x,2,z+.12,6,true);sign(label,x,2,z-.12,6);
-  }
-  // Two bridges turn the dock edges into traversable looking public spaces.
-  for(const [x,z,w] of [[-42,-122,48],[73,137,72]]){
-    const bridge=mesh(new T.BoxGeometry(w,.62,5.4,32,1,7),mat(0xb9b7ac,.52,.08),x,-.3,z);
-    bridge.geometry.computeVertexNormals();
-    for(const side of [-1,1]){
-      const railCurve=new T.CatmullRomCurve3([
-        new T.Vector3(x-w/2,-.25,-z+side*2.7),new T.Vector3(x-w*.35,.7,-z+side*2.7),
-        new T.Vector3(x-w*.15,1,-z+side*2.7),new T.Vector3(x,1.08,-z+side*2.7),
-        new T.Vector3(x+w*.15,1,-z+side*2.7),new T.Vector3(x+w*.35,.7,-z+side*2.7),
-        new T.Vector3(x+w/2,-.25,-z+side*2.7)
-      ]);
-      mesh(new T.TubeGeometry(railCurve,88,.055,10,false),warmMetal,0,0,0);
-      for(let i=0;i<=Math.floor(w/2);i++){
-        const px=x-w/2+i*2,pier=mesh(new T.CylinderGeometry(.035,.045,.58,10),benchFrame,px,.05,z+side*2.7);
-        pier.castShadow=false;
+    function flush() {
+      let idx = 0;
+      for (const b of buckets.values()) {
+        const inst = new T.InstancedMesh(b.geo, b.material, b.items.length);
+        inst.name = `${namePrefix}-${idx++}`;
+        const hasColor = b.items.some(it => it[1] != null);
+        b.items.forEach(([m, c], i) => {
+          inst.setMatrixAt(i, m);
+          if (hasColor) inst.setColorAt(i, c ?? new T.Color(0xffffff));
+        });
+        inst.instanceMatrix.setUsage(T.StaticDrawUsage);
+        if (inst.instanceColor) inst.instanceColor.setUsage(T.StaticDrawUsage);
+        inst.castShadow = b.castShadow;
+        inst.receiveShadow = true;
+        inst.computeBoundingSphere();
+        targetParent.add(inst);
       }
+      buckets.clear();
     }
-    for(let i=0;i<Math.floor(w/2);i++)box(x-w/2+i*2,-.01,z,.035,.01,4.2,0x596260);
+    return { add, flush };
   }
-  // A legible, occupied lobby frontage for One Canada Square.
-  const lobby=mesh(new T.BoxGeometry(15.6,5.8,.34,40,12,1),mat(0x193246,.22,.38,{transparent:true,opacity:.66}),0,3,-5+22.18);
-  lobby.name='One Canada Square glazed entrance';
-  for(const x of [-7.2,-4.8,-2.4,0,2.4,4.8,7.2]){
-    box(x,3,-5+22.38,.075,5.25,.12,0xb0bec2);
-    box(x,5.64,-5+22.39,2.28,.07,.12,0x92a6ad);
-  }
-  box(0,.35,-5+22.42,15.2,.7,.5,0x746e60);
-  sign('ONE CANADA SQUARE',0,5.12,-5+22.48,10);
-  for(const x of [-4.3,4.3]){
-    for(const h of [1.35,2.7]){
-      const light=mesh(new T.BoxGeometry(1.25,.045,.035),new T.MeshBasicMaterial({color:0xffe6b3}),x,h,-5+22.5,{castShadow:false});
-      light.material.toneMapped=false;
-    }
-    const planter=mesh(new T.BoxGeometry(2.4,.74,1.05,3,1,2),planterMat,x,.38,-5+20.4);
-    planter.geometry.computeVertexNormals();
-    for(let j=0;j<9;j++){
-      const plant=mesh(new T.SphereGeometry(.24,14,10),leafMats[j%leafMats.length],x-1+j*.25,1.08,-5+20.4+((j%3)-1)*.27);
-      plant.scale.set(.65,1.5,.75);
-    }
-  }
-  // Stone paving, brass inlays and understated pool light rings at Cabot Square.
-  for(let i=0;i<4;i++){
-    const ring=mesh(new T.TorusGeometry(5.5+i*1.35,.055,10,128),warmMetal,fountainX,.09,fountainS);
-    ring.rotation.x=Math.PI/2;
-  }
-  for(let i=0;i<64;i++){
-    const a=i/64*Math.PI*2,x=fountainX+Math.cos(a)*7.15,z=fountainS+Math.sin(a)*7.15;
-    const lamp=mesh(new T.SphereGeometry(.075,16,10),new T.MeshBasicMaterial({color:0xc2e8ef}),x,.14,z,{castShadow:false});
-    lamp.material.toneMapped=false;
-  }
-  // Recessed linear lights beneath dock-edge benches and bridge landings.
-  for(const z of [-134,113])for(const x of [-160,-140,-120,-100,-80,80,100,120,140,160]){
-    const strip=mesh(new T.BoxGeometry(1.8,.035,.12),new T.MeshBasicMaterial({color:0xb8dbe2}),x,.18,z);
-    strip.material.toneMapped=false;
-  }
-  const weather={film:0,puddles:0,snow:0,evening:false,rain:0};
-  const wetPaving=new T.MeshStandardMaterial({color:0xbcb7aa,roughness:.72,metalness:.04});
-  const puddleMat=new T.MeshStandardMaterial({color:0x738a91,roughness:.12,metalness:.3,transparent:true,opacity:.36});
-  const snowMat=new T.MeshStandardMaterial({color:0xf0f4f3,roughness:.92});
-  const reflectiveAreas=[];
-  for(const [x,z,w,d] of [[0,18,38,7],[-42,48,36,3],[36,50,24,7],[-104,50,28,8],[fountainX,fountainS,22,22],[0,-40,35,7]]){
-    const puddle=mesh(new T.CircleGeometry(1,48),puddleMat,x,.035,z,{castShadow:false});puddle.rotation.x=-Math.PI/2;
-    puddle.scale.set(w*.5,d*.5,1);
-    const slick=mesh(new T.PlaneGeometry(w,d,20,8),wetPaving,x,.012,z,{castShadow:false});slick.rotation.x=-Math.PI/2;
-    const snow=mesh(new T.PlaneGeometry(w,d,1,1),snowMat,x,.042,z,{castShadow:false});snow.rotation.x=-Math.PI/2;
-    reflectiveAreas.push({puddle,slick,snow,rx:w*.5,rz:d*.5,phase:x*1.17+z*.43});
-  }
-  for(let i=0;i<4;i++){
-    const ripple=mesh(new T.TorusGeometry(1,.018,6,64),new T.MeshBasicMaterial({color:0xd9eef3,transparent:true,opacity:.28}),fountainX,.62,fountainS,{castShadow:false});
-    ripple.rotation.x=Math.PI/2;reflectiveAreas.push({ripple,phase:i*Math.PI*.5});
-  }
-  const puddleLights=[
-    new T.PointLight(0xffd5a0,0,25,2),new T.PointLight(0x9ccce8,0,27,2)
+
+  // Shared Wembley/London material library with distinct specular profiles.
+  const pavingMaterial = S.paving ?? mat(0xffffff, 0.86);
+  const mallPavingMaterial = S.granite ?? S.paving ?? mat(0xffffff, 0.82);
+  const towerWindowMaterial = S['window-warm'] ?? new T.MeshBasicMaterial({ color: gold });
+  const brushedSteel = mat(0xc2ced4, 0.24, 0.82, { envMapIntensity: 1.45, name: 'wharf-brushed-steel' });
+  const darkAnodized = mat(0x28333b, 0.36, 0.72, { envMapIntensity: 1.15, name: 'wharf-anodized' });
+  const rubberMat = mat(0x1b1e21, 0.72, 0.04, { name: 'wharf-rubber' });
+  const safetyYellow = mat(0xeab92c, 0.42, 0.08, { name: 'wharf-safety-yellow' });
+  const treadAlu = mat(0x3a434a, 0.46, 0.65, { name: 'wharf-tread-alu' });
+  const quayWallMat = mat(0x50595c, 0.88, 0.04, { name: 'wharf-quay-wall' });
+  const copingStoneMat = S.stone ?? mat(0xc6c1b4, 0.78, 0.02, { name: 'wharf-coping-stone' });
+  const warmLedMat = new T.MeshBasicMaterial({ color: new T.Color(0xffe7bd).multiplyScalar(1.8), toneMapped: false });
+  const coolLedMat = new T.MeshBasicMaterial({ color: 0xb8dbe2, toneMapped: false });
+  const foyerLightMat = new T.MeshBasicMaterial({ color: 0xffe6b3, toneMapped: false });
+
+  const tailorWarm = mat(0x6b4a32, 0.48, 0, { emissive: 0xffc98a, emissiveIntensity: 0.22 });
+  const tailorFabric = mat(0x273b4a, 0.82);
+  const mirror = mat(0x9fb5bd, 0.08, 0.75, { envMapIntensity: 1.2 });
+  const floristWrap = mat(0xe7d9bd, 0.75, 0, { transparent: true, opacity: 0.58, side: T.DoubleSide, depthWrite: false });
+  const wetStone = mat(0x53656b, 0.18, 0.08);
+  const bronze = mat(0x65584b, 0.28, 0.80, { envMapIntensity: 1.3 });
+  const warmMetal = mat(0xb9a77f, 0.24, 0.82, { envMapIntensity: 1.35 });
+  const darkStone = mat(0x465451, 0.86);
+  const leafMats = [0x526d42, 0x687a48, 0x77865a, 0x9a8b5a].map(c => mat(c, 0.82));
+  const planterMat = mat(0xaaa79a, 0.74);
+  const benchWood = mat(0x594534, 0.48);
+  const benchFrame = mat(0x34434a, 0.32, 0.72);
+  const bark = createBarkMaterial();
+  const foliage = {
+    palmate: createFoliageMaterial('palmate'),
+    ovate: createFoliageMaterial('ovate')
+  };
+  const snowLeaf = foliage.palmate.clone();
+  snowLeaf.color.set(0xdce5e6);
+  snowLeaf.roughness = 0.9;
+
+  // Shared small primitive geometries for instanced architectural hardware.
+  const unitBoxGeo = new T.BoxGeometry(1, 1, 1);
+  const unitCylGeo = new T.CylinderGeometry(1, 1, 1, 16);
+  const taperCylGeo = new T.CylinderGeometry(0.75, 1, 1, 20);
+  const smallRingGeo = new T.TorusGeometry(1, 0.16, 10, 28);
+  const sphereGeo = new T.SphereGeometry(1, 14, 10);
+  const grassBladeGeo = new T.ConeGeometry(0.14, 1.35, 6, 1);
+  const grassBladeMat = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.74 });
+
+  // ------------------------------------------------ 1. Botanical London Planes (replacing dodecahedra)
+  const treePrototypes = streetTreePrototypes(8);
+  const allTreeCoords = [
+    [-144, 82], [-128, 83], [-112, 81], [-96, 84], [-82, 91], [-124, 105], [-100, 104], [-76, 104],
+    [35, 87], [57, 88], [80, 88], [104, 88], [128, 88], [151, 87], [45, 101], [70, 102], [98, 102], [127, 101],
+    ...trees
   ];
-  puddleLights[0].position.set(0,4,-25);puddleLights[1].position.set(-104,4,-45);
-  details.add(...puddleLights);
-  let leafSnow=null;
-  function updateWeather(state={}){
-    weather.film=T.MathUtils.clamp(state.film??state.rain??0,0,1);
-    weather.puddles=T.MathUtils.clamp(state.puddles??weather.film*.35,0,1);
-    weather.snow=T.MathUtils.clamp(state.snow??0,0,1);weather.evening=!!state.evening;
-    weather.rain=T.MathUtils.clamp(state.rain??0,0,1);
-    const wet=weather.film,snow=weather.snow,night=weather.evening;
-    if(towerWindowBatch)towerWindowBatch.visible=night;
-    wetPaving.roughness=T.MathUtils.lerp(.76,.19,wet);wetPaving.metalness=.025+wet*.18;
-    wetPaving.color.setRGB(.74-.08*wet,.72-.04*wet,.67+.08*wet);
-    puddleMat.opacity=.08+weather.puddles*.54;puddleMat.roughness=.3-weather.puddles*.23;
-    snowMat.opacity=.12+snow*.88;snowMat.transparent=snow<.05;
-    for(const [i,area] of reflectiveAreas.entries()){
-      if(area.ripple){const a=(performance.now()*.00072+area.phase)%(Math.PI*2),scale=.22+(a/Math.PI/2)*1.35;
-        area.ripple.scale.setScalar(scale);area.ripple.material.opacity=weather.rain*.2*(1-a/Math.PI/2);continue;}
-      area.puddle.material=puddleMat;area.puddle.visible=weather.puddles>.025;
-      area.slick.material=wetPaving;area.slick.visible=wet>.025;
-      area.snow.material=snowMat;area.snow.visible=snow>.06;
-      area.puddle.scale.set(area.rx*(1+Math.sin(performance.now()*.00045+area.phase)*weather.rain*.018),
-        area.rz*(1+Math.cos(performance.now()*.00037+area.phase)*weather.rain*.022),1);
-      area.snow.material.opacity=.2+snow*.8;
+  const treeBuckets = new Map();
+  const treeCollector = createInstancedCollector(details, 'WharfTreeGrilles');
+  const treePose = new T.Object3D();
+  for (const [x, z] of allTreeCoords) {
+    if (Math.hypot(x, z - 50) < 20) continue;
+    const variant = Math.abs(Math.round(x * 3 + z)) % treePrototypes.length;
+    const proto = treePrototypes[variant];
+    treePose.position.set(x, 0.04, -z);
+    treePose.rotation.set(0, (x * 17 + z * 9) * 0.017, 0);
+    treePose.scale.setScalar(0.88 + (Math.abs(Math.round(x + z)) % 6) * 0.036);
+    treePose.updateMatrix();
+    let list = treeBuckets.get(proto);
+    if (!list) treeBuckets.set(proto, list = []);
+    list.push(treePose.matrix.clone());
+    // Flush cast-iron tree grille & ambient grounding ring
+    treeCollector.add(unitBoxGeo, darkAnodized, x, 0.012, z, 2.1, 0.024, 2.1, 0, 0, 0, null, false);
+    addContactRect(x, z, 2.1, 2.1);
+  }
+  treeCollector.flush();
+  for (const [proto, matrices] of treeBuckets) {
+    for (const [geo, material] of [[proto.woodGeo, bark], [proto.leafGeo, foliage[proto.foliage]]]) {
+      const batch = new T.InstancedMesh(geo, material, matrices.length);
+      matrices.forEach((m, i) => batch.setMatrixAt(i, m));
+      batch.instanceMatrix.setUsage(T.StaticDrawUsage);
+      batch.castShadow = true;
+      batch.receiveShadow = true;
+      batch.computeBoundingSphere();
+      details.add(batch);
     }
-    const glint=(night?.7:.16)+wet*.9;
-    puddleLights[0].intensity=glint;puddleLights[1].intensity=glint*.7;
-    const nowSnow=weather.snow>.06;
-    if(nowSnow!==leafSnow){
-      leafSnow=nowSnow;
-      for(const child of details.children)if(child.isInstancedMesh){
-        const tree=treePrototypes.find(p=>p.leafGeo===child.geometry);
-        if(tree)child.material=nowSnow?snowLeaf:foliage[tree.foliage];
+  }
+
+  // ------------------------------------------------ 2. Public Sculpture & Cabot Square Inlays (batched)
+  const plazaBatch = createInstancedCollector(details, 'WharfPlazaHardware');
+
+  // Sculptural ribbon public art set cleanly east of the 6 Reuters Plaza clocks at (56, 36)
+  mesh(new T.CylinderGeometry(3.9, 4.35, 0.48, 48, 1), darkStone, 56, 0.24, 36);
+  const bronzeFoot = mesh(new T.TorusGeometry(3.45, 0.16, 12, 72), warmMetal, 56, 0.52, 36);
+  bronzeFoot.rotation.x = Math.PI / 2;
+  addContactRect(56, 36, 8.6, 8.6);
+  const gesturePts = [];
+  for (let i = 0; i <= 96; i++) {
+    const t = i / 96, a = t * Math.PI * 3.2;
+    gesturePts.push(new T.Vector3(Math.cos(a) * (2.1 - 0.85 * t), 0.75 + t * 8.2, -Math.sin(a) * (2.1 - 0.85 * t)));
+  }
+  const gesturePath = new T.CatmullRomCurve3(gesturePts, false, 'centripetal');
+  mesh(new T.TubeGeometry(gesturePath, 160, 0.29, 14, false), bronze, 56, 0.75, 36);
+
+  // Cabot Square fountain & batched brass rings + 64 pool lights (1 instanced draw instead of 64!)
+  const fountainX = 91, fountainS = -52;
+  for (const [r, h, y, color] of [[5, 0.5, 0.25, silver], [4.65, 0.08, 0.51, glass], [0.65, 2, 1.5, silver], [2, 0.15, 2.5, glass]]) {
+    const basin = new T.Mesh(new T.CylinderGeometry(r, r, h, 40), mat(color, color === glass ? 0.12 : 0.42, color === silver ? 0.45 : 0.05));
+    basin.position.set(fountainX, y, -fountainS);
+    basin.castShadow = true;
+    basin.receiveShadow = true;
+    details.add(basin);
+  }
+  addContactRect(fountainX, fountainS, 10.4, 10.4);
+  for (let i = 0; i < 4; i++) {
+    const ring = mesh(new T.TorusGeometry(5.5 + i * 1.35, 0.055, 8, 96), warmMetal, fountainX, 0.09, fountainS, { castShadow: false });
+    ring.rotation.x = Math.PI / 2;
+  }
+  for (let i = 0; i < 64; i++) {
+    const a = (i / 64) * Math.PI * 2;
+    plazaBatch.add(sphereGeo, coolLedMat, fountainX + Math.cos(a) * 7.15, 0.14, fountainS + Math.sin(a) * 7.15, 0.075, 0.075, 0.075, 0, 0, 0, null, false);
+  }
+
+  // ------------------------------------------------ 3. Split Plaza Deck, Quay Retaining Walls & Live Dock Water
+  function deck(l, r, n, s) {
+    pavingBox(streetPaving, (l + r) / 2, -0.18, (n + s) / 2, r - l, 0.36, s - n, stone);
+  }
+  deck(-180, 180, -110, -35);
+  deck(-180, 180, -22, 55);
+  deck(-180, 180, 68, 113);
+  for (const z of [-40, 50]) {
+    let left = -180;
+    for (const x of gates.filter(g => g[1] === z).map(g => g[0]).sort((a, b) => a - b)) {
+      deck(left, x - 3, z + 5, z + 18);
+      left = x + 3;
+      // Final tread reaches street height half a metre before the well ends.
+      deck(x - 3, x + 3, z + 17.5, z + 18);
+    }
+    deck(left, 180, z + 5, z + 18);
+  }
+  deck(-180, 180, -160, -134);
+  deck(105, 115, -134, -110);
+
+  // Subtle cut-stone slab expansion joints across the plaza
+  for (let i = -176; i <= 176; i += 4) {
+    for (const [n, s] of [[-110, -35], [-22, 55], [68, 113]]) {
+      box(i, 0.002, (n + s) / 2, 0.032, 0.003, s - n, 0x928e85);
+    }
+  }
+  for (let z = -110; z <= 112; z += 4) {
+    if (z < -35 || (z > -22 && z < 55) || z > 68) {
+      box(0, 0.002, z, 360, 0.003, 0.032, 0x928e85);
+    }
+  }
+
+  // Quay granite coping slabs & vertical masonry retaining walls descending below waterline (y = -0.88)
+  for (const qz of [-134, -110, 113]) {
+    plazaBatch.add(unitBoxGeo, quayWallMat, 0, -0.88, qz, 360, 1.72, 0.65, 0, 0, 0, null, false);
+    plazaBatch.add(unitBoxGeo, copingStoneMat, 0, 0.02, qz, 360, 0.08, 0.92, 0, 0, 0, null, false);
+  }
+  // West India Quay footbridge piers seated cleanly into North Dock
+  for (const px of [105.2, 114.8]) {
+    plazaBatch.add(unitBoxGeo, quayWallMat, px, -0.88, -122, 0.6, 1.72, 24, 0, 0, 0, null, false);
+  }
+
+  // Live analytic + planar-reflected dock water (WATER_PRESETS.dock)
+  const dockWaterY = -0.88;
+  const dockPierBoxes = [
+    new T.Vector4(110, -(origin - 122), 5.2, 12.2)
+  ];
+  const dockPierAxis = [new T.Vector2(1, 0)];
+  const dockReflector = createPlanarReflector(renderer, { waterY: dockWaterY, maxSize: 640 });
+  const dockWaterMat = createWaterMaterial(WATER_PRESETS.dock, {
+    waterY: dockWaterY,
+    pierCount: dockPierBoxes.length,
+    pierBoxes: dockPierBoxes,
+    pierAxis: dockPierAxis
+  });
+  dockWaterMat.name = 'wharf-dock-water';
+  const dockWaterMesh = new T.Mesh(buildDockWaterGeometry(dockWaterY), dockWaterMat);
+  dockWaterMesh.name = 'WharfDockWater';
+  dockWaterMesh.receiveShadow = true;
+  dockWaterMesh.castShadow = false;
+  dockWaterMesh.frustumCulled = false;
+  group.add(dockWaterMesh);
+
+  // Quay edge railings
+  for (const z of [-134, -110, 113]) {
+    for (let x = -179; x < 180; x += 3) {
+      if (z < 0 && Math.abs(x - 110) < 6) continue;
+      box(x, 0.55, z, 0.09, 1.1, 0.09, steel);
+      box(x, 1.1, z, 3, 0.08, 0.08, silver);
+    }
+  }
+
+  // Two sculpted decorative dock spans (retain exact 4 TubeGeometry handrails on details for tools/wharf.mjs)
+  for (const [x, z, w] of [[-42, -122, 48], [73, 137, 72]]) {
+    const bridge = mesh(new T.BoxGeometry(w, 0.62, 5.4, 24, 1, 4), mat(0xb9b7ac, 0.52, 0.08), x, -0.3, z);
+    bridge.geometry.computeVertexNormals();
+    for (const side of [-1, 1]) {
+      const railCurve = new T.CatmullRomCurve3([
+        new T.Vector3(x - w / 2, -0.25, -z + side * 2.7), new T.Vector3(x - w * 0.35, 0.7, -z + side * 2.7),
+        new T.Vector3(x - w * 0.15, 1, -z + side * 2.7), new T.Vector3(x, 1.08, -z + side * 2.7),
+        new T.Vector3(x + w * 0.15, 1, -z + side * 2.7), new T.Vector3(x + w * 0.35, 0.7, -z + side * 2.7),
+        new T.Vector3(x + w / 2, -0.25, -z + side * 2.7)
+      ]);
+      mesh(new T.TubeGeometry(railCurve, 88, 0.055, 10, false), warmMetal, 0, 0, 0);
+      for (let i = 0; i <= Math.floor(w / 2); i++) {
+        const px = x - w / 2 + i * 2;
+        plazaBatch.add(unitCylGeo, benchFrame, px, 0.05, z + side * 2.7, 0.04, 0.58, 0.04, 0, 0, 0, null, false);
+      }
+    }
+    for (let i = 0; i < Math.floor(w / 2); i++) {
+      box(x - w / 2 + i * 2, -0.01, z, 0.035, 0.01, 4.2, 0x596260);
+    }
+  }
+
+  // ------------------------------------------------ 4. Financial Towers & Recessed Architectural Lobbies
+  const lobbyWriter = new KitMeshWriter();
+  const C_WHITE = [1, 1, 1];
+  const C_WARM = [0.96, 0.94, 0.90];
+  const C_DARK = [0.76, 0.80, 0.84];
+  const C_SLATE = [0.70, 0.78, 0.85];
+
+  const towerPalettes = [
+    { core: 0x899ca6, podium: 'granite', trim: 'metal-bright', bay: 5.2, lobbyH: 6.4 }, // One Canada Square
+    { core: 0x3b6379, podium: 'granite', trim: 'metal-bright', bay: 4.8, lobbyH: 6.0 }, // 8 Canada Square
+    { core: 0x335a72, podium: 'stone', trim: 'metal', bay: 4.6, lobbyH: 6.0 },          // 25 Canada Square
+    { core: 0x456b7d, podium: 'granite', trim: 'metal-bright', bay: 4.8, lobbyH: 5.8 }, // 10 Upper Bank St
+    { core: 0x627782, podium: 'stone', trim: 'metal-dark', bay: 4.5, lobbyH: 5.8 },     // Cabot Square
+    { core: 0x556c78, podium: 'stone', trim: 'metal-dark', bay: 4.8, lobbyH: 5.6 },     // North Colonnade
+    { core: 0x4b6372, podium: 'granite', trim: 'metal', bay: 5.0, lobbyH: 5.6 },        // Churchill Place
+    { core: 0x526b7a, podium: 'stone', trim: 'metal-bright', bay: 4.6, lobbyH: 5.6 }    // Westferry Circus
+  ];
+
+  // Helper to emit local boxes into KitMeshWriter in estate local (x, y, s) coordinates
+  const xfEstate = ([u, v, w]) => [u, v, -w];
+
+  towers.forEach(([x, z, w, d, h, name], tIdx) => {
+    const pal = towerPalettes[tIdx % towerPalettes.length];
+    const isOneCanada = h === 235;
+    const roof = isOneCanada ? 28 : 0;
+    const H = h - roof;
+    const podiumH = pal.lobbyH;
+    const southFace = z + d * 0.5;
+
+    // Main opaque tower shadow-caster core (keeps Wharf structure <= 64 instances)
+    structuralBox(x, H / 2, z, w, H, d, pal.core);
+    addContactRect(x, z, w + 0.5, d + 0.5);
+
+    // Distinct upper façade mullion & spandrel bands per tower
+    const bayStep = isOneCanada ? 3.2 : (tIdx % 2 === 0 ? 3.0 : 3.6);
+    const floorStep = isOneCanada ? 4.0 : (tIdx % 3 === 0 ? 3.8 : 4.2);
+    for (let i = Math.ceil(podiumH / floorStep) * floorStep; i < H; i += floorStep) {
+      box(x, i, z, w + 0.48, 0.44, d + 0.48, isOneCanada ? 0xc8d2d7 : silver);
+      for (let j = -w * 0.42; j < w * 0.42; j += bayStep) {
+        if ((Math.round(i) * 7 + Math.round(j) * 11 + tIdx * 19 + 200) % 17 < 4) {
+          towerBox(x + j, i - floorStep * 0.42, southFace + 0.04, bayStep * 0.86, floorStep * 0.52, 0.05, gold);
+        }
+      }
+    }
+    const mullionHalfW = w * 0.46;
+    const mullionHalfD = d * 0.46;
+    for (const k of [-1, 1]) {
+      for (let i = -mullionHalfW; i <= mullionHalfW; i += bayStep) {
+        box(x + i, (H + podiumH) * 0.5, z + k * d * 0.5, 0.22, H - podiumH, 0.46, isOneCanada ? 0xc2ccd1 : silver);
+      }
+      for (let i = -mullionHalfD; i <= mullionHalfD; i += bayStep) {
+        box(x + k * w * 0.5, (H + podiumH) * 0.5, z + i, 0.46, H - podiumH, 0.22, isOneCanada ? 0xc2ccd1 : silver);
+      }
+    }
+
+    // Crown parapet or One Canada Square iconic pyramid + louvred lantern band
+    if (roof) {
+      const top = new T.Mesh(
+        new T.ConeGeometry(w / Math.SQRT2, roof, 4),
+        mat(0xc9d4da, 0.26, 0.78, { envMapIntensity: 1.45 })
+      );
+      top.rotation.y = Math.PI / 4;
+      top.position.set(x, H + roof / 2, -z);
+      top.castShadow = true;
+      top.receiveShadow = true;
+      details.add(top);
+      // Glowing louvered fascia ring below pyramid + red aviation beacon
+      box(x, H - 1.2, z, w + 0.65, 1.4, d + 0.65, 0xd8e4ea, true);
+      box(x, h + 0.4, z, 0.85, 1.1, 0.85, 0xff3322, true);
+    } else {
+      // Stepped architectural crown cornice & mechanical penthouse setback
+      lobbyWriter.appendLocalBox(pal.podium, xfEstate, [x - w * 0.5 - 0.35, H - 0.6, z - d * 0.5 - 0.35], [x + w * 0.5 + 0.35, H + 1.2, z + d * 0.5 + 0.35], C_WARM);
+      lobbyWriter.appendLocalBox('metal-dark', xfEstate, [x - w * 0.32, H + 1.2, z - d * 0.32], [x + w * 0.32, H + 4.4, z + d * 0.32], C_DARK);
+    }
+
+    // Ground-floor recessed architectural lobby colonnade (fits cleanly inside the reserved porch zone z+d/2..z+d/2+2.3)
+    const porchW = Math.min(w - 2.4, isOneCanada ? 26 : 18);
+    const porchX0 = x - porchW * 0.5;
+    const porchX1 = x + porchW * 0.5;
+    const porchOut = southFace + 2.25;
+    const glassZ = southFace + 0.42;
+
+    // Deep canopy fascia & soffit return projecting 2.25 m from the recessed lobby glass
+    lobbyWriter.appendLocalBox(pal.podium, xfEstate, [porchX0 - 0.4, podiumH - 1.05, southFace - 0.2], [porchX1 + 0.4, podiumH + 0.2, porchOut], C_WARM);
+    lobbyWriter.appendLocalBox(pal.trim, xfEstate, [porchX0 - 0.45, podiumH - 1.12, porchOut - 0.12], [porchX1 + 0.45, podiumH - 0.96, porchOut + 0.08], C_WHITE);
+    // Side stone returns framing the recessed vestibule
+    lobbyWriter.appendLocalBox(pal.podium, xfEstate, [porchX0 - 0.4, 0, southFace - 0.1], [porchX0 + 0.55, podiumH - 1.0, porchOut], C_WARM);
+    lobbyWriter.appendLocalBox(pal.podium, xfEstate, [porchX1 - 0.55, 0, southFace - 0.1], [porchX1 + 0.4, podiumH - 1.0, porchOut], C_WARM);
+
+    // Express structural colonnade piers along the front edge (5 m centres)
+    const bays = Math.max(3, Math.round(porchW / pal.bay));
+    for (let bi = 1; bi < bays; bi++) {
+      const cx = porchX0 + (bi / bays) * porchW;
+      lobbyWriter.appendLocalBox(pal.podium, xfEstate, [cx - 0.34, 0, porchOut - 0.72], [cx + 0.34, podiumH - 1.02, porchOut - 0.04], C_WHITE);
+      lobbyWriter.appendLocalBox(pal.trim, xfEstate, [cx - 0.37, 0.02, porchOut - 0.75], [cx + 0.37, 0.38, porchOut], C_WHITE);
+    }
+
+    // Recessed glazing screen, transom, revolving door drum, and interior security/desk silhouette
+    lobbyWriter.appendLocalBox('glass-dark', xfEstate, [porchX0 + 0.55, 0.12, glassZ - 0.08], [porchX1 - 0.55, podiumH - 1.05, glassZ + 0.06], C_SLATE);
+    lobbyWriter.appendLocalBox(pal.trim, xfEstate, [porchX0 + 0.55, 3.15, glassZ], [porchX1 - 0.55, 3.30, glassZ + 0.18], C_WHITE);
+    for (let mx = porchX0 + 2.2; mx < porchX1 - 1.2; mx += 2.2) {
+      lobbyWriter.appendLocalBox(pal.trim, xfEstate, [mx - 0.04, 0.10, glassZ], [mx + 0.04, podiumH - 1.05, glassZ + 0.18], C_WHITE);
+    }
+    // Warm lit interior reception backdrop visible behind the recessed glazing
+    lobbyWriter.appendLocalBox('window-warm', xfEstate, [porchX0 + 1.2, 0.9, southFace + 0.04], [porchX1 - 1.2, podiumH - 1.35, southFace + 0.14], C_WARM);
+    // Walk-off entrance mat & threshold sill at ground level
+    lobbyWriter.appendLocalBox('granite', xfEstate, [porchX0 + 0.5, 0.0, southFace], [porchX1 - 0.5, 0.05, porchOut + 0.15], C_DARK);
+    plazaBatch.add(unitBoxGeo, rubberMat, x, 0.055, southFace + 1.35, 6.4, 0.02, 1.5, 0, 0, 0, null, false);
+    // Revolving door bronze frame & security turnstile silhouette at centre
+    plazaBatch.add(unitCylGeo, brushedSteel, x, 1.58, glassZ + 0.45, 1.45, 3.05, 1.45, 0, 0, 0, null, false);
+    plazaBatch.add(unitBoxGeo, warmLedMat, x, podiumH - 1.08, southFace + 1.3, porchW - 1.6, 0.05, 0.14, 0, 0, 0, null, false);
+
+    // Building nameplate mounted cleanly into the podium fascia
+    sign(name.toUpperCase(), x, podiumH - 0.48, porchOut + 0.06, Math.min(12.5, porchW * 0.65), true, {
+      bg: isOneCanada ? '#13222e' : '#102842',
+      fg: '#f7f1e1'
+    });
+    addContactRect(x, southFace + 1.12, porchW + 0.9, 2.35);
+
+    if (isOneCanada) {
+      // One Canada Square signature flanked planters & warm vertical sconce bars
+      for (const sx of [-9.4, 9.4]) {
+        plazaBatch.add(unitBoxGeo, planterMat, x + sx, 0.38, southFace + 3.2, 2.6, 0.74, 1.1, 0, 0, 0, null, true);
+        addContactRect(x + sx, southFace + 3.2, 2.6, 1.1);
+        for (let j = 0; j < 7; j++) {
+          plazaBatch.add(
+            sphereGeo,
+            leafMats[j % leafMats.length],
+            x + sx - 0.9 + j * 0.3,
+            1.02,
+            southFace + 3.2 + ((j % 3) - 1) * 0.24,
+            0.16, 0.34, 0.18,
+            0, 0, 0, null, false
+          );
+        }
+        for (const ly of [1.4, 2.8]) {
+          plazaBatch.add(unitBoxGeo, foyerLightMat, x + sx * 0.55, ly, porchOut + 0.05, 1.15, 0.05, 0.04, 0, 0, 0, null, false);
+        }
+      }
+    }
+  });
+
+  // Emit all tower recessed lobbies into a minimal set of material-slot BufferGeometries!
+  const lobbyMaterialMap = {
+    granite: S.granite ?? mat(0x9a9c9d, 0.66),
+    stone: S.stone ?? mat(0xc7c2b4, 0.78),
+    'metal-bright': brushedSteel,
+    metal: mat(0x7c8a92, 0.32, 0.76),
+    'metal-dark': darkAnodized,
+    'glass-dark': S['glass-dark'] ?? mat(0x1f3646, 0.10, 0.28, { envMapIntensity: 1.55 }),
+    'window-warm': mat(0x7a5c3f, 0.45, 0, { emissive: 0xffd296, emissiveIntensity: 0.42 })
+  };
+  emitCompiledArchitecture(architecture, lobbyMaterialMap, lobbyWriter);
+
+  // ------------------------------------------------ 5. Six Sculpted, Live World-Time Reuters Plaza Clocks (instanced hardware)
+  const clockHandSlots = [];
+  const clockDialMats = [];
+  const clockBezelGeo = new T.TorusGeometry(0.68, 0.065, 12, 40);
+  const clockLensMat = mat(0xd8ebf2, 0.06, 0.12, { transparent: true, opacity: 0.20, envMapIntensity: 1.6, depthWrite: false });
+  const handDarkMat = mat(0x151e26, 0.35, 0.55);
+  const handRedMat = mat(0xc9252d, 0.32, 0.15);
+  const hourHandGeo = new T.BoxGeometry(0.055, 0.38, 0.018);
+  hourHandGeo.translate(0, 0.16, 0);
+  const minHandGeo = new T.BoxGeometry(0.038, 0.53, 0.016);
+  minHandGeo.translate(0, 0.24, 0);
+  const secHandGeo = new T.BoxGeometry(0.016, 0.57, 0.012);
+  secHandGeo.translate(0, 0.24, 0);
+  const dialCircleGeo = new T.CircleGeometry(0.64, 36);
+
+  const faceTotal = clocks.length * 2;
+  const clockHourMesh = new T.InstancedMesh(hourHandGeo, handDarkMat, faceTotal);
+  const clockMinMesh = new T.InstancedMesh(minHandGeo, handDarkMat, faceTotal);
+  const clockSecMesh = new T.InstancedMesh(secHandGeo, handRedMat, faceTotal);
+  for (const hm of [clockHourMesh, clockMinMesh, clockSecMesh]) {
+    hm.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    hm.castShadow = false;
+    hm.receiveShadow = false;
+    details.add(hm);
+  }
+  clockHourMesh.name = 'Wharf clock hour hands';
+  clockMinMesh.name = 'Wharf clock minute hands';
+  clockSecMesh.name = 'Wharf clock second hands';
+
+  clocks.forEach(([x, z], idx) => {
+    const zone = CLOCK_ZONES[idx % CLOCK_ZONES.length];
+    // Bolted steel base flange, tapered column, twin machined collars, and drum housing
+    plazaBatch.add(unitCylGeo, darkAnodized, x, 0.06, z, 0.36, 0.12, 0.36, 0, 0, 0, null, true);
+    plazaBatch.add(taperCylGeo, brushedSteel, x, 1.72, z, 0.12, 3.25, 0.12, 0, 0, 0, null, true);
+    plazaBatch.add(smallRingGeo, darkAnodized, x, 0.35, z, 0.135, 0.135, 0.135, Math.PI / 2, 0, 0, null, false);
+    plazaBatch.add(smallRingGeo, darkAnodized, x, 3.26, z, 0.115, 0.115, 0.115, Math.PI / 2, 0, 0, null, false);
+    plazaBatch.add(unitCylGeo, brushedSteel, x, 4.0, z, 0.72, 0.26, 0.72, Math.PI / 2, 0, 0, null, true);
+    addContactRect(x, z, 0.85, 0.85);
+
+    const dialTex = makeClockDialTexture(zone.city);
+    const dialMat = new T.MeshStandardMaterial({
+      map: dialTex,
+      roughness: 0.45,
+      metalness: 0.04,
+      emissive: 0xffe8bf,
+      emissiveMap: dialTex,
+      emissiveIntensity: 0.08
+    });
+    clockDialMats.push(dialMat);
+
+    for (const k of [-1, 1]) {
+      const faceMesh = new T.Mesh(dialCircleGeo, dialMat);
+      faceMesh.position.set(x, 4.0, -z + k * 0.136);
+      faceMesh.rotation.y = k < 0 ? Math.PI : 0;
+      details.add(faceMesh);
+
+      plazaBatch.add(clockBezelGeo, brushedSteel, x, 4.0, z - k * 0.14, 1, 1, 1, 0, 0, 0, null, false);
+      plazaBatch.add(dialCircleGeo, clockLensMat, x, 4.0, z - k * 0.175, 1, 1, 1, 0, k < 0 ? Math.PI : 0, 0, null, false);
+      plazaBatch.add(sphereGeo, brushedSteel, x, 4.0, z - k * 0.172, 0.045, 0.045, 0.025, 0, 0, 0, null, false);
+
+      clockHandSlots.push({
+        x,
+        y: 4.0,
+        z: -z + k * 0.152,
+        side: k,
+        offsetHours: zone.offsetHours
+      });
+    }
+  });
+
+  // Converted red-brick West India Quay dock warehouses (north of North Dock)
+  for (let x = 40; x <= 172; x += 22) {
+    structuralBox(x, 9, -157, 21.9, 18, 13, 0x985e43);
+    addContactRect(x, -157, 22, 13.2);
+    for (let i = -8; i <= 8; i += 4) {
+      for (let y = 2; y < 18; y += 4) {
+        box(x + i, y, -150.4, 2.2, 2.8, 0.3, steel);
+      }
+    }
+  }
+
+  // Estate wayfinding totems (keep Reuters Plaza totem cleanly west of the 6 clocks)
+  for (const [x, z, label] of [
+    [20, 38, 'Reuters Plaza'], [-104, 37, 'Jubilee Park'], [91, -59, 'Cabot Square'],
+    [-80, -56, 'Canada Square'], [110, -149, 'West India Quay'], [0, 111, 'South Dock']
+  ]) {
+    box(x, 1, z, 0.16, 2, 0.16, steel);
+    sign(label, x, 2, z + 0.12, 6, true);
+    sign(label, x, 2, z - 0.12, 6);
+  }
+
+  // ------------------------------------------------ 6. Norman Foster Canopies & Animated Escalators
+  const ribOffsets = [5, 7, 9, 11, 13, 15, 17];
+  const ribs = new T.InstancedMesh(canopyRib, brushedSteel, gates.length * ribOffsets.length);
+  ribs.name = 'Wharf canopy ribs';
+  ribs.castShadow = ribs.receiveShadow = true;
+  group.add(ribs);
+
+  const vaultGlass = mat(0x9bc4d1, 0.08, 0.06, {
+    transparent: true,
+    opacity: 0.32,
+    side: T.DoubleSide,
+    envMapIntensity: 1.65,
+    depthWrite: false,
+    name: 'wharf-canopy-glass'
+  });
+  const balustradeGlass = mat(0x8bb5c4, 0.09, 0.08, {
+    transparent: true,
+    opacity: 0.28,
+    side: T.DoubleSide,
+    envMapIntensity: 1.45,
+    depthWrite: false,
+    name: 'wharf-escalator-glass'
+  });
+  const vault = new T.CylinderGeometry(5, 5, 14, 64, 1, true, 0, Math.PI);
+  const archEdgeRingGeo = new T.TorusGeometry(5.02, 0.09, 10, 48, Math.PI);
+  const greenArrowMat = new T.MeshBasicMaterial({ map: makeLaneIndicatorTexture(true) });
+  const redStopMat = new T.MeshBasicMaterial({ map: makeLaneIndicatorTexture(false) });
+
+  // Animated escalator treads: 4 gates x 2 lanes x 34 steps = 272 treads!
+  const STEPS_PER_LANE = 34;
+  const STEP_PITCH = 12.6 / STEPS_PER_LANE; // spans z+5.0 to z+17.6
+  const totalTreads = gates.length * 2 * STEPS_PER_LANE;
+  const treadGeo = new T.BoxGeometry(2.42, 0.16, 0.34);
+  const noseGeo = new T.BoxGeometry(2.40, 0.035, 0.055);
+  const treadMesh = new T.InstancedMesh(treadGeo, treadAlu, totalTreads);
+  treadMesh.name = 'Wharf escalator treads';
+  treadMesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  treadMesh.castShadow = false;
+  treadMesh.receiveShadow = true;
+  details.add(treadMesh);
+
+  const noseMesh = new T.InstancedMesh(noseGeo, safetyYellow, totalTreads);
+  noseMesh.name = 'Wharf escalator noses';
+  noseMesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  noseMesh.castShadow = false;
+  noseMesh.receiveShadow = true;
+  details.add(noseMesh);
+
+  const canopyLights = [];
+  let ribIndex = 0;
+
+  for (const [x, z, name] of gates) {
+    // Curved Foster glass shell + front/rear curved edge fascia rings
+    const shell = new T.Mesh(vault, vaultGlass);
+    shell.rotation.order = 'ZXY';
+    shell.rotation.z = Math.PI / 2;
+    shell.rotation.x = Math.PI / 2;
+    shell.position.set(x, 1, -z - 11.5);
+    group.add(shell);
+
+    for (const endZ of [z + 4.5, z + 18.5]) {
+      const portalRing = new T.Mesh(archEdgeRingGeo, brushedSteel);
+      portalRing.position.set(x, 1.0, -endZ);
+      details.add(portalRing);
+    }
+
+    // Ribs + cast-steel base shoe plates & anchor gussets where each rib lands on the granite plinth
+    for (const offset of ribOffsets) {
+      ribs.setMatrixAt(ribIndex++, new T.Matrix4().makeTranslation(x, 1, -z - offset));
+      for (const side of [-1, 1]) {
+        plazaBatch.add(unitBoxGeo, darkAnodized, x + side * 5.0, 0.88, z + offset, 0.56, 0.24, 0.48, 0, 0, 0, null, true);
+        plazaBatch.add(unitBoxGeo, brushedSteel, x + side * 5.0, 1.06, z + offset, 0.34, 0.16, 0.36, 0, 0, 0, null, false);
+      }
+    }
+
+    // Longitudinal glazing purlins, EPDM seam gaskets & spider clamps along 7 angular lines of the arch
+    for (let aIdx = 1; aIdx <= 7; aIdx++) {
+      const theta = (aIdx / 8) * Math.PI;
+      const px = x + Math.cos(theta) * 4.97;
+      const py = 1.0 + Math.sin(theta) * 4.97;
+      plazaBatch.add(unitBoxGeo, darkAnodized, px, py, z + 11.5, 0.065, 0.065, 14.0, 0, 0, theta, null, false);
+      if (aIdx === 2 || aIdx === 4 || aIdx === 6) {
+        // Warm linear LED wash tucked inside the steel rib spine (lights treads & mouth at night)
+        plazaBatch.add(unitBoxGeo, warmLedMat, x + Math.cos(theta) * 4.84, 1.0 + Math.sin(theta) * 4.84, z + 11.5, 0.07, 0.04, 13.4, 0, 0, theta, null, false);
+      }
+    }
+
+    // Granite side plinths, drainage channels & stairwell guard walls
+    for (const k of [-1, 1]) {
+      box(x + k * 5.0, 0.42, z + 11.5, 0.52, 0.84, 14.4, stone);
+      plazaBatch.add(unitBoxGeo, darkAnodized, x + k * 5.0, 0.85, z + 11.5, 0.58, 0.05, 14.5, 0, 0, 0, null, false);
+      plazaBatch.add(unitBoxGeo, darkAnodized, x + k * 5.36, 0.015, z + 11.5, 0.20, 0.03, 14.5, 0, 0, 0, null, false);
+      box(x + k * 3.0, -2.5, z + 11.5, 0.14, 5.0, 13.2, steel);
+      addContactRect(x + k * 5.0, z + 11.5, 0.7, 14.6);
+    }
+
+    // Static sloped step-bed support inside `blocks` (guarantees exact floor raycast at landing & well!)
+    for (let i = 0; i < 50; i++) {
+      const sy = -5 + (i + 1) / 10;
+      box(x, sy - 0.14, z + 5.125 + i / 4, 5.8, 0.18, 0.26, steel);
+    }
+
+    // Brushed-steel comb plates & yellow demarcation bars at street top & B1 bottom landings
+    plazaBatch.add(unitBoxGeo, brushedSteel, x, -0.005, z + 17.72, 5.8, 0.024, 0.58, 0, 0, 0, null, false);
+    plazaBatch.add(unitBoxGeo, safetyYellow, x, 0.008, z + 17.44, 5.65, 0.018, 0.09, 0, 0, 0, null, false);
+    plazaBatch.add(unitBoxGeo, brushedSteel, x, -5.005, z + 4.78, 5.8, 0.024, 0.58, 0, 0, 0, null, false);
+    plazaBatch.add(unitBoxGeo, safetyYellow, x, -4.992, z + 5.06, 5.65, 0.018, 0.09, 0, 0, 0, null, false);
+
+    // Central divider balustrade + outer glass balustrades + continuous curved rubber handrails
+    const slopeAngle = Math.atan2(5.0, 12.5);
+    const slopeLen = Math.hypot(12.5, 5.0);
+    for (const bx of [x - 2.86, x, x + 2.86]) {
+      const isCenter = bx === x;
+      // Sloped lower stainless skirting + warm toe-kick skirt LED
+      plazaBatch.add(unitBoxGeo, brushedSteel, bx, -2.35, z + 11.25, isCenter ? 0.34 : 0.18, 0.52, slopeLen + 0.4, slopeAngle, 0, 0, null, false);
+      if (!isCenter) {
+        const inward = bx < x ? 0.11 : -0.11;
+        plazaBatch.add(unitBoxGeo, warmLedMat, bx + inward, -2.30, z + 11.25, 0.03, 0.05, slopeLen - 0.6, slopeAngle, 0, 0, null, false);
+      }
+      // Tempered glass balustrade panel
+      plazaBatch.add(unitBoxGeo, balustradeGlass, bx, -1.78, z + 11.25, 0.05, 0.88, slopeLen - 0.2, slopeAngle, 0, 0, null, false);
+      // Vulcanized rubber handrail following the exact tread profile with top/bottom newel returns
+      const railPts = [
+        new T.Vector3(bx, -4.18, -(z + 4.55)),
+        new T.Vector3(bx, -3.96, -(z + 4.85)),
+        new T.Vector3(bx, -3.92, -(z + 5.20)),
+        new T.Vector3(bx, 0.92, -(z + 17.30)),
+        new T.Vector3(bx, 0.96, -(z + 17.75)),
+        new T.Vector3(bx, 0.72, -(z + 18.02))
+      ];
+      const railTube = new T.TubeGeometry(new T.CatmullRomCurve3(railPts), 36, 0.052, 8, false);
+      mesh(railTube, rubberMat, 0, 0, 0, { castShadow: false });
+      // Top & bottom brushed-steel newel housings
+      plazaBatch.add(unitBoxGeo, brushedSteel, bx, 0.46, z + 17.78, isCenter ? 0.36 : 0.20, 0.92, 0.52, 0, 0, 0, null, false);
+      plazaBatch.add(unitBoxGeo, brushedSteel, bx, -4.54, z + 4.72, isCenter ? 0.36 : 0.20, 0.92, 0.52, 0, 0, 0, null, false);
+    }
+
+    // Lane-direction indicators bolted flush onto the brushed-steel outer & center newel housings
+    // Top landing faces south (-localZ -> rotation.y = PI), B1 landing faces north (+localZ -> rotation.y = 0)
+    const indPlaneGeo = new T.PlaneGeometry(0.17, 0.17);
+    for (const [nx, topAllow] of [[-2.86, true], [-0.09, true], [0.09, false], [2.86, false]]) {
+      const topInd = new T.Mesh(indPlaneGeo, topAllow ? greenArrowMat : redStopMat);
+      topInd.position.set(x + nx, 0.66, -(z + 18.05));
+      topInd.rotation.y = Math.PI;
+      details.add(topInd);
+
+      const botInd = new T.Mesh(indPlaneGeo, topAllow ? redStopMat : greenArrowMat);
+      botInd.position.set(x + nx, -4.34, -(z + 4.45));
+      details.add(botInd);
+    }
+
+    // Lift shaft core & grounded brushed-steel doors
+    structuralBox(x + 6, -0.6, z + 7, 3, 8.8, 3, steel);
+    addContactRect(x + 6, z + 7, 3.2, 3.2);
+    for (const y of [0, -5]) {
+      for (const k of [-1, 1]) {
+        box(x + 6 + k * 0.56, y + 1.25, z + 5.46, 1.07, 2.5, 0.08, silver);
+      }
+      plazaBatch.add(unitBoxGeo, brushedSteel, x + 6, y + 0.02, z + 5.42, 2.24, 0.04, 0.24, 0, 0, 0, null, false);
+      sign('LIFT', x + 6, y + 2.85, z + 5.4, 2.6);
+    }
+
+    // Single crisp entrance tie-beam header mounted high under the arch crown so One Canada Square reads cleanly through
+    plazaBatch.add(unitBoxGeo, darkAnodized, x, 4.62, z + 18.5, 7.6, 0.12, 0.18, 0, 0, 0, null, false);
+    sign(!x ? 'Canary Wharf  ·  Jubilee line ↓' : name + '  ·  ↓', x, 4.66, z + 18.61, 6.2, true, {
+      bg: '#102842',
+      fg: '#fff6df'
+    });
+    sign(name + '  ·  Way out ↑', x, -1.7, z + 4.9, 7);
+
+    // Warm overhead canopy downlight illuminating the escalator landing & mouth at dusk/night
+    const cLight = new T.PointLight(0xffdfb0, 0.8, 22, 1.8);
+    cLight.position.set(x, 4.3, -(z + 15.2));
+    details.add(cLight);
+    canopyLights.push(cLight);
+
+    // Main Canary Wharf Underground roundel monolith beside Reuters Plaza entrance
+    if (!x) {
+      plazaBatch.add(unitCylGeo, darkAnodized, x - 6, 0.06, z + 19, 0.34, 0.12, 0.34, 0, 0, 0, null, true);
+      plazaBatch.add(unitCylGeo, brushedSteel, x - 6, 1.55, z + 19, 0.11, 3.0, 0.11, 0, 0, 0, null, true);
+      addContactRect(x - 6, z + 19, 0.78, 0.78);
+      const ring = new T.Mesh(
+        new T.TorusGeometry(0.92, 0.2, 14, 48),
+        mat(0xd32332, 0.26, 0.12, { emissive: 0x660b12, emissiveIntensity: 0.35 })
+      );
+      ring.position.set(x - 6, 3, -z - 19);
+      ring.castShadow = true;
+      group.add(ring);
+      sign('UNDERGROUND', x - 6, 3, z + 19.23, 3.1, true, { bg: '#0c2364', fg: '#ffffff' });
+      sign('UNDERGROUND', x - 6, 3, z + 18.77, 3.1, false, { bg: '#0c2364', fg: '#ffffff' });
+    }
+  }
+
+  // ------------------------------------------------ 7. Streamed Peripheral Plaza Furniture (128 m cells)
+  const streamedItems = [];
+  for (const [cx, cz, w, d] of [[-121, 91, 57, 20], [-148, 91, 12, 24], [68, 91, 66, 19], [145, 91, 26, 20]]) {
+    streamedItems.push({ kind: 'bed', x: cx, s: cz, w, d });
+    addContactRect(cx, cz, w, d);
+  }
+  for (const [x, z] of [[-151, 52], [-131, 59], [-111, 52], [111, 52], [131, 59], [151, 52]]) {
+    streamedItems.push({ kind: 'bollard', x, s: z });
+    addContactRect(x, z, 0.72, 0.72);
+  }
+  for (const [x, z, rot] of [[-125, 76, 0], [-94, 76, 0], [58, 76, 0], [89, 76, 0], [119, 76, 0], [-144, 101, Math.PI / 2]]) {
+    streamedItems.push({ kind: 'bench', x, s: z, rot });
+  }
+  for (const z of [-134, 113]) {
+    for (const x of [-160, -140, -120, -100, -80, 80, 100, 120, 140, 160]) {
+      streamedItems.push({ kind: 'strip', x, s: z });
+    }
+  }
+
+  const bollardCapMat = mat(0xe4cda0, 0.24, 0.46, { emissive: 0x5b3e18, emissiveIntensity: 0.13 });
+  const cellStreamer = createCellStreamer({
+    root: streamedRoot,
+    items: streamedItems,
+    cellSize: 128,
+    enter: 195,
+    leave: 228,
+    getCoords: item => [item.x, item.s],
+    localToWorld: (cx, cs) => [cx, origin + cs],
+    buildNear(cellGroup, cellItems) {
+      const col = createInstancedCollector(cellGroup, 'WharfCell');
+      for (const item of cellItems) {
+        if (item.kind === 'bed') {
+          const { x: cx, s: cz, w, d } = item;
+          col.add(unitBoxGeo, planterMat, cx, 0.32, cz, w, 0.62, d, 0, 0, 0, null, true);
+          col.add(unitBoxGeo, darkStone, cx, 0.66, cz, w - 1.3, 0.10, d - 1.3, 0, 0, 0, null, false);
+          for (let i = 0; i < 32; i++) {
+            const px = cx - w * 0.44 + (((i * 37) % 101) / 101) * w * 0.88;
+            const pz = cz - d * 0.4 + (((i * 61) % 97) / 97) * d * 0.8;
+            for (let j = 0; j < 3; j++) {
+              const height = 0.55 + ((i * j) % 7) * 0.105;
+              col.add(
+                grassBladeGeo,
+                grassBladeMat,
+                px + (j - 1) * 0.18,
+                0.76 + height * 0.45,
+                pz,
+                0.55, height, 0.55,
+                (j - 1) * 0.12, ((i * 7 + j * 3) % 11) * 0.4, (j - 1) * 0.3,
+                leafMats[(i + j) % leafMats.length].color.getHex(),
+                false
+              );
+            }
+          }
+        } else if (item.kind === 'bollard') {
+          const { x, s: z } = item;
+          col.add(taperCylGeo, darkStone, x, 0.23, z, 0.34, 0.46, 0.34, 0, 0, 0, null, true);
+          col.add(taperCylGeo, warmMetal, x, 0.98, z, 0.24, 1.05, 0.24, 0, 0, 0, null, true);
+          col.add(sphereGeo, bollardCapMat, x, 1.53, z, 0.18, 0.18, 0.18, 0, 0, 0, null, false);
+          col.add(smallRingGeo, bronze, x, 0.57, z, 0.23, 0.23, 0.23, Math.PI / 2, 0, 0, null, false);
+          col.add(smallRingGeo, bronze, x, 1.39, z, 0.175, 0.175, 0.175, Math.PI / 2, 0, 0, null, false);
+        } else if (item.kind === 'bench') {
+          const { x, s: z, rot } = item;
+          const cosR = Math.cos(rot), sinR = Math.sin(rot);
+          const toWorld = (lx, ly, lz) => [x + lx * cosR - lz * sinR, ly, z + lx * sinR + lz * cosR];
+          for (const lx of [-1.16, 1.16]) {
+            const [wx, wy, wz] = toWorld(lx, 0.37, 0);
+            col.add(unitBoxGeo, benchFrame, wx, wy, wz, 0.14, 0.72, 0.72, 0, rot, 0, null, true);
+          }
+          for (let i = 0; i < 5; i++) {
+            const [wx, wy, wz] = toWorld(0, 0.68 + i * 0.155, (i - 2) * 0.49);
+            col.add(unitBoxGeo, benchWood, wx, wy, wz, 2.7, 0.13, 0.52, 0, rot, 0, null, true);
+          }
+          const [bx, by, bz] = toWorld(0, 1.58, -0.52);
+          col.add(unitBoxGeo, benchFrame, bx, by, bz, 2.78, 0.82, 0.5, 0, rot, 0, null, true);
+        } else if (item.kind === 'strip') {
+          col.add(unitBoxGeo, coolLedMat, item.x, 0.18, item.s, 1.8, 0.035, 0.12, 0, 0, 0, null, false);
+        }
+      }
+      col.flush();
+    }
+  });
+
+  // Flush all permanent plaza hardware batches + soft groundContacts
+  plazaBatch.flush();
+  const contactsMesh = groundContacts(contactRings);
+  contactsMesh.name = 'Wharf ground contacts';
+  details.add(contactsMesh);
+
+  // ------------------------------------------------ 8. Weather Response (outdoorFinish + Cabot Fountain Spray)
+  // Plaza wetness, rain ripples & snow now live on `Wharf street paving` via outdoorFinish.js
+  // with real shelter dry-patches under all 4 canopies. Keep the authored Cabot Square
+  // fountain spray/wet apron and animated concentric fountain ripples.
+  const weather = { film: 0, puddles: 0, snow: 0, evening: false, rain: 0 };
+  const wetPaving = new T.MeshStandardMaterial({ color: 0xbcb7aa, roughness: 0.72, metalness: 0.04 });
+  const puddleMat = new T.MeshStandardMaterial({ color: 0x738a91, roughness: 0.12, metalness: 0.3, transparent: true, opacity: 0.36 });
+  const snowMat = new T.MeshStandardMaterial({ color: 0xf0f4f3, roughness: 0.92 });
+  const reflectiveAreas = [];
+
+  {
+    const x = fountainX, z = fountainS, w = 22, d = 22;
+    const puddle = mesh(new T.CircleGeometry(1, 48), puddleMat, x, 0.035, z, { castShadow: false });
+    puddle.rotation.x = -Math.PI / 2;
+    puddle.scale.set(w * 0.5, d * 0.5, 1);
+    const slick = mesh(new T.PlaneGeometry(w, d, 8, 8), wetPaving, x, 0.012, z, { castShadow: false });
+    slick.rotation.x = -Math.PI / 2;
+    const snow = mesh(new T.PlaneGeometry(w, d, 1, 1), snowMat, x, 0.042, z, { castShadow: false });
+    snow.rotation.x = -Math.PI / 2;
+    reflectiveAreas.push({ puddle, slick, snow, rx: w * 0.5, rz: d * 0.5, phase: x * 1.17 + z * 0.43 });
+  }
+  for (let i = 0; i < 4; i++) {
+    const ripple = mesh(
+      new T.TorusGeometry(1, 0.018, 6, 48),
+      new T.MeshBasicMaterial({ color: 0xd9eef3, transparent: true, opacity: 0.28 }),
+      fountainX, 0.62, fountainS,
+      { castShadow: false }
+    );
+    ripple.rotation.x = Math.PI / 2;
+    reflectiveAreas.push({ ripple, phase: i * Math.PI * 0.5 });
+  }
+  const puddleLights = [
+    new T.PointLight(0xffd5a0, 0, 26, 2),
+    new T.PointLight(0x9ccce8, 0, 28, 2)
+  ];
+  puddleLights[0].position.set(0, 4, -25);
+  puddleLights[1].position.set(-104, 4, -45);
+  details.add(...puddleLights);
+
+  // ------------------------------------------------ 9. B1 Jubilee Place Concourse & Shopfronts
+  for (const [x, z, label] of [[-40, 41, 'Canada Place ↑'], [-40, -32, 'Cabot Place →'], [-40, -20, 'Jubilee Place ↑']]) {
+    sign(label, x, -1.34, z, 7, z !== -20);
+  }
+  function floristDisplay(u, v, a) {
+    const px = u - a * 0.58, pz = v;
+    const stonePatch = mesh(new T.BoxGeometry(0.86, 0.018, 0.86), wetStone, px, -4.985, pz, { castShadow: false });
+    stonePatch.name = 'Wharf florist wet stone';
+    box(px, -4.72, pz, 0.42, 0.45, 0.42, 0x59666a);
+    box(px, -4.48, pz, 0.46, 0.06, 0.46, 0xa7b0aa);
+    for (let k = -1; k <= 1; k++) {
+      const fx = px + k * 0.055, fz = pz + k * 0.13;
+      box(fx, -4.25, fz, 0.055, 0.5, 0.055, 0x4f7048);
+      box(fx, -3.98, fz, 0.16, 0.14, 0.16, [0xa44230, 0xeed494, 0x9b5b86][Math.abs(k + 1)]);
+      const wrap = mesh(new T.CylinderGeometry(0.11, 0.2, 0.46, 8, 1, true), floristWrap, fx, -4.18, fz, { castShadow: false });
+      wrap.name = 'Wharf florist wrapping';
+    }
+  }
+  function tailorDisplay(u, v, a) {
+    const px = u - a * 0.62, pz = v;
+    const rail = mesh(new T.CylinderGeometry(0.025, 0.025, 1.5, 8), warmMetal, px, -2.25, pz, { castShadow: false });
+    rail.name = 'Wharf tailor rail';
+    rail.rotation.x = Math.PI / 2;
+    const jacket = mesh(new T.BoxGeometry(0.22, 0.72, 0.42), tailorFabric, px, -3.02, pz + 0.25);
+    jacket.name = 'Wharf tailor jacket';
+    mesh(new T.BoxGeometry(0.18, 0.58, 0.16), tailorFabric, px, -3.12, pz - 0.02);
+    mesh(new T.BoxGeometry(0.18, 0.58, 0.16), tailorFabric, px, -3.12, pz + 0.52);
+    box(px, -4.55, pz - 0.55, 0.5, 0.8, 0.5, 0x6b4a32);
+    box(px, -4.12, pz - 0.55, 0.56, 0.08, 0.56, 0xb9a77f);
+    const fitting = mesh(new T.PlaneGeometry(0.62, 1.55), mirror, px - a * 0.18, -3.55, pz - 0.62, { castShadow: false });
+    fitting.name = 'Wharf fitting mirror';
+    fitting.rotation.y = a * Math.PI / 2;
+  }
+  const shops = ['BOOKS', 'FLORIST', 'CAFÉ', 'TAILOR', 'DELI', 'OPTICIANS', 'JEWELLERY'];
+  for (const [x, z] of tiles) {
+    for (let i = -4; i <= 4; i += 2) {
+      box(x + i, -4.999, z, 0.022, 0.002, 10, 0x948679);
+      box(x, -4.999, z + i, 10, 0.002, 0.022, 0x948679);
+    }
+    for (const k of [-1, 1]) box(x + k * 2.7, -4.996, z, 0.09, 0.003, 10, 0x76614c);
+    pavingBox(mallPaving, x, -5.1, z, 10, 0.2, 10, 0xddd4c4);
+    for (const k of [-1, 1]) box(x + 3 * k, -0.45, z, 0.34, 0.08, 10, 0xffefd0, true);
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      if (tiles.some(([u, v]) => u === x + a * 10 && v === z + b * 10)) continue;
+      const gate = b === 1 && gates.some(([u, v]) => x === u && z === v);
+      const index = Math.abs(x / 10 + z / 10 + 2 * a + b) % shops.length;
+      const shop = shops[index];
+      const florist = x === -40 && z === 30 && a === 1;
+      const tailor = x === -40 && z === 30 && a === -1;
+      if (!gate && (x !== 0 || z !== 50)) {
+        const fascia = sign(shop, x + a * 4.76, -0.94, z + b * 4.76, 5, b === -1);
+        if (a) fascia.rotation.y = -a * Math.PI / 2;
+      }
+      for (let j = -4; j <= 4; j += 2) {
+        if (gate && j >= -2) continue;
+        const u = x + a * 5 + b * j, v = z + b * 5 + a * j;
+        box(u, -2.7, v, a ? 0.12 : 2, 4.6, b ? 0.12 : 2, steel);
+        if (tailor) {
+          const pane = mesh(new T.BoxGeometry(a ? 0.1 : 1.88, 3, b ? 0.1 : 1.88), tailorWarm, u - a * 0.1, -3, v, { castShadow: false });
+          pane.name = 'Wharf tailor warm window';
+        } else {
+          box(u - a * 0.1, -3, v - b * 0.1, a ? 0.1 : 1.88, 3, b ? 0.1 : 1.88, j % 4 ? 0x6792a0 : 0xc2986c);
+        }
+        if (x === 0 && z === 50) {
+          box(u - a * 0.18, -2.72, v - b * 0.18, a ? 0.18 : 1.9, 4.4, b ? 0.18 : 1.9, 0x939fa1);
+          continue;
+        }
+        if (j && !gate) {
+          if (florist) floristDisplay(u, v, a);
+          else if (tailor) tailorDisplay(u, v, a);
+          else {
+            for (let row = 0; row < 3; row++) {
+              const h = -4.06 + row * 0.74;
+              box(u - a * 0.23, h, v - b * 0.23, a ? 0.29 : 1.88, 0.07, b ? 0.29 : 1.88, silver);
+              for (let k = -2; k <= 2; k++) {
+                const height = 0.18 + (Math.abs(x + z + k * 5 + j + row) % 4) * 0.085;
+                const tint = [0xa44230, 0xeed494, 0x345368, 0x55715d][Math.abs(row + j + k) % 4];
+                box(u - a * 0.24 + b * k * 0.31, h + height / 2, v - b * 0.24 + a * k * 0.31, 0.22, height, 0.22, tint);
+              }
+            }
+          }
+        }
+        box(u - a * 0.14, -1.34, v - b * 0.14, a ? 0.12 : 2, 0.13, b ? 0.12 : 2, gold, true);
+      }
+    }
+  }
+  for (let i = -3; i <= 3; i += 2) {
+    box(i, -4.45, 47.5, 0.4, 1.1, 1.7, silver);
+    box(i, -3.86, 47.5, 0.42, 0.12, 1.73, steel);
+    box(i, -3.77, 48, 0.25, 0.06, 0.25, 0xf5c23b, true);
+    box(i, -2.7, 45.45, 0.52, 4.6, 0.6, steel);
+  }
+  sign('Jubilee   ·   Baker Street', 0, -1.45, 46, 7, true);
+
+  // ------------------------------------------------ 10. Structural Curtain-Wall, Static & Metric Batches
+  const curtain = new T.MeshStandardMaterial({ envMapIntensity: 1.45, name: 'wharf-curtain-wall' });
+  curtain.onBeforeCompile = shader => {
+    const varying = 'varying vec3 vBay;\n';
+    shader.vertexShader = varying + shader.vertexShader.replace('#include <begin_vertex>', `
+      #include <begin_vertex>
+      vec3 dims=vec3(instanceMatrix[0].x,instanceMatrix[1].y,instanceMatrix[2].z);
+      vec3 metre=position*dims;
+      vBay=vec3((abs(normal.x)>.5?metre.z:metre.x)/3.,(metre.y+.5*dims.y)/4.,
+                step(80.,dims.y)*step(abs(normal.y),.1));`);
+    shader.fragmentShader = varying + shader.fragmentShader
+      .replace('#include <roughnessmap_fragment>', `
+        #include <roughnessmap_fragment>
+        float wharfGlassMask = 0.0;
+        if(vBay.z>.5){
+          float bayX = floor(vBay.x);
+          float bayY = floor(vBay.y);
+          float shade = fract(sin(dot(vec2(bayX, bayY), vec2(17.37, 36.73))) * 413.1);
+          float blind = fract(sin(dot(vec2(bayX * 0.5, bayY), vec2(91.7, 13.3))) * 271.9);
+          float sill = smoothstep(.18, .25, fract(vBay.y));
+          float mullion = smoothstep(.04, .08, fract(vBay.x)) * (1.0 - smoothstep(.92, .96, fract(vBay.x)));
+          wharfGlassMask = sill * mullion;
+          float blindDrop = step(0.35 + blind * 0.55, fract(vBay.y));
+          diffuseColor.rgb *= mix(.34, .62 + shade * .34 + blindDrop * .12, wharfGlassMask);
+          roughnessFactor = mix(.42, .075 + shade * .045, wharfGlassMask);
+        }`)
+      .replace('#include <metalnessmap_fragment>', `
+        #include <metalnessmap_fragment>
+        if(vBay.z>.5){
+          metalnessFactor = mix(.38, .16, wharfGlassMask);
+        }`);
+  };
+  const opaque = new T.MeshStandardMaterial({ roughness: 0.52, metalness: 0.25 });
+  for (const [items, material] of [[structure, curtain], [blocks, opaque], [lights, new T.MeshBasicMaterial()]]) {
+    const batch = new T.InstancedMesh(new T.BoxGeometry(), material, items.length);
+    items.forEach(([x, y, z, w, h, d, c], i) => {
+      batch.setMatrixAt(i, new T.Matrix4().makeScale(w, h, d).setPosition(x, y, z));
+      batch.setColorAt(i, new T.Color(c));
+    });
+    batch.castShadow = items === structure;
+    if (batch.castShadow) batch.name = 'Wharf structure';
+    batch.receiveShadow = true;
+    group.add(batch);
+  }
+
+  const unit = new T.BoxGeometry();
+  const streetPavingMesh = metricBoxes(unit, pavingMaterial, streetPaving);
+  streetPavingMesh.name = 'Wharf street paving';
+  streetPavingMesh.castShadow = true;
+  streetPavingMesh.receiveShadow = true;
+  group.add(streetPavingMesh);
+
+  const mallPavingMesh = metricBoxes(unit, mallPavingMaterial, mallPaving);
+  mallPavingMesh.name = 'Wharf mall paving';
+  mallPavingMesh.castShadow = false;
+  mallPavingMesh.receiveShadow = true;
+  group.add(mallPavingMesh);
+  unit.dispose();
+
+  if (towerWindows.length) {
+    towerWindowBatch = new T.InstancedMesh(new T.BoxGeometry(), towerWindowMaterial, towerWindows.length);
+    towerWindows.forEach(([x, y, z, w, h, d], i) => {
+      towerWindowBatch.setMatrixAt(i, new T.Matrix4().makeScale(w, h, d).setPosition(x, y, z));
+    });
+    towerWindowBatch.instanceMatrix.setUsage(T.StaticDrawUsage);
+    towerWindowBatch.computeBoundingSphere();
+    towerWindowBatch.name = 'Wharf tower windows';
+    towerWindowBatch.castShadow = false;
+    towerWindowBatch.receiveShadow = false;
+    towerWindowBatch.visible = false;
+    group.add(towerWindowBatch);
+  }
+
+  // ------------------------------------------------ 11. Live Animation Loop (Escalators, Clocks, Water & Cells)
+  const stepMat = new T.Matrix4();
+  const noseMat = new T.Matrix4();
+  const handObj = new T.Object3D();
+  const reflLook = new T.Vector3();
+  let simTime = 0;
+  let lastEnv = null;
+  let leafSnow = null;
+
+  function updateEscalators(t) {
+    const span = 12.6;
+    let idx = 0;
+    for (let g = 0; g < gates.length; g++) {
+      const [gx, gz] = gates[g];
+      // East lane (-1.40) moves DOWN (-0.75 m/s along +s), West lane (+1.40) moves UP (+0.75 m/s along +s)
+      for (const [laneX, dir] of [[-1.40, -1], [1.40, 1]]) {
+        const travel = ((t * 0.75 * dir) % STEP_PITCH + STEP_PITCH) % STEP_PITCH;
+        for (let s = 0; s < STEPS_PER_LANE; s++) {
+          let dist = s * STEP_PITCH + travel;
+          if (dist >= span) dist -= span;
+          const localS = gz + 5.0 + dist;
+          const y = Math.min(-0.08, -5.0 + dist * 0.4);
+          stepMat.makeTranslation(gx + laneX, y, -localS);
+          treadMesh.setMatrixAt(idx, stepMat);
+          // Yellow safety demarcation sits cleanly along the exposed top-north step nosing on both lanes
+          noseMat.makeTranslation(gx + laneX, y + 0.083, -(localS - 0.145));
+          noseMesh.setMatrixAt(idx, noseMat);
+          idx++;
+        }
+      }
+    }
+    treadMesh.instanceMatrix.needsUpdate = true;
+    noseMesh.instanceMatrix.needsUpdate = true;
+  }
+
+  function updateClocks(t) {
+    // Late November London dusk baseline: 16:45:00 + elapsed simulation seconds
+    const baseSeconds = 16 * 3600 + 45 * 60 + t;
+    for (let i = 0; i < clockHandSlots.length; i++) {
+      const c = clockHandSlots[i];
+      const localSec = baseSeconds + c.offsetHours * 3600;
+      const secs = ((localSec % 60) + 60) % 60;
+      const mins = (((localSec / 60) % 60) + 60) % 60;
+      const hrs = (((localSec / 3600) % 12) + 12) % 12;
+      const faceYaw = c.side < 0 ? Math.PI : 0;
+
+      handObj.position.set(c.x, c.y, c.z);
+      handObj.rotation.set(0, faceYaw, -(hrs / 12) * Math.PI * 2);
+      handObj.updateMatrix();
+      clockHourMesh.setMatrixAt(i, handObj.matrix);
+
+      handObj.position.set(c.x, c.y, c.z + c.side * 0.008);
+      handObj.rotation.set(0, faceYaw, -(mins / 60) * Math.PI * 2);
+      handObj.updateMatrix();
+      clockMinMesh.setMatrixAt(i, handObj.matrix);
+
+      handObj.position.set(c.x, c.y, c.z + c.side * 0.015);
+      handObj.rotation.set(0, faceYaw, -(secs / 60) * Math.PI * 2);
+      handObj.updateMatrix();
+      clockSecMesh.setMatrixAt(i, handObj.matrix);
+    }
+    clockHourMesh.instanceMatrix.needsUpdate = true;
+    clockMinMesh.instanceMatrix.needsUpdate = true;
+    clockSecMesh.instanceMatrix.needsUpdate = true;
+  }
+
+  // Initialize deterministic pose at t = 0 so initial builds & tests have finite matrices
+  updateEscalators(0);
+  updateClocks(0);
+
+  function updateWeather(state = {}) {
+    weather.film = T.MathUtils.clamp(state.film ?? state.rain ?? 0, 0, 1);
+    weather.puddles = T.MathUtils.clamp(state.puddles ?? weather.film * 0.35, 0, 1);
+    weather.snow = T.MathUtils.clamp(state.snow ?? 0, 0, 1);
+    weather.evening = !!state.evening;
+    weather.rain = T.MathUtils.clamp(state.rain ?? 0, 0, 1);
+
+    const wet = weather.film, snow = weather.snow, night = weather.evening;
+    if (towerWindowBatch) towerWindowBatch.visible = night;
+    wetPaving.roughness = T.MathUtils.lerp(0.76, 0.19, wet);
+    wetPaving.metalness = 0.025 + wet * 0.18;
+    wetPaving.color.setRGB(0.74 - 0.08 * wet, 0.72 - 0.04 * wet, 0.67 + 0.08 * wet);
+    puddleMat.opacity = 0.08 + weather.puddles * 0.54;
+    puddleMat.roughness = 0.3 - weather.puddles * 0.23;
+    snowMat.opacity = 0.12 + snow * 0.88;
+    snowMat.transparent = snow < 0.05;
+
+    for (const area of reflectiveAreas) {
+      if (area.ripple) {
+        const a = (simTime * 0.72 + area.phase) % (Math.PI * 2);
+        const scale = 0.22 + (a / (Math.PI * 2)) * 1.35;
+        area.ripple.scale.setScalar(scale);
+        area.ripple.material.opacity = (0.10 + weather.rain * 0.22) * (1 - a / (Math.PI * 2));
+        continue;
+      }
+      area.puddle.material = puddleMat;
+      area.puddle.visible = weather.puddles > 0.025;
+      area.slick.material = wetPaving;
+      area.slick.visible = wet > 0.025;
+      area.snow.material = snowMat;
+      area.snow.visible = snow > 0.06;
+      area.puddle.scale.set(
+        area.rx * (1 + Math.sin(simTime * 0.45 + area.phase) * weather.rain * 0.015),
+        area.rz * (1 + Math.cos(simTime * 0.37 + area.phase) * weather.rain * 0.018),
+        1
+      );
+      area.snow.material.opacity = 0.2 + snow * 0.8;
+    }
+
+    const glint = (night ? 0.85 : 0.16) + wet * 0.9;
+    puddleLights[0].intensity = glint;
+    puddleLights[1].intensity = glint * 0.7;
+
+    // Warm overhead canopy downlights ramp smoothly at night & backlit clock dials brighten
+    const canopyIntensity = night ? 16.0 : (wet > 0.3 ? 3.5 : 1.0);
+    for (const light of canopyLights) light.intensity = canopyIntensity;
+    for (const dMat of clockDialMats) dMat.emissiveIntensity = night ? 0.65 : 0.08;
+
+    const nowSnow = weather.snow > 0.06;
+    if (nowSnow !== leafSnow) {
+      leafSnow = nowSnow;
+      for (const child of details.children) {
+        if (child.isInstancedMesh) {
+          const tree = treePrototypes.find(p => p.leafGeo === child.geometry);
+          if (tree) child.material = nowSnow ? snowLeaf : foliage[tree.foliage];
+        }
       }
     }
     return weather;
   }
-  const snowLeaf=foliage.palmate.clone();snowLeaf.color.set(0xdce5e6);snowLeaf.roughness=.9;
-  for(const [x,z,label] of [[-40,41,'Canada Place ↑'],[-40,-32,'Cabot Place →'],[-40,-20,'Jubilee Place ↑']]){
-    sign(label,x,-1.34,z,7,z!==-20);
-  }
-  for(const [x,z] of trees){
-    box(x,.012,z,17,.02,15,0x647848);box(x,2,z,.54,4,.54,0x604734);
-    const crown=new T.Mesh(new T.DodecahedronGeometry(3.2),new T.MeshStandardMaterial({color:x%2?0xa6662e:0x787634,flatShading:true}));
-    crown.position.set(x,5,-z);group.add(crown);
-  }
-  const ribOffsets=[5,7,9,11,13,15,17];
-  const ribs=new T.InstancedMesh(new T.TorusGeometry(5,.12,6,24,Math.PI),
-    new T.MeshStandardMaterial({color:silver}),gates.length*ribOffsets.length);
-  ribs.name='Wharf canopy ribs';
-  ribs.castShadow=ribs.receiveShadow=true;
-  group.add(ribs);
-  let ribIndex=0;
-  for(const [x,z,name] of gates){
-    const shell=new T.Mesh(new T.CylinderGeometry(5,5,14,32,1,true,0,Math.PI),
-      new T.MeshStandardMaterial({color:0x8bc4db,transparent:true,opacity:.38,side:T.DoubleSide}));
-    shell.rotation.order='ZXY';shell.rotation.z=Math.PI/2;shell.rotation.x=Math.PI/2;
-    shell.position.set(x,1,-z-11.5);group.add(shell);
-    for(const offset of ribOffsets)
-      ribs.setMatrixAt(ribIndex++,new T.Matrix4().makeTranslation(x,1,-z-offset));
-    for(const k of [-1,1]){
-      box(x+k*5,.5,z+11.5,.25,1,14,steel);
-      box(x+k*3,-2.5,z+11.5,.12,5,13,steel);
-    }
-    for(let i=0;i<50;i++){
-      const y=-5+(i+1)/10;
-      box(x,y-.1,z+5.125+i/4,5.9,.2,.25,i%2?steel:silver);
-      for(const k of [-1,1])box(x+k*2.9,y+.5,z+5.125+i/4,.2,1,.25,silver);
-    }
-    structuralBox(x+6,-.6,z+7,3,8.8,3,steel);
-    for(const y of [0,-5]){
-      for(const k of [-1,1])box(x+6+k*.56,y+1.25,z+5.46,1.07,2.5,.08,silver);
-      sign('LIFT',x+6,y+2.85,z+5.4,2.6);
-    }
-    sign(name+'  ·  ↓',x,4.35,z+18.6,6,true);
-    sign(name+'  ·  Way out ↑',x,-1.7,z+4.9,7);
-    if(!x){
-      const ring=new T.Mesh(new T.TorusGeometry(.92,.2,10,40),new T.MeshBasicMaterial({color:0xd32332}));
-      ring.position.set(x-6,3,-z-19);group.add(ring);
-      box(x-6,1.5,z+19,.14,3,.14,steel);
-      sign('UNDERGROUND',x-6,3,z+19.23,3.1,true);
-      sign('Jubilee line',x,3.54,z+18.6,6,true);
-    }
-  }
-  function floristDisplay(u,v,a){
-    const px=u-a*.58,pz=v;
-    const stonePatch=mesh(new T.BoxGeometry(.86,.018,.86),wetStone,px,-4.985,pz,{castShadow:false});
-    stonePatch.name='Wharf florist wet stone';
-    box(px,-4.72,pz,.42,.45,.42,0x59666a);
-    box(px,-4.48,pz,.46,.06,.46,0xa7b0aa);
-    for(let k=-1;k<=1;k++){
-      const fx=px+k*.055,fz=pz+k*.13;
-      box(fx,-4.25,fz,.055,.5,.055,0x4f7048);
-      box(fx,-3.98,fz,.16,.14,.16,[0xa44230,0xeed494,0x9b5b86][Math.abs(k+1)]);
-      const wrap=mesh(new T.CylinderGeometry(.11,.2,.46,8,1,true),floristWrap,fx,-4.18,fz,{castShadow:false});
-      wrap.name='Wharf florist wrapping';
-    }
-  }
-  function tailorDisplay(u,v,a){
-    const px=u-a*.62,pz=v;
-    const rail=mesh(new T.CylinderGeometry(.025,.025,1.5,8),warmMetal,px,-2.25,pz,{castShadow:false});
-    rail.name='Wharf tailor rail';rail.rotation.x=Math.PI/2;
-    const jacket=mesh(new T.BoxGeometry(.22,.72,.42),tailorFabric,px,-3.02,pz+.25);
-    jacket.name='Wharf tailor jacket';
-    mesh(new T.BoxGeometry(.18,.58,.16),tailorFabric,px,-3.12,pz-.02);
-    mesh(new T.BoxGeometry(.18,.58,.16),tailorFabric,px,-3.12,pz+.52);
-    box(px,-4.55,pz-.55,.5,.8,.5,0x6b4a32);
-    box(px,-4.12,pz-.55,.56,.08,.56,0xb9a77f);
-    const fitting=mesh(new T.PlaneGeometry(.62,1.55),mirror,px-a*.18,-3.55,pz-.62,{castShadow:false});
-    fitting.name='Wharf fitting mirror';fitting.rotation.y=a*Math.PI/2;
-  }
-  const shops=['BOOKS','FLORIST','CAFÉ','TAILOR','DELI','OPTICIANS','JEWELLERY'];
-  for(const [x,z] of tiles){
-    for(let i=-4;i<=4;i+=2){
-      box(x+i,-4.999,z,.022,.002,10,0x948679);
-      box(x,-4.999,z+i,10,.002,.022,0x948679);
-    }
-    for(const k of [-1,1])box(x+k*2.7,-4.996,z,.09,.003,10,0x76614c);
-    pavingBox(mallPaving,x,-5.1,z,10,.2,10,0xddd4c4);
-    for(const k of [-1,1])box(x+3*k,-.45,z,.34,.08,10,0xffefd0,true);
-    for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){
-      if(tiles.some(([u,v])=>u===x+a*10&&v===z+b*10))continue;
-      const gate=b===1&&gates.some(([u,v])=>x===u&&z===v);
-      const index=Math.abs(x/10+z/10+2*a+b)%shops.length,shop=shops[index];
-      const florist=x===-40&&z===30&&a===1,tailor=x===-40&&z===30&&a===-1;
-      if(!gate && (x!==0||z!==50)){
-        const fascia=sign(shop,x+a*4.76,-.94,z+b*4.76,5,b===-1);
-        if(a)fascia.rotation.y=-a*Math.PI/2;
+
+  return {
+    group,
+    details,
+    dockWaterMesh,
+    get generation() { return cellStreamer.generation; },
+    update(dt = 0, state = {}, envState = null, camera = null, active = true) {
+      const stepDt = Number.isFinite(dt) && dt > 0 ? Math.min(dt, 0.1) : 0;
+      simTime += stepDt;
+      if (envState) lastEnv = envState;
+      updateEscalators(simTime);
+      updateClocks(simTime);
+      updateWeather(state);
+      dockWaterMat.userData.sync(simTime, lastEnv, dockReflector);
+      if (camera) cellStreamer.update(camera, active);
+      return weather;
+    },
+    renderReflection(scene, camera, hiddenObjects = [], quality = null) {
+      if (!dockReflector || !group.visible) return;
+      // Only pay the planar reflection pass when above water AND facing/near North Dock or South Dock.
+      const localS = -camera.position.z - origin;
+      camera.getWorldDirection(reflLook);
+      const seesSouthDock = localS > 48 && (localS > 98 || reflLook.z < 0.25);
+      const seesNorthDock = localS < -48 && (localS < -98 || reflLook.z > -0.25);
+      if (camera.position.y < -0.5 || (!seesSouthDock && !seesNorthDock)) {
+        dockReflector.reset();
+        dockWaterMat.userData.sync(simTime, lastEnv, dockReflector);
+        return;
       }
-      for(let j=-4;j<=4;j+=2){
-        if(gate&&j>=-2)continue;
-        const u=x+a*5+b*j,v=z+b*5+a*j;
-        box(u,-2.7,v,a?.12:2,4.6,b?.12:2,steel);
-        if(tailor){
-          const pane=mesh(new T.BoxGeometry(a ? .1 : 1.88,3,b ? .1 : 1.88),tailorWarm,u-a*.1,-3,v,{castShadow:false});
-          pane.name='Wharf tailor warm window';
-        }else box(u-a*.1,-3,v-b*.1,a?.1:1.88,3,b?.1:1.88,j%4?0x6792a0:0xc2986c);
-        if(x===0&&z===50){
-          box(u-a*.18,-2.72,v-b*.18,a?.18:1.9,4.4,b?.18:1.9,0x939fa1);
-          continue;
-        }
-        if(j && !gate){
-          if(florist)floristDisplay(u,v,a);
-          else if(tailor)tailorDisplay(u,v,a);
-          else for(let row=0;row<3;row++){
-            const h=-4.06+row*.74;
-            box(u-a*.23,h,v-b*.23,a?.29:1.88,.07,b?.29:1.88,silver);
-            for(let k=-2;k<=2;k++){
-              const height=.18+Math.abs(x+z+k*5+j+row)%4*.085;
-              const tint=[0xa44230,0xeed494,0x345368,0x55715d][Math.abs(row+j+k)%4];
-              box(u-a*.24+b*k*.31,h+height/2,v-b*.24+a*k*.31,.22,height,.22,tint);
-            }
-          }
-        }
-        box(u-a*.14,-1.34,v-b*.14,a?.12:2,.13,b?.12:2,gold,true);
-      }
+      dockReflector.render(scene, camera, dockWaterMesh, hiddenObjects, quality);
+      dockWaterMat.userData.sync(simTime, lastEnv, dockReflector);
+    },
+    updateWeather,
+    dispose() {
+      dockReflector?.dispose();
+      cellStreamer.dispose();
     }
-  }
-  for(let i=-3;i<=3;i+=2){
-    box(i,-4.45,47.5,.4,1.1,1.7,silver);
-    box(i,-3.86,47.5,.42,.12,1.73,steel);
-    box(i,-3.77,48,.25,.06,.25,0xf5c23b,true);
-    box(i,-2.7,45.45,.52,4.6,.6,steel);
-  }
-  sign('Jubilee   ·   Baker Street',0,-1.45,46,7,true);
-  const opaque=new T.MeshStandardMaterial();
-  for(const [items,mat] of [[structure,opaque],[blocks,opaque],[lights,new T.MeshBasicMaterial()]]){
-    const batch=new T.InstancedMesh(new T.BoxGeometry(),mat,items.length);
-    items.forEach(([x,y,z,w,h,d,c],i)=>{
-      batch.setMatrixAt(i,new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z));
-      batch.setColorAt(i,new T.Color(c));
-    });
-    batch.castShadow=items===structure;
-    if(batch.castShadow)batch.name='Wharf structure';
-    batch.receiveShadow=true;group.add(batch);
-  }
-  const unit=new T.BoxGeometry();
-  const streetPavingMesh=metricBoxes(unit,pavingMaterial,streetPaving);
-  streetPavingMesh.name='Wharf street paving';streetPavingMesh.castShadow=true;streetPavingMesh.receiveShadow=true;group.add(streetPavingMesh);
-  const mallPavingMesh=metricBoxes(unit,mallPavingMaterial,mallPaving);
-  mallPavingMesh.name='Wharf mall paving';mallPavingMesh.castShadow=false;mallPavingMesh.receiveShadow=true;group.add(mallPavingMesh);
-  unit.dispose();
-  if(towerWindows.length){
-    towerWindowBatch=new T.InstancedMesh(new T.BoxGeometry(),towerWindowMaterial,towerWindows.length);
-    towerWindows.forEach(([x,y,z,w,h,d],i)=>towerWindowBatch.setMatrixAt(i,new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z)));
-    towerWindowBatch.instanceMatrix.setUsage(T.StaticDrawUsage);towerWindowBatch.computeBoundingSphere();
-    towerWindowBatch.name='Wharf tower windows';towerWindowBatch.castShadow=false;towerWindowBatch.receiveShadow=false;towerWindowBatch.visible=false;group.add(towerWindowBatch);
-  }
-  const people=[];
-  const rng=(()=>{let seed=20191119;return()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return(seed>>>0)/4294967296;};})();
-  const crowdSpots=[
-    [-112,62,'employee',Math.PI],[-106,62,'employee',Math.PI],[-78,61,'tourist',0],[-73,61,'tourist',0],
-    [35,66,'student',Math.PI],[39,67,'student',Math.PI],[65,58,'employee',-Math.PI/2],[-135,77,'parent',.3],
-    [122,66,'tourist',Math.PI],[126,66,'tourist',Math.PI],[-55,-35,'employee',0],[82,-27,'tourist',Math.PI]
-  ];
-  for(let i=0;i<crowdSpots.length;i++){
-    const [x,z,role,yaw]=crowdSpots[i],actor=createCharacter(role,rng,{outdoor:true});
-    actor.group.position.set(x,0,-z);actor.group.rotation.y=yaw;
-    actor.group.userData.wharfActor={phase:rng()*Math.PI*2,walk:i%3!==0,homeX:x,homeZ:z,range:.55+rng()*1.1,speed:.22+rng()*.42};
-    details.add(actor.group);people.push(actor.group);
-  }
-  let crowdTime=0;
-  function update(dt=0,state={}){
-    const weatherNow=updateWeather(state);crowdTime+=Math.min(.08,dt);
-    for(const person of people){
-      const a=person.userData.wharfActor;if(!a.walk)continue;
-      a.phase+=dt*a.speed;const along=Math.sin(a.phase)*a.range,across=Math.cos(a.phase*.63)*.22;
-      person.position.x=a.homeX+along;person.position.z=-(a.homeZ+across);
-      person.rotation.y=Math.atan2(Math.cos(a.phase)*a.range*.5,-Math.sin(a.phase*.63)*.14)+Math.PI/2;
-      person.children.forEach((part,index)=>{if(index===0&&part.isGroup)part.rotation.y=Math.sin(crowdTime*.72+a.phase)*.12;});
-    }
-    return weatherNow;
-  }
-  return {group,update,updateWeather,details,people};
+  };
 }

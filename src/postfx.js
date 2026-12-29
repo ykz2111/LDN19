@@ -65,7 +65,7 @@ void main() {
         float prevStored = history.a * uFar;
         float prevDist = length(world - uPrevCameraPosition);
         float delta = abs(prevStored - prevDist) / max(prevDist, 0.25);
-        float valid = 1.0 - smoothstep(0.02, 0.06, delta);
+        float valid = 1.0 - smoothstep(.004 + .018/max(prevDist,.25), .022 + .05/max(prevDist,.25), delta);
         float motion = distance(prevUv, uv);
         float weight = uHistoryWeight * valid * (1.0 - smoothstep(0.012, 0.055, motion));
         if (weight > 0.002) {
@@ -78,7 +78,16 @@ void main() {
           // Reduce trails on animated meshes which have no velocity attachment.
           vec3 diff=abs(color-history.rgb)/(max(color,history.rgb)+.15);
           weight*=1.-.94*smoothstep(.22,.74,max(diff.r,max(diff.g,diff.b)));
-          result = mix(color, clamp(history.rgb, lo, hi), weight);
+          // Reject changes on thin moving silhouettes even inside a broad
+          // min/max envelope. Keep the centre inside the variance clip.
+          vec3 mean = (color + raw1 + raw2 + raw3 + raw4) * .2;
+          vec3 moment = (color*color + raw1*raw1 + raw2*raw2 + raw3*raw3 + raw4*raw4) * .2;
+          vec3 radius = 1.25 * sqrt(max(moment-mean*mean,vec3(0.))) + .003;
+          vec3 clipped = clamp(history.rgb,max(lo,min(color,mean-radius)),min(hi,max(color,mean+radius)));
+          vec3 contrast = (hi-lo)/(hi+.08);
+          float edge = max(contrast.r,max(contrast.g,contrast.b));
+          weight *= 1.-.72*edge*smoothstep(.055,.33,max(diff.r,max(diff.g,diff.b)));
+          result = mix(color, clipped, weight);
         }
       }
     }
@@ -297,7 +306,7 @@ export function createPostFX(renderer) {
   function setQuality(profile){
     const changed=state.bloom!==profile.bloom;
     state.bloom=profile.bloom;
-    state.samples=profile.mobile||profile.preference==='performance'?0:4;
+    state.samples=profile.mobile||profile.preference==='performance'||profile.level>=2?0:4;
     state.guard=profile.bloom===2?1.15:1;
     if(changed)disposeGlow();
     if(state.canvasWidth)setSize(state.canvasWidth,state.canvasHeight);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { groundAt } from './coords.js';
+import { isUnderOverheadShelter } from './districtCells.js';
 
 // Pooled procedural VFX system:
 // 1. Rain splash ripple rings on wet ground (normalized lifetime curve).
@@ -70,17 +71,21 @@ export function createProceduralVfx(scene, groundHeight = groundAt) {
   };
 
   function spawnRipple(x, z) {
+    const s = -z;
+    const y = groundHeight(x, s) + 0.018;
+    if (isUnderOverheadShelter(x, y, s)) return;
     const idx = rCursor;
     rCursor = (rCursor + 1) % RIPPLE_COUNT;
     rActive[idx] = 1;
     rAge[idx] = 0;
     rLife[idx] = 0.28 + rand() * 0.22;
     rX[idx] = x;
-    rY[idx] = groundHeight(x, -z) + 0.018;
+    rY[idx] = y;
     rZ[idx] = z;
   }
 
   function spawnMote(x, y, z) {
+    if (isUnderOverheadShelter(x, y, -z)) return;
     const idx = mCursor;
     mCursor = (mCursor + 1) % MOTE_COUNT;
     mActive[idx] = 1;

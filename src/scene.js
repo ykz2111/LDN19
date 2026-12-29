@@ -6,6 +6,7 @@
 
 import {AdaptiveQuality,readPreference,savePreference} from './quality.js';
 import * as THREE from 'three';
+import { streamCityTextures } from './cityTextures.js';
 import { createPostFX } from './postfx.js';
 
 /// One screen of the game: a menu, a level, a game-over card.
@@ -105,6 +106,7 @@ export class SceneManager {
     this.postfx?.setQuality(profile);
     this.postfx?.setRenderScale(this.quality.scale);
     this.scene?.setQuality?.(profile);
+    if(this.scene) streamCityTextures(profile);
   }
 
   setQuality(name){

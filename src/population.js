@@ -1,3 +1,5 @@
+import { stops as riverStops, walks as riverWalks, floor as riverFloor } from './thamesPlan.js';
+import { origin, walkable } from './wharfPlan.js';
 import { eastBank, westBank, york, gardenRing } from './regentsPlan.js';
 import * as THREE from 'three';
 import { createCharacter, createPet } from './characters.js';
@@ -107,7 +109,14 @@ export class WorldPopulation {
     this.pets = [];
     this.rng = mulberry32(20191105);
 
+    this.rigPools = new Map();
+    this.cells = new Map();
+    this.frustum = new THREE.Frustum();
+    this.viewProjection = new THREE.Matrix4();
+    this.bounds = new THREE.Sphere(new THREE.Vector3(),2.5);
+    this.queue = [];
     this._populate();
+    this._buildPools();
     for (const a of this.agents) {
       a.seed=a.phase;
       a.stride=a.mode==='idle'?0:1;
@@ -131,6 +140,7 @@ export class WorldPopulation {
   }
 
   setMatchDay(enabled) {
+    if (this.matchDay !== !!enabled) this.matchTime=0;
     this.matchDay=!!enabled;
     for(const a of this.agents) if(a.event) a.char.group.visible=this.matchDay;
   }
@@ -144,14 +154,17 @@ export class WorldPopulation {
   setWinter(enabled){ this.winter=!!enabled; }
 
   _syncAgent(a) {
-    a.char.group.position.set(a.x, groundAt(a.x, a.s), -a.s);
+    const y = a.groundAt ? a.groundAt(a.x, a.s) : (a.floorY ?? groundAt(a.x, a.s));
+    a.y = y;
+    a.char.group.position.set(a.x, y, -a.s);
     a.char.group.rotation.y = a.yaw;
   }
 
   reset() {
-    this._simTime=0;
+    this._simTime=this.matchTime=0;
+    this.queue.length=0;
     for(const a of this.agents){
-      Object.assign(a,a.initial,{bb:null,jog:0});
+      Object.assign(a,a.initial,{bb:null,jog:0,activity:null,until:0,purchased:false});
       this._clearWalls(a,.2);
       this._syncAgent(a);
       a.char.group.userData.lod=undefined;
@@ -189,9 +202,37 @@ export class WorldPopulation {
     }
   }
 
+  // Logical walkers retain scale, palette and world transform across LOD
+  // changes. Only nearby walkers borrow an articulated copy of their style.
+  _character(role,opts={}) {
+    const key=role+(opts.child?'Child':opts.model?'Model':'');
+    let pool=this.rigPools.get(key);
+    if(!pool) this.rigPools.set(key,pool={styles:[],count:0});
+    const index=pool.count++%8;
+    if(!pool.styles[index]){
+      const seed=Math.floor(this.rng()*4294967296);
+      const make=()=>createCharacter(role,mulberry32(seed),{...opts,outdoor:true});
+      pool.styles.push({make,slots:[make()],users:0});
+    }
+    const style=pool.styles[index], first=style.slots[0];
+    style.users++;
+    const group=new THREE.Group();
+    group.scale.copy(first.group.scale);
+    group.userData.palette=first.group.userData.palette;
+    return {style,group,scale:first.scale,isChild:first.isChild};
+  }
+
+  _buildPools(){
+    for(const pool of this.rigPools.values()) for(const style of pool.styles){
+      const capacity=Math.min(style.users, pool.count>=40?4:2);
+      while(style.slots.length<capacity)style.slots.push(style.make());
+      for(const rig of style.slots) this.group.add(rig.group);
+    }
+  }
+
   _spawnWalker(role, loop, speed, opts = {}) {
     const rng = this.rng;
-    const char = createCharacter(role, rng, {...opts,outdoor:true});
+    const char = this._character(role,opts);
     const startIdx = Math.floor(rng() * loop.length);
     const nextIdx = (startIdx + 1) % loop.length;
     const t = rng();
@@ -201,7 +242,7 @@ export class WorldPopulation {
 
     char.group.position.set(x, groundAt(x, s), -s);
     char.group.rotation.y = yaw;
-    this.group.add(char.group);
+
 
     const agent = {
       char,
@@ -222,14 +263,14 @@ export class WorldPopulation {
 
   _spawnIdle(role, spot, yaw = null, opts = {}) {
     const rng = this.rng;
-    const char = createCharacter(role, rng, {...opts,outdoor:true});
+    const char = this._character(role,opts);
     const x = spot[0] + (rng() - 0.5) * 2.2;
     const s = spot[1] + (rng() - 0.5) * 2.2;
     const facing = yaw ?? rng() * Math.PI * 2;
 
     char.group.position.set(x, groundAt(x, s), -s);
     char.group.rotation.y = facing;
-    this.group.add(char.group);
+
 
     const agent = {
       char,
@@ -248,14 +289,14 @@ export class WorldPopulation {
 
   _spawnCouple(loop, speed) {
     const a = this._spawnWalker('couple', loop, speed);
-    const b = createCharacter('couple', this.rng, {outdoor:true});
+    const b = this._character('couple');
     const cos = Math.cos(a.yaw);
     const sin = Math.sin(a.yaw);
     const px = a.x - cos * 0.65 - sin * 0.05;
     const ps = a.s - sin * 0.65 + cos * 0.05;
     b.group.position.set(px, groundAt(px, ps), -ps);
     b.group.rotation.y = a.yaw;
-    this.group.add(b.group);
+
     // Partner walks 0.65m to the right of `a`
     const partner = {
       char: b,
@@ -275,14 +316,14 @@ export class WorldPopulation {
 
   _spawnParentWithChild(loop, speed) {
     const parent = this._spawnWalker('parent', loop, speed);
-    const childChar = createCharacter('parent', this.rng, { child: true,outdoor:true });
+    const childChar = this._character('parent',{child:true});
     const cos = Math.cos(parent.yaw);
     const sin = Math.sin(parent.yaw);
     const cx = parent.x - cos * (-0.58) - sin * 0.12;
     const cs = parent.s - sin * (-0.58) + cos * 0.12;
     childChar.group.position.set(cx, groundAt(cx, cs), -cs);
     childChar.group.rotation.y = parent.yaw;
-    this.group.add(childChar.group);
+
     const child = {
       char: childChar,
       role: 'child',
@@ -411,6 +452,20 @@ export class WorldPopulation {
     for (const loop of [[...eastBank,...york.slice(1),...westBank.slice(0,-1).reverse()],gardenRing.slice(0,-1)]) {
       for (let i=0;i<8;i++) this._spawnWalker('tourist',loop,1.08+i*.055);
     }
+    // Camera yaw looks along -Z at zero. Character forward is +Z.
+    for(const {x,s,yaw} of riverStops){
+      for(const side of [-1,1]){
+        const spot=[x+side*2.35*Math.cos(yaw),s-side*2.35*Math.sin(yaw)];
+        if(riverFloor(...spot)!==null)this._spawnIdle('tourist',spot,Math.PI-yaw);
+      }
+    }
+    // Walk both ways on each bank segment instead of closing a loop across water.
+    for(const {points} of riverWalks.slice(0,2)){
+      for(let i=1;i<points.length;i++){
+        const segment=[points[i-1],points[i]];
+        this._spawnWalker(i%3?'tourist':'jogger',segment,i%3?1.06:2.4).river=true;
+      }
+    }
     // Shop-window observers at LDO & Olympic Way, plus landmark photographers
     for (const [role, spot, yaw] of [
       ['parent', [356, 665.8], Math.PI],
@@ -424,6 +479,31 @@ export class WorldPopulation {
       this._syncAgent(obs);
     }
 
+    for(let i=0;i<6;i++) {
+      this._spawnWalker('jogger',gardenRing.slice(0,-1),2.55);
+      this._spawnWalker('student',ZONES.bakerAndWestminster.loops[i%2],1.12,{model:true});
+      const shopper=this._spawnWalker('shopper',[[359,666],[365,662],[365,666],[370,663],[359,662]],1.03);
+      // Start on approach so nobody can arrive at checkout without joining.
+      shopper.x=357+i*1.6;
+      shopper.s=661;
+      shopper.targetIdx=0;
+    }
+    for(const [x,z] of [[-78,61],[122,66],[-135,77],[35,66]]){
+      this._chat([x,origin+z],'tourist','parent');
+    }
+    // Top landings to office entrances, keeping clear of escalator wells.
+    for(const [gate,tower,door] of [[0,0,21],[-70,-76,17]]){
+      const lane=gate-10;
+      const route=[[gate,origin+73],[lane,origin+73],[lane,origin+38],
+        [tower,origin+38],[tower,origin+door],[tower,origin+38],
+        [lane,origin+38],[lane,origin+73]];
+      for(let i=0;i<7;i++) this._spawnWalker('employee',route,1.52).office=true;
+    }
+
+    for(let i=0;i<7;i++) this._spawnWalker('employee',[
+      [100,origin-17],[110,origin-17],[110,origin+38],[61,origin+38],
+      [61,origin+29],[61,origin+38],[110,origin+38],[110,origin-17]
+    ],1.52).office=true;
     // Match visitors share the permanent batches. Changing mode never
     // rebuilds a rig, re-seeds the crowd, or resets everyday route progress.
     for(const spot of [[-5,651],[5,651],[-11,629],[11,629]]) {
@@ -458,13 +538,43 @@ export class WorldPopulation {
     b.partner=a;
   }
 
-  _selectActors(camera) {
+  _selectActors(camera,view) {
+    if(view){
+      view.updateMatrixWorld();
+      this.frustum.setFromProjectionMatrix(this.viewProjection.multiplyMatrices(view.projectionMatrix,view.matrixWorldInverse));
+    }
     this.near.length=0;
+    this.cells.clear();
+    for(const pool of this.rigPools.values()) for(const style of pool.styles){
+      style.used=0;
+      for(const rig of style.slots)rig.group.visible=false;
+    }
     for(const a of this.agents){
       const g=a.char.group;
+      if (!a.leader && camera) {
+        // Fast Manhattan district-band reject skips hypot/grid/frustum for off-district crowds.
+        if (Math.abs(a.x - camera.x) > this.radius || Math.abs(a.s + camera.z) > this.radius) {
+          g.visible = false;
+          continue;
+        }
+      }
       const d=camera?Math.hypot(a.x-camera.x,a.s+camera.z):0;
-      g.visible=(!a.event||this.matchDay)&&(a.leader?a.leader.char.group.visible:d<this.radius);
+      const floorVisible = a.indoorFloor == null ? !this.coveredOnly : this.coveredOnly;
+      g.visible=floorVisible && (!a.event||this.matchDay)&&(a.leader?a.leader.char.group.visible:d<this.radius);
       if(!g.visible)continue;
+      const cell=Math.floor(a.x/2)+8192*Math.floor(a.s/2);
+      a.nextInCell=this.cells.get(cell);
+      this.cells.set(cell,a);
+      g.userData.culled=false;
+      if(view && d>18){
+        this.bounds.center.copy(g.position);
+        this.bounds.center.y+=1;
+        if(!this.frustum.intersectsSphere(this.bounds)){
+          g.userData.culled=true;
+          g.userData.lod=3;
+          continue;
+        }
+      }
       // Approximate projected height for a fixed vertical field of view.
       // Keep actors close to a threshold in their previous detail tier.
       const last=g.userData.lod;
@@ -474,8 +584,16 @@ export class WorldPopulation {
       if(a.rank<42)this.near.push(a);
     }
     this.near.sort((a,b)=>a.rank-b.rank);
-    for(let i=0;i<Math.min(this.maxActors,this.near.length);i++){
-      const a=this.near[i];
+    let count=0;
+    for(const a of this.near){
+      if(count>=this.maxActors)break;
+      const style=a.char.style;
+      if(style.used===style.slots.length)continue;
+      const slot=style.slots[style.used++];
+      a.char.parts=slot.parts;
+      a.rig=slot.group;
+      a.rig.visible=true;
+      count++;
       a.char.group.userData.lod=a.distance<16?0:1;
     }
   }
@@ -517,8 +635,10 @@ export class WorldPopulation {
     bb.playerDist = playerDist;
 
     // Local crowd separation against visible walking/idle neighbours.
-    for (const other of this.agents) {
-      if (other === a || !other.char.group.visible) continue;
+    const cell=Math.floor(a.x/2)+8192*Math.floor(a.s/2);
+    for(let z=-8192;z<=8192;z+=8192) for(let x=-1;x<=1;x++)
+    for(let other=this.cells.get(cell+z+x);other;other=other.nextInCell) {
+      if (other === a || other===a.partner) continue;
       if (other.leader === a || a.leader === other) continue;
       const dx = a.x - other.x;
       const ds = a.s - other.s;
@@ -560,28 +680,55 @@ export class WorldPopulation {
     return bb.state;
   }
 
-  update(dt, cameraPos = null, rainFactor = 0, cars = []) {
+  update(dt, cameraPos = null, rainFactor = 0, cars = [], view = null) {
     this.cars=cars;
     const stepDt = Math.min(dt, 0.05);
     this._simTime = (this._simTime || 0) + stepDt;
     const now = this._simTime;
 
-    this._selectActors(cameraPos);
+    if(this.matchDay)this.matchTime+=stepDt;
+    this._selectActors(cameraPos,view);
     for (const a of this.agents) {
       if(!a.char.group.visible)continue;
       const oldX=a.x, oldS=a.s;
       if (a.mode === 'walk') {
         const bb = this._perceive(a, now, cameraPos, rainFactor);
         const state = this._decide(a, bb, now);
-        const target = a.loop[a.targetIdx];
+        if(a.event) {
+          const exit=this.matchTime>=105;
+          a.targetIdx=exit?3:1;
+          a.activity=exit?'disperse':'gather';
+        }
+        let target = a.loop[a.targetIdx];
+        if(a.activity==='queue'){
+          const place=this.queue.indexOf(a);
+          target=[365,666-place*1.35];
+        }
         const dx = target[0] - a.x;
         const ds = target[1] - a.s;
         const dist = Math.hypot(dx, ds);
 
-        if(state==='wait'){
+        if(state==='wait' || now<a.until){
           bb.lastProgressT=now;
-        } else if (dist < 1.2) {
-          a.targetIdx = (a.targetIdx + 1) % a.loop.length;
+        } else if (dist < (a.role==='shopper'?.55:1.2)) {
+          if(a.role==='shopper'){
+            if(a.targetIdx===0){
+              a.activity='browse'; a.purchased=false; a.until=now+4; a.yaw=Math.PI;
+            }else if(a.targetIdx===1){
+              this.queue.push(a); a.activity='queue';
+            }else if(a.targetIdx===2){
+              a.yaw=Math.PI;
+              if(this.queue[0]===a){
+                this.queue.shift(); a.activity='collect'; a.purchased=true; a.until=now+1;
+              }
+            }else a.activity='carry';
+          }else if(a.office && (a.targetIdx===0||a.targetIdx===4)){
+            a.activity=a.targetIdx===0?'station':'office';
+            a.until=now+2.5;
+            a.yaw=0;
+          }
+          if(!a.event && !(a.targetIdx===2 && a.activity==='queue'))
+            a.targetIdx = (a.targetIdx + 1) % a.loop.length;
           bb.lastProgressT = now;
           bb.lastDist = Infinity;
         } else {
@@ -590,7 +737,7 @@ export class WorldPopulation {
             bb.lastDist = dist;
             bb.lastProgressT = now;
           } else if (now - bb.lastProgressT > 2.5) {
-            a.targetIdx = (a.targetIdx + 1) % a.loop.length;
+            if(!a.event && a.role!=='shopper') a.targetIdx = (a.targetIdx + 1) % a.loop.length;
             bb.lastProgressT = now;
             bb.lastDist = Infinity;
           }
@@ -605,8 +752,11 @@ export class WorldPopulation {
             vx = (vx / vMag) * maxV;
             vs = (vs / vMag) * maxV;
           }
-          a.x += vx * stepDt;
-          a.s += vs * stepDt;
+          if((!a.office || walkable(a.x+vx*stepDt,a.s+vs*stepDt,0)) &&
+             (!a.river || riverFloor(a.x+vx*stepDt,a.s+vs*stepDt)!==null)){
+            a.x += vx * stepDt;
+            a.s += vs * stepDt;
+          }
           if (vMag > 0.12) {
             const desiredYaw = Math.atan2(vx, -vs);
             let diff = desiredYaw - a.yaw;
@@ -627,8 +777,19 @@ export class WorldPopulation {
         a.yaw = L.yaw;
       }
       this._clearWalls(a,.2);
-      a.char.group.position.set(a.x,groundAt(a.x,a.s),-a.s);
+      const ay = a.groundAt ? a.groundAt(a.x, a.s) : (a.floorY ?? groundAt(a.x, a.s));
+      a.y = ay;
+      a.char.group.position.set(a.x,ay,-a.s);
       a.char.group.rotation.y=a.yaw;
+      if(a.char.group.userData.lod<2){
+        a.rig.position.copy(a.char.group.position);
+        a.rig.rotation.y=a.yaw;
+        a.rig.userData.lod=a.char.group.userData.lod;
+        if(cameraPos && a.distance<3){
+          const angle=Math.atan2(cameraPos.x-a.x,cameraPos.z+a.s)-a.yaw;
+          a.gaze=Math.sin(angle)*(1-a.distance/3);
+        }else a.gaze=0;
+      }
       animatePerson(a,Math.hypot(a.x-oldX,a.s-oldS),stepDt,now,rainFactor,this.winter);
     }
 

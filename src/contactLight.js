@@ -1,4 +1,6 @@
 import { bakerStreetAt } from './bakerPlan.js';
+import { atWharf } from './wharfPlan.js';
+import { riverside } from './thamesPlan.js';
 // History alpha stores radial distance / far. Reproject the current receiver
 // into that camera, rejecting disocclusions before gathering nearby surfaces.
 const contactShader = /* glsl */`
@@ -77,7 +79,12 @@ export function createContactLight(THREE) {
     materialView(active){uniforms.showMaterial.value=active;},
     begin(scene, history, vp, eye, camera) {
       const current=scene.userData.environment;
-      const key=(current?.destination||current?.zone||'')+':'+(bakerStreetAt(camera.position.x,-camera.position.z)?1:0);
+      const cx = camera.position.x, cs = -camera.position.z;
+      const districtBits = (bakerStreetAt(cx, cs) ? 1 : 0)
+        | (atWharf(cs) ? 2 : 0)
+        | (riverside(cx, cs) ? 4 : 0)
+        | (current?.covered ? 8 : 0);
+      const key=`${current?.destination||current?.zone||''}:${districtBits}:${current?.cellGen||0}`;
       if (root !== scene || key!==destination || needsBind) {
         scene.traverseVisible(bind); root=scene; destination=key; needsBind=false;
       }

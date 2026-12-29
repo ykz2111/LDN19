@@ -1,3 +1,5 @@
+import { CANARY_WHARF_INDEX } from './railPlan.js';
+
 // Local estate coordinates in metres, west and south positive.
 export const origin = 4000;
 export const atWharf = s => Math.abs(s-origin)<200;
@@ -68,7 +70,7 @@ export function wharfAction(x,s,y){
   for(const [a,b,name] of gates){
     if(Math.hypot(x-a-6,z-b-4)<2.6)return {label:'Lift · '+(y<-4?'Street':name+' B1'),x:a+4,s:b+origin+3,y:y<-4?0:-5};
   }
-  if(y<-4&&Math.hypot(x,z-50)<3)return {label:'Jubilee · Fast travel to Baker Street',dest:'street-baker'};
+  if(y<-4&&Math.hypot(x,z-50)<3)return {label:'Jubilee line · Canary Wharf platforms',tubeStop:CANARY_WHARF_INDEX};
 }
 
 // Split the flights into opposing moving lanes. Walking overrides the belt.

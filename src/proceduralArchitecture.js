@@ -391,6 +391,7 @@ function choosePodiumBayModule(settings, side, i, count) {
     return (i === Math.floor(count * 0.5) && side === 'front') ? 'mansion-portal-bay' : 'rusticated-shop-bay';
   }
   if (settings.archetype === 'modernist-civic-campus') return 'civic-colonnade-bay';
+  if (settings.archetype === 'curtain-wall-tower') return 'curtain-wall-podium-bay';
   if (settings.archetype === 'industrial-theatre') {
     return side === 'front' ? 'theatre-foyer-bay' : 'industrial-rib-bay';
   }
@@ -486,6 +487,9 @@ function chooseShaftBayId(settings, side, i, count, floor, floors, rand) {
   }
   if (settings.archetype === 'modernist-civic-campus') {
     return 'curtain-fin-bay';
+  }
+  if (settings.archetype === 'curtain-wall-tower') {
+    return 'curtain-wall-bay';
   }
   if (settings.archetype === 'classical-portland-station') {
     return 'classical-stone-window-bay';
@@ -1308,6 +1312,59 @@ registerModule('panel-slit-pair-bay', (ctx) => {
     splits: 1,
     transomRatio: 0.55
   });
+});
+
+// Financial district curtain-wall podium & shaft bays (Canary Wharf estate)
+registerModule('curtain-wall-podium-bay', (ctx) => {
+  const { writer, xf, width: W, height: H, settings } = ctx;
+  const colSlot = settings.podiumSlot || 'granite';
+  const trimSlot = settings.trimSlot || 'metal-bright';
+  const frameSlot = settings.frameSlot || 'metal-dark';
+  const colW = Math.max(0.32, Math.min(0.46, W * 0.11));
+  const recess = 1.65;
+  // Flanking stone/steel structural columns rising to the podium entablature
+  writer.appendLocalBox(colSlot, xf, [-W * 0.5, 0, -recess], [-W * 0.5 + colW, H, 0.18], C_WHITE);
+  writer.appendLocalBox(colSlot, xf, [W * 0.5 - colW, 0, -recess], [W * 0.5, H, 0.18], C_WHITE);
+  // Deep podium fascia entablature & soffit above the colonnade
+  writer.appendLocalBox(colSlot, xf, [-W * 0.5, H - 0.72, -recess], [W * 0.5, H, 0.22], C_WARM);
+  writer.appendLocalBox(trimSlot, xf, [-W * 0.5, H - 0.76, 0.14], [W * 0.5, H - 0.66, 0.28], C_WHITE);
+  // Recessed lobby floor slab + warm interior wall backdrop behind glazing
+  writer.appendLocalBox('granite', xf, [-W * 0.5, 0, -recess - 0.12], [W * 0.5, 0.08, 0.14], C_WARM, ['top']);
+  writer.appendLocalBox('window-warm', xf, [-W * 0.5 + colW, 0.12, -recess - 0.06], [W * 0.5 - colW, H - 0.80, -recess + 0.02], C_WARM, ['front']);
+  // Recessed curtain-wall glazing + slim projecting aluminium mullions & transom
+  const gx0 = -W * 0.5 + colW, gx1 = W * 0.5 - colW;
+  writer.appendLocalBox('glass-dark', xf, [gx0, 0.10, -recess + 0.18], [gx1, H - 0.76, -recess + 0.26], C_WHITE, ['front']);
+  writer.appendLocalBox(frameSlot, xf, [gx0, H * 0.52, -recess + 0.22], [gx1, H * 0.52 + 0.10, -recess + 0.34], C_DARK);
+  const splits = Math.max(2, Math.round((gx1 - gx0) / 1.45));
+  for (let i = 1; i < splits; i++) {
+    const mx = gx0 + (i / splits) * (gx1 - gx0);
+    writer.appendLocalBox(trimSlot, xf, [mx - 0.035, 0.10, -recess + 0.22], [mx + 0.035, H - 0.76, -recess + 0.36], C_WHITE);
+  }
+});
+
+registerModule('curtain-wall-bay', (ctx) => {
+  const { writer, xf, width: W, height: H, settings } = ctx;
+  const trimSlot = settings.trimSlot || 'metal-bright';
+  const spandrelSlot = settings.wallSlot || 'panel-grey';
+  buildRecessedApertureBay(ctx, {
+    wallSlot: spandrelSlot,
+    spandrelSlot,
+    trimSlot,
+    frameSlot: settings.frameSlot || 'metal-dark',
+    revealDepth: 0.28,
+    pierProj: 0.09,
+    jambL: 0.14,
+    jambR: 0.14,
+    sillY: 0.92,
+    headY: H - 0.16,
+    splits: 2,
+    transomRatio: 0.72,
+    recessedSpandrel: true,
+    hasLintelCourse: false
+  });
+  // Projecting anodized vertical aluminium cap fin at bay joints
+  writer.appendLocalBox(trimSlot, xf, [-W * 0.5, 0, 0.06], [-W * 0.5 + 0.08, H, 0.24], C_WHITE, ['front', 'left', 'right']);
+  writer.appendLocalBox(trimSlot, xf, [W * 0.5 - 0.08, 0, 0.06], [W * 0.5, H, 0.24], C_WHITE, ['front', 'left', 'right']);
 });
 
 // Modernist civic / university curtain-wall bay (University of Westminster Marylebone Campus)

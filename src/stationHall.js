@@ -1,4 +1,4 @@
-import { JUB_STOPS, MET_STOPS } from './railPlan.js';
+import { JUB_STOPS, MET_STOPS, FINCHLEY, BAKER_INDEX, NORTH_GREENWICH_INDEX } from './railPlan.js';
 import {
   InteriorKit, canvasTexture, fitText, drawRoundel, propBox, tvScreen
 } from './interiorKit.js';
@@ -410,29 +410,56 @@ export function buildStationHall(ctx) {
   kit.sign(directory, 5.15, 1.82, 14.78, 1.7, 2.4);
   kit.ibox('matte', 0x14191f, 5.15, 1.82, 14.84, 1.82, 2.52, 0.08);
 
-  // Right wall network map, large and legible, beyond the blade.
+  // Right wall network map, large and legible, showing both Metropolitan
+  // (Wembley Park ↔ Baker Street) and the extended Jubilee corridor to North Greenwich.
   const mapTex = canvasTexture(1024, 768, (g, cw, ch) => {
     g.fillStyle = '#f6f4ef'; g.fillRect(0, 0, cw, ch);
-    g.fillStyle = '#0e274c'; g.fillRect(0, 0, cw, 86);
-    fitText(g, 'JUBILEE & METROPOLITAN LINES', cw / 2, 44, cw - 70, 42, '#ffffff', 800);
-    fitText(g, 'From Wembley Park · Zone 4', cw / 2, 116, cw - 90, 26, '#3c4c5c', 700);
-    const row = i => 173+i*53;
-    for (const [x,colour] of [[225,JUBILEE],[290,MET]]) {
-      g.strokeStyle = colour; g.lineWidth = 14;
-      g.beginPath(); g.moveTo(x,row(0)); g.lineTo(x,row(JUB_STOPS.length-1)); g.stroke();
-    }
-    JUB_STOPS.forEach((name,i) => {
+    g.fillStyle = '#0e274c'; g.fillRect(0, 0, cw, 82);
+    fitText(g, 'JUBILEE & METROPOLITAN LINES', cw / 2, 42, cw - 70, 40, '#ffffff', 800);
+    fitText(g, 'Wembley Park ↔ Baker Street ↔ North Greenwich (The O₂)', cw / 2, 108, cw - 80, 22, '#3c4c5c', 700);
+    const leftCount = BAKER_INDEX + 1; // 0..9 on left column
+    const rightCount = JUB_STOPS.length - leftCount; // 10..19 on right column
+    const rowL = i => 154 + i * 54;
+    const rowR = i => 154 + i * 54;
+    // Left column: Wembley Park → Baker Street (both lines)
+    g.strokeStyle = JUBILEE; g.lineWidth = 12;
+    g.beginPath(); g.moveTo(116, rowL(0)); g.lineTo(116, rowL(BAKER_INDEX)); g.stroke();
+    g.strokeStyle = MET; g.lineWidth = 12;
+    g.beginPath(); g.moveTo(170, rowL(0)); g.lineTo(170, rowL(BAKER_INDEX)); g.stroke();
+    // Connector bend from Baker Street across to Bond Street (right column)
+    g.strokeStyle = JUBILEE; g.lineWidth = 12;
+    g.beginPath();
+    g.moveTo(116, rowL(BAKER_INDEX));
+    g.lineTo(116, 668);
+    g.lineTo(548, 668);
+    g.lineTo(548, rowR(0));
+    g.lineTo(548, rowR(rightCount - 1));
+    g.stroke();
+
+    for (let i = 0; i < leftCount; i++) {
+      const name = JUB_STOPS[i];
       const both = MET_STOPS.includes(name);
       g.fillStyle = '#fff'; g.lineWidth = 4; g.strokeStyle = '#142643';
-      g.beginPath(); g.roundRect(213,row(i)-12,both?89:24,24,12); g.fill(); g.stroke();
-      fitText(g,name,336,row(i),350,29,'#142643',both?850:600,'left');
-    });
-    fitText(g, 'Cross-platform change', 755, row(6), 300, 24, MET, 700);
-    fitText(g, '18–19 min  /  14 min', 755, row(9), 300, 24, '#142643', 700);
-    g.fillStyle = '#7b858f'; g.fillRect(60, 700, 18, 18);
-    fitText(g, 'Jubilee line', 90, 710, 160, 22, '#2b3540', 700, 'left');
-    g.fillStyle = '#9b0058'; g.fillRect(270, 700, 18, 18);
-    fitText(g, 'Metropolitan line', 300, 710, 220, 22, '#2b3540', 700, 'left');
+      g.beginPath(); g.roundRect(105, rowL(i) - 11, both ? 76 : 22, 22, 11); g.fill(); g.stroke();
+      fitText(g, name, 204, rowL(i), 285, 25, '#142643', both ? 850 : 600, 'left');
+      if (i === FINCHLEY) fitText(g, 'Cross-platform', 488, rowL(i), 140, 17, MET, 700, 'right');
+      if (i === BAKER_INDEX) fitText(g, 'Met terminus', 488, rowL(i), 140, 17, MET, 700, 'right');
+    }
+    for (let j = 0; j < rightCount; j++) {
+      const idx = leftCount + j;
+      const name = JUB_STOPS[idx];
+      const major = ['Westminster', 'Waterloo', 'London Bridge', 'Canary Wharf', 'North Greenwich'].includes(name);
+      g.fillStyle = '#fff'; g.lineWidth = 4; g.strokeStyle = '#142643';
+      g.beginPath(); g.arc(548, rowR(j), major ? 12 : 9, 0, Math.PI * 2); g.fill(); g.stroke();
+      fitText(g, name, 578, rowR(j), 260, 25, '#142643', major ? 850 : 650, 'left');
+      if (idx === NORTH_GREENWICH_INDEX) fitText(g, 'The O₂', 980, rowR(j), 120, 20, '#1246a6', 800, 'right');
+      else if (name === 'Canary Wharf') fitText(g, 'DLR · E14', 980, rowR(j), 120, 18, '#007d80', 700, 'right');
+      else if (name === 'Westminster') fitText(g, 'Thames Walk', 980, rowR(j), 140, 17, '#34495e', 700, 'right');
+    }
+    g.fillStyle = JUBILEE; g.fillRect(48, 712, 18, 18);
+    fitText(g, 'Jubilee line (Wembley Park ↔ North Greenwich · 38 min)', 76, 722, 520, 20, '#2b3540', 700, 'left');
+    g.fillStyle = MET; g.fillRect(620, 712, 18, 18);
+    fitText(g, 'Metropolitan line (to Baker St · 14 min)', 648, 722, 340, 20, '#2b3540', 700, 'left');
   });
   kit.sign(mapTex, 12.36, 2.24, 9.55, 3.9, 2.6, -Math.PI / 2);
   kit.ibox('satin', 0x1c2228, 12.4, 2.24, 9.55, 0.05, 2.76, 4.06);

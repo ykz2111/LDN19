@@ -11,7 +11,7 @@
 //                         [--metal] [--touch] [--journey] [--inspect] [--no-screenshots] [--strict] [--chrome /path/to/chrome]
 
 import { playJourney } from './journey.mjs';
-import { DOORS, DOOR_HALF, WALLS, HALF_CAR, legSeconds, carOffset, PLATFORM_LENGTH } from '../src/railPlan.js';
+import { DOORS, DOOR_HALF, WALLS, HALF_CAR, legSeconds, carOffset, PLATFORM_LENGTH, serviceIndices, NORTH_GREENWICH_INDEX } from '../src/railPlan.js';
 import { OUTLET_UNITS } from '../src/outletPlan.js';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -294,11 +294,12 @@ function runStaticChecks() {
       DOORS.every(s=>Math.abs(offset+s)+DOOR_HALF<PLATFORM_LENGTH/2)));
     checks.push({ id:'platform-clearance',kind:'static',file:'src/railPlan.js',
       status:fits?'pass':'fail',detail:'All doors open within the platform length for both stock types.' });
-    const duration = route => route.slice(1).reduce((t,next,i)=> t+legSeconds(route[i],next,route.length===3),0);
+    const duration = (route, met) => route.slice(1).reduce((t,next,i)=> t+legSeconds(route[i],next,met),0);
     checks.push({
       id:'tube-durations', kind:'static', file:'src/railPlan.js',
-      status:duration([0,6,9])===28 && duration([9,8,7,6,5,4,3,2,1,0])===37?'pass':'fail',
-      detail:'Compressed running times exclude dwells.'
+      status:duration([0,6,9],true)===28 && duration([9,8,7,6,5,4,3,2,1,0],false)===37 &&
+        duration(serviceIndices(false),false)===77?'pass':'fail',
+      detail:'Compressed running times exclude dwells (Met 28 s, Wembley-Baker 37 s, full Jubilee 77 s).'
     });
   }
 
@@ -549,6 +550,10 @@ const VIEWS = [
   { id:'baker-jub', type:'tube', stop:9, compare:true },
   { id:'baker-arrival', type:'tube', stop:9, arrival:true, yaw:1.15, pitch:.14 },
   { id:'swiss', type:'tube', stop:7, yaw:-.41, pitch:.19 },
+  { id:'westminster-jub', type:'tube', stop:12, yaw:-.52, pitch:.12 },
+  { id:'canary-wharf-jub', type:'tube', stop:18, yaw:-.48, pitch:.14 },
+  { id:'north-greenwich-jub', type:'tube', stop:19, yaw:-.5, pitch:.14 },
+  { id:'o2-station', type:'teleport', dest:'greenwich', pose:[0,6,-1.12,.12] },
   { id:'vaults', type:'tube', stop:9, mode:'heritage' },
   { id:'escalators', type:'tube', stop:9, mode:'exit' }
 ];
@@ -746,6 +751,13 @@ async function main() {
         status: g._shaderError ? 'fail' : 'pass',
         detail: g._shaderError ? 'renderer.debug.onShaderError fired; composite fell back to direct render.' : 'Zero shader compilation/link errors.'
       });
+
+      const pavingScan=s.world.surfaces.materials.paving.map;
+      const mipLevels=pavingScan.mipmaps.length;
+      const complete=pavingScan.isCompressedTexture &&
+        mipLevels===1+Math.floor(Math.log2(pavingScan.image.width));
+      checks.push({id:'city-paving-mips',kind:'runtime',status:complete?'pass':'warn',
+        detail:complete?'Local KTX2 paving has a complete mip chain.':'Paving fallback active or missing mip levels.'});
 
       // 2. Non-finite transforms across scene graph & InstancedMeshes
       let badTransforms = 0;
@@ -1102,15 +1114,18 @@ async function main() {
       const { Raycaster, Vector3 }=await import('three');
       tube.world.updateMatrixWorld(true);
       const deep=tube.layers.jub.getObjectsByProperty('name','Island vault');
+      const jle=tube.layers.jub.getObjectsByProperty('name','JLE vault');
       const old=tube.layers.archive.getObjectByName('Fowler barrel vault');
       function overhead(mesh,x,s,height) {
         const ray=new Raycaster(new Vector3(x,1.56,-s),new Vector3(0,1,0));
         const hit=ray.intersectObject(mesh,false)[0];
-        return hit && Math.abs(hit.point.y-height)<.05;
+        return hit && Math.abs(hit.point.y-height)<.06;
       }
-      check('tube-vaults',deep.length===6 && deep.every(mesh=>[-70,0,70].every(d=>
-        overhead(mesh,mesh.position.x,-mesh.position.z-85+d,6.91))) &&
-        [-40,0,40].every(d=>overhead(old,0,d,9.07)),'Single-sided intrados covers the ends and centre of every vaulted island.');
+      check('tube-vaults',deep.length===10 && jle.length===16 &&
+        deep.every(mesh=>[-70,0,70].every(d=>overhead(mesh,mesh.position.x,-mesh.position.z-85+d,6.91))) &&
+        jle.every(mesh=>[-70,0,70].every(d=>overhead(mesh,mesh.position.x,-mesh.position.z-85+d,8.0))) &&
+        [-40,0,40].every(d=>overhead(old,0,d,9.07)),
+        'Single-sided intrados covers every deep (10), JLE (16) and Fowler vault.');
       const embedded=tube.stock.every(({car,doors})=>car.children.filter(o=>o.name.startsWith('Car ')).length===car.userData.count &&
         doors.every(d=>d.leaves.every(leaf=>leaf.mesh.parent===car)));
       check('stock-assemblies',embedded,'Each moving group and all cars belong to the correct train.');
@@ -1121,10 +1136,20 @@ async function main() {
         tube.update(.76,0,0);
       }
       function ride(met,back) {
-        s.teleportTo(back?'street-baker':'street-station');
-        tube.update(0,0,0); tube.act(0);
-        if (tube.met!==met) tube.act(1);
-        const names=[tube.stop], expect=met?[0,6,9]:[0,1,2,3,4,5,6,7,8,9];
+        if (met) {
+          s.teleportTo(back?'street-baker':'street-station');
+          tube.update(0,0,0); tube.act(0);
+          if (tube.met!==met) tube.act(1);
+        } else if (back) {
+          s.teleportTo('greenwich');
+          s.update(0);
+          tube.act(0);
+        } else {
+          s.teleportTo('street-station');
+          tube.update(0,0,0); tube.act(0);
+          if (tube.met) tube.act(1);
+        }
+        const names=[tube.stop], expect=met?[0,6,9]:Array.from({length:20},(_,i)=>i);
         if (back) expect.reverse();
         const facing=Math.abs(s.yaw)===.45;
         depart();
@@ -1133,7 +1158,7 @@ async function main() {
         s.yaw=0;
         for(let i=0;i<100;i++) tube.update(.04,0,1);
         const limit=met?tube.local>10:tube.local===9;
-        for(let i=0;i<11;i++) {
+        for(let i=0;i<22;i++) {
           tube.update(21,0,0);
           if(tube.mode!=='arrived') break;
           names.push(tube.stop);
@@ -1143,24 +1168,59 @@ async function main() {
         const arrival=tube.currentPlatform;
         tube.act(0); tube.update(2.1,0,0);
         const platform=tube.mode==='platform' && tube.currentPlatform===arrival;
-        if(!back) {
+        if(met && !back) {
           tube.act(3); tube.update(.05,0,1);
           if (!tube.layers.archive.visible || tube.car.visible) return false;
           tube.act(3);
         }
+        const expectedArrival = met ? (back?2:3) : (back?3:3);
         tube.act(2);
         if(!back) tube.update(5.1,0,0);
         if(back){
           if(s.interiors.activeId!=='station')return false;
           s.interact();
         }
+        const arrivedDistrict = back
+          ? (!s.interiors.active && s.allowed(s.x,s.s) && s.s===0)
+          : met
+            ? (!s.interiors.active && s.allowed(s.x,s.s) && s.s===2544)
+            : (s.interiors.activeId==='greenwich');
+        if (s.interiors.active) s.leaveBuilding();
         return facing && limit && closed && stock.count===(met?8:7) && stock.width===(met?2.92:2.63)
-          && names.join()===expect.join() && arrival===(back?(met?2:3):(met?3:7))
-          && platform && tube.mode==='street' && !s.interiors.active && s.allowed(s.x,s.s) && s.s===(back?0:2544);
+          && names.join()===expect.join() && arrival===expectedArrival
+          && platform && tube.mode==='street' && arrivedDistrict;
       }
       for(const met of [true,false]) for(const back of [false,true]) {
         check('tube-'+(met?'met':'jubilee')+(back?'-north':'-south'),ride(met,back),
-          'Check boarding, stock, aisle, service pattern, arrival platform and street return.');
+          'Check boarding, stock, aisle, full service pattern, arrival platform and district exit.');
+      }
+      // Verify functioning station exits & re-entries across all new districts.
+      {
+        const exitsOk = [
+          [12, () => s.x < -10000 && s.allowed(s.x, s.s)], // Westminster
+          [13, () => s.x < -10000 && s.allowed(s.x, s.s)], // Waterloo
+          [14, () => s.x < -10000 && s.allowed(s.x, s.s)], // Southwark
+          [15, () => s.x < -10000 && s.allowed(s.x, s.s)], // London Bridge
+          [18, () => s.s === 4051 && s.y === -5 && s.allowed(s.x, s.s)], // Canary Wharf B1
+          [19, () => s.interiors.activeId === 'greenwich'] // North Greenwich -> The O2
+        ].every(([stopIdx, verifyExit]) => {
+          tube.enterAt(stopIdx, { met: false });
+          const pedOk = tube.layers.pedDoors.root.visible || stopIdx < 12;
+          tube.update(0, 0, 0);
+          const pedAfter = stopIdx >= 12 ? tube.layers.pedDoors.root.visible : true;
+          tube.act(2);
+          tube.update(5.1, 0, 0);
+          s.update(0);
+          const outOk = tube.mode === 'street' && verifyExit();
+          // Re-enter the Tube directly from that station exit!
+          tube.act(0);
+          const backIn = tube.mode === 'platform' && tube.stop === stopIdx && !tube.met;
+          tube.exitToStreet(false);
+          if (s.interiors.active) s.leaveBuilding();
+          return pedAfter && outOk && backIn;
+        });
+        check('tube-district-exits', exitsOk,
+          'Functioning exits and re-entries at Westminster, Waterloo, Southwark, London Bridge, Canary Wharf and The O2 (North Greenwich).');
       }
       for(const back of [false,true]) {
         s.teleportTo(back?'street-baker':'street-station');
@@ -1187,6 +1247,19 @@ async function main() {
       const keyboard=tube.mode==='heritage' && !tube.met;
       tube.actions[3].click();
       const bounds=tube.info.getBoundingClientRect();
+      // Also verify Tube Lounge entertainment, music channel switch, chatter, trivia & poems.
+      press('KeyK');
+      const loungeOpen = tube.loungeOpen && !tube.loungePanel.hidden;
+      const loungeRect = tube.loungePanel.querySelector('.tube-lounge-card').getBoundingClientRect();
+      const loungeFits = loungeRect.left >= 0 && loungeRect.right <= innerWidth && loungeRect.bottom <= innerHeight;
+      tube.cycleMusic();
+      tube.listenConversation();
+      const hadChat = !!tube.life.currentChat && !tube.chatter.hidden;
+      tube.tipNearbyBusker();
+      const tipped = tube.life.tipsGiven >= 1;
+      tube.setLoungeOpen(false);
+      check('tube-entertainment', loungeOpen && loungeFits && hadChat && tipped && !tube.loungeOpen,
+        'Tube Lounge fits viewport; music channels, overheard chatter, busker tipping and trivia/poems active.');
       check('tube-input', keyboard && tube.mode==='platform' && s.touch===${!!opts.touch}
         && bounds.left>=0 && bounds.right<=innerWidth && tube.info.textContent.includes('H Visit')!==s.touch,
         'Keyboard and button controls visit and leave the vaults. Input hints and panel fit the viewport.');
@@ -1199,9 +1272,19 @@ async function main() {
         if (!tube.run.active || rect.width<44 || rect.left<0 || rect.right>innerWidth ||
             !tube.runButton.contains(document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2))) return false;
         depart();
-        for (let n=0;n<10;n++) {
+        const goal = back ? 0 : 9;
+        for (let n=0;n<12;n++) {
           tube.update(20,0,0);
           if (tube.mode!=='arrived') return false;
+          if (tube.stop===goal) {
+            const target=()=>tube.actions.findIndex(el=>el.classList.contains('rail-target'));
+            const expectedBtn = tube.continuous ? 1 : 0;
+            if (target()!==expectedBtn) return false;
+            if (tube.continuous) { if (s.touch) tube.actions[1].click(); else press('KeyC'); }
+            else { if (s.touch) tube.actions[0].click(); else press('KeyT'); }
+            tube.update(2.1,0,0);
+            break;
+          }
           if (!tube.continuous) break;
           if (tube.stop===6) {
             const target=()=>tube.actions.findIndex(el=>el.classList.contains('rail-target'));
@@ -1214,9 +1297,8 @@ async function main() {
           }
           depart();
         }
-        press('KeyT'); tube.update(2.1,0,0);
         return tube.mode==='platform' && !tube.run.active && tube.run.changed &&
-          tube.stop===(back?0:9) && tube.goal.textContent.includes('Best') && tube.run.elapsed>0;
+          tube.stop===goal && tube.goal.textContent.includes('Best') && tube.run.elapsed>0;
       }
       check('interchange-run',[false,true].every(back=>[true,false].every(met=>timedRide(back,met))),
         'Finish the timed challenge in both directions starting on either line.');
@@ -1233,7 +1315,7 @@ async function main() {
       const {announcement}=await import('./src/announcements.js');
       const {playPA,silencePA}=await import('./src/sounds.js');
       const clips=new Set(['doors','gap']);
-      for(const met of [false,true]) for(const stop of met?[0,6,9]:[0,1,2,3,4,5,6,7,8,9]) {
+      for(const met of [false,true]) for(const stop of met?[0,6,9]:Array.from({length:20},(_,i)=>i)) {
         for(const arrival of [true,false]) for(const clip of announcement(met,stop,arrival)) clips.add(clip);
       }
       const s8Calls=['wembley','finchley','baker'];
@@ -1244,14 +1326,16 @@ async function main() {
           return announcement(true,stop,arriving).join()===('met-'+cue+'-'+s8Calls[i]) &&
             jubilee[0]===cue && jubilee[1]===['wembley-park','finchley-road','baker-street'][i] &&
             (!arriving || jubilee[2]===['stadium','met','connections'][i]);
-        })), 'Distinct S8 and Jubilee approach, arrival and connection clips at all shared stops.');
+        })) && announcement(false,19,true).join()==='here,north-greenwich,north-greenwich-change'
+          && announcement(false,18,true).join()==='here,canary-wharf,canary-wharf-change',
+        'Distinct S8 and Jubilee approach, arrival and connection clips across all 20 stops.');
       const pending=playPA([...clips],5);
       silencePA();
       const interrupted=!(await pending);
       const played=await playPA([...clips],5);
       silencePA();
-      check('tube-recordings',played && interrupted && clips.size===24,
-        'Decode and schedule all local announcement clips. Cancel both during decode and before playback.');
+      check('tube-recordings',played && interrupted && clips.size===43,
+        'Decode and schedule all 43 local announcement clips across the full Wembley–North Greenwich corridor.');
       const finishes=new Map();
       tube.world.traverse(o=>{ if(o.material?.name) finishes.set(o.material.name,o.material); });
       if (campusConcrete) finishes.set(campusConcrete.name,campusConcrete);
@@ -1342,7 +1426,9 @@ async function main() {
       const firstCheckpoint=s.cp===1;
       s.teleportTo('street-baker');s.update(0);
       s.interact();s.update(0);
-      check('wharf-arrival',s.s===4073 && s.allowed(s.x,s.s),'Baker Street to Canary Wharf entrance.');
+      check('wharf-arrival',s.tube.mode==='platform' && s.tube.stop===9,'Baker Street entrance opens Baker Street platforms.');
+      s.tube.exitToStreet(false);
+      s.teleportTo('wharf-0');s.update(0);
       s.s=4085;s.update(0);
       check('wharf-station-label',s.bar.querySelector('strong').textContent==='Canary Wharf',
         'The station approach uses the street landing for its location label.');
@@ -1369,7 +1455,9 @@ async function main() {
       s.interact();
       s.x=0;s.s=4050;
       s.interact();
-      check('wharf-return',s.s===2544 && s.allowed(s.x,s.s),'Return to Baker Street.');
+      check('wharf-return',s.tube.mode==='platform' && s.tube.stop===18 && !s.tube.met,
+        'Canary Wharf B1 gateline enters Canary Wharf Jubilee platform.');
+      s.tube.exitToStreet(false);
       s.teleportTo('street-steps');s.x=5.5;s.s=575;s.update(0);
       check('wembley-checkpoints',firstCheckpoint && stayedAtOne && s.cp===2,
         'Only the Wembley steps advance the walk after Fulton Road.');

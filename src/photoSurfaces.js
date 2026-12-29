@@ -6,6 +6,7 @@
 
 import * as THREE from 'three';
 
+import { albedo, trackAlbedo } from './cityTextures.js';
 const DATA = THREE.NoColorSpace;
 
 const SETS = {
@@ -52,7 +53,7 @@ export async function preloadWembleyTextures() {
     const base = `assets/textures/wembley/${name}`;
     try {
       const [map, normalMap, roughnessMap, height] = await Promise.all([
-        loadImage(`${base}_diff.jpg`, THREE.SRGBColorSpace),
+        albedo(name, () => loadImage(`${base}_diff.jpg`, THREE.SRGBColorSpace)),
         loadImage(`${base}_nor.jpg`, DATA),
         loadImage(`${base}_rough.jpg`, DATA),
         loadImage(`${base}_disp.jpg`, DATA)
@@ -118,6 +119,7 @@ export function photoFinish(key) {
   if (!pack) return null;
   const repeat = 1 / set.metres;
   return {
+    file: set.file,
     id: set.id,
     pom: set.pom,
     metres: set.metres,
@@ -131,6 +133,11 @@ export function photoFinish(key) {
 }
 
 const diagnostics = ['off', 'height', 'final-uv', 'hit-miss', 'normal', 'coverage', 'self-shadow'];
+const reliefRange={value:38};
+export function configureRelief(profile) {
+  reliefRange.value=profile.mobile || profile.preference==='performance' ? 0
+    : profile.level>=2 ? 18 : profile.preference==='cinematic' ? 52 : 38;
+}
 const diagnostic = { value: 0 };
 
 export function setPhotoDiagnostic(mode = 'off') {
@@ -148,13 +155,14 @@ const reliefLights = THREE.ShaderChunk.lights_fragment_begin.replace(directional
 
 const RELIEF = /* glsl */`
 uniform sampler2D pomHeight;
-uniform float pomScale;
+uniform float pomScale, pomRange;
 uniform int pomDiagnostic;
 uniform vec3 pomSun;
 `;
 
 function injectRelief(shader, finish) {
   shader.uniforms.pomHeight = { value: finish.height };
+  shader.uniforms.pomRange = reliefRange;
   shader.uniforms.pomScale = { value: finish.pom };
   shader.uniforms.pomDiagnostic = diagnostic;
   shader.uniforms.pomSun = { value: sunWorld };
@@ -177,7 +185,7 @@ function injectRelief(shader, finish) {
       bool pomIntersected = false;
       {
         float pomAway = length(vViewPosition);
-        if (pomAway < 38.0) {
+        if (pomAway < pomRange) {
           float pomDet = pomDu1.x * pomDu2.y - pomDu1.y * pomDu2.x;
           if (abs(pomDet) > 1e-5) {
             vec3 pomT = normalize(pomDp1 * pomDu2.y - pomDp2 * pomDu1.y);
@@ -186,7 +194,7 @@ function injectRelief(shader, finish) {
             if (dot(pomN, normalize(vNormal)) < 0.0) pomN = -pomN;
             vec3 pomView = normalize(vViewPosition);
             vec3 pomV = normalize(vec3(dot(pomView, pomT), dot(pomView, pomB), dot(pomView, pomN)));
-            float pomFade = 1.0 - smoothstep(14.0, 38.0, pomAway);
+            float pomFade = 1.0 - smoothstep(.37*pomRange, pomRange, pomAway);
             pomCoverage = pomFade;
             float pomLayers = mix(20.0, 8.0, clamp(abs(pomV.z), 0.0, 1.0));
             float pomLayer = 1.0 / pomLayers;
@@ -237,6 +245,10 @@ function injectRelief(shader, finish) {
           sampledDiffuseColor = sRGBTransferEOTF( sampledDiffuseColor );
         #endif
         diffuseColor *= sampledDiffuseColor;
+        ${finish.id >= 4 && finish.id <= 6 ? `
+        // Occlude mortar recesses only inside the resolved relief range.
+        if(pomCoverage>0.) diffuseColor.rgb *= 1.0 - .17 * pomCoverage *
+          (1.0 - smoothstep(.08,.44,textureGrad(pomHeight,pomUv,pomDu1,pomDu2).r));` : ''}
       #endif`)
     .replace('#include <roughnessmap_fragment>', `
       float roughnessFactor = roughness;
@@ -281,6 +293,7 @@ function injectRelief(shader, finish) {
 export function attachRelief(material, finish) {
   const bind = (target) => {
     target.userData.photo = true;
+    trackAlbedo(finish.file,files.get(finish.file),target);
     target.onBeforeCompile = (shader) => injectRelief(shader, finish);
     target.customProgramCacheKey = () => `wembley-pom-${finish.id}`;
     target.needsUpdate = true;

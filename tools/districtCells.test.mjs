@@ -1,0 +1,151 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+
+registerHooks({
+  resolve(id, ctx, next) {
+    return next(
+      id === 'three'
+        ? new URL('../vendor/three/three.module.min.js', import.meta.url).href
+        : id,
+      ctx
+    );
+  }
+});
+
+const THREE = await import('three');
+const {
+  isUnderOverheadShelter,
+  nearestOverheadShelter,
+  createCellStreamer
+} = await import('../src/districtCells.js');
+const { createProceduralVfx } = await import('../src/vfx.js');
+const { createContactLight } = await import('../src/contactLight.js');
+
+test('overhead shelters cover Wembley, Canary Wharf canopies, Marylebone portals, and Tower Bridge galleries', () => {
+  // Wembley station barrel vault (s = -6 -> world z = +6)
+  assert.equal(isUnderOverheadShelter(0, 5.2, -6), true);
+  assert.deepEqual(nearestOverheadShelter(0, 0, 5).rect, [0, 6, 23, 7]);
+  assert.equal(isUnderOverheadShelter(0, 14.0, -6), false);
+
+  // Canary Wharf main Foster canopy (gate [0, 50] -> s = 4061.5)
+  assert.equal(isUnderOverheadShelter(0, 0.2, 4061.5), true);
+  assert.equal(isUnderOverheadShelter(28, 0.2, 4042), false); // Open Reuters Plaza clocks
+
+  // Westminster M35 recessed soffit & Baker Street station portal
+  assert.equal(isUnderOverheadShelter(-24, 0.5, 2597), true);
+  assert.equal(isUnderOverheadShelter(18, 0.5, 2539), true);
+
+  // Tower Bridge upper covered glass walkways (y = 42 m), not open road deck (y = 8.5 m)
+  assert.equal(isUnderOverheadShelter(-14584, 42.1, 6020), true);
+  assert.equal(isUnderOverheadShelter(-14584, 8.5, 6020), false);
+
+  const wharfNear = nearestOverheadShelter(1, 4060, 0);
+  assert.equal(wharfNear.ceilingY, 6.1);
+  assert.equal(wharfNear.rect[0], 0);
+});
+
+test('vfx rain ripples do not spawn on dry stone underneath overhead canopies', () => {
+  const scene = new THREE.Scene();
+  const vfx = createProceduralVfx(scene, () => 0);
+  const ripples = vfx.group.getObjectByName('RainRipples');
+  const mat = new THREE.Matrix4();
+  const scale = new THREE.Vector3();
+
+  // Stand directly under Canary Wharf canopy at (0, 0, -4061.5) and step rain
+  const camUnderCanopy = new THREE.Vector3(0, 1.68, -4061.5);
+  for (let i = 0; i < 20; i++) {
+    vfx.update(0.05, camUnderCanopy, { rain: 1, puddles: 0.8, outdoor: true });
+  }
+  for (let i = 0; i < ripples.count; i++) {
+    ripples.getMatrixAt(i, mat);
+    scale.setFromMatrixScale(mat);
+    if (scale.x > 0.001) {
+      const rx = mat.elements[12];
+      const rs = -mat.elements[14];
+      assert.equal(
+        isUnderOverheadShelter(rx, 0.018, rs),
+        false,
+        `Ripple spawned inside shelter at (${rx}, ${rs})`
+      );
+    }
+  }
+  vfx.dispose();
+});
+
+test('createCellStreamer enforces 195m/228m hysteresis and increments generation on transitions', () => {
+  const root = new THREE.Group();
+  const items = [
+    { x: 10, s: 10 },
+    { x: 320, s: 10 }
+  ];
+  const streamer = createCellStreamer({
+    root,
+    items,
+    cellSize: 128,
+    enter: 195,
+    leave: 228,
+    buildFar(g) {
+      g.add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial()));
+    },
+    buildNear(g) {
+      const inst = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 1);
+      g.add(inst);
+    }
+  });
+
+  assert.equal(streamer.generation, 0);
+  const cam = new THREE.PerspectiveCamera();
+  cam.position.set(64, 1.7, -64);
+
+  // Enter near cell (64, 64)
+  assert.equal(streamer.update(cam, true), true);
+  assert.equal(streamer.generation, 1);
+
+  // Move inside hysteresis band (distance = 210 m: between 195 and 228 -> stays loaded)
+  cam.position.set(64 + 210, 1.7, -64);
+  const genAfterHysteresis = streamer.generation;
+  streamer.update(cam, true);
+  const firstCell = [...streamer.cells.values()][0];
+  assert.ok(firstCell.detail !== null, 'Cell should remain resident inside 195..228 m hysteresis band');
+  assert.ok(streamer.generation >= genAfterHysteresis);
+
+  // Deactivate district -> unloads all near cells cleanly
+  streamer.update(cam, false);
+  for (const cell of streamer.cells.values()) {
+    assert.equal(cell.detail, null);
+    assert.equal(cell.far.visible, true);
+  }
+  streamer.dispose();
+});
+
+test('contactLight binds newly revealed materials on Canary Wharf, Wharf B1, Thames, and cell transitions', () => {
+  const contacts = createContactLight(THREE);
+  const scene = new THREE.Scene();
+  scene.userData.environment = { zone: 'street', covered: false, cellGen: 0 };
+  const vp = new THREE.Matrix4();
+  const eye = new THREE.Vector3();
+  const cam = new THREE.PerspectiveCamera();
+
+  const wembleyMesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial({ name: 'wembley-stone' }));
+  scene.add(wembleyMesh);
+  cam.position.set(0, 1.7, -200);
+  contacts.begin(scene, null, vp, eye, cam);
+  assert.ok(wembleyMesh.material.customProgramCacheKey().includes('-contact1'));
+
+  // Add Canary Wharf mesh while zone stays 'street' and move camera to Wharf (s = 4050 -> z = -4050)
+  const wharfMesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial({ name: 'wharf-paving' }));
+  scene.add(wharfMesh);
+  cam.position.set(0, 1.7, -4050);
+  contacts.begin(scene, null, vp, eye, cam);
+  assert.ok(wharfMesh.material.customProgramCacheKey().includes('-contact1'), 'Wharf entry should auto-bind contactLight');
+
+  // Stream a new cell inside Wharf (same district, cellGen increments)
+  const cellMesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial({ name: 'wharf-cell-detail' }));
+  scene.add(cellMesh);
+  scene.userData.environment.cellGen = 1;
+  contacts.begin(scene, null, vp, eye, cam);
+  assert.ok(cellMesh.material.customProgramCacheKey().includes('-contact1'), 'Cell generation bump should auto-bind contactLight');
+
+  contacts.dispose();
+});

@@ -7,7 +7,7 @@ import { BootScene } from './scenes/BootScene.js';
 import { themeColor } from './theme.js';
 import { preloadWembleyTextures } from './photoSurfaces.js';
 
-await preloadWembleyTextures();
+import { initCityTextures } from './cityTextures.js';
 
 const stage = document.getElementById('stage');
 
@@ -15,6 +15,9 @@ const renderer = new THREE.WebGLRenderer({
   antialias: true,
   powerPreference: 'high-performance'
 });
+
+initCityTextures(renderer);
+await preloadWembleyTextures();
 
 // Phones report a device pixel ratio of 3, which means rendering nine times the
 // pixels for a difference nobody can see and a frame rate everybody can. The

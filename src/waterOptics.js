@@ -88,6 +88,37 @@ export const WATER_PRESETS = {
     shoreFoamWidth: 0.28,
     baseRoughness: 0.014,
     reflDistort: 0.032
+  },
+  dock: {
+    // Sheltered Isle of Dogs dock basin: calmer macro swells than the tidal Thames,
+    // crisp architectural sky/tower reflections, deep slate-teal water column.
+    macro: [
+      makeBand(0.95, -0.31, 0.014, 6.4, 0.22),
+      makeBand(-0.34, 0.94, 0.010, 4.1, 0.20),
+      makeBand(0.62, 0.78, 0.007, 2.7, 0.18),
+      makeBand(-0.88, -0.47, 0.0045, 1.7, 0.16)
+    ],
+    micro: [
+      makeBand(0.91, 0.41, 0.0045, 0.95, 0.14),
+      makeBand(-0.48, 0.88, 0.0031, 0.58, 0.13),
+      makeBand(0.84, -0.54, 0.0020, 0.36, 0.12),
+      makeBand(-0.22, -0.97, 0.0013, 0.22, 0.11),
+      makeBand(0.58, -0.81, 0.0008, 0.14, 0.10),
+      makeBand(-0.86, 0.51, 0.0005, 0.09, 0.09)
+    ],
+    shoreFade: 1.6,
+    flow: [0.018, 0.004],
+    bedDepthMin: 1.35,
+    bedDepthMax: 6.2,
+    bedShelf: 5.5,
+    absorption: [0.72, 0.43, 0.41],
+    scatter: [0.036, 0.072, 0.084],
+    bedTint: [0.10, 0.12, 0.13],
+    causticStrength: 0.35,
+    foamThreshold: 0.78,
+    shoreFoamWidth: 0.35,
+    baseRoughness: 0.012,
+    reflDistort: 0.026
   }
 };
 
@@ -585,7 +616,7 @@ void main() {
   }
 
   // 7. Sun / Moon Beckmann glint with slope-variance widening (prevents distance aliasing).
-  float a2 = max(1e-4, uBaseRoughness * uBaseRoughness + 0.92 * unresolvedVar + uRain * 0.006);
+  float a2 = min(.95, max(1e-4, uBaseRoughness * uBaseRoughness + 0.92 * unresolvedVar + 0.25 * (dot(dFdx(N),dFdx(N)) + dot(dFdy(N),dFdy(N))) + uRain * 0.006));
   vec3 H = normalize(V + uSunDir);
   float nh = max(dot(N, H), 0.0);
   float nl = max(dot(N, uSunDir), 0.0);
