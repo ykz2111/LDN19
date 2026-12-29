@@ -1,9 +1,10 @@
 import * as T from 'three';
-import { lake, paths, roads, approach, spans, deckHeight, props, fences, garden, inLake } from './regentsPlan.js';
+import {waterfowl} from './parkBirds.js';
+import {plantTree,plantRushes,roseBush} from './parkPlants.js';
+import { lakeLevel, lake, paths, roads, approach, spans, deckHeight, props, fences, garden, inLake } from './regentsPlan.js';
 import { createCellStreamer } from './districtCells.js';
 import {
   WATER_PRESETS,
-  sampleWaveCPU,
   createWaterMaterial,
   createPlanarReflector
 } from './waterOptics.js';
@@ -12,8 +13,8 @@ const iron=0x203833, stone=0xd4c5a5, gold=0xb48e48;
 const point=([x,s],y=0)=>new T.Vector3(x,y,-s);
 const polar=(x,s,r,a)=>[x+r*Math.cos(a),s+r*Math.sin(a)];
 
-// Build an adaptive quadtree lake surface mesh clipped smoothly to the
-// Boating Lake shoreline with exact signed shore distance per vertex.
+// Reject dry blocks first, then use a continuous 1.5 m grid across the
+// basin. Equal edge subdivisions prevent cracks as the waves move.
 function buildLakeGeometry(outline) {
   const segs = [];
   let minX = Infinity, maxX = -Infinity, minS = Infinity, maxS = -Infinity;
@@ -62,7 +63,7 @@ function buildLakeGeometry(outline) {
   const indices = [];
 
   function vertIndex(ix, is) {
-    const key = ix + ':' + is;
+    const key = is*(nx*SUB+1)+ix;
     const existing = fineMap.get(key);
     if (existing !== undefined) return existing;
     const x = x0 + ix * SUB_STEP;
@@ -70,7 +71,7 @@ function buildLakeGeometry(outline) {
     const d = signedDist(x, s);
     const id = shoreDist.length;
     fineMap.set(key, id);
-    positions.push(x, 0.031, -s);
+    positions.push(x, lakeLevel, -s);
     normals.push(0, 1, 0);
     shoreDist.push(d);
     return id;
@@ -88,26 +89,15 @@ function buildLakeGeometry(outline) {
       const maxD = Math.max(d00, d10, d01, d11, dMid);
       if (maxD < -2.4) continue;
 
-      const minAbs = Math.min(Math.abs(d00), Math.abs(d10), Math.abs(d01), Math.abs(d11), Math.abs(dMid));
-      const allInsideDeep = d00 >= 5.2 && d10 >= 5.2 && d01 >= 5.2 && d11 >= 5.2 && minAbs >= 5.2;
-
-      if (allInsideDeep) {
-        const a = vertIndex(gx0, gs0);
-        const b = vertIndex(gx0 + SUB, gs0);
-        const c = vertIndex(gx0, gs0 + SUB);
-        const d = vertIndex(gx0 + SUB, gs0 + SUB);
-        indices.push(a, b, c, b, d, c);
-      } else {
-        for (let sj = 0; sj < SUB; sj++) {
-          for (let si = 0; si < SUB; si++) {
-            const ix = gx0 + si, is = gs0 + sj;
-            const a = vertIndex(ix, is);
-            const b = vertIndex(ix + 1, is);
-            const c = vertIndex(ix, is + 1);
-            const d = vertIndex(ix + 1, is + 1);
-            if (Math.max(shoreDist[a], shoreDist[b], shoreDist[c], shoreDist[d]) < -0.5) continue;
-            indices.push(a, b, c, b, d, c);
-          }
+      for (let sj = 0; sj < SUB; sj++) {
+        for (let si = 0; si < SUB; si++) {
+          const ix = gx0 + si, is = gs0 + sj;
+          const a = vertIndex(ix, is);
+          const b = vertIndex(ix + 1, is);
+          const c = vertIndex(ix, is + 1);
+          const d = vertIndex(ix + 1, is + 1);
+          if (Math.max(shoreDist[a], shoreDist[b], shoreDist[c], shoreDist[d]) < -0.5) continue;
+          indices.push(a, b, c, b, d, c);
         }
       }
     }
@@ -120,6 +110,49 @@ function buildLakeGeometry(outline) {
   geo.setIndex(indices);
   geo.computeBoundingSphere();
   return geo;
+}
+
+// The bank follows the mapped opening. The bed shares the water grid
+// and the same depth curve as the optical absorption calculation.
+function basin(root,water){
+  const {bedDepthMin,bedDepthMax,bedShelf}=WATER_PRESETS.lake;
+  const pos=[],uv=[],colors=[],faces=[];
+  const sand=new T.Color(0x88734e),silt=new T.Color(0x39362b);
+  const p=water.attributes.position, distance=water.attributes.aShoreDist;
+  for(let i=0;i<p.count;i++){
+    const t=T.MathUtils.smoothstep(distance.getX(i),0,bedShelf);
+    const y=lakeLevel-T.MathUtils.lerp(bedDepthMin,bedDepthMax,t);
+    pos.push(p.getX(i),y,p.getZ(i));
+    uv.push(p.getX(i),-p.getZ(i));
+    colors.push(...sand.clone().lerp(silt,t).toArray());
+  }
+  for(const index of water.index.array)faces.push(index);
+  let length=0;
+  for(let i=0;i<lake.length;i++){
+    const [x,s]=lake[i];
+    const d=i?Math.hypot(x-lake[i-1][0],s-lake[i-1][1]):0;
+    if(i&&!d)continue;
+    length+=d;
+    const k=pos.length/3;
+    for(const [y,color] of [[.006,0x69723b],[-.056,0x836043],[lakeLevel,0x4d4830],[-.56,0x30291e]]){
+      pos.push(x,y,-s);
+      uv.push(length,y);
+      colors.push(...new T.Color(color).toArray());
+    }
+    if(i)for(let j=k;j<k+3;j++)faces.push(j-4,j,j+1,j-4,j+1,j-3);
+  }
+  const geo=new T.BufferGeometry();
+  for(const [key,data,n] of [['position',pos,3],['uv',uv,2],['color',colors,3]])
+    geo.setAttribute(key,new T.Float32BufferAttribute(data,n));
+  geo.setIndex(faces);
+  geo.computeVertexNormals();
+  const mat=surface(0xffffff,.82,.055);
+  mat.side=T.DoubleSide;
+  mat.vertexColors=true;
+  const mesh=new T.Mesh(geo,mat);
+  mesh.name='Regents lake basin';
+  mesh.receiveShadow=true;
+  root.add(mesh);
 }
 
 // One mipmapped height field drives diffuse grain, bump and roughness.
@@ -146,7 +179,9 @@ function surface(color, scale, bumpScale) {
 
 function patch(root, outline,y,material) {
   const shape=new T.Shape(outline.map(([x,s])=>new T.Vector2(x,s)));
+  shape.holes.push(new T.Path(lake.map(([x,s])=>new T.Vector2(x,s))));
   const mesh=new T.Mesh(new T.ShapeGeometry(shape),material);
+  mesh.name='Regents lawn';
   mesh.rotation.x=-Math.PI/2;
   mesh.position.y=y;
   mesh.receiveShadow=true;
@@ -181,18 +216,8 @@ function strip(root,line,width,y,material) {
 }
 
 const cube=new T.BoxGeometry(), crown=new T.IcosahedronGeometry(1,1);
-// Break the regular geodesic silhouette of the canopy without splitting seams.
-const canopy=crown.clone();
-const vertices=canopy.attributes.position;
-for(let i=0;i<vertices.count;i++){
-  const p=new T.Vector3().fromBufferAttribute(vertices,i);
-  p.multiplyScalar(1+.21*Math.sin(p.x*17+p.y*13+p.z*23));
-  vertices.setXYZ(i,p.x,p.y,p.z);
-}
-canopy.computeVertexNormals();
 const hardwood=new T.CylinderGeometry(.66,1,1,7);
 const matte=new T.MeshStandardMaterial({roughness:.89});
-const leaves=new T.MeshStandardMaterial({roughness:1,flatShading:true});
 const metal=new T.MeshStandardMaterial({roughness:.54,metalness:.4});
 const glow=new T.MeshStandardMaterial({color:0xffe6b2,emissive:0xffbc66});
 function batch(root){
@@ -219,7 +244,9 @@ function batch(root){
     for(const {geo,mat,items} of groups.values()){
       const mesh=new T.InstancedMesh(geo,mat,items.length);
       items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)});
-      mesh.castShadow=mesh.receiveShadow=true;
+      mesh.name=geo.name;
+      mesh.castShadow=true;
+      mesh.receiveShadow=true;
       root.add(mesh);
     }
   }
@@ -269,7 +296,7 @@ function bridges({box,beam}){
         }
       }
       const p=at(d,0,0);
-      box(p.x,p.y*.5-.16,-p.z,width+.55,p.y-.1,1.25,stone,Math.atan2(axis.x,axis.z));
+      box(p.x,(p.y-.21-2.6)/2,-p.z,width+.55,p.y-.21+2.6,1.25,stone,Math.atan2(axis.x,axis.z));
     }
   }
 }
@@ -310,38 +337,20 @@ function dress({part,box,beam},items,detail){
   for(const {kind,x,s,angle:a} of items){
     const at=(u,h,v)=>point([x+u*Math.cos(a)-v*Math.sin(a),s+u*Math.sin(a)+v*Math.cos(a)],h);
     if(kind==='tree'){
-      const h=7+5*a/6.28, bark=0x5c5143;
-      const tint=[0x916229,0x73713a,0x9d762e,0x524f29,0x99512c][Math.floor(a*7)%5];
-      beam(at(0,0,0),at(.24,h*.7,0),.32,.32,bark,matte,hardwood);
-      if(!detail){
-        if(a>1)part(canopy,leaves,at(0,h,0),4,4.2,4,tint,a);
-        continue;
-      }
-      for(let j=0;j<7;j++){
-        const b=2.4*j,u=Math.cos(b),v=Math.sin(b);
-        const tip=at(u*2,h*(.7+.05*j),v*2);
-        beam(at(0,h*(.29+.047*j),0),tip,.145,.145,bark,matte,hardwood);
-        for(let k=-1;k<=1;k++){
-          const twig=at(u*3-k*v,h*(.93+.05*j),v*3+k*u);
-          beam(tip,twig,.052,.052,bark,matte,hardwood);
-          if(a>1 && k!==0) part(canopy,leaves,twig,1.9,2.1,1.65,new T.Color(tint).multiplyScalar(.68+j*.095),b+k);
-        }
-      }
-      for(let j=0;j<24;j++){
-        const p=at(4*Math.sin(j*3.1+a),.062,4*Math.cos(j*2.7));
-        box(p.x,p.y,-p.z,.15,.008,.075,tint,j);
-      }
+      plantTree(part,at,a,detail);
     }else if(kind==='reeds'){
-      for(let j=0;j<14;j++){
-        const u=.42*Math.sin(j*3.8),v=.42*Math.cos(j*2.7);
-        beam(at(u,.02,v),at(u*1.5,.48+.27*Math.sin(a+j),v*1.4),.026,.018,j%3?0x927342:0x53602f,matte);
+      plantRushes(part,at,a);
+      for(let j=0;j<4;j++){
+        const u=.34*Math.sin(j*3.8),v=.34*Math.cos(j*2.7),h=.61+.24*Math.sin(a+j);
+        const tip=at(u*1.35,h,v*1.2);
+        beam(at(u,-.28,v),tip,.014,.014,0x90723c,matte,hardwood);
+        beam(tip,at(u*1.4,h+.16,v*1.24),.036,.036,0x683e22,matte,hardwood);
       }
     }else if(kind==='rose'){
       box(x,.14,s,4.95,.22,3.8,0x493728,a);
       for(let j=-2;j<=2;j++)for(let k=-1;k<=1;k++){
         const h=.63+.14*Math.sin(x+j+k*3);
-        part(crown,leaves,at(j,h,k),.61,h,.54,0x47532c,a+j);
-        for(let l=0;l<3;l++)part(crown,leaves,at(j+.31*Math.cos(l*2),h*1.89,k+.31*Math.sin(l*2)),.09,.1,.09,a>3?0xab3737:0xd69b85);
+        roseBush({part,beam},at,j,k,h,a);
       }
     }else if(kind==='bench'){
       for(const u of [-.8,.8]){
@@ -367,65 +376,82 @@ function stream(root,lamps){
   for(const item of props){
     if(item.kind==='lamp')lamps.push([item.x,item.s,0,4.4,0xffd69a,true]);
   }
-  return createCellStreamer({
+  // Distant cells share one set of species batches per 384 m block.
+  // Repack only on a cell transition, keeping allocated instance buffers.
+  const stands=new Map();
+  const streamer=createCellStreamer({
     root,
     items: props,
     cellSize: 128,
     enter: 195,
     leave: 228,
     getCoords: item => [item.x, item.s],
-    buildFar(farGroup, cellItems) {
-      const treesOnly = cellItems.filter(p => p.kind === 'tree');
-      if (!treesOnly.length) return;
-      const writer = batch(farGroup);
-      dress(writer, treesOnly, false);
-      writer.finish();
-    },
     buildNear(detailGroup, cellItems) {
       const writer = batch(detailGroup);
       dress(writer, cellItems, true);
       writer.finish();
     }
   });
-}
-
-function flock(root){
-  const birds=[];
-  for(const [x,s] of [[-11,2282],[-16,2286],[-10,2275],[-95,2370],[-100,2373],[-25,2305],[-272,2382]]){
-    const bird=new T.Group(),writer=batch(bird);
-    const swan=birds.length%3===0;
-    const body=swan?0xe6e1d3:0x806344;
-    const oval=(x,y,w,h,d,color)=>writer.part(crown,matte,new T.Vector3(x,y,0),w,h,d,color);
-    oval(0,.11,.42,.18,.2,body);
-    oval(-.1,.2,.29,.12,.21,swan?body:0x6a6b60);
-    if(swan)for(let i=0;i<8;i++)oval(.3-.065*Math.sin(i*.65),.23+i*.064,.077,.096,.073,body);
-    const h=swan?.73:.34;
-    oval(.36,h,.125,.11,.11,swan?body:0x194638);
-    oval(.51,h-.026,.11,.035,.055,0xe29b37);
-    writer.finish();
-    bird.scale.setScalar(swan?1.18:.78);
-    root.add(bird);
-    birds.push({bird,x,s,swan});
+  for(const cell of streamer.cells.values()){
+    const key=Math.floor(cell.cx/384)+':'+Math.floor(cell.cs/384);
+    if(!stands.has(key))stands.set(key,new Map());
+    const buckets=stands.get(key);
+    const obj=new T.Object3D();
+    function part(geo,mat,pos,w,h,d,color,angle){
+      if(!buckets.has(geo))buckets.set(geo,{geo,mat,items:[]});
+      obj.position.copy(pos);
+      obj.rotation.set(0,angle,0);
+      obj.scale.set(w,h,d);
+      obj.updateMatrix();
+      buckets.get(geo).items.push({cell,m:obj.matrix.clone(),color:new T.Color(color)});
+    }
+    dress({part},cell.items.filter(item=>item.kind==='tree'),false);
   }
-  return (t,waterUniforms)=>{
-    birds.forEach(({bird,x,s,swan},i)=>{
-      const a=t*.17+i*2.4;
-      const bx=x+1.1*Math.cos(a),wz=-s+Math.sin(a);
-      const wave=sampleWaveCPU(WATER_PRESETS.lake,bx,wz,t,1,5);
-      bird.position.set(bx,.031+wave.dy+.006*Math.sin(t*3+i),wz);
-      const vx=-1.1*Math.sin(a),vz=Math.cos(a),vLen=Math.hypot(vx,vz)||1;
-      const fwdX=vx/vLen,fwdZ=vz/vLen;
-      bird.rotation.set(.035*Math.cos(t*2+i)+wave.normalZ*.25,-a-Math.PI/2,.04*Math.sin(t*2+i)-wave.normalX*.25);
-      if(waterUniforms){
-        waterUniforms.uWakePosDir.value[i].set(bx,wz,fwdX,fwdZ);
-        waterUniforms.uWakeParam.value[i].set(.95,swan?.34:.24,swan?5.2:3.6,swan?.58:.42);
+  const batches=Array.from(stands.values()).flatMap(b=>Array.from(b.values()));
+  for(const b of batches){
+    b.mesh=new T.InstancedMesh(b.geo,b.mat,b.items.length);
+    b.mesh.name=b.geo.name;
+    root.add(b.mesh);
+  }
+  function repack(){
+    for(const {mesh,items} of batches){
+      mesh.count=0;
+      for(const {cell,m,color} of items){
+        if(cell.detail)continue;
+        mesh.setMatrixAt(mesh.count,m);
+        mesh.setColorAt(mesh.count++,color);
       }
-    });
+      mesh.visible=mesh.count>0;
+      if(mesh.visible){
+        mesh.instanceMatrix.needsUpdate=mesh.instanceColor.needsUpdate=true;
+        mesh.computeBoundingSphere();
+      }
+    }
+  }
+  repack();
+  return {
+    get generation(){return streamer.generation;},
+    update(camera,active){if(streamer.update(camera,active))repack();},
+    dispose(){
+      streamer.dispose();
+      for(const {mesh} of batches){root.remove(mesh);mesh.dispose();}
+    }
   };
 }
 
 export function buildPark(root,lamps,renderer=null){
-  const grass=surface(0x697b43,9,.055);
+  const grass=surface(0x687d42,6,.032);
+  // Broad variations in turf colour follow world metres across the UV seams.
+  grass.roughnessMap=null;
+  grass.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+      #include <map_fragment>
+      vec2 lawn=vMapUv;
+      float shade=sin(lawn.x*2.7+sin(lawn.y*1.8))*sin(lawn.y*3.1)
+                 +.45*sin(6.7*lawn.x+2.6*lawn.y);
+      diffuseColor.rgb*=vec3(1.+.14*shade,1.+.11*shade,1.+.05*shade);
+    `);
+  };
   const gravel=surface(0xd0b890,4,.038), asphalt=surface(0x686865,4,.02);
   patch(root,[[-700,1500],[350,1500],[350,2370],[40,2370],[-56,2470],[-700,2470]],.006,grass);
 
@@ -441,9 +467,9 @@ export function buildPark(root,lamps,renderer=null){
     }
   }
 
-  const reflector=createPlanarReflector(renderer,{waterY:.031,maxSize:640});
+  const reflector=createPlanarReflector(renderer,{waterY:lakeLevel,maxSize:640});
   const waterMat=createWaterMaterial(WATER_PRESETS.lake,{
-    waterY:.031,
+    waterY:lakeLevel,
     pierCount:pierBoxes.length,
     pierBoxes,
     pierAxis
@@ -455,6 +481,7 @@ export function buildPark(root,lamps,renderer=null){
   lakeMesh.castShadow=false;
   lakeMesh.frustumCulled=false;
   root.add(lakeMesh);
+  basin(root,lakeMesh.geometry);
 
   const fixed=batch(root);
   roads.forEach((road,i)=>{
@@ -469,7 +496,12 @@ export function buildPark(root,lamps,renderer=null){
       }
     }
   });
-  paths.forEach((line,i)=>strip(root,line,i===0?5:3.6,.045+.0008*i,gravel));
+  paths.forEach((line,i)=>{
+    // Only the bridge decks should cross open water.
+    const span=spans.find(({a,b})=>line.includes(a)&&line.includes(b));
+    const runs=span?[line.slice(0,line.indexOf(span.a)+1),line.slice(line.indexOf(span.b))]:[line];
+    for(const run of runs)if(run.length>1)strip(root,run,i===0?5:3.6,.045+.0008*i,gravel);
+  });
   // Cross Outer Circle along the final leg into Clarence Gate.
   const [start,end]=approach.slice(-2).map(p=>point(p));
   const yaw=Math.atan2(start.x-end.x,start.z-end.z);
@@ -482,7 +514,7 @@ export function buildPark(root,lamps,renderer=null){
   bridges(fixed);
   gates(fixed);
   fixed.finish();
-  const cellStreamer=stream(root,lamps), swim=flock(root);
+  const cellStreamer=stream(root,lamps), swim=waterfowl(root,waterMat.uniforms);
   let t=0, lastEnv=null;
   return {
     lakeMesh,
@@ -492,7 +524,7 @@ export function buildPark(root,lamps,renderer=null){
       if(!active)return;
       t+=dt;
       if(envState)lastEnv=envState;
-      swim(t,waterMat.uniforms);
+      swim(t);
       waterMat.userData.sync(t,lastEnv,reflector);
       glow.emissiveIntensity=env.evening?2:.05;
     },
@@ -505,6 +537,7 @@ export function buildPark(root,lamps,renderer=null){
       waterMat.userData.sync(t,lastEnv,reflector);
     },
     dispose(){
+      cellStreamer.dispose();
       reflector?.dispose();
     }
   };

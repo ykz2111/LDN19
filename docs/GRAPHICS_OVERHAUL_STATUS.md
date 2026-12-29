@@ -56,11 +56,21 @@
 
 The mall and ramp also passed the runtime checks in clay and subpixel inspection mode (`/tmp/ldn13inspect/`) and eight-frame motion mode (`/tmp/ldn13motion/`). The motion diagnostics show the largest changes along the ceiling strips and shop trim.
 
+### ✅ C1.4 · Regent’s Park botanical trees, carved lake basin and articulated park life
+
+- **Planting** — [parkPlants.js](../src/parkPlants.js) generates four broadleaf forms with tapered branch hierarchies, autumn foliage, wind, root tufts, reeds and layered roses. The 1,188 tree placements include a new row along the west-bank walk. Detailed cells retain the 128 m streaming contract. Distant variants share batches across 384 m blocks.
+- **Lake** — The mapped shoreline cuts through the lawn. A bank connects to a bed shaped by the shared water depth preset. A continuous 1.5 m grid removes mismatched subdivisions along moving wave edges. The water surface sits 16.5 cm below datum. The terrain and Baker Street apron clear the basin. The western tip now participates in the shoreline test.
+- **Wildlife** — [parkBirds.js](../src/parkBirds.js) animates three swans and four mallards. Elapsed time drives swimming, feeding, wing and head movement. Swan necks use continuous articulated surfaces. Wake direction and strength follow velocity. Unused wake slots start at zero across the shared water system. The birds follow scripted loops.
+- **Checks** — All 16 Node tests passed. The park tests sample the deck, cutout area, basin depth, terrain clearance, tree counts across streaming transitions and 30 seconds of bird motion. Chromium Metal passed 90 checks with no warnings or failures on the main, inspection and motion runs. Local reports are in `/tmp/park14verified/`, `/tmp/park14inspect/` and `/tmp/park14motion/`. The close-up views are `park-bank`, `park-birds` and `park-swan`.
+- **Rendering cost** — At 960 × 540 with postprocessing, the bridge view rose from 306 to 411 draw calls and the rose garden from 183 to 337. Distant batching reduced the first iteration’s cost. The checks do not establish sustained mobile performance.
+
+---
+
 ## Up Next (Paused for Model Switch)
 
-### C1.4 · Regent’s Park botanical trees, carved lake basin and articulated park life
+### C1.5 · Baker Street night lighting, street props and Westminster campus M35
 
-**Suggested lead — Gemini Neon** for the geometry and visual iteration. Start with fixed views of the park paths, tree silhouettes and waterline. Check the shoreline against the walking surface before adding animation.
+**Suggested lead — Gemini Carbon** for street fixtures, window lighting and façade details. Start with day and dusk views of the station exits and the campus entrance. Preserve pedestrian access and the existing canopy shelter boundaries.
 
 ---
 
@@ -71,8 +81,8 @@ The mall and ramp also passed the runtime checks in clay and subpixel inspection
 | **C1.1** | Cross-District Binding, Shelter-Aware VFX & 128 m Spatial Streaming Contract | ✅ **Done** | GPT-6.3-Astra / Gemini Carbon |
 | **C1.2** | Canary Wharf Plaza, Foster Canopy, Animated Escalators & Live Dock Water | ✅ **Done** | Gemini Neon |
 | **C1.3** | Canary Wharf B1 (Jubilee Place) Distinct Shopfronts, Slab Lighting & Mall Crowd | ✅ **Done** | Codex |
-| **C1.4** | Regent’s Park Botanical Trees, Carved Lake Basin & Articulated Park Life | ⏭️ **Next Up** | **Gemini Neon** *(+ Grok 4.6)* |
-| **C1.5** | Baker Street Night Glow, Street Props & Westminster Campus M35 Envelope | ⏳ **Queued** | **Gemini Carbon** *(+ GPT-6.2-Astra)* |
+| **C1.4** | Regent’s Park Botanical Trees, Carved Lake Basin & Articulated Park Life | ✅ **Done** | Codex |
+| **C1.5** | Baker Street Night Glow, Street Props & Westminster Campus M35 Envelope | ⏭️ **Next Up** | **Gemini Carbon** *(+ GPT-6.2-Astra)* |
 | **C1.6** | Thames Walk & The O2 Material Split, Sculpted Boats, Landmarks & Dusk | ⏳ **Queued** | **GPT-6.3-Astra** *(+ Grok 4.6)* |
 | **C2.1** | Dual-Backend Three.js r187+ (WebGPU/TSL + WebGL2) & Velocity-Buffer Reactive TAA | 📋 **Planned** | **GPT-6.3-Astra** *(+ Gemini Neon)* |
 | **C2.2** | 3-Cascade CSM, True Screen-Space GTAO + Bent Normals & GI Probe Grids | 📋 **Planned** | **GPT-6.3-Astra** *(+ Gemini Carbon)* |

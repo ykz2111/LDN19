@@ -44,7 +44,7 @@ export function addTerrain({ root, textures }) {
     for (let i = 0; i <= N; i++) {
       const u = (i / N) * 2 - 1;
       const x = centerX + warpCoord(u, halfSpan, 0.26);
-      const y = s>1530 && x>-680 && x<380 ? -.4 : terrainY(x, s);
+      const y = s>1530 && x>-680 && x<380 ? -3 : terrainY(x, s);
       const idx = j * (N + 1) + i;
       pos[idx * 3] = x;
       pos[idx * 3 + 1] = y;
@@ -215,7 +215,11 @@ export function addTerrain({ root, textures }) {
 
   // Marylebone / Baker Street urban ground apron (s = 2380..2800, south of main 2270 m grid)
   const bakerGround = new THREE.Mesh(
-    new THREE.PlaneGeometry(520, 460),
+    // Cut back the north-west corner under the park. The old apron
+    // crossed the submerged southern arm of the Boating Lake.
+    new THREE.ShapeGeometry(new THREE.Shape([
+      [-260,-170],[-75,-170],[-75,-230],[260,-230],[260,230],[-260,230]
+    ].map(([x,y])=>new THREE.Vector2(x,y)))),
     new THREE.MeshStandardMaterial({ color: 0x55585e, roughness: 0.94, metalness: 0.0 })
   );
   bakerGround.rotation.x = -Math.PI / 2;
@@ -227,7 +231,8 @@ export function addTerrain({ root, textures }) {
   const seam = [], faces = [];
   for (let i=0; i<=N; i++) {
     const k = 3*(N*(N+1)+i);
-    seam.push(pos[k],pos[k+1],pos[k+2], pos[k],-.24,-2355, pos[k],-.24,-3200);
+    const apronY=pos[k]>-500 && pos[k]<180 ? -3 : -.24;
+    seam.push(pos[k],pos[k+1],pos[k+2], pos[k],apronY,-2355, pos[k],-.24,-3200);
     for (let j=0; i<N && j<2; j++) {
       const a = i*3+j;
       faces.push(a,a+3,a+1, a+3,a+4,a+1);

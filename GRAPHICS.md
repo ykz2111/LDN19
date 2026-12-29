@@ -56,7 +56,9 @@ The estate is one lazy group named `Canary Wharf` in the profiler. The mall rema
 
 ## Regent’s Park streaming and verification
 
-The lake and joined path strips share the same local metres as collision. Detail batches for trees, reeds, roses, benches and lamps stream by 128 m cell. Cell centres enter at 195 m and leave at 228 m. Unload disposes instance buffers and keeps shared material and primitive resources. A simpler tree stand remains in each inactive cell. The street architecture and bridge assembly remain resident. Water uses scrolling mipmapped height, roughness and colour data. Birds use elapsed simulation time.
+The lake and joined path strips share the same local metres as collision. Detail batches for trees, reeds, roses, benches and lamps stream by 128 m cell. Cell centres enter at 195 m and leave at 228 m. Unload disposes instance buffers and keeps shared material and primitive resources. Inactive cells contribute pruned tree variants to shared 384 m stands. A cell transition repacks the visible instances. The street architecture and bridge assembly remain resident.
+
+The lawn has a cutout along the mapped shoreline. A bank connects it to a submerged bed derived from the lake water preset. The continuous 1.5 m grid carries signed shore distance for wave damping and absorption. Both bridges keep the controller's deck heights. Swans and mallards follow elapsed simulation time and feed their position, heading and speed back into the water shader. Use the `park-birds`, `park-swan` and `park-bank` verification views for close inspection.
 
 tools/verify.mjs now resets renderer.info once per sampled animation interval, disables per-pass resets and counts every render invocation through the next frame boundary. It restores autoReset after sampling. Reports include boot time, median and nearest-rank p95 of five frame intervals, draw calls, triangles, renderer allocations and optional coarse browser JS heap. This sample is a regression smoke check. It cannot establish 1080p GPU throughput, actual GPU memory use or sustained handset performance.
 
@@ -66,7 +68,7 @@ The [local asset inventory and rebuild instructions](assets/textures/city/SOURCE
 
 All profiles begin with 512 px albedos. Desktop Auto streams 1024 px scans and uses a 38 m relief range. Cinematic increases paving to 2048 px, relief to 52 m and the initial shadow map to 3072 px. Mobile and Performance retain 512 px scans, disable relief marching and leaf motion, and use 1024 px shadows. The adaptive controller uses separate desktop and mobile frame budgets. The direct WebGL path shares scene materials and skips temporal resolution and bloom.
 
-Outdoor walkers retain logical positions, scale and clothing across detail changes. A two-metre grid limits neighbour searches. Nearby walkers borrow a matching pose from their style pool. Extra walkers use the distant instance batch. The street population pauses indoors and below the Wharf deck. Indoor seats and rail passengers use their own local coordinate systems.
+Outdoor walkers retain logical positions, scale and clothing across detail changes. A two-metre grid limits neighbour searches. Nearby walkers borrow a matching pose from their style pool. Extra walkers use the distant instance batch. Street commuters are hidden below the Wharf deck, where a separate mall population and escalator riders remain active. Indoor seats and rail passengers use their own local coordinate systems.
 
 The simulation uses the existing Match Day switch. There is no match clock, so supporters reverse toward their starting areas after 105 seconds of active street simulation. Everyday hides them immediately. Transfers at Finchley Road follow the open-door state. Retail queues and office visits use scripted destinations. These behaviours are environmental.
 

@@ -674,7 +674,8 @@ export function createWaterMaterial(preset, {
   const microWaves = preset.micro.map(w => new THREE.Vector4(w.dx, w.dz, w.amplitude, w.wavelength));
   const microParams = preset.micro.map(w => new THREE.Vector4(w.steepness, w.k, w.omega, 0));
   const wakePosDir = Array.from({ length: MAX_WAKES }, () => new THREE.Vector4());
-  const wakeParam = Array.from({ length: MAX_WAKES }, () => new THREE.Vector4());
+  // Vector4 defaults w to one, which would activate every unused wake.
+  const wakeParam = Array.from({ length: MAX_WAKES }, () => new THREE.Vector4(0,0,0,0));
   const pBoxes = Array.from({ length: 16 }, (_, i) => pierBoxes?.[i] ?? new THREE.Vector4());
   const pAxis = Array.from({ length: 16 }, (_, i) => pierAxis?.[i] ?? new THREE.Vector2(1, 0));
 

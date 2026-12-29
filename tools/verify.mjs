@@ -483,6 +483,9 @@ const VIEWS = [
   { id: 'museum', label: '221B Baker Street', type: 'street', x: 83, s: 2393, yaw: Math.PI/2, pitch: 0.26 },
   { id:'gate',type:'street',x:56,s:2300,yaw:-2.75,pitch:.055,compare:true },
   { id:'bridge',type:'street',x:8,s:2293,yaw:-2.25,pitch:.10,compare:true },
+  { id:'park-birds',type:'street',x:-11.35,s:2278.35,yaw:-.26,pitch:-.36,compare:true },
+  { id:'park-swan',type:'street',x:-90,s:2358,yaw:.18,pitch:-.31,compare:true },
+  { id:'park-bank',type:'street',x:-83,s:2352,yaw:.7,pitch:-.22,compare:true },
   { id:'lake',type:'street',x:-84,s:2336,yaw:.78,pitch:.07 },
   { id:'roses',type:'street',x:-325,s:1995,yaw:-1.45,pitch:.1 },
   { id:'terrace',type:'street',x:92,s:2245,yaw:2.13,pitch:.2 },
@@ -1040,6 +1043,17 @@ async function main() {
       for(let visit=0;visit<2;visit++){
         s.teleportTo('street-gardens');s.update(0);s.update(0);
         const here=s.allowed(s.x,s.s)&&s.localMap.zone===true&&s.root.getObjectByName('bakerStreetAndWestminsterUni').visible;
+        if(!visit){
+          const foliage=s.root.getObjectByName('Park foliage detail');
+          const water=s.root.getObjectByName('RegentsBoatingLake');
+          check('park-foliage',foliage?.isInstancedMesh && foliage.material.alphaTest>0 &&
+            foliage.material.map?.isCanvasTexture && foliage.material.vertexColors,
+            'Streamed autumn sprays have alpha-cut foliage and per-vertex pigmentation.');
+          check('park-basin',water?.material.uniforms.uWaterY.value<0 &&
+            s.root.getObjectByName('Regents lake basin')?.isMesh &&
+            water.material.uniforms.uWakeParam.value.filter(v=>v.w>0).length===7,
+            'Lake sits below the lawn with a sculpted bed and seven active wakes.');
+        }
         s.teleportTo('street-station');s.update(0);s.update(0);
         check('park-return-'+visit,here&&!s.root.getObjectByName('bakerStreetAndWestminsterUni').visible,'Garden streaming and Wembley return');
       }

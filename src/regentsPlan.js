@@ -37,6 +37,7 @@ export const lake = [
   [111,1687],[96,1722],[95,1727],[91,1736],[88,1746],[73,1768],
 ];
 
+export const lakeLevel = -.165;
 export const gate = [49,2283], fork = [25,2258], landing = [6,2291], far = [-27,2264];
 export const approach = [[74,2536],[74,2370],[76,2325],[75,2296],[68,2291],[63,2292],[56,2300],gate];
 export const crossing = [gate,[30,2265],fork,landing,far];
@@ -69,7 +70,7 @@ export function nearLine(x,s,line,r) {
   return line.some((p,i)=>i && projection(x,s,line[i-1],p).distance<r);
 }
 export function inLake(x,s) {
-  if(x>175 || x< -365 || s>2410) return false;
+  if(x>175 || x< -388 || s>2410 || s<1651) return false;
   let inside=false;
   for(let i=1;i<lake.length;i++){
     const [a,b]=lake[i-1], [c,d]=lake[i];
@@ -159,5 +160,20 @@ for(let i=1;i<lake.length;i++){
   for(let d=0;d<length;d+=1.35){
     const u=x+(a-x)*d/length,v=s+(b-s)*d/length;
     if(!paths.some(line=>nearLine(u,v,line,4)))props.push({x:u,s:v,kind:'reeds',angle:random()*6});
+  }
+}
+
+// Retain the open shore between the benches and the lake. Plant the
+// opposite side of the west-bank walk where the mapped verge allows it.
+for(let i=1;i<westBank.length;i++){
+  const [x,s]=westBank[i-1],[u,v]=westBank[i];
+  const length=Math.hypot(u-x,v-s);
+  for(let d=4;d<length;d+=10+random()*5){
+    const offset=5.5+random()*2;
+    const px=x+((u-x)*d+(v-s)*offset)/length;
+    const ps=s+((v-s)*d-(u-x)*offset)/length;
+    if(!parkAt(px,ps)||inLake(px,ps)||hitsProp(px,ps)||
+      paths.some(p=>nearLine(px,ps,p,4))||roads.some(p=>nearLine(px,ps,p,9)))continue;
+    add('tree',px,ps,.6,random()*6.28);
   }
 }

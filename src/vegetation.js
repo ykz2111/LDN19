@@ -102,7 +102,7 @@ function leafTint(hex, rand) {
   return color;
 }
 
-function appendLeafCard(acc, petiole, normal, size, tintHex, rand) {
+function appendLeafCard(acc, petiole, normal, size, tintHex, rand, skip=false) {
   const n = normal.clone();
   if (n.lengthSq() < 1e-8) n.set(0, 1, 0);
   n.normalize();
@@ -116,6 +116,7 @@ function appendLeafCard(acc, petiole, normal, size, tintHex, rand) {
   const w = size * 0.46;
   const h = size;
   const curl = (rand() - 0.5) * size * 0.16;
+  if(skip)return; // Retain identical growth RNG for pruned cards.
   const corners = [
     [-w, 0, 0, 0, 0],
     [w, 0, 0, 1, 0],
@@ -149,7 +150,9 @@ function scatterLeaves(acc, path, crownCenter, spec, rand, fromT = 0.22) {
       const jitter = new THREE.Vector3(rand() - 0.5, rand() * 0.55 + 0.15, rand() - 0.5).normalize();
       const normal = jitter.lerp(outward, 0.48).normalize();
       const petiole = sample.p.clone().addScaledVector(normal, 0.015 + rand() * 0.02);
-      appendLeafCard(acc, petiole, normal, spec.leaf * (1.96 + rand() * 0.72), spec.tint, rand);
+      const size=spec.leaf * (1.96 + rand() * 0.72);
+      appendLeafCard(acc,petiole,normal,spec.far?size*2.35:size,spec.tint,rand,
+        spec.far && (i!==2 || c!==0));
     }
   }
 }
@@ -173,7 +176,7 @@ function extrudeBranch(wood, job, rand) {
     const next = p.clone().addScaledVector(dir, step);
     const nextR = Math.max(0.008, rad * (0.6 + rand() * 0.08));
     const segs = job.level === 1 ? 6 : 5;
-    const grown = appendTube(wood, p, next, rad, nextR, segs, v, hint);
+    const grown = wood && appendTube(wood, p, next, rad, nextR, segs, v, hint);
     v += grown || step;
     p = next;
     rad = nextR;
@@ -206,8 +209,8 @@ function toGeometry(acc, withColor) {
   return geo;
 }
 
-export function buildTreeVariantGeometries(variantIndex, seed = 17) {
-  const spec = SPECIES[variantIndex % SPECIES.length];
+export function buildTreeVariantGeometries(variantIndex, seed = 17, options = {}) {
+  const spec = {...SPECIES[variantIndex % SPECIES.length],...options};
   const rand = prng((seed + variantIndex * 91) >>> 0);
   const wood = { pos: [], norm: [], uv: [], idx: [] };
   const leaves = { pos: [], norm: [], uv: [], col: [], idx: [] };
@@ -270,7 +273,16 @@ export function buildTreeVariantGeometries(variantIndex, seed = 17) {
   let guard = 0;
   while (queue.length && guard++ < 900) {
     const job = queue.shift();
-    const path = extrudeBranch(wood, job, rand);
+    // Keep RNG consumption identical at both distances. The far tier
+    // connects each scaffold with one taper and omits the fine twigs.
+    const twig=options.compactTwigs && job.level===3;
+    const path = extrudeBranch(options.far || twig ? null : wood, job, rand);
+    if(options.far && job.level<3){
+      appendTube(wood,job.p,path.at(-1).p,job.rad,path.at(-1).r,5,0);
+    }
+    if(twig && !options.far){
+      appendTube(wood,job.p,path.at(-1).p,job.rad,path.at(-1).r,4,0);
+    }
     if (job.level >= 3) {
       scatterLeaves(leaves, path, crownCenter, spec, rand, 0.18);
       continue;
@@ -281,7 +293,7 @@ export function buildTreeVariantGeometries(variantIndex, seed = 17) {
       const sample = samplePath(path, t);
       const side = sideAxis(sample.dir, k * GOLDEN + rand() * 0.4);
       const childDir = sample.dir.clone()
-        .addScaledVector(side, 0.48 + rand() * 0.32)
+        .addScaledVector(side, (spec.divergence ?? .48) + rand() * 0.32)
         .add(new THREE.Vector3(0, job.level === 1 ? 0.28 + rand() * 0.22 : 0.16 + rand() * 0.28, 0))
         .normalize();
       queue.push({
@@ -410,16 +422,31 @@ export function setLeafWind(time,strength){
   leafWind.value.set(time,strength);
 }
 const foliageCache = new Map();
-export function createFoliageMaterial(kind = 'palmate') {
-  const key = kind === 'ovate' ? 'ovate' : 'palmate';
+export function createFoliageMaterial(kind = 'palmate', autumn = false) {
+  const key = (kind === 'ovate' ? 'ovate' : 'palmate')+(autumn?'-autumn':'');
   if (foliageCache.has(key)) return foliageCache.get(key);
   // A short spray occupies each card. Overlap the base of each leaf
   // with the stem and retain coverage when distant mip levels merge.
   const leaf=document.createElement('canvas');
   leaf.width=leaf.height=256;
-  const draw=key==='ovate'?drawOvate:drawPalmate;
+  const draw=kind==='ovate'?drawOvate:drawPalmate;
   draw(leaf.getContext('2d'),256,256);
+  if(autumn){
+    // Retain the vein relief but leave autumn pigmentation to vertex colours.
+    const ctx=leaf.getContext('2d');
+    ctx.globalCompositeOperation='source-atop';
+    ctx.fillStyle='rgba(255,251,238,.87)';
+    ctx.fillRect(0,0,256,256);
+  }
   const map=canvasMap(g=>{
+    if(autumn)for(let i=0;i<16;i++){
+      const side=i%2?1:-1;
+      g.save();
+      g.translate(128+side*(i%4)*13,235-Math.floor(i/2)*19);
+      g.rotate(side*(.4+.88*Math.sin(i*2.4)**2));
+      g.drawImage(leaf,-64,-115,128,128);
+      g.restore();
+    }
     g.strokeStyle='#635828';
     g.lineWidth=4;
     g.beginPath(); g.moveTo(128,256); g.lineTo(128,74); g.stroke();
@@ -442,6 +469,11 @@ export function createFoliageMaterial(kind = 'palmate') {
     color: 0xffffff,
     envMapIntensity: 0.38
   });
+  if(autumn){
+    material.emissive.setHex(0x190e03);
+    material.emissiveMap=map;
+    material.alphaTest=.23;
+  }
   material.name = `foliage-${key}`;
   // Diffuse leaf transmission on the shaded underside.
   material.onBeforeCompile = shader => {
