@@ -702,8 +702,13 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
      winter,wind:forecast.wet?1.7:forecast.snow?.72:1,mode:this.stadiumMode,quality:this.game.quality.profile,
      destination:this.interiors.activeId});
    const inEstate=zone==='street'&&atWharf(this.s);
-   if(inEstate&&!this.estate){this.estate=buildWharf();this.root.add(this.estate)}
-   if(this.estate)this.estate.visible=inEstate;
+   if(inEstate&&!this.estate){this.estate=buildWharf();this.root.add(this.estate.group)}
+   if(this.estate){
+    this.estate.group.visible=inEstate;
+    if(inEstate)this.estate.update(dt,{film:this.world.groundWeather.film.value,
+      puddles:this.world.groundWeather.puddles.value,snow:this.world.groundWeather.snow.value,
+      rain:rainFactor,evening:this.evening});
+   }
    this.world.updateView(dt,this.game.camera,env);
    if(zone==='street'||zone==='pitch'){
     const atBaker=-this.game.camera.position.z>1550;

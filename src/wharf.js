@@ -1,8 +1,11 @@
 import * as T from 'three';
 import {origin,gates,towers,trees,tiles,clocks} from './wharfPlan.js';
+import {streetTreePrototypes,createFoliageMaterial,createBarkMaterial} from './vegetation.js';
+import {createCharacter} from './characters.js';
 
 export function buildWharf(){
-  const group=new T.Group(), blocks=[], lights=[];
+  const group=new T.Group(), blocks=[], lights=[], details=new T.Group();
+  details.name='Canary Wharf sculpted detail';group.add(details);
   group.position.z=-origin;
   const steel=0x465964, silver=0xb6c4ca, glass=0x39647b, stone=0xbcb7aa, gold=0xffdb94;
   function box(x,y,z,w,h,d,color,lit=false){
@@ -17,6 +20,76 @@ export function buildWharf(){
     const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;
     const mesh=new T.Mesh(new T.PlaneGeometry(w,w/8),new T.MeshBasicMaterial({map}));
     mesh.position.set(x,y,-z);mesh.rotation.y=back?Math.PI:0;group.add(mesh);return mesh;
+  }
+  const mat=(color,roughness=.65,metalness=0,extra={})=>new T.MeshStandardMaterial({color,roughness,metalness,...extra});
+  function mesh(geo,material,x,y,z,opts={}){
+    const m=new T.Mesh(geo,material);m.position.set(x,y,-z);m.castShadow=opts.castShadow??true;m.receiveShadow=true;details.add(m);return m;
+  }
+  const bronze=mat(0x65584b,.3,.78),warmMetal=mat(0xb9a77f,.25,.8),darkStone=mat(0x465451,.88),
+    leafMats=[0x526d42,0x687a48,0x77865a,0x9a8b5a].map(c=>mat(c,.82)),
+    planterMat=mat(0xaaa79a,.72),bark=createBarkMaterial(),
+    foliage={palmate:createFoliageMaterial('palmate'),ovate:createFoliageMaterial('ovate')};
+  // Dense, grown London planes give Jubilee Park a mature canopy silhouette.
+  const treePrototypes=streetTreePrototypes(8);
+  const treePlacements=[];
+  for(const [x,z] of [[-144,82],[-128,83],[-112,81],[-96,84],[-82,91],[-124,105],[-100,104],[-76,104],
+    [35,87],[57,88],[80,88],[104,88],[128,88],[151,87],[45,101],[70,102],[98,102],[127,101]]){
+    if(Math.hypot(x,z-50)<23)continue;
+    const variant=(Math.abs(Math.round(x*3+z))%treePrototypes.length),proto=treePrototypes[variant];
+    const o=new T.Object3D();o.position.set(x,.04,-z);o.rotation.y=(x*17+z*9)*.017;o.scale.setScalar(.9+((Math.abs(x+z)%6)*.035));o.updateMatrix();
+    treePlacements.push({proto,matrix:o.matrix.clone()});
+  }
+  const buckets=new Map();
+  for(const item of treePlacements){const key=item.proto;if(!buckets.has(key))buckets.set(key,[]);buckets.get(key).push(item.matrix);}
+  for(const [proto,matrices] of buckets){
+    for(const [geo,material] of [[proto.woodGeo,bark],[proto.leafGeo,foliage[proto.foliage]]]){
+      const batch=new T.InstancedMesh(geo,material,matrices.length);matrices.forEach((m,i)=>batch.setMatrixAt(i,m));
+      batch.instanceMatrix.setUsage(T.StaticDrawUsage);batch.castShadow=true;batch.receiveShadow=true;batch.computeBoundingSphere();details.add(batch);
+    }
+  }
+  // Raised beds have softened stone edges, dark soil and layered ornamental grasses.
+  const grasses=new T.InstancedMesh(new T.ConeGeometry(.14,1.35,7,2),new T.MeshStandardMaterial({color:0xffffff,roughness:.72,vertexColors:true}),720);
+  let grassIndex=0;
+  for(const [cx,cz,w,d] of [[-121,91,57,20],[-148,91,12,24],[68,91,66,19],[145,91,26,20]]){
+    const bed=mesh(new T.BoxGeometry(w,.62,d,4,1,2),planterMat,cx,.32,cz);bed.geometry.computeVertexNormals();
+    mesh(new T.BoxGeometry(w-1.3,.12,d-1.3),darkStone,cx,.68,cz,{castShadow:false});
+    for(let i=0;i<36;i++){
+      const px=cx-w*.44+((i*37)%101)/101*w*.88,pz=cz-d*.4+((i*61)%97)/97*d*.8;
+      for(let j=0;j<3;j++){
+        const n=grassIndex++,height=.55+(i*j%7)*.105,o=new T.Object3D();o.position.set(px+(j-1)*.18,.79+height*.48,-pz);
+        o.rotation.set((j-1)*.12,((i*7+j*3)%11)*.4,(j-1)*.3);o.scale.set(.55,height,.55);o.updateMatrix();grasses.setMatrixAt(n,o.matrix);
+        grasses.setColorAt(n,new T.Color(leafMats[(i+j)%leafMats.length].color));
+      }
+    }
+  }
+  grasses.count=grassIndex;grasses.castShadow=true;details.add(grasses);
+  mesh(new T.CylinderGeometry(3.9,4.35,.48,64,3),darkStone,45,.24,42);
+  const bronzeFoot=mesh(new T.TorusGeometry(3.45,.16,14,96),warmMetal,45,.52,42);bronzeFoot.rotation.x=Math.PI/2;
+  // A sculptural, ribbon-like public-art gesture built from a refined tubular curve.
+  const gesturePts=[];
+  for(let i=0;i<=120;i++){
+    const t=i/120, a=t*Math.PI*3.2;
+    gesturePts.push(new T.Vector3(Math.cos(a)*(2.1-.85*t),.75+t*8.2,-Math.sin(a)*(2.1-.85*t)));
+  }
+  const gesturePath=new T.CatmullRomCurve3(gesturePts,false,'centripetal');
+  mesh(new T.TubeGeometry(gesturePath,240,.29,16,false),bronze,45,.75,42);
+  for(const [x,z] of [[-151,52],[-131,59],[-111,52],[111,52],[131,59],[151,52]]){
+    mesh(new T.CylinderGeometry(.24,.34,.46,24),darkStone,x,.23,z);
+    const bollard=mesh(new T.CylinderGeometry(.17,.24,1.05,24,3),warmMetal,x,.98,z);
+    mesh(new T.SphereGeometry(.18,24,16),mat(0xe4cda0,.24,.46,{emissive:0x5b3e18,emissiveIntensity:.13}),x,1.53,z);
+    // Fine collar and machined base rings catch the low evening light.
+    for(const yy of [.57,1.39]){const ring=mesh(new T.TorusGeometry(yy===.57?.23:.175,.035,10,32),bronze,x,yy,z);ring.rotation.x=Math.PI/2;}
+    bollard.geometry.computeVertexNormals();
+  }
+  const benchWood=mat(0x594534,.48),benchFrame=mat(0x34434a,.32,.72);
+  for(const [x,z,rot] of [[-125,76,0],[-94,76,0],[58,76,0],[89,76,0],[119,76,0],[-144,101,Math.PI/2]]){
+    const seat=new T.Group();seat.position.set(x,0,-z);seat.rotation.y=rot;details.add(seat);
+    const legGeo=new T.BoxGeometry(.14,.72,.72),leg1=new T.Mesh(legGeo,benchFrame),leg2=new T.Mesh(legGeo,benchFrame);
+    leg1.position.set(-1.16,.37,0);leg2.position.set(1.16,.37,0);seat.add(leg1,leg2);
+    for(let i=0;i<5;i++){const slat=new T.Mesh(new T.BoxGeometry(.52,.13,2.7),benchWood);slat.rotation.y=Math.PI/2;slat.position.set(0,.68+i*.155,(i-2)*.49);seat.add(slat);}
+    const back=new T.Mesh(new T.BoxGeometry(.5,.82,2.78),benchFrame);back.position.set(0,1.58,-.52);seat.add(back);
+    for(let i=0;i<4;i++){const slat=new T.Mesh(new T.BoxGeometry(.18,.1,2.62),benchWood);slat.rotation.y=Math.PI/2;slat.position.set(0,1.28+i*.19,-.78);seat.add(slat);}
+    seat.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
   }
   // Split the deck around each escalator well.
   function deck(l,r,n,s){box((l+r)/2,-.18,(n+s)/2,r-l,.36,s-n,stone)}
@@ -87,6 +160,116 @@ export function buildWharf(){
     box(x,1,z,.16,2,.16,steel);
     sign(label,x,2,z+.12,6,true);sign(label,x,2,z-.12,6);
   }
+  // Two bridges turn the dock edges into traversable looking public spaces.
+  for(const [x,z,w] of [[-42,-122,48],[73,137,72]]){
+    const bridge=mesh(new T.BoxGeometry(w,.62,5.4,32,1,7),mat(0xb9b7ac,.52,.08),x,-.3,z);
+    bridge.geometry.computeVertexNormals();
+    for(const side of [-1,1]){
+      const railCurve=new T.CatmullRomCurve3([
+        new T.Vector3(x-w/2,-.25,-z+side*2.7),new T.Vector3(x-w*.35,.7,-z+side*2.7),
+        new T.Vector3(x-w*.15,1,-z+side*2.7),new T.Vector3(x,1.08,-z+side*2.7),
+        new T.Vector3(x+w*.15,1,-z+side*2.7),new T.Vector3(x+w*.35,.7,-z+side*2.7),
+        new T.Vector3(x+w/2,-.25,-z+side*2.7)
+      ]);
+      const rail=mesh(new T.TubeGeometry(railCurve,88,.055,10,false),warmMetal,0,0,0);
+      rail.geometry.translate(-x,0,z);
+      for(let i=0;i<=Math.floor(w/2);i++){
+        const px=x-w/2+i*2,pier=mesh(new T.CylinderGeometry(.035,.045,.58,10),benchFrame,px,.05,z+side*2.7);
+        pier.castShadow=false;
+      }
+    }
+    for(let i=0;i<Math.floor(w/2);i++)box(x-w/2+i*2,-.01,z,.035,.01,4.2,0x596260);
+  }
+  // A legible, occupied lobby frontage for One Canada Square.
+  const lobby=mesh(new T.BoxGeometry(15.6,5.8,.34,40,12,1),mat(0x193246,.22,.38,{transparent:true,opacity:.66}),0,3,-5+22.18);
+  lobby.name='One Canada Square glazed entrance';
+  for(const x of [-7.2,-4.8,-2.4,0,2.4,4.8,7.2]){
+    box(x,3,-5+22.38,.075,5.25,.12,0xb0bec2);
+    box(x,5.64,-5+22.39,2.28,.07,.12,0x92a6ad);
+  }
+  box(0,.35,-5+22.42,15.2,.7,.5,0x746e60);
+  sign('ONE CANADA SQUARE',0,5.12,-5+22.48,10);
+  for(const x of [-4.3,4.3]){
+    for(const h of [1.35,2.7]){
+      const light=mesh(new T.BoxGeometry(1.25,.045,.035),new T.MeshBasicMaterial({color:0xffe6b3}),x,h,-5+22.5,{castShadow:false});
+      light.material.toneMapped=false;
+    }
+    const planter=mesh(new T.BoxGeometry(2.4,.74,1.05,3,1,2),planterMat,x,.38,-5+20.4);
+    planter.geometry.computeVertexNormals();
+    for(let j=0;j<9;j++){
+      const plant=mesh(new T.SphereGeometry(.24,14,10),leafMats[j%leafMats.length],x-1+j*.25,1.08,-5+20.4+((j%3)-1)*.27);
+      plant.scale.set(.65,1.5,.75);
+    }
+  }
+  // Stone paving, brass inlays and understated pool light rings at Cabot Square.
+  for(let i=0;i<4;i++){
+    const ring=mesh(new T.TorusGeometry(5.5+i*1.35,.055,10,128),warmMetal,91,.09,52);
+    ring.rotation.x=Math.PI/2;
+  }
+  for(let i=0;i<64;i++){
+    const a=i/64*Math.PI*2,x=91+Math.cos(a)*7.15,z=52+Math.sin(a)*7.15;
+    const lamp=mesh(new T.SphereGeometry(.075,16,10),new T.MeshBasicMaterial({color:0xc2e8ef}),x,.14,z,{castShadow:false});
+    lamp.material.toneMapped=false;
+  }
+  // Recessed linear lights beneath dock-edge benches and bridge landings.
+  for(const z of [-134,113])for(const x of [-160,-140,-120,-100,-80,80,100,120,140,160]){
+    const strip=mesh(new T.BoxGeometry(1.8,.035,.12),new T.MeshBasicMaterial({color:0xb8dbe2}),x,.18,z);
+    strip.material.toneMapped=false;
+  }
+  const weather={film:0,puddles:0,snow:0,evening:false,rain:0};
+  const wetPaving=new T.MeshStandardMaterial({color:0xbcb7aa,roughness:.72,metalness:.04});
+  const puddleMat=new T.MeshStandardMaterial({color:0x738a91,roughness:.12,metalness:.3,transparent:true,opacity:.36});
+  const snowMat=new T.MeshStandardMaterial({color:0xf0f4f3,roughness:.92});
+  const reflectiveAreas=[];
+  for(const [x,z,w,d] of [[0,18,38,7],[-42,48,36,3],[36,50,24,7],[-104,50,28,8],[91,52,22,22],[0,-40,35,7]]){
+    const puddle=mesh(new T.CircleGeometry(1,48),puddleMat,x,.035,z,{castShadow:false});puddle.rotation.x=-Math.PI/2;
+    puddle.scale.set(w*.5,d*.5,1);
+    const slick=mesh(new T.PlaneGeometry(w,d,20,8),wetPaving,x,.012,z,{castShadow:false});slick.rotation.x=-Math.PI/2;
+    const snow=mesh(new T.PlaneGeometry(w,d,1,1),snowMat,x,.042,z,{castShadow:false});snow.rotation.x=-Math.PI/2;
+    reflectiveAreas.push({puddle,slick,snow,phase:x*1.17+z*.43});
+  }
+  for(let i=0;i<4;i++){
+    const ripple=mesh(new T.TorusGeometry(1,.018,6,64),new T.MeshBasicMaterial({color:0xd9eef3,transparent:true,opacity:.28}),91,.62,52,{castShadow:false});
+    ripple.rotation.x=Math.PI/2;reflectiveAreas.push({ripple,phase:i*Math.PI*.5});
+  }
+  const puddleLights=[
+    new T.PointLight(0xffd5a0,0,25,2),new T.PointLight(0x9ccce8,0,27,2)
+  ];
+  puddleLights[0].position.set(0,4,-25);puddleLights[1].position.set(-104,4,-45);
+  details.add(...puddleLights);
+  let leafSnow=null;
+  function updateWeather(state={}){
+    weather.film=T.MathUtils.clamp(state.film??state.rain??0,0,1);
+    weather.puddles=T.MathUtils.clamp(state.puddles??weather.film*.35,0,1);
+    weather.snow=T.MathUtils.clamp(state.snow??0,0,1);weather.evening=!!state.evening;
+    weather.rain=T.MathUtils.clamp(state.rain??0,0,1);
+    const wet=weather.film,snow=weather.snow,night=weather.evening;
+    wetPaving.roughness=T.MathUtils.lerp(.76,.19,wet);wetPaving.metalness=.025+wet*.18;
+    wetPaving.color.setRGB(.74-.08*wet,.72-.04*wet,.67+.08*wet);
+    puddleMat.opacity=.08+weather.puddles*.54;puddleMat.roughness=.3-weather.puddles*.23;
+    snowMat.opacity=.12+snow*.88;snowMat.transparent=snow<.05;
+    for(const [i,area] of reflectiveAreas.entries()){
+      if(area.ripple){const a=(performance.now()*.00072+area.phase)%(Math.PI*2),scale=.22+(a/Math.PI/2)*1.35;
+        area.ripple.scale.setScalar(scale);area.ripple.material.opacity=weather.rain*.2*(1-a/Math.PI/2);continue;}
+      area.puddle.material=puddleMat;area.puddle.visible=weather.puddles>.025;
+      area.slick.material=wetPaving;area.slick.visible=wet>.025;
+      area.snow.material=snowMat;area.snow.visible=snow>.06;
+      area.puddle.scale.set(1+Math.sin(performance.now()*.00045+area.phase)*weather.rain*.018,1+Math.cos(performance.now()*.00037+area.phase)*weather.rain*.022,1);
+      area.snow.material.opacity=.2+snow*.8;
+    }
+    const glint=(night?.7:.16)+wet*.9;
+    puddleLights[0].intensity=glint;puddleLights[1].intensity=glint*.7;
+    const nowSnow=weather.snow>.06;
+    if(nowSnow!==leafSnow){
+      leafSnow=nowSnow;
+      for(const child of details.children)if(child.isInstancedMesh){
+        const tree=treePrototypes.find(p=>p.leafGeo===child.geometry);
+        if(tree)child.material=nowSnow?snowLeaf:foliage[tree.foliage];
+      }
+    }
+    return weather;
+  }
+  const snowLeaf=foliage.palmate.clone();snowLeaf.color.set(0xdce5e6);snowLeaf.roughness=.9;
   for(const [x,z,label] of [[-40,41,'Canada Place ↑'],[-40,-32,'Cabot Place →'],[-40,-20,'Jubilee Place ↑']]){
     sign(label,x,-1.34,z,7,z!==-20);
   }
@@ -184,5 +367,30 @@ export function buildWharf(){
     });
     batch.receiveShadow=true;group.add(batch);
   }
-  return group;
+  const people=[];
+  const rng=(()=>{let seed=20191119;return()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return(seed>>>0)/4294967296;};})();
+  const crowdSpots=[
+    [-112,62,'employee',Math.PI],[-106,62,'employee',Math.PI],[-78,61,'tourist',0],[-73,61,'tourist',0],
+    [35,66,'student',Math.PI],[39,67,'student',Math.PI],[65,58,'employee',-Math.PI/2],[-135,77,'parent',.3],
+    [122,66,'tourist',Math.PI],[126,66,'tourist',Math.PI],[-55,-35,'employee',0],[82,-27,'tourist',Math.PI]
+  ];
+  for(let i=0;i<crowdSpots.length;i++){
+    const [x,z,role,yaw]=crowdSpots[i],actor=createCharacter(role,rng,{outdoor:true});
+    actor.group.position.set(x,0,-z);actor.group.rotation.y=yaw;
+    actor.group.userData.wharfActor={phase:rng()*Math.PI*2,walk:i%3!==0,homeX:x,homeZ:z,range:.55+rng()*1.1,speed:.22+rng()*.42};
+    details.add(actor.group);people.push(actor.group);
+  }
+  let crowdTime=0;
+  function update(dt=0,state={}){
+    const weatherNow=updateWeather(state);crowdTime+=Math.min(.08,dt);
+    for(const person of people){
+      const a=person.userData.wharfActor;if(!a.walk)continue;
+      a.phase+=dt*a.speed;const along=Math.sin(a.phase)*a.range,across=Math.cos(a.phase*.63)*.22;
+      person.position.x=a.homeX+along;person.position.z=-(a.homeZ+across);
+      person.rotation.y=Math.atan2(Math.cos(a.phase)*a.range*.5,-Math.sin(a.phase*.63)*.14)+Math.PI/2;
+      person.children.forEach((part,index)=>{if(index===0&&part.isGroup)part.rotation.y=Math.sin(crowdTime*.72+a.phase)*.12;});
+    }
+    return weatherNow;
+  }
+  return {group,update,updateWeather,details,people};
 }

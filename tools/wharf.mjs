@@ -47,11 +47,21 @@ const {registerHooks}=await import('node:module');
 registerHooks({resolve(id,ctx,next){
   return next(id==='three'?new URL('../vendor/three/three.module.min.js',import.meta.url).href:id,ctx);
 }});
-globalThis.document={createElement:()=>({getContext:()=>({fillRect(){},fillText(){}})})};
+const canvasContext=new Proxy({createLinearGradient:()=>({addColorStop(){}})},{get:(target,key)=>target[key]??(()=>{})});
+globalThis.document={createElement:()=>({getContext:()=>canvasContext})};
 const {buildWharf}=await import('../src/wharf.js');
 const estate=buildWharf();
-estate.updateMatrixWorld(true);
-estate.traverse(object=>{
+const dry=estate.updateWeather({film:0,puddles:0,snow:0,rain:0});
+assert.equal(dry.film,0);
+const storm=estate.updateWeather({film:.95,puddles:.7,snow:0,rain:1,evening:true});
+assert.equal(storm.puddles,.7);
+assert.equal(storm.rain,1);
+const snow=estate.updateWeather({film:.2,puddles:.1,snow:.85,rain:0});
+assert.equal(snow.snow,.85);
+assert.equal(snow.evening,false);
+estate.updateWeather({film:0,puddles:0,snow:0,rain:0});
+estate.group.updateMatrixWorld(true);
+estate.group.traverse(object=>{
   assert(object.matrixWorld.elements.every(Number.isFinite));
   if(object.isInstancedMesh)assert(object.instanceMatrix.array.every(Number.isFinite));
 });
