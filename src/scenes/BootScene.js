@@ -37,7 +37,7 @@ import {radioLocation, radioPlayback, radioUnlock, radioTick, radioDispose} from
 import {haptic} from '../haptics.js';
 import {WorldPopulation} from '../population.js';
 import {createProceduralVfx} from '../vfx.js';
-import {nearestOverheadShelter} from '../districtCells.js';
+import {classifyPlace,belowDeck} from '../place.js';
 import {createFestive} from '../festive.js';
 const time=t=>`${String(Math.floor(t/60)).padStart(2,'0')}:${(t%60).toFixed(1).padStart(4,'0')}`;
 const BIKE_CORNERS=[[-1,-1],[1,-1],[-1,1],[1,1],[0,0]];
@@ -418,7 +418,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    const court=!!this.interiors?.inCourtyard&&this.tube?.mode==='street';
    // The instanced street lamps sit on the Wembley street layout, not at the
    // distant staged interior origins; the court gets the sky/moon lighting only.
-   this.world.setNightVisible(this.evening&&street&&!(atWharf(this.s)&&this.y<-1));
+   this.world.setNightVisible(this.evening&&street&&!belowDeck(this.s,this.y));
    if(this.timeButton)this.timeButton.hidden=!(street||court);
    this.weatherButton.hidden=!(street||court);
    if(this.seasonButton)this.seasonButton.hidden=!(street||court);
@@ -774,34 +774,20 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    this.scooters.setWeather?.(rainFactor,this.evening);
    this.bicycle.setWeather?.(rainFactor,this.evening);
    if(winter!==this.lastWinter){this.population.setWinter?.(winter);this.lastWinter=winter;}
-   // The mall shares the street scene and its escalators, but has a roof.
-   const inEstate=!this.interiors?.active&&this.tube?.mode==='street'&&atWharf(this.s);
-   const covered=inEstate&&this.y<-1;
-   const depth=inEstate?Math.min(1,Math.max(0,-this.y/4.5)):0;
-   const mallBlend=depth*depth*(3-2*depth);
-   this.vfx?.update(dt,this.game.camera.position,{rain:rainFactor,puddles:this.world.groundWeather.puddles.value,winter,evening:this.evening,outdoor:!covered&&!this.interiors?.active&&this.tube?.mode==='street'});
+   const {room,courtView,plaza,lightContext,zone,inEstate,covered,mallBlend,
+     outdoor,seasonalOutdoors,shelter,coverHeight}=classifyPlace(this);
+   this.vfx?.update(dt,this.game.camera.position,{rain:rainFactor,puddles:this.world.groundWeather.puddles.value,winter,evening:this.evening,outdoor});
    soundTick();
    if(this.sleeping)this.updateSleep(dt);
    this.syncNight();
    this.festive?.update(dt,this.evening);
-   const room=this.interiors?.active;
-   const courtView=!!room&&!room.spec.suite&&this.interiors.inCourtyard;
    this.interiors?.update(dt);
-   const seasonalOutdoors=this.tube?.mode==='street'&&(!room||courtView);
    this.seasonAudio?.update(dt,seasonalOutdoors);
    this.seasonDecorations?.update(dt,this.game.camera,this.y||0,seasonalOutdoors);
-   const plaza=this.interiors.activeId==='greenwich'&&this.interiors.s<61;
-   const lightContext=plaza?'street':room?(room.spec.suite?'suite':courtView?'courtyard':'lobby'):this.tube?.mode==='street'?'street':this.tube?.onPlatform?'platform':'train';
-   const zone=room?(plaza?'plaza':lightContext):lightContext==='street'&&onPitch(this.x,this.s)?'pitch':lightContext;
    this.population.group.visible=zone==='street';
    if(this.population.group.visible)this.population.update(dt,this.game.camera.position,rainFactor,this.traffic.items,this.game.camera,inEstate?this.y:0,this.estate?.elapsed??0);
    const env=this.root.userData.environment??={};
    if(env.zone!==zone||env.covered!==covered)this.game.postfx?.reset();
-   const autoShelter=courtView?null:nearestOverheadShelter(this.x,this.s,this.y);
-   const shelter=courtView?room.spec.courtyard.shelter:covered?[this.x,-this.s,220,220]:autoShelter.rect;
-   // Absolute shelter underside heights in world metres: the station barrel
-   // vault is about 12.2 m, Wharf ribs reach 6.1 m, and its B1 deck underside is -0.36 m.
-   const coverHeight=courtView?(room.spec.courtyard.coverHeight??1e6):covered?-.36:autoShelter.ceilingY;
    env.zone=zone;env.covered=covered;env.mallBlend=mallBlend;env.evening=this.evening;
    env.film=this.world.groundWeather.film.value;env.rain=rainFactor;env.winter=winter;
    env.wind=forecast.wet?1.7:forecast.snow?.72:1;env.mode=this.stadiumMode;
