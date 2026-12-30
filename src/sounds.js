@@ -585,14 +585,39 @@ export function soundAmbient(input) {
 }
 
 export function soundNow(effect, id, when) {
-  if (!effect) return;
+  if (!effect?.src) return;
   const audio = playbackContext();
   if (!audio) return;
   const start = audio.currentTime + Math.max(0, Number(when) || 0);
   void playBuffer(effect, start, id, !!effect.loop, audio);
 }
 
+/// Plays a short synthesized phrase on the shared sfx bus. The seasonal chime
+/// has no recorded asset, so it is built from oscillators on the same mixer.
+export function soundPhrase(frequencies, { spacing = .22, volume = .028, bell = false } = {}) {
+  const audio = playbackContext();
+  if (!audio || !frequencies?.length) return false;
+  const bus = busFor('sfx');
+  const origin = audio.currentTime + .02;
+  frequencies.forEach((hz, i) => {
+    const osc = audio.createOscillator(), gain = audio.createGain();
+    const start = origin + i * spacing, tail = bell ? 1.0 : .7;
+    osc.type = bell ? 'sine' : 'triangle';
+    osc.frequency.setValueAtTime(hz, start);
+    osc.detune.setValueAtTime(bell ? 4 : 0, start);
+    gain.gain.setValueAtTime(0, start);
+    gain.gain.linearRampToValueAtTime(volume * (bell ? 1.6 : 1), start + .008);
+    gain.gain.exponentialRampToValueAtTime(.0008, start + tail);
+    osc.connect(gain).connect(bus);
+    osc.onended = () => disconnectNodes([osc, gain]);
+    osc.start(start);
+    osc.stop(start + tail + .02);
+  });
+  return true;
+}
+
 async function playBuffer(entry, start, id, loop = false, audio = context, options = {}) {
+  if (!entry?.src) return null;
   if (!audio || audio !== playbackContext()) return null;
   const slot = id == null ? null : { params: {}, voice: null };
   if (slot) {
@@ -946,7 +971,7 @@ export async function playPA(clips, delay = 0) {
 }
 
 // Suspend the context with the tab; resume it only if audio was already unlocked.
-if (typeof document !== 'undefined') {
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
   document.addEventListener('visibilitychange', () => {
     if (!context || context.state === 'closed') return;
     if (document.hidden) {

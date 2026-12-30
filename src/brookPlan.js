@@ -42,5 +42,5 @@ export function brookBlockedAt(x, s) {
 // approximate. The Wembley Hill Road ridge is a broad estimated silhouette.
 export const WEMBLEY_HILLS = {
   barnHill: { x: -240, s: -1570, officialElevation: 86, rise: 48, radiusX: 190, radiusS: 230 },
-  wembleyHillRoad: { points: [[754,383],[855,110]], estimatedElevation: 65, rise: 35, radius: 210 }
+  wembleyHillRoad: { points: [[754,383],[855,110]], estimatedElevation: 65, rise: 36, radius: 195 }
 };

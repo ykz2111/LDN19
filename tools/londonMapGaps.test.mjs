@@ -94,8 +94,26 @@ test('the Regent’s Park rail geometry and collision preserve identical path op
       assert.equal(sections.some(section=>nearLine(x,s,section,.6)),!opening,`rendered rail disagrees with the path opening at ${x},${s}`);
     }
   }
+  // The 1.5 m opening corridor is the walked gap. Rendered rails stop beyond
+  // it (with clearance) so a post never stands in the path.
+  for(const section of sections)for(const [x,s] of sampleLine(section,.1)){
+    for(const line of paths)assert(!nearLine(x,s,line,1.6),`rendered rail intrudes into the path opening at ${x},${s}`);
+  }
   for(const line of paths){
     for(const [x,s] of sampleLine(line))assert(!parkBlocked(x,s),`existing park path blocked at ${x},${s}`);
   }
   for(const [x,s] of [[74,2370],[-143,2470]])assert(!bakerBlocked(x,s),`an access opening was closed at ${x},${s}`);
+});
+
+
+test('rail cuts are direction-independent and drop stubs shorter than the setback',()=>{
+  const rail=PARK_BOUNDARY_RAILS[0];
+  const forward=parkRailSections(rail);
+  const reversed=parkRailSections([...rail].reverse()).reverse().map(pair=>pair.reverse());
+  assert.equal(forward.length,reversed.length);
+  forward.flat().forEach(([x,s],i)=>{
+    const [rx,rs]=reversed.flat()[i];
+    assert(Math.hypot(rx-x,rs-s)<1e-5,'reversing a rail moved the gate');
+  });
+  assert.deepEqual(parkRailSections([[-68,2371.2],[-65,2371.2]]),[]);
 });

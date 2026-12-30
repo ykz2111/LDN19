@@ -11,17 +11,21 @@ class Param {
   setValueAtTime(value) { this.value = value; }
   setTargetAtTime(value) { this.value = value; }
   linearRampToValueAtTime(value) { this.target = value; }
+  exponentialRampToValueAtTime(value, time) {
+    assert(value > 0 && this.target > 0, 'Exponential fades need positive endpoints');
+    this.fadeEnd = time;
+  }
   cancelScheduledValues() {}
 }
 class Node {
   constructor() {
-    for (const k of ['gain', 'pan', 'threshold', 'knee', 'ratio', 'attack', 'release', 'frequency', 'delayTime', 'playbackRate', 'positionX', 'positionY', 'positionZ']) this[k] = new Param();
+    for (const k of ['gain', 'pan', 'threshold', 'knee', 'ratio', 'attack', 'release', 'frequency', 'detune', 'delayTime', 'playbackRate', 'positionX', 'positionY', 'positionZ']) this[k] = new Param();
   }
   connect(node) { (this.outputs ??= []).push(node); return node; }
   disconnect() { this.outputs = []; }
 }
 class Context {
-  state = 'suspended'; currentTime = 0; destination = new Node(); sources = []; gains = []; panners = [];
+  state = 'suspended'; currentTime = 0; destination = new Node(); sources = []; gains = []; panners = []; oscillators = [];
   constructor() { contexts.push(this); }
   resume() { this.state = 'running'; return Promise.resolve(); }
   suspend() { this.state = 'suspended'; return Promise.resolve(); }
@@ -32,6 +36,14 @@ class Context {
   createDelay() { return new Node(); }
   createStereoPanner() { return new Node(); }
   createPanner() { const panner = new Node(); this.panners.push(panner); return panner; }
+  createOscillator() {
+    const osc = new Node();
+    osc.type = 'sine';
+    osc.start = time => { osc.startTime = time; };
+    osc.stop = time => { osc.stopTime = time; };
+    this.oscillators.push(osc);
+    return osc;
+  }
   createBufferSource() {
     const source = new Node();
     source.start = time => { source.startTime = time; };
@@ -69,6 +81,7 @@ const audio = await import('../src/sounds.js');
 const radio = await import('../src/radio.js');
 const { NpcChatter, WORLD_EXCHANGES } = await import('../src/npcChatter.js');
 const { BootScene } = await import('../src/scenes/BootScene.js');
+const { createSeasonalAudio } = await import('../src/seasonalAudio.js');
 const click = audio.SOUNDS.click.src;
 const clickCount = ctx => ctx.sources.filter(s => s.buffer?.src === click).length;
 
@@ -160,6 +173,33 @@ audio.sound('click'); await setImmediate(); assert.equal(clickCount(ctx), 0);
 document.hidden = false; document.dispatchEvent(new Event('visibilitychange'));
 assert.equal(ctx.state, 'running');
 audio.sound('click'); await setImmediate(); assert.equal(clickCount(ctx), 1);
+// Seasonal chimes are synthesized into the shared sfx bus and must not depend
+// on a recorded asset. Entries without a src are ignored rather than fetched.
+const phraseFrom = ctx.oscillators.length;
+const season = createSeasonalAudio('autumn');
+season.select('christmas');
+const notes = ctx.oscillators.slice(phraseFrom);
+assert.equal(notes.length, 5, 'Christmas phrase should schedule five notes');
+const phraseBus = notes[0].outputs[0].outputs[0];
+assert.ok(phraseBus);
+for (const [i, osc] of notes.entries()) {
+  const gain = osc.outputs[0];
+  assert.equal(osc.type, 'sine');
+  assert.equal(gain.outputs[0], phraseBus);
+  assert.ok(Math.abs(osc.startTime - notes[0].startTime - i * .19) < 1e-6);
+  assert.ok(osc.startTime < gain.gain.fadeEnd && gain.gain.fadeEnd < osc.stopTime);
+  osc.onended();
+  assert.deepEqual(osc.outputs, []);
+  assert.deepEqual(gain.outputs, []);
+}
+season.update(28, false);
+assert.equal(ctx.oscillators.length, phraseFrom + 5, 'No indoor repeat');
+season.update(28, true);
+assert.equal(ctx.oscillators.length, phraseFrom + 10, 'Outdoor repeat');
+season.dispose();
+const beforeInvalid = requests.length;
+audio.soundNow(null); audio.soundNow({});
+assert.equal(requests.length, beforeInvalid);
 radio.radioDispose(); audio.soundDispose();
 assert.equal(ctx.state, 'closed');
 assert.equal(radio.radioStation('outlet').id, 'outlet');

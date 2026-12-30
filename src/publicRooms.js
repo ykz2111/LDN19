@@ -227,8 +227,12 @@ export function buildPublicRoom(id,surfaces,spec){
         walls.push([outer,s,.14,6.8,3.05]);
         walls.push([side*10.4,s-3.4,10.4,.14,3.05],[side*10.4,s+3.4,10.4,.14,3.05]);
         walls.push([inner,s-2.4,.14,2.0,3.05],[inner,s+2.4,.14,2.0,3.05]);
+        // One desk row per room, set north of the door axis so the entrance
+        // from the corridor stays clear all the way to the teaching wall.
         for(const x of [side*8,side*13]){
-          table(k,x,s);seat(k,x,s+1.3);k.solid(x,s+1.3,.6,.7);
+          table(k,x,s-2.65);
+          const chairS=s-1.75;
+          seat(k,x,chairS);k.solid(x,chairS,.6,.7);
         }
         const name='Seminar '+(side>0?'B':'A')+(row+1);
         entrance(name,side,5.2,15.6,s-3.4,s+3.4,s,2.8);

@@ -1,6 +1,7 @@
 import { riverside, floor as riverFloor } from './thamesPlan.js';
 import { atWharf } from './wharfPlan.js';
 import { parkAt, parkFloor } from './regentsPlan.js';
+import { RETAIL_ZONE } from './retailParkPlan.js';
 import { m35Floor } from './bakerPlan.js';
 import { WEALDSTONE_BROOK, WEMBLEY_HILLS, brookCrossingAt, distanceToPolyline } from './brookPlan.js';
 
@@ -226,9 +227,11 @@ export function terrainY(x, s) {
   }
 
   // Stadium Retail Park platform: the retail park, its car park and the
-  // Wembley Park Drive frontage share one levelled deck.
-  const rpX = smoothstep(10, 22, x) * (1 - smoothstep(118, 132, x));
-  const rpS = smoothstep(84, 98, s) * (1 - smoothstep(212, 226, s));
+  // Wembley Park Drive frontage share one levelled deck. The blend sits
+  // outside RETAIL_ZONE so every walkable metre of the park is dead level.
+  const { x0, x1, s0, s1 } = RETAIL_ZONE;
+  const rpX = smoothstep(x0 - 12.4, x0, x) * (1 - smoothstep(x1, x1 + 14, x));
+  const rpS = smoothstep(s0 - 12, s0, s) * (1 - smoothstep(s1, s1 + 14, s));
   const rp = rpX * rpS;
   if (rp > 0) y = y * (1 - rp) + RETAIL_PARK_Y * rp;
 

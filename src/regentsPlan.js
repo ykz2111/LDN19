@@ -69,21 +69,32 @@ export function parkBoundaryBlockedAt(x,s) {
 
 export function parkRailSections(line) {
   const sections=[];
+  // Keep the end posts 60 cm back from the collision opening, measured
+  // along the rail. Short remnants can disappear entirely after trimming.
+  const setback=.6;
   for(let i=1;i<line.length;i++){
     const [x0,s0]=line[i-1],[x1,s1]=line[i];
-    const count=Math.max(1,Math.ceil(Math.hypot(x1-x0,s1-s0)/.5));
-    let start=null,last=null;
-    for(let j=0;j<=count;j++){
-      const t=j/count,p=[x0+(x1-x0)*t,s0+(s1-s0)*t];
-      if(parkRailOpeningAt(p[0],p[1])){
-        if(start)sections.push([start,last]);
-        start=last=null;
-      }else{
-        if(!start)start=p;
-        last=p;
+    const length=Math.hypot(x1-x0,s1-s0);
+    if(!length)continue;
+    const ux=(x1-x0)/length,us=(s1-s0)/length;
+    const at=d=>[x0+ux*d,s0+us*d];
+    const open=d=>parkRailOpeningAt(x0+ux*d,s0+us*d);
+    const count=Math.ceil(length/.25);
+    let inGap=open(0),start=0;
+    for(let j=1;j<=count;j++){
+      let lo=length*(j-1)/count,hi=length*j/count;
+      if(open(hi)===inGap)continue;
+      // The lower bound stays on the previous side of either transition.
+      while(hi-lo>1e-6){
+        const mid=(lo+hi)/2;
+        if(open(mid)===inGap)lo=mid;else hi=mid;
       }
+      const edge=(lo+hi)/2;
+      if(inGap)start=edge+setback;
+      else if(edge-setback>start)sections.push([at(start),at(edge-setback)]);
+      inGap=!inGap;
     }
-    if(start)sections.push([start,last]);
+    if(!inGap&&start<length)sections.push([at(start),at(length)]);
   }
   return sections;
 }
