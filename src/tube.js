@@ -201,7 +201,7 @@ export class Tube {
 
   // Same coordinates as the rendered busker on the platform pitch.
   buskerPosition(busker = this.life.buskerAt(this.stop, this.met, this.matchDay)) {
-    if (!busker || this.mode !== 'platform') return null;
+    if (!busker || !['platform', 'heritage'].includes(this.mode)) return null;
     const sign = this.side > 0 ? 1 : -1;
     return { x: islandX(this.back) + sign * .58, y: 1.53, z: -stationS(this.stop) - sign * busker.s, range: 28 };
   }
@@ -351,7 +351,7 @@ export class Tube {
       return;
     }
     const c = this.life.currentChat;
-    if (c && !this.p.npcChatter) {
+    if (c) {
       this.chatter.hidden = false;
       this.chatter.innerHTML = `<small>${c.speaker}</small> ${c.text}`;
       return;

@@ -739,9 +739,6 @@ function setPosition(panner, { x, y, z }) {
 }
 
 function loadBuffer(src, audio = context) {
-  if (src === 'undefined' || src == null) {
-    console.trace('[PROBE loadBuffer src=undefined]', src);
-  }
   if (!audio || audio !== context || audio.state === 'closed') return Promise.resolve(null);
   const hit = buffers.get(src);
   if (hit) {
@@ -752,6 +749,10 @@ function loadBuffer(src, audio = context) {
   if ((failedUntil.get(src) || 0) > Date.now()) return Promise.resolve(null);
   const signal = requests.signal;
   const promise = Promise.resolve().then(async () => {
+    if (src == null || src === 'undefined' || src === '') {
+      console.warn(`Sound "${src}" failed to load: invalid source.`);
+      return null;
+    }
     try {
       const response = await fetch(src, { signal });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
