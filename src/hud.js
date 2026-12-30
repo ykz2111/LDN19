@@ -89,6 +89,47 @@ export function setDirectoryOpen(panel, toggle, open, initialFocus) {
   (open ? initialFocus : toggle).focus({ preventScroll: true });
 }
 
+// Assigning even the same textContent replaces the text node. The same is
+// true of attribute mutations on many mobile browsers. Diff the hot HUD paths.
+export function text(element, value) {
+  const next = value ?? '';
+  if (element.textContent !== next) element.textContent = next;
+}
+export function hide(element, value) {
+  if (element && element.hidden !== !!value) element.hidden = !!value;
+}
+export function label(element, value) {
+  if (element.getAttribute('aria-label') !== value) element.setAttribute('aria-label', value);
+}
+
+export function routeReadout() {
+  const bar = addText('');
+  bar.className = 'route';
+  bar.innerHTML = '<small></small><strong></strong><b></b><section hidden><i></i><span></span></section>';
+  const [district, title, stat, section] = bar.children;
+  let lastAngle;
+  function show(area, place, value, instruction = '', angle = 0) {
+    text(district, area);
+    const areaName = String(area ?? '').toUpperCase();
+    const theme = areaName.includes('THAMES WALK') ? 'thames' : areaName.includes('CANARY WHARF') ? 'wharf' : '';
+    if (bar.dataset.theme !== theme) {
+      if (theme) bar.dataset.theme = theme;
+      else delete bar.dataset.theme;
+    }
+    text(title, place);
+    text(stat, value);
+    hide(section, !instruction);
+    if (!instruction) return;
+    text(section.lastChild, instruction);
+    const degrees = Math.round(angle * 180 / Math.PI);
+    if (degrees !== lastAngle) {
+      lastAngle = degrees;
+      section.firstChild.style.transform = `rotate(${degrees}deg)`;
+    }
+  }
+  return { bar, show };
+}
+
 /// A text readout — score, timer, lives.
 export function addText(text, style = {}) {
   const element = document.createElement('div');
@@ -147,4 +188,31 @@ export function addToast({ className = 'caption-toast' } = {}) {
 /// Empties the layer. Call when a scene tears down, or its buttons outlive it.
 export function clearHUD() {
   hud().replaceChildren();
+}
+
+const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+
+/// Short spring-style animation through the Web Animations API. Skips itself
+/// when the system asks for reduced motion, and only animates opacity or
+/// transforms so a restart never disturbs layout.
+export function animate(element, keyframes, options = {}) {
+  if (!element?.animate || reducedMotion()) return null;
+  try {
+    return element.animate(keyframes, {
+      duration: 240,
+      easing: 'cubic-bezier(.22, 1, .36, 1)',
+      fill: 'none',
+      ...options
+    });
+  } catch {
+    return null;
+  }
+}
+
+/// A brief scale bump for a readout that just changed value or name.
+export function pulse(element, { scale = 1.05, duration = 240 } = {}) {
+  return animate(element, [{ scale: '1' }, { scale: String(scale) }, { scale: '1' }], {
+    duration,
+    easing: 'cubic-bezier(.34, 1.56, .64, 1)'
+  });
 }

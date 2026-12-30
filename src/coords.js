@@ -2,6 +2,7 @@ import { riverside, floor as riverFloor } from './thamesPlan.js';
 import { atWharf } from './wharfPlan.js';
 import { parkAt, parkFloor } from './regentsPlan.js';
 import { m35Floor } from './bakerPlan.js';
+import { WEALDSTONE_BROOK, WEMBLEY_HILLS, brookCrossingAt, distanceToPolyline } from './brookPlan.js';
 
 // Authoritative WGS84-to-local projection and surveyed terrain elevations for
 // Wembley Park (contemporary real-world baseline).
@@ -19,6 +20,11 @@ export const LAT0 = 51.56287;
 export const LON0 = -0.27962;
 export const M_PER_DEG_LAT = 111258;
 export const M_PER_DEG_LON = 69202;
+
+// Levelled platform of the Stadium Retail Park (Wembley Park Drive, HA9 8TS):
+// the sheds, customer car park and drive-thru stand on one flat deck between
+// Olympic Way and the Wembley Park Drive frontage. See STADIUM_RETAIL_PARK.md.
+export const RETAIL_PARK_Y = -0.6;
 
 export function toLocal(lat, lon) {
   return {
@@ -186,6 +192,38 @@ export function terrainY(x, s) {
     y += farBlend * (harrow + barnHill + Math.max(0, gentleHills) * 0.4);
   }
 
+  // Estimated northern skyline relief. Barn Hill's 86 m figure is official;
+  // its local placement and rendered rise are deliberately not a survey.
+  const barn = WEMBLEY_HILLS.barnHill;
+  if (Math.abs(x - barn.x) < barn.radiusX * 3 && Math.abs(s - barn.s) < barn.radiusS * 3) {
+    y += barn.rise * Math.exp(-sq((x - barn.x) / barn.radiusX) - sq((s - barn.s) / barn.radiusS));
+  }
+  const ridge = WEMBLEY_HILLS.wembleyHillRoad;
+  if (x > 500 && x < 1100 && s > -100 && s < 700) {
+    const d = distanceToPolyline(x, s, ridge.points);
+    y += ridge.rise * Math.exp(-sq(d / ridge.radius));
+  }
+
+  // Wealdstone Brook's narrow cut sits in the terrain outside the raised road
+  // deck. The culvert span itself stays open beneath Bridge Road.
+  if (x > 70 && x < 225 && s > -48 && s < 76) {
+    if (!brookCrossingAt(x, s)) {
+      const d = distanceToPolyline(x, s, WEALDSTONE_BROOK.points);
+      if (d < WEALDSTONE_BROOK.bankWidth * 0.5) {
+        const profile = smoothstep(WEALDSTONE_BROOK.waterWidth * 0.5, WEALDSTONE_BROOK.bankWidth * 0.5, d);
+        const bedY = WEALDSTONE_BROOK.waterY - 0.24 + profile * 0.57;
+        y = Math.min(y, bedY);
+      }
+    }
+  }
+
+  // Stadium Retail Park platform: the retail park, its car park and the
+  // Wembley Park Drive frontage share one levelled deck.
+  const rpX = smoothstep(10, 22, x) * (1 - smoothstep(118, 132, x));
+  const rpS = smoothstep(84, 98, s) * (1 - smoothstep(212, 226, s));
+  const rp = rpX * rpS;
+  if (rp > 0) y = y * (1 - rp) + RETAIL_PARK_Y * rp;
+
   // The entire staged Zone 1 apron, including the park approach, is level.
   if (parkAt(x,s)) return 0;
   if (s > 2355 && s < 2815 && x > -225 && x < 295) {
@@ -243,7 +281,7 @@ export function spanishStepsY(x) {
 export function inStadiumPodium(x, s) {
   // Olympic Landing + Level 1 concourse apron wrapping around the north/west/east of the bowl
   if (s >= OLYMPIC_STEPS.sEnd && s <= 665 && x >= -72 && x <= 72) return true;
-  if (s >= 592 && s <= 630 && x >= -24 && x <= 48) return true;
+  if (s >= 592 && s <= 630 && x >= 21.8 && x <= 48) return true;
   const norm = ((x - STADIUM_CX) / (STADIUM_RX + 24)) ** 2 + ((s - STADIUM_CS) / (STADIUM_RS + 24)) ** 2;
   return norm <= 1.0 && s >= 624;
 }
@@ -259,7 +297,8 @@ export function groundAt(x, s) {
   if (parkAt(x,s)) return parkFloor(x,s) ?? .055;
   if (onPitch(x,s)) return -3.98;
   // Station upper terrace & grand stairs + Bridge Road (A4089) overbridge deck
-  if (s >= -26.5 && s <= 0 && Math.abs(x) <= 178) {
+  if ((s >= -26.5 && s <= 0 && Math.abs(x) <= 178) ||
+      (s > 0 && s <= 2.2 && Math.abs(x) >= 24.1 && Math.abs(x) <= 29.5)) {
     return 5.0;
   }
   if (s >= 0 && s <= STATION_STEPS_END && Math.abs(x) <= 11.2) {

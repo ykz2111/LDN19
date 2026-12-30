@@ -1,3 +1,5 @@
+import {CameraHistory} from './cameraHistory.js';
+
 // The unit of structure, and the scene manager that runs one at a time.
 //
 // Three.js has no scene lifecycle of its own — it gives you a scene graph and
@@ -48,13 +50,18 @@ export class SceneManager {
     // which case the loop falls back to the plain forward render.
     this.quality=new AdaptiveQuality(matchMedia('(any-pointer: coarse)').matches,readPreference('quality'));
     this.postfx = renderer.isWebGPURenderer ? renderer.createPipeline() : createPostFX(renderer);
+    this.cameraHistory = new CameraHistory(this.postfx);
     this.applyQuality();
     renderer.domElement.addEventListener('webglcontextrestored',()=>{
       this._shaderError=false;
-      this.postfx?.reset();
+      this.cameraHistory.cut();
       this.resize();
     });
-    document.addEventListener('visibilitychange',()=>this.postfx?.reset());
+    document.addEventListener('visibilitychange',()=>{
+      this.cameraHistory.cut();
+      this.clock.reset();
+      this.redraw=true;
+    });
     // If any shader fails to link, stop using the composite path and fall back
     // to drawing the scene straight to the canvas on the next frame.
     this._shaderError = false;
@@ -83,7 +90,7 @@ export class SceneManager {
     this.scene.create();
     this.applyQuality();
     this.resize();
-    this.postfx?.reset();
+    this.cameraHistory.cut();
     return this.scene;
   }
 
@@ -104,11 +111,13 @@ export class SceneManager {
       this.renderer.getDrawingBufferSize(this._drawSize);
       this.postfx.setSize(this._drawSize.x, this._drawSize.y);
     }
+    this.redraw = true;
     if (this.scene) this.scene.resize(width, height);
   }
 
   applyQuality(){
     const profile=this.quality.profile;
+    this.appliedProfile=profile;
     this.postfx?.setQuality(profile);
     this.postfx?.setRenderScale(this.quality.scale);
     this.scene?.setQuality?.(profile);
@@ -135,16 +144,27 @@ export class SceneManager {
       // Capped because a backgrounded tab returns one enormous delta, and
       // anything integrating against it teleports through the world.
       this.clock.update();
-      const dt = Math.min(this.clock.getDelta(), 0.1);
+      // A modal covers a stationary view. Keep the clock current, but don't
+      // animate crowds, render reflections or downshift quality behind it.
+      // Repaint once after a canvas resize, which clears the drawing buffer.
+      const paused = this.scene?.paused;
+      if (document.hidden || (paused && !this.redraw)) return;
+      this.redraw = false;
+      const dt = paused ? 0 : Math.min(this.clock.getDelta(), 0.1);
       const active = post && !this._shaderError ? post : null;
       if (this.scene) {
-        this.scene.update(dt);
+        if (!paused) this.scene.update(dt);
+        this.cameraHistory.beforeRender(this.scene.root.userData.environment);
         this.scene.preRender?.(this.renderer, this.camera);
         if (active) active.render(this.scene.root, this.camera, dt);
         else this.renderer.render(this.scene.root, this.camera);
       }
 
-      if(this.quality.sample(dt))this.applyQuality();
+      if (!paused && this.quality.sample(dt)) {
+        // A scale-only adjustment doesn't change actors, shadows or textures.
+        if (this.appliedProfile !== this.quality.profile) this.applyQuality();
+        else this.postfx?.setRenderScale(this.quality.scale);
+      }
     });
   }
 }

@@ -8,6 +8,8 @@ import { BAKER } from './bakerPlan.js';
 export const OVERHEAD_SHELTERS = [
   // Wembley Park Station barrel vault & concourse overbridge (s = -13..+1 -> world z = +6)
   { x: 0, s: -6, halfW: 23, halfD: 7, ceilingY: 12.2, minY: -2 },
+  { x: 0, s: 30, halfW: 16.5, halfD: 8, ceilingY: 5.1, minY: -1 },
+  { x: 238.05, s: 538.4, halfW: 22, halfD: 2.6, ceilingY: 7.2, minY: -1 },
   // Canary Wharf: four Norman Foster curved glass station canopies
   ...wharfGates.map(([gx, gz]) => ({
     x: gx,

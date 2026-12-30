@@ -1,12 +1,23 @@
 // Surveyed & OSM street centerlines for contemporary Wembley Park.
 // Drives 3D terrain-draped surfaces, LocalMap routing, walking limits, and HUD labels.
 import { OUTLET_PATH, OUTLET_FRONT, OUTLET_X0, OUTLET_X1 } from './outletPlan.js';
-import { terrainY } from './coords.js';
+import { SURVEY, terrainY } from './coords.js';
+import { groceryDoors } from './groceryPlan.js';
+const arenaDoorX=SURVEY.ovoArena.x+3.6;
+const quadrant=groceryDoors.find(door=>door.id==='quadrant');
 
 const roads = [
   ['Bridge Road', 10, [[-180, -17.5], [-32, -17.5], [0, -17.5], [32, -17.5], [180, -17.5]], 9.0],
-  ['Bridge Road', 0, [[-26.8, -12.4], [-26.8, 1.5], [-19.5, 6]], 4.0],
-  ['Bridge Road', 0, [[26.8, -12.4], [26.8, 1.5], [19.5, 6]], 4.0],
+  // Bridge Road side pavements stop at the south end of the overbridge deck
+  // (5.4 m wide at x = ±26.8 m, s = -12.6..2.2 m). The old diagonal tails ran
+  // past the paving into unbounded terrain, so collision stopped a walker on
+  // open-looking ground. Radius 2.7 m matches the kerb-to-rail pavement and
+  // the endpoint sits one radius north of the visible end balustrade (s=2.2).
+  ['Bridge Road', 0, [[-26.8, -12.4], [-26.8, -0.5]], 2.7],
+  ['Bridge Road', 0, [[26.8, -12.4], [26.8, -0.5]], 2.7],
+  // Wembley Park Drive (A4089) runs south-west past the Stadium Retail Park and
+  // McDonald's; the surveyed polyline follows OSM ways 43307988 / 326748223-6.
+  ['Wembley Park Drive', 10, [[49.5, 50.0], [78.2, 71.5], [94.6, 83.5], [106.6, 91.5], [151.7, 101.3], [293.7, 112.9], [390.0, 122.1]], 10.6],
   ['North End Road', 7, [[-7, 21], [-42, 45], [-92, 77], [-117, 109], [-137, 138], [-144, 149], [-149, 156], [-151, 171], [-174, 179]]],
   ['Albion Way', 6, [[-151, 171], [-149, 190], [-149, 234]]],
   ['Fulton Road', 8, [[-174, 236], [-149, 234], [-102, 230], [0, 230], [169, 229], [186, 226], [230, 202]]],
@@ -25,7 +36,11 @@ const roads = [
   ['Scape Wembley', 0, [[-113.3, 227], [-113.3, 225]], 2.55],
   ['Lakeside Way', 0, [[263, 574], [263, 620]]],
   ['Lakeside Way', 0, [[329, 575], [329, 620]]],
-  ['London Designer Outlet', 0, OUTLET_PATH, 10]
+  ['London Designer Outlet', 0, OUTLET_PATH, 10],
+  ['Arena Square · Foyer',0,[[220,566],[arenaDoorX,566],[arenaDoorX,538]],4],
+  ['Raffles House',0,[[293,574],[293,581.6]],2.1],
+  ['Quadrant Court',0,[[336,638],[quadrant.x,638],[quadrant.x,quadrant.s]],4],
+  ['Empire Way · Quadrant Court',0,[[345,575],[394,575],[394,637],[394,663]],4]
 ];
 
 export const MAP_ROADS = roads;
@@ -64,6 +79,8 @@ export function streetAt(x, s) {
 // granite plazas follow Bridge Rd, Fulton trough and Samovar rises seamlessly.
 export function streets({ face, flush }) {
   for (const e of segments) {
+    // The station builder already supplies the raised Bridge Road side slabs.
+    if (e.name === 'Bridge Road' && !e.width) continue;
     const steps = Math.max(1, Math.ceil(e.len / 10));
     const stepLen = e.len / steps;
     const w = e.width;
@@ -148,8 +165,9 @@ export function streets({ face, flush }) {
   frontage([-111, 126], [-84, 89], 22, 0xb39986);
   frontage([-162, 189], [-160, 221], 28, 0xa05f50);
   frontage([-159, 246], [-53, 242], 21, 0xc88568);
-  // Trim generic Fulton Rd north frontage well east of Troubadour Wembley Park Theatre (x = 127.2..173.2).
-  frontage([120, 216], [48, 217], 23, 0xa26b58);
+  // Fulton Rd north frontage stops west of the Stadium Retail Park (x 27-113),
+  // whose shed and service yard are built by src/retailPark.js.
+  frontage([23.5, 217], [12, 218], 18, 0xa26b58);
   frontage([198, 313], [220, 351], 22, 0xd3c0ae);
   frontage([307, 300], [205, 164], 15, 0xc59e81);
   frontage([250, 328], [297, 297], 21, 0xb2a69e);
@@ -168,7 +186,9 @@ export function streets({ face, flush }) {
   blade(-17.8, 232, 'FULTON ROAD', '‹   Scape Wembley');
   blade(18.0, 482, 'ENGINEERS WAY', 'Civic Centre  ·  Arena  ›');
   blade(71, 463, 'EXHIBITION WAY', "Sainsbury’s Local", true);
-  blade(160, 566, 'ARENA SQUARE', 'OVO Arena  ·  LDO  ›');
+  blade(160, 566, 'ARENA SQUARE', 'SSE Arena  ·  LDO  ›');
+  blade(334,582,'LAKESIDE WAY','Quadrant Court  ·  Outlet  ›');
+  blade(390,634,'QUADRANT COURT','Tesco Express  ›');
   for (const [x, s, text] of [[-156, 223, 'ALBION WAY'], [-158, 158, 'NORTH END ROAD'], [219, 219, 'EMPIRE WAY'], [179, 236, 'HARBUTT ROAD'], [205, 565, 'ARENA SQUARE']]) {
     const y0 = terrainY(x, s);
     const f = face([x, s + 1.4], [x, s - 1.4]);

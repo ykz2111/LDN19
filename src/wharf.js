@@ -513,11 +513,12 @@ export function buildWharf(surfaces = null, renderer = null) {
     { core: 0x899ca6, podium: 'granite', trim: 'metal-bright', bay: 5.2, lobbyH: 6.4 }, // One Canada Square
     { core: 0x3b6379, podium: 'granite', trim: 'metal-bright', bay: 4.8, lobbyH: 6.0 }, // 8 Canada Square
     { core: 0x335a72, podium: 'stone', trim: 'metal', bay: 4.6, lobbyH: 6.0 },          // 25 Canada Square
-    { core: 0x456b7d, podium: 'granite', trim: 'metal-bright', bay: 4.8, lobbyH: 5.8 }, // 10 Upper Bank St
+    { core: 0x456b7d, podium: 'granite', trim: 'metal-bright', bay: 4.8, lobbyH: 5.8 }, // 25 Bank Street
     { core: 0x627782, podium: 'stone', trim: 'metal-dark', bay: 4.5, lobbyH: 5.8 },     // Cabot Square
     { core: 0x556c78, podium: 'stone', trim: 'metal-dark', bay: 4.8, lobbyH: 5.6 },     // North Colonnade
     { core: 0x4b6372, podium: 'granite', trim: 'metal', bay: 5.0, lobbyH: 5.6 },        // Churchill Place
-    { core: 0x526b7a, podium: 'stone', trim: 'metal-bright', bay: 4.6, lobbyH: 5.6 }    // Westferry Circus
+    { core: 0x526b7a, podium: 'stone', trim: 'metal-bright', bay: 4.6, lobbyH: 5.6 },   // Westferry Circus
+    { core: 0x3e6475, podium: 'granite', trim: 'metal', bay: 4.8, lobbyH: 5.8 }          // 10 Upper Bank Street
   ];
 
   // Helper to emit local boxes into KitMeshWriter in estate local (x, y, s) coordinates
@@ -557,7 +558,7 @@ export function buildWharf(surfaces = null, renderer = null) {
       }
     }
 
-    // Crown parapet or One Canada Square iconic pyramid + louvred lantern band
+    // Crown parapet or One Canada Square's stepped pyramid + louvred lantern band.
     if (roof) {
       const top = new T.Mesh(
         new T.ConeGeometry(w / Math.SQRT2, roof, 4),
@@ -568,7 +569,25 @@ export function buildWharf(surfaces = null, renderer = null) {
       top.castShadow = true;
       top.receiveShadow = true;
       details.add(top);
-      // Glowing louvered fascia ring below pyramid + red aviation beacon
+
+      // Five projecting aluminium courses break the pyramid into its recognisable roof tiers.
+      for (let tier = 0; tier < 5; tier++) {
+        const rise = 2.8 + tier * 5;
+        const ratio = 1 - rise / roof + 0.055;
+        box(x, H + rise, z, w * ratio, 0.24, d * ratio, tier % 2 ? 0xb7c5ca : 0xe0e7e9);
+      }
+      const roofTrim = mat(0xe4ecef, 0.28, 0.72, { envMapIntensity: 1.35 });
+      const roofPeak = new T.Vector3(x, h, -z);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        const roofBase = new T.Vector3(x + sx * w * 0.5, H + 0.3, -z + sz * d * 0.5);
+        const axis = roofPeak.clone().sub(roofBase);
+        const rib = new T.Mesh(new T.CylinderGeometry(0.13, 0.13, axis.length(), 6), roofTrim);
+        rib.position.copy(roofBase).add(roofPeak).multiplyScalar(0.5);
+        rib.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), axis.normalize());
+        rib.castShadow = false;
+        details.add(rib);
+      }
+      // Glowing louvred fascia ring below pyramid + red aviation beacon
       box(x, H - 1.2, z, w + 0.65, 1.4, d + 0.65, 0xd8e4ea, true);
       box(x, h + 0.4, z, 0.85, 1.1, 0.85, 0xff3322, true);
     } else {

@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { BAKER } from './bakerPlan.js';
+import { addMaryleboneGrid } from './maryleboneGrid.js';
 
 // The northern blocks meet the Park Road fork. All box
 // details feed the street's existing material batches, including the railings.
 export function addMaryleboneDetails({ group, box, addBakerBuilding, signPlane, makeBannerCanvas, fitText }) {
-  const { stationFront } = BAKER;
+  const { stationFront, domeX, waxBlockX } = BAKER;
   const iron = 0x262b30, gold = 0xe7be71, cream = 0xfff5dc, ruby = 0xae1c30;
   const west = Math.PI / 2, east = -west, south = Math.PI;
   function label(x, y, s, w, h, angle, title, sub, bg = '#162d4d', ink = '#fff') {
@@ -115,9 +116,9 @@ export function addMaryleboneDetails({ group, box, addBakerBuilding, signPlane, 
   // The former Planetarium drum and a segmented, weathered copper dome.
   const copper = new THREE.MeshStandardMaterial({ color: 0x67a79a, roughness: 0.58, metalness: 0.22, flatShading: true });
   const limestone = new THREE.MeshStandardMaterial({ color: 0xdbceb6, roughness: 0.93 });
-  mesh(new THREE.CylinderGeometry(14.8, 14.8, 13, 64), limestone, -83, 6.5, 2525);
+  mesh(new THREE.CylinderGeometry(14.8, 14.8, 13, 64), limestone, domeX, 6.5, 2525);
   for (const y of [4.6, 11.9, 12.85]) {
-    mesh(new THREE.CylinderGeometry(15.1, 15.1, 0.34, 64), limestone, -83, y, 2525);
+    mesh(new THREE.CylinderGeometry(15.1, 15.1, 0.34, 64), limestone, domeX, y, 2525);
   }
   const cap = new THREE.SphereGeometry(14.85, 96, 24, 0, 2 * Math.PI, 0, Math.PI / 2);
   const pos = cap.attributes.position;
@@ -125,63 +126,22 @@ export function addMaryleboneDetails({ group, box, addBakerBuilding, signPlane, 
     pos.setXYZ(i, pos.getX(i) * 1.012, pos.getY(i), pos.getZ(i) * 1.012);
   }
   cap.computeVertexNormals();
-  mesh(cap, copper, -83, 13, 2525).scale.y = 0.82;
-  mesh(new THREE.CylinderGeometry(0.9, 1.3, 0.68, 24), copper, -83, 25.3, 2525);
+  mesh(cap, copper, domeX, 13, 2525).scale.y = 0.82;
+  mesh(new THREE.CylinderGeometry(0.9, 1.3, 0.68, 24), copper, domeX, 25.3, 2525);
   for (let i = -5; i <= 5; i++) {
     const a = i * 0.25;
-    box(-83 + 14.78 * Math.sin(a), 8.15, 2525 + 14.78 * Math.cos(a), 2.7, 5.6, 0.24, 0x637980, 'glass', false, -a);
+    box(domeX + 14.78 * Math.sin(a), 8.15, 2525 + 14.78 * Math.cos(a), 2.7, 5.6, 0.24, 0x637980, 'glass', false, -a);
   }
-  box(-83, 3.6, 2540, 13, 1.25, 3.5, ruby);
-  label(-83, 3.6, 2541.77, 12.6, 1.14, south, 'MADAME TUSSAUDS', 'PLANETARIUM', '#981623');
-  for (let x = -65; x <= -11; x += 6) {
+  box(domeX, 3.6, 2540, 13, 1.25, 3.5, ruby);
+  label(domeX, 3.6, 2541.77, 12.6, 1.14, south, 'MADAME TUSSAUDS', '4D CINEMA', '#981623');
+  for (let x = waxBlockX-27; x <= waxBlockX+27; x += 6) {
     box(x, 6.18, stationFront + 0.36, 0.8, 12.36, 0.89, 0xc58564, 'brick-red');
     box(x, 12.38, stationFront + 0.4, 1.16, 0.42, 1.02, cream, 'stone');
   }
-  box(-38, 12.86, 2540.32, 60, 0.58, 1.38, cream, 'stone');
-  box(-47, 4.38, 2541.15, 17.8, 1.68, 3.4, ruby);
-  label(-47, 4.38, 2542.87, 17.5, 1.58, south, 'Madame Tussauds', 'L O N D O N', '#b8192f', '#ffecb3');
-  for (const x of [-54, -40]) box(x, 1.8, 2542.3, 0.28, 3.6, 0.28, ruby, 'paint', true);
+  box(waxBlockX, 12.86, 2540.32, 60, 0.58, 1.38, cream, 'stone');
+  // The ticket kiosk, entrance and canopy are fitted once by bakerLandmarks.
 
-  // Original bronze figure on a stepped plinth facing Marylebone Road.
-  const bronze = new THREE.MeshStandardMaterial({ color: 0x514b38, metalness: 0.55, roughness: 0.54 });
-  const statueX = 8, statueS = 2545;
-  box(statueX, 0.17, statueS, 1.85, 0.34, 1.85, 0x585453, 'granite', true);
-  box(statueX, 0.71, statueS, 1.38, 0.78, 1.38, 0x534c48, 'granite');
-  label(statueX, 0.71, statueS + 0.7, 1.18, 0.43, south, 'SHERLOCK HOLMES', '1999', '#382e24', '#efd297');
-  function bronzePart(geo, x, y, s) {
-    return mesh(geo, bronze, statueX + x, y, statueS + s);
-  }
-  function rod(a, b, r) {
-    const vector = new THREE.Vector3(b[0]-a[0], b[1]-a[1], a[2]-b[2]);
-    const part = bronzePart(new THREE.CylinderGeometry(r, r, vector.length(), 10),
-      (a[0]+b[0])/2, (a[1]+b[1])/2, (a[2]+b[2])/2);
-    part.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), vector.normalize());
-  }
-  for (const side of [-1,1]) {
-    const x = side * 0.17, s = side * 0.14;
-    bronzePart(new THREE.SphereGeometry(1,12,8), x, 1.18, s + 0.07).scale.set(0.14,0.1,0.24);
-    rod([x,1.18,s],[side * 0.12,2.38,0],0.125);
-  }
-  const coat = [[0.45,1.65],[0.44,1.73],[0.28,2.48],[0.48,2.61],[0.37,2.94],[0.16,3.06],[0.13,3.19]];
-  bronzePart(new THREE.LatheGeometry(coat.map(p => new THREE.Vector2(...p)),24),0,0,0).scale.z = 0.8;
-  bronzePart(new THREE.SphereGeometry(1,18,12),0,3.28,0.03).scale.set(0.19,0.26,0.21);
-  bronzePart(new THREE.SphereGeometry(1,16,8),0,3.46,0.03).scale.set(0.23,0.14,0.24);
-  bronzePart(new THREE.SphereGeometry(1,16,8),0,3.43,0.06).scale.set(0.19,0.03,0.36);
-  bronzePart(new THREE.ConeGeometry(0.047,0.12,8),0,3.28,0.21).rotation.x = -west;
-  for (const side of [-1,1]) {
-    bronzePart(new THREE.SphereGeometry(1,10,8), side*0.18,3.28,0.02).scale.set(0.035,0.065,0.043);
-    rod([side*0.028,3.336,0.237],[side*0.122,3.34,0.185],0.014);
-    rod([side*0.06,2.6,0.39],[side*0.21,3.01,0.2],0.027);
-  }
-  bronzePart(new THREE.SphereGeometry(0.104,12,8),0.17,3.02,0.43);
-  bronzePart(new THREE.SphereGeometry(0.104,12,8),0.38,2.43,0.32);
-  rod([0.32,2.88,0],[0.46,2.42,0.23],0.11);
-  rod([0.46,2.42,0.23],[0.17,3.02,0.43],0.095);
-  rod([-0.33,2.87,0],[-0.41,2.35,0.2],0.11);
-  rod([-0.41,2.35,0.2],[0.38,2.43,0.32],0.09);
-  rod([0.02,3.18,0.21],[0.2,3.06,0.49],0.025);
-  bronzePart(new THREE.CylinderGeometry(0.08,0.05,0.15,12),0.2,3.11,0.49);
-
+  addMaryleboneGrid({ box });
   addStreetFurniture({ box, label });
 }
 

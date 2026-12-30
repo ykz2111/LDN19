@@ -1,0 +1,19 @@
+/* District-specific route colour follows the local architecture, not a generic HUD theme. */
+#hud .route {transition:border-color .22s ease,box-shadow .22s ease}
+#hud .route[data-theme="thames"] {
+  --route-accent:#d9bd7a;
+  border-color:#d9bd7a70;
+  box-shadow:var(--depth),inset 3px 0 #d9bd7a;
+}
+#hud .route[data-theme="wharf"] {
+  --route-accent:#67d2cc;
+  border-color:#67d2cc70;
+  box-shadow:var(--depth),inset 3px 0 #67d2cc;
+}
+#hud .route[data-theme] small {color:var(--route-accent)}
+#hud .route[data-theme] small::before {
+  background:repeating-linear-gradient(90deg,var(--route-accent) 0 4px,transparent 4px 7px);
+}
+@media (prefers-reduced-motion:reduce) {
+  #hud .route {transition:none}
+}

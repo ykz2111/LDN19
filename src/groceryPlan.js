@@ -2,6 +2,13 @@
 // the right as a visitor enters, s increases into the shop. The facade,
 // menu, navigation target, entry position and exit share this frame.
 export const groceries = {
+  quadrant: {
+    id:'quadrant',name:'Tesco Wembley Quadrant Express',address:'Quadrant Court · Empire Way · HA9 0EW',
+    tag:'QUADRANT COURT · ESTIMATE',note:'Representative shop and approach, not the later Boulevard store.',
+    representative:true,width:14.5,depth:16,height:3.7,face:[414,635],rot:Math.PI,
+    entryX:4,entryS:1.55,entryYaw:0,origin:[16000,0],
+    floor:'granite',floorTint:0xe1dfd7,wall:0xf9f7ee,pace:2.4
+  },
   sainsburys: {
     id: 'sainsburys', name: "Sainsbury's Local", address: 'Brent Civic Centre · 1–3 Exhibition Way',
     tag: 'CIVIC CENTRE · 2019 PLAN', note: 'Proposed layout · Fixtures estimated',

@@ -31,6 +31,18 @@ In the browser console, run `const photo = await import('./src/photoSurfaces.js'
 
 Existing mapped footprints, property signs, tour disclosures, estimated dimensions, walking rules and route destinations are retained. This pass is a rendering improvement, not evidence that the scene is a surveyed or photographically exact reconstruction.
 
+## Wembley district façade pass
+
+Five representative Quintain apartment blocks now use a dedicated cream-render family with deep window reveals, navy-tinted metal frames, panel spandrels, a darker glazed podium and pale floor bands. The existing brick clusters remain, so the wider district does not collapse into one repeated palette. Near façades retain the existing shadow casting and material relief; distant LODs keep their compact shared geometry.
+
+Run `node tools/wembleyGraphics.mjs` to check module registration, generated material slots and the frame tint. The script has been added but could not be run in this phone-only session; browser rendering and target-device checks remain pending.
+
+## Baker Street and Marylebone campus visual pass
+
+Baker Street retains its layered historic read: the Portland-stone station and Chiltern Court, red/buff-brick Marylebone blocks, Georgian 221B frontage, Madame Tussauds/Planetarium and the later 55 Baker Street skyline piece. The M35 face now follows the documented 1960s institutional palette more closely, combining pale concrete, teal solar glazing and repeated bronze louvre belts without flattening the neighbouring brick and Portland-stone families.
+
+The campus interior directory now leads to purpose-built CAT Lab/print, library/quiet-study, café/student-common and seminar-room layouts. The 4F/5F studio remains one connected volume with a traversable mezzanine stair and a separate step-free lift landing. The five upper M35 glazing bands share a restrained view-space Fresnel sheen shader; no new light or post-processing pass is added. Every room and dimension is a playable estimate, not a measured floor plan. `node --test tools/publicAccess.test.mjs` covers the new room groups, glass treatment and clear central lift routes; the phone-only session could not execute the test or capture a current Baker Street view.
+
 ## Phase 6 surfaces and lighting
 
 Olympic Way and the Samovar plaza now face upward. The 2.4 m herringbone repeat is applied once, and both surfaces use the materials updated by the weather system. If one Wembley scan fails to load, only that finish switches to its procedural fallback.
@@ -66,7 +78,7 @@ tools/verify.mjs now resets renderer.info once per sampled animation interval, d
 
 The [local asset inventory and rebuild instructions](assets/textures/city/SOURCES.md) cover the CC0 profiles, four textile swatches and mipmapped Basis albedos. Serve the repository over HTTP with WebAssembly and same-origin assets enabled. The KTX2 transcoder uses blob workers. JPEGs remain available if decoding fails. Only the five listed albedos are compressed. Normal, height and roughness maps retain their original formats.
 
-All profiles begin with 512 px albedos. Desktop Auto streams 1024 px scans and uses a 38 m relief range. Cinematic increases paving to 2048 px, relief to 52 m and the initial shadow map to 3072 px. Mobile and Performance retain 512 px scans, disable relief marching and leaf motion, and use 1024 px shadows. The adaptive controller uses separate desktop and mobile frame budgets. The direct WebGL path shares scene materials and skips temporal resolution and bloom.
+All profiles begin with 512 px albedos. Desktop Auto and Cinematic stream 1024 px scans; Cinematic uses a 52 m relief range and the initial shadow map at 3072 px. Mobile and Performance retain 512 px scans, disable relief marching and leaf motion, and use 1024 px shadows. The adaptive controller uses separate desktop and mobile frame budgets. The direct WebGL path shares scene materials and skips temporal resolution and bloom.
 
 Outdoor walkers retain logical positions, scale and clothing across detail changes. A two-metre grid limits neighbour searches. Nearby walkers borrow a matching pose from their style pool. Extra walkers use the distant instance batch. Street commuters are hidden below the Wharf deck, where a separate mall population and escalator riders remain active. Indoor seats and rail passengers use their own local coordinate systems.
 

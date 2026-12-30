@@ -1,4 +1,4 @@
-import { parkAt, parkBlocked, parkFloor, roads, nearLine, garden, lake } from './regentsPlan.js';
+import { parkAt, parkBlocked, parkBoundaryBlockedAt, parkFloor, roads, nearLine, garden, lake } from './regentsPlan.js';
 import { districtWear } from './maryleboneFinishes.js';
 // Baker Street Underground Station, Chiltern Court, Marylebone Road, and the
 // University of Westminster Marylebone Campus (35 Marylebone Road) at 1:1 scale.
@@ -17,7 +17,9 @@ import {
 } from './proceduralArchitecture.js';
 
 import { BAKER, bakerStreetAt, BAKER_STOPS } from './bakerPlan.js';
+import { MARYLEBONE_GRID, distanceToGridLine } from './maryleboneGrid.js';
 import { buildCampusFront } from './westminsterExterior.js';
+import { LEVEL_GROUPS } from './publicAccessPlan.js';
 import { addMaryleboneDetails } from './marylebone.js';
 export { BAKER, bakerStreetAt };
 
@@ -29,6 +31,8 @@ const kerbS = roadW / 2;
 
 export function bakerPlace(x, s) {
   if (!bakerStreetAt(x, s)) return '';
+  if (distanceToGridLine(x, s, MARYLEBONE_GRID.lane) <= MARYLEBONE_GRID.laneWidth * 0.5 + 1.5) return 'Marylebone Lane';
+  if (distanceToGridLine(x, s, MARYLEBONE_GRID.mews) <= MARYLEBONE_GRID.mewsWidth * 0.5 + 1.5) return 'Marylebone Mews';
   const landmark = BAKER_STOPS.find(p => Math.hypot(p.x - x, p.s - s) < 7);
   if (landmark) return landmark.name;
   if (parkAt(x,s)) {
@@ -58,10 +62,11 @@ export function bakerPlace(x, s) {
 }
 
 export function bakerBlocked(x, s) {
+  if (parkBoundaryBlockedAt(x,s)) return true;
   if (parkAt(x,s) && parkBlocked(x,s)) return true;
   if (x > 98 && x < 120 && s > 2345 && s < 2508) return true;
   if (x > 47 && x < 71 && s > 2325 && s < 2506) return true;
-  if (x < -68 && x > -132 && s > 2508 && s < stationFront) return true;
+  if (x < -38 && x > -132 && s > 2508 && s < stationFront) return true;
   if (x < -119 && s > 2596 && s < 2670) return true;
   // University of Westminster (35 Marylebone Rd): four building bars around a covered courtyard.
   // Positioned east of Baker Street & Chiltern Street (x = -76..28), clear of road carriageways.
@@ -82,8 +87,8 @@ export function bakerBlocked(x, s) {
   }
   // Chiltern Court mansion block at the Baker Street / Marylebone Road corner (x = 44..71).
   if (x >= 44 && x < 71 && s < stationFront - 0.35 && s > stationFront - 34) return true;
-  // North Marylebone block east of Allsop Place (opposite 35 Marylebone Rd).
-  if (x < -8 && x > -68 && s < stationFront - 0.35 && s > stationFront - 32) return true;
+  // The cinema drum has curved walls rather than the old rectangular footprint.
+  if (Math.hypot(x-BAKER.domeX,s-2525)<15.2) return true;
   // NW Baker Street corner mansion block, west of Baker Street north arm (+x is west).
   if (x > 98 && x < 138 && s < stationFront - 0.35 && s > stationFront - 32) return true;
   // SW Baker Street brick terrace, west of Baker Street south arm (+x is west).
@@ -311,7 +316,7 @@ export function buildBakerStreetScene(scene, surfaces) {
     obj.rotation.set(Math.atan((y1-y0)/(end-start)), 0, 0);
     put(color, key);
   }
-  buildCampusFront(box, slope);
+  buildCampusFront(box, slope, group);
   // Guardrails follow the crossbar and stem of the T-shaped roof.
   const stem = uniW * 0.24, back = uniFront + 62, turn = uniFront + 62 * 0.42;
   const rim = [[uniX0,uniFront],[uniX1,uniFront],[uniX1,turn],[uniCX+stem,turn],
@@ -387,7 +392,7 @@ export function buildBakerStreetScene(scene, surfaces) {
   // D. North Marylebone Block east of Allsop Place (Madame Tussauds frontage, opposite 35 Marylebone Rd)
   addBakerBuilding({
     seed: 3504,
-    x: -38,
+    x: BAKER.waxBlockX,
     s: stationFront - 16,
     width: 60,
     depth: 32,
@@ -536,8 +541,9 @@ export function buildBakerStreetScene(scene, surfaces) {
     g.strokeStyle = 'rgba(255,255,255,0.25)';
     g.lineWidth = 3;
     g.beginPath(); g.moveTo(28, 196); g.lineTo(w - 28, 196); g.stroke();
-    ['ARCHITECTURE', 'FABRICATION LAB', 'AMBIKA P3', 'LIBRARY', 'LECTURE THEATRES'].forEach((line, idx) => {
-      fitText(g, line, w / 2, 260 + idx * 62, w - 44, 21, '#f3f6fa', 700);
+    LEVEL_GROUPS.campus.stops.slice().reverse().forEach(({code,name,accent},i)=>{
+      fitText(g,code,38,235+i*53,43,23,accent,900);
+      fitText(g,name,147,235+i*53,164,18,'#f3f6fa',700);
     });
     fitText(g, '35', w / 2, h - 82, w - 60, 66, '#c8a24a', 900);
   });

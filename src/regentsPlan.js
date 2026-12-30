@@ -50,6 +50,44 @@ export const gardenWalk = [northBank.at(-1),[-230,2075],[-289,2050],[-320,1995],
 export const gardenRing = Array.from({length:33},(_,i)=>[garden[0]+45*Math.cos(Math.PI*i/16),garden[1]+45*Math.sin(Math.PI*i/16)]);
 export const paths = [approach.slice(1),crossing,eastBank,westBank,york,northBank,gardenWalk,gardenRing,
   [[-410,1995],garden,[-365,1950]], [fork,[42,2199],[52,2138],[60,2087],[75,1988]]];
+
+// Estimated Regent’s Park rail line at the northern edge of the staged block.
+// The 12 m opening at x=68..80 preserves the existing Clarence Gate approach.
+export const PARK_BOUNDARY_RAILS = [
+  [[-148,2371.2],[68,2371.2]], [[80,2371.2],[140,2371.2]],
+  [[-25.6,2372],[-88,2450]], [[-148,2450],[-88,2450]]
+];
+
+export function parkRailOpeningAt(x,s) {
+  return paths.some(line=>nearLine(x,s,line,1.5));
+}
+
+export function parkBoundaryBlockedAt(x,s) {
+  if(parkRailOpeningAt(x,s))return false;
+  return PARK_BOUNDARY_RAILS.some(line=>nearLine(x,s,line,.48));
+}
+
+export function parkRailSections(line) {
+  const sections=[];
+  for(let i=1;i<line.length;i++){
+    const [x0,s0]=line[i-1],[x1,s1]=line[i];
+    const count=Math.max(1,Math.ceil(Math.hypot(x1-x0,s1-s0)/.5));
+    let start=null,last=null;
+    for(let j=0;j<=count;j++){
+      const t=j/count,p=[x0+(x1-x0)*t,s0+(s1-s0)*t];
+      if(parkRailOpeningAt(p[0],p[1])){
+        if(start)sections.push([start,last]);
+        start=last=null;
+      }else{
+        if(!start)start=p;
+        last=p;
+      }
+    }
+    if(start)sections.push([start,last]);
+  }
+  return sections;
+}
+
 export const roads = [
   [[84,2370],[85,2340],[83,2290],[83,2259],[89,2195],[100,2080],[120,2010]],
   [[85,2340],[98,2334],[159,2290],[205,2250]],
@@ -98,6 +136,7 @@ export function parkAt(x,s) {
 }
 export function parkBlocked(x,s) {
   if(parkFloor(x,s)!=null)return false;
+  if(parkBoundaryBlockedAt(x,s))return true;
   if(inLake(x,s))return true;
   if(spans.some(({a,b,width})=>{
     const {t,distance}=projection(x,s,a,b);

@@ -2,6 +2,8 @@ import { groundFittings } from './roomFinishes.js';
 import { transitFinish } from './photoSurfaces.js';
 import * as THREE from 'three';
 import { InteriorKit, canvasTexture, fitText } from './interiorKit.js';
+import { campusModel } from '../assets/meshes/campus.js';
+import { STYLE_FAMILIES } from './palette.js';
 
 const campusFloor = () => transitFinish('concrete_floor_02', 0xaaa79c, 0xdce9ff, 2, .75);
 
@@ -77,7 +79,7 @@ export function podium(kit, spec, concrete, glass, group) {
     kit.box(concrete, cx, .64, start, 5, 1.28, .2);
     kit.solid(cx, start, 2.68, .26);
     kit.ibox('metal', 0x343b40, side*7, 1.8, start, .09, 3.6, .18);
-    plaque(kit, 'Podium garden ↑', side*5.8, 3.15, start-.1, 2.25);
+    plaque(kit, 'Learning Platform ↑', side*5.8, 3.15, start-.1, 2.25);
     plaque(kit, 'M35  ·  Reception ↑', side*5.8, 3.15, start+.2, 2.25, Math.PI);
     plaque(kit, side > 0 ? 'Chiltern wing →' : '← Luxborough wing', side*8, 2.65, end-.18, 5);
     for (const s of [start+5, start+11]) {
@@ -98,6 +100,17 @@ export function podium(kit, spec, concrete, glass, group) {
     kit.ibox('satin', 0x647b83, x, 4.9, end-.18, 1.84, 2.65, .06);
     kit.ibox('metal', 0x343e45, x, 4.9, end-.23, .07, 2.65, .08);
   }
+  // Shared work bays occupy the sheltered outer edges; the middle remains an
+  // uninterrupted route from both rear openings to the exhibition wall.
+  plaque(kit,'LEARNING PLATFORM  /  OPEN STUDY',0,2.6,end-.18,9);
+  for(const side of [-1,1])for(const offset of [4,10]){
+    const x=side*13.4,s=start+offset;
+    kit.ibox('satin',0xcfa778,x,.77,s,2.1,.07,2.9);
+    for(const delta of [-1,1])kit.ibox('metal',0x425059,x,.38,s+delta,1.7,.76,.08);
+    kit.solid(x,s,1.22,1.64);
+    kit.ibox('matte',0xf3efe4,x,.82,s,1.2,.025,.86);
+    for(let i=0;i<5;i++)kit.ibox('matte',0xddd2bb,x-.46+i*.23,.88+i*.04,s,.18,.1+i*.08,.32);
+  }
   leaves.count=idx;
   for(let x=-15;x<=15;x+=3)kit.ibox('satin',0x8e8d88,x,.002,mid,.011,.004,courtyard.depth);
   for(const side of [-1,1]){
@@ -106,31 +119,26 @@ export function podium(kit, spec, concrete, glass, group) {
   kit.lamp(0xffefd6, 46, 22, 0, 5.8, mid);
 }
 
-export function fabricationLab(kit) {
+export function fabricationLab(kit,studio=true) {
   const glass = new THREE.MeshStandardMaterial({ color:0x9bd2e2, transparent:true, opacity:.22, depthWrite:false });
   const steel = 0x36434a, orange = 0xf6811e;
-  // Glazed partition, door-facing sightline from the main aisle.
-  for (const [s,d] of [[2,4],[12.5,11]]) {
-    kit.box(glass, 14, 1.7, s, .07, 3.4, d);
-    kit.solid(14, s, .24, d/2+.18);
-    for (let z=s-d/2; z<s+d/2; z+=2) kit.ibox('metal', steel, 14, 1.7, z, .1, 3.4, .09);
+  // Only 4F has this screen. P1 has its own wall on the workshop boundary.
+  if(studio){
+    for (const [s,d] of [[2,4],[12.5,11]]) {
+      kit.box(glass, 14, 1.63, s, .07, 3.26, d);
+      kit.solid(14, s, .24, d/2+.18);
+      for (let z=s-d/2; z<s+d/2; z+=2) kit.ibox('metal', steel, 14, 1.63, z, .1, 3.26, .09);
+    }
+    kit.ibox('satin', steel, 14, 3, 5.5, .14, .52, 3.2);
+    plaque(kit, 'CAT  /  FABRICATION LAB', 13.91, 3, 5.5, 3.1, -Math.PI/2);
   }
-  kit.ibox('satin', steel, 14, 3.14, 5.5, .14, .52, 3.2);
-  plaque(kit, 'CAT  /  FABRICATION LAB', 13.91, 3.14, 5.5, 3.1, -Math.PI/2);
   for (const [x,s,label] of [[18,9,'CNC ROUTER'],[24,9,'LASER CUTTER'],[21,14,'ROBOTIC FABRICATION']]) {
     kit.ibox('satin', steel, x, .38, s, 3.6, .76, 2.1);
     kit.ibox('metal', 0x97a4ad, x, .8, s, 3.7, .08, 2.2);
     kit.solid(x,s,2,1.27);
     plaque(kit, label, x, .46, s-1.07, 2.4);
     if (s === 14) {
-      kit.icyl('metal', steel, x, .99, s, .42, .3);
-      let prev = [x,1.14,s];
-      for (const joint of [[x,1.6,s],[x+.55,2.7,s],[x-.58,2.2,s-.2],[x-.8,1.52,s-.2]]) {
-        kit.irod('gloss', orange, ...prev, ...joint, .14);
-        kit.icyl('metal', steel, ...joint, .2, .38, Math.PI/2);
-        prev = joint;
-      }
-      kit.icone('metal', 0x899496, x-.8,1.21,s-.2,.09,.38);
+      campusModel(kit.group,'robotArm',x,.84,s);
     } else {
       for (let i=0; i<13; i++) kit.ibox('metal', 0x849098,x-1.5+i*.25,.87,s,.22,.06,1.88);
       for (const side of [-1,1]) {
@@ -224,7 +232,15 @@ export function buildAmbika(surfaces, spec) {
   }
   for (const s of [7,20,34,46]) kit.lamp(0xffdfb8,90,19,0,6.6,s);
   kit.ibox('matte',steel,0,1.45,.08,3.2,2.9,.16);
-  plaque(kit,'↑  M35   /   LIFTS & STAIRS',0,2.47,.18,3,Math.PI);
+  const ochre=STYLE_FAMILIES.institutional1960s.portalSteel;
+  for(const side of [-1,1]){
+    kit.ibox('metal',0x90999e,side*.65,1.13,.19,1.27,2.26,.05);
+    kit.ibox('satin',ochre,-3.4+side*.86,1.32,.19,.12,2.64,.18);
+  }
+  kit.ibox('matte',steel,-3.4,1.27,.1,1.66,2.54,.18);
+  kit.ibox('satin',ochre,-3.4,2.66,.19,1.84,.12,.18);
+  plaque(kit,'↑ M35  /  STAIRS',-3.4,2.33,.24,1.55,Math.PI);
+  plaque(kit,'P3   /   CAMPUS LIFTS',0,2.56,.23,3,Math.PI);
   plaque(kit,'AMBIKA P3    /    REPRESENTATIVE EXHIBITION',0,3.3,d-.04,12);
   kit.ibox('satin',steel,-3.3,1.36,6,3.8,2.72,.12);
   kit.solid(-3.3,6,2.1,.24);

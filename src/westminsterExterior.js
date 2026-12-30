@@ -1,11 +1,14 @@
+import * as THREE from 'three';
 import { BAKER, M35_RAMP } from './bakerPlan.js';
+import { STYLE_FAMILIES } from './palette.js';
 
 // LCC planning, GLC Architect’s Department, Education Section. Ron Ringshall,
 // job architect. Survey of London, South-East Marylebone, ch. 32, pp. 21–22.
 // The staged floor heights and ramp profile are gameplay approximations.
-export function buildCampusFront(box, slope) {
+export function buildCampusFront(box, slope, group) {
   const { uniFront, uniX0, uniX1, uniDoorX } = BAKER;
-  const concrete = 0xf1ede3, steel = 0x455362;
+  const campus = STYLE_FAMILIES.institutional1960s;
+  const concrete = campus.white, steel = 0x455362;
   const floors = [0, 3.65, 7.3, 10.85, 14.4, 17.95, 21.5, 25.05];
   const r = M35_RAMP;
   const top = r.base + r.rise;
@@ -48,6 +51,51 @@ export function buildCampusFront(box, slope) {
 
   // Circulation fins divide the long horizontal bands into four bays.
   const span = uniX1 - uniX0;
+  const solarGlass = new THREE.ShaderMaterial({
+    uniforms: {
+      baseTint: { value: new THREE.Color(campus.tealGlass) },
+      rimTint: { value: new THREE.Color(0xd8e8e4) }
+    },
+    vertexShader: `
+      varying vec3 vNormalView;
+      varying vec3 vViewDirection;
+      varying vec2 vUv;
+      void main() {
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+        vNormalView = normalize(normalMatrix * normal);
+        vViewDirection = normalize(-mvPosition.xyz);
+        vUv = uv;
+        gl_Position = projectionMatrix * mvPosition;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 baseTint;
+      uniform vec3 rimTint;
+      varying vec3 vNormalView;
+      varying vec3 vViewDirection;
+      varying vec2 vUv;
+      void main() {
+        vec3 n = normalize(vNormalView);
+        vec3 viewDir = normalize(vViewDirection);
+        float rim = pow(1.0 - clamp(dot(n, viewDir), 0.0, 1.0), 2.6);
+        float panelSheen = 0.025 * (0.5 + 0.5 * sin(vUv.x * 44.0));
+        vec3 colour = mix(baseTint, rimTint, clamp(rim * 0.36 + panelSheen, 0.0, 0.38));
+        gl_FragColor = vec4(colour, 0.10 + 0.16 * rim);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.FrontSide
+  });
+  const solarGlassGeometry = new THREE.PlaneGeometry(span - 4.2, 2.55);
+  for (const y of floors.slice(2, -1)) {
+    const pane = new THREE.Mesh(solarGlassGeometry, solarGlass);
+    pane.name = 'M35 solar-glass band';
+    pane.position.set(uniDoorX, y + 1.72, -(uniFront - 0.11));
+    group.add(pane);
+  }
   for (let i = 1; i < 4; i++) {
     const x = uniX0 + i*span/4;
     for (const edge of [-1,1]) {
@@ -60,7 +108,13 @@ export function buildCampusFront(box, slope) {
     box(uniDoorX, y, uniFront-depth/2, span, roof ? 0.82 : 0.42, depth, concrete, 'concrete');
     if (!roof) {
       box(uniDoorX, y + 1.72, uniFront - 0.08, span - 4.2, 2.55, 0.04, 0xffe6c4, 'window-warm');
-      box(uniDoorX, y + 1.72, uniFront - 0.02, span - 4.2, 2.55, 0.05, 0x78949d, 'glass');
+      box(uniDoorX, y + 1.72, uniFront - 0.02, span - 4.2, 2.55, 0.05, campus.tealGlass, 'glass');
+      // A restrained bronze solar-louvre belt gives the 1960s frontage depth
+      // without changing the existing window rhythm or step-free entrance.
+      box(uniDoorX, y + 0.28, uniFront - 0.32, span - 3.2, 0.13, 0.46, campus.bronze, 'metal');
+      for (let x = uniX0 + 2.4; x < uniX1 - 2.4; x += 0.62) {
+        box(x, y + 0.28, uniFront - 0.56, 0.055, 0.30, 0.20, campus.bronze, 'metal');
+      }
     }
     for(let x=uniX0+3.25;x<uniX1;x+=3.25){
       box(x,y,uniFront-depth-.012,.018,roof?.81:.41,.019,0x807e76,'metal-dark');

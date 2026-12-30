@@ -68,7 +68,13 @@ assert.equal(dur([...serviceIndices(false)].reverse(), false), 77);
 assert.equal(platform(BAKER_INDEX, true, false), 3);
 assert.equal(platform(BAKER_INDEX, false, false), 7);
 assert.equal(platform(BAKER_INDEX, false, true), 10);
-assert.equal(platform(WESTMINSTER_INDEX, false, false), 4);
+// At Westminster the eastbound Jubilee platform is 3, not 4 like London Bridge.
+assert.equal(platform(WESTMINSTER_INDEX, false, false), 3);
+assert.equal(platform(WESTMINSTER_INDEX, false, true), 4);
+assert.equal(platform(WATERLOO_INDEX, false, false), 6);
+assert.equal(platform(SOUTHWARK_INDEX, false, true), 1);
+assert.match(stationExit(WATERLOO_INDEX).interchangeLine, /Waterloo & City/);
+assert.match(stationExit(SOUTHWARK_INDEX).exitLabel, /Blackfriars Road/);
 assert.equal(platform(NORTH_GREENWICH_INDEX, false, true), 1);
 assert.equal(platform(NORTH_GREENWICH_INDEX, false, false), 3);
 assert.equal(directionLabel(BAKER_INDEX, false, false), 'Southbound');

@@ -82,8 +82,7 @@ async function upgrade(name, pack, token) {
 }
 
 export async function streamCityTextures(profile) {
-  const next = profile.mobile || profile.preference === 'performance' ? 512
-    : profile.preference === 'cinematic' ? 2048 : 1024;
+  const next = profile.mobile || profile.preference === 'performance' ? 512 : 1024;
   if (next === size || !loader) return;
   size = next;
   const token = ++generation;

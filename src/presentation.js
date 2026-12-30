@@ -1,15 +1,17 @@
 import {addButton} from './hud.js';
 import {registerIcons} from './icons.js';
 import {readPreference, savePreference} from './quality.js';
+import {walkTime} from './wembleyWalk.js';
 
 export function presentation(scene) {
-  registerIcons(['sliders-horizontal']);
+  registerIcons(['pause','play']);
   const dialog=document.createElement('dialog');
   dialog.className='presentation';
   dialog.setAttribute('aria-labelledby','presentation-heading');
   dialog.innerHTML=`
     <form method="dialog">
-      <header><h2 id="presentation-heading">World settings</h2><button aria-label="Close settings">×</button></header>
+      <header><div><small>LONDON &nbsp; / &nbsp; PAUSED</small><h2 id="presentation-heading">World settings</h2></div></header>
+      <fieldset class="conditions"><legend>Conditions</legend></fieldset>
       <fieldset><legend>Wembley Stadium</legend>
         <label><input type="radio" name="event" value="everyday">Everyday</label>
         <label><input type="radio" name="event" value="matchday">Match Day</label>
@@ -20,21 +22,55 @@ export function presentation(scene) {
         <label><input type="radio" name="quality" value="performance">Performance</label>
       </fieldset>
       <p aria-live="polite"></p>
+      <div class="walk-restart"><div><strong>Restart Wembley walk</strong><span></span></div></div>
+      <footer>${scene.touch?'Stick to move · Map for routes · Bag for shopping':'WASD · Move &nbsp; Shift · Sprint &nbsp; M · Map &nbsp; G · Travel &nbsp; I · Shopping'}</footer>
     </form>`;
   document.body.append(dialog);
-  dialog.addEventListener('keydown',e=>e.stopPropagation());
-  const button=addButton({className:'hud-button presentation-toggle',label:'World settings',icon:'sliders-horizontal',
-    onPress(){scene.release();dialog.showModal();}});
+  const resume=addButton({className:'hud-button resume',icon:'play',label:'Resume',onPress:()=>dialog.close()});
+  resume.autofocus=true;
+  dialog.querySelector('header').append(resume);
+  const controls=dialog.querySelector('.conditions');
+  controls.append(scene.weatherButton,scene.seasonButton,scene.timeButton,scene.festiveButton);
+  const walk=dialog.querySelector('.walk-restart');
+  const restart=()=>{
+    if(!dialog.open || scene.sleeping)return;
+    dialog.close();
+    // Travel performs the same clean dismount / street return from every mode.
+    if(scene.teleportTo('street-station'))scene.choose(0);
+  };
+  const reset=addButton({className:'hud-button',icon:'rotate-ccw',label:'Restart walk at Wembley Park station',onPress:restart});
+  reset.setAttribute('aria-keyshortcuts','R');
+  walk.append(reset);
+  dialog.addEventListener('keydown',e=>{
+    e.stopPropagation();
+    if(e.code==='KeyR'&&!e.metaKey&&!e.ctrlKey&&!e.altKey){e.preventDefault();if(!e.repeat)restart()}
+  });
+  dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});
+  dialog.addEventListener('close',()=>scene.release());
+  function open(){
+    scene.release();
+    sync();
+    dialog.showModal();
+  }
+  const button=addButton({className:'hud-button presentation-toggle',label:'Pause and open world settings',icon:'pause',onPress:open});
   button.setAttribute('aria-haspopup','dialog');
+  button.setAttribute('aria-keyshortcuts','Escape');
   const form=dialog.querySelector('form');
   const description={auto:'Adjusts resolution and detail for this device.',cinematic:'Starts at the highest resolution for this device.',performance:'Reduces reflections, shadows and rendering resolution.'};
   function sync(){
+    const best=scene.walk.best;
+    walk.querySelector('span').textContent=(scene.touch?'':'R · ')+(best?'Best '+walkTime(best[2]):'On foot for a personal best');
+    reset.disabled=!!scene.sleeping;
+    scene.timeButton.textContent=scene.evening?'Daylight':'Evening';
+    scene.festiveButton.textContent='Festive';
+    scene.festiveButton.setAttribute('aria-pressed',String(!!scene.festive.enabled));
     form.elements.event.value=scene.stadiumMode;
     form.elements.quality.value=scene.game.quality.name;
     form.querySelector('p').textContent=description[scene.game.quality.name];
     button.classList.toggle('matchday',scene.stadiumMode==='matchday');
-    button.title='World settings · '+(scene.stadiumMode==='matchday'?'Match Day':'Everyday');
+    button.title='Pause and open world settings'+(scene.touch?'':' (Esc)');
   }
+  controls.addEventListener('click',sync);
   dialog.onchange=e=>{
     if(e.target.name==='event')scene.setStadiumMode(e.target.value);
     else scene.game.setQuality(e.target.value);
@@ -48,9 +84,9 @@ export function presentation(scene) {
     scene.population.setMatchDay?.(match);
     scene.tube.setMatchDay(match);
     savePreference('stadium',scene.stadiumMode);
-    scene.game.postfx?.reset();
+    scene.game.cameraHistory.cut();
     sync();
   };
   scene.setStadiumMode(readPreference('stadium'));
-  return {dialog,sync,dispose(){dialog.remove();button.remove();}};
+  return {dialog,open,sync,dispose(){dialog.remove();button.remove();}};
 }

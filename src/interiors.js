@@ -1,5 +1,8 @@
+import {suiteReturn} from './suiteReturn.js';
+
 import { finishWalls,groundFittings } from './roomFinishes.js';
 import { roomActivity } from './roomActivity.js';
+import { createInteriorPopulation } from './interiorPopulation.js';
 import { buildArena } from './venue.js';
 import { SURVEY } from './coords.js';
 import { buildTroubadour } from './troubadourRoom.js';
@@ -10,7 +13,9 @@ import { InteriorKit } from './interiorKit.js';
 import { ROOM_TOURS, buildStudentRoom } from './studentRooms.js';
 import { buildCourtyard, COURTYARD_PROFILES } from './courtyards.js';
 import { MARKET_SPECS, buildMarketRoom } from './marketRooms.js';
-import { OUTLET_UNITS, OUTLET_FRONT } from './outletPlan.js';
+import { OUTLET_UNITS, OUTLET_FRONT, OUTLET_PORTAL } from './outletPlan.js';
+import { PUBLIC_ROOMS, nearbyAccess, campusLevel } from './publicAccessPlan.js';
+import { buildPublicRoom } from './publicRooms.js';
 import { buildOutletRoom } from './outletInteriors.js';
 import { buildStationHall } from './stationHall.js';
 import { buildReception } from './receptionRooms.js';
@@ -18,6 +23,7 @@ import { buildAmbika } from './campus.js';
 import { buildWestminsterFoyer, buildWestminsterRoom } from './westminsterRoom.js';
 import { BAKER, M35_RAMP } from './bakerPlan.js';
 import { RAFFLES_COURTYARD_DOORS } from './rafflesBuilding.js';
+import { RETAIL_PARK_DOORS } from './retailParkPlan.js';
 
 export const TOURS = { ...ROOM_TOURS };
 
@@ -37,6 +43,10 @@ export const DOORS = [
   { id: 'novotel', x: -23.35, s: hotelFront.hotel, radius: 3.0, label: 'Novotel London Wembley', address: '5 Olympic Way · HA9 0NP', shop: true },
   { id: 'butlers', x: -24.4, s: hotelFront.grocery, radius: 2.8, label: 'Butlers Fine Foods', address: '9 Olympic Way', shop: true },
   ...groceryDoors,
+  // Stadium Retail Park: Lidl Unit 3 and McDonald's (STADIUM_RETAIL_PARK.md).
+  ...RETAIL_PARK_DOORS,
+  {id:'wembley-arena',x:SURVEY.ovoArena.x+3.6,s:538,radius:2.7,label:'The SSE Arena, Wembley',address:'Arena Square · Public foyer',theatre:true},
+  {id:'outlet-arcade',x:OUTLET_PORTAL.x,s:OUTLET_FRONT-1.1,radius:2.7,label:'London Designer Outlet',address:'Main arcade · Cinema',outlet:true},
   // London Designer Outlet's late-2019 first row. Each door stands on the
   // forecourt just in front of its own modelled shopfront (see OUTLET.md).
   ...OUTLET_UNITS.map(unit => ({
@@ -66,8 +76,8 @@ const SPECS = {
     origin: [7000, 0], width: 24, depth: 18, height: 4.6, rot: 0,
     entryX: 0, entryS: 1.1, entryYaw: 0, lit: 18, representative: true,
     // The podium roof underside is 7 m, independent of the 4.6 m lobby ceiling.
-    courtyard: { width: 32, depth: 16, space: 'podium garden', shelter: [7000,-26,16,8], coverHeight: 7, campus: true },
-    stairs: { x: -3.4, s: 16, radius: 2.2, target: 'ambika', label: 'Down to Ambika P3', arrivalS: 2 },
+    courtyard: { width: 32, depth: 16, space: 'Learning Platform', shelter: [7000,-26,16,8], coverHeight: 7, campus: true },
+    stairs: { x: -3.4, s: 16, radius: 1.65, target: 'ambika', label: 'Stairs to Ambika P3', arrivalS: 2 },
     lift: { x: 0, s: 15.6, radius: 2.55, target: 'westminster-studio', label: 'Take lift to 4F/5F Architecture Studio', arrivalX: 0, arrivalS: 1.6, arrivalYaw: 0 },
     note: 'Estimated layout. Rear lifts to studios, left stairs to P3, glass doors to garden.'
   },
@@ -79,7 +89,8 @@ const SPECS = {
     note: 'Estimated six-bay studio. Stairs on the left, fabrication lab on the right.'
   },
   ambika: {
-    name: 'Ambika P3', tag: 'B1 · REPRESENTATIVE EXHIBITION · EST.',
+    name: 'Ambika P3', tag: 'P3 · REPRESENTATIVE EXHIBITION · EST.',
+    stairs: { x:-3.4, s:2, radius:1.65, target:'westminster', label:'Stairs to M35', arrivalX:-3.4, arrivalS:15.5, arrivalYaw:Math.PI },
     origin: [8000, 0], width: 26, depth: 50, height: 12, rot: 0,
     entryS: 2, representative: true, lit: 16,
     lift: { x: 0, s: 1.5, radius: 2.5, target: 'westminster', label: 'Up to M35 foyer', arrivalX: -3.4, arrivalS: 14.5, arrivalYaw: Math.PI },
@@ -107,6 +118,12 @@ const SPECS = {
     courtyard: COURTYARD_PROFILES.raffles, lit: 8
   }
 };
+
+for (const id of ['westminster','westminster-studio','ambika']) {
+  Object.assign(SPECS[id].lift,{group:'campus',label:'Choose campus floor'});
+}
+SPECS['westminster-studio'].lifts=[{x:0,s:15.65,y:3.6,radius:2.35,group:'campus',label:'5F · Choose campus floor'}];
+SPECS.westminster.note='Estimated layout · Rear lifts to all levels, left stairs to P3, glass doors to Learning Platform.';
 
 // Outlet units are walkable rooms too, but single-level and explicitly
 // representative: no dimensioned 2019 unit plan was found (see OUTLET.md).
@@ -290,6 +307,10 @@ export class Interiors {
     sun.shadow.needsUpdate = true;
   }
 
+  update(dt) {
+    this.active?.people?.update(dt, this.x, this.s);
+  }
+
   dispose() {
     this.activity?.dispose();
     this.daylight.dispose();
@@ -297,7 +318,8 @@ export class Interiors {
 
   room(id) {
     if (!this.rooms.has(id)) {
-      const built = id === 'greenwich' ? buildArena(this.surfaces)
+      const built = PUBLIC_ROOMS[id] ? buildPublicRoom(id,this.surfaces,PUBLIC_ROOMS[id])
+        : id === 'greenwich' ? buildArena(this.surfaces)
         : id === 'troubadour' ? buildTroubadour(this.surfaces, SPECS[id])
         : id === 'ambika' ? buildAmbika(this.surfaces, SPECS[id])
         : id === 'westminster' ? buildWestminsterFoyer(this.surfaces, SPECS[id])
@@ -305,7 +327,8 @@ export class Interiors {
         : SPECS[id]?.outlet ? buildOutletRoom(id, this.surfaces, SPECS[id])
         : MARKET_SPECS[id] ? buildMarketRoom(id, this.surfaces) : buildRoom(id, this.surfaces);
       built.group.visible = false;
-      if (this.festive) this.festive.attachTo(built.group, 'interior');
+      built.people = createInteriorPopulation(id, built.group);
+      if (this.festive) this.festive.attachTo(built.group, 'interior',{id,spec:built.spec});
       this.root.add(built.group);
       this.rooms.set(id, built);
     }
@@ -317,7 +340,7 @@ export class Interiors {
       const built = buildStudentRoom(id, this.surfaces);
       if (!built) return null;
       built.group.visible = false;
-      if (this.festive) this.festive.attachTo(built.group, 'suite');
+      if (this.festive) this.festive.attachTo(built.group, 'suite',{id,spec:built.spec});
       this.root.add(built.group);
       this.suites.set(id, built);
     }
@@ -326,7 +349,7 @@ export class Interiors {
 
   setFestive(festive) {
     this.festive = festive;
-    for (const room of [...this.rooms.values(), ...this.suites.values()]) festive.attachTo(room.group, room.spec.suite ? 'suite' : 'interior');
+    for (const [id,room] of [...this.rooms,...this.suites]) festive.attachTo(room.group,room.spec.suite?'suite':'interior',{id,spec:room.spec});
   }
 
   // Refit once at the podium threshold. The courtyard is static, so
@@ -397,7 +420,15 @@ export class Interiors {
     return false;
   }
 
+  get campusStop(){
+    return this.active?.spec.lift?.group==='campus'?campusLevel(this.activeId,this.floorY):null;
+  }
+
   get currentZone() {
+    if(this.active?.spec.lift?.group==='campus'){
+      if(this.inCourtyard)return this.active.spec.courtyard.space;
+      return this.active.zoneAt?.(this.x,this.s,this.floorY)??this.campusStop?.name??'Gallery stairs';
+    }
     const zones = this.active?.spec.zones;
     if (!zones) return null;
     for (const z of zones) {
@@ -415,18 +446,15 @@ export class Interiors {
   }
 
   get nearLift() {
-    const stairs = this.active?.spec.stairs;
-    if (stairs && !this.inCourtyard && Math.hypot(this.x-stairs.x, this.s-stairs.s) < stairs.radius) return stairs;
-    const lift = this.active?.spec.lift;
-    if (!lift || this.inCourtyard) return null;
-    return Math.hypot(this.x - lift.x, this.s - lift.s) < lift.radius ? lift : null;
+    if(!this.active||this.inCourtyard)return null;
+    return nearbyAccess(this.active.spec,this.x,this.s,this.floorY);
   }
 
   takeLift(lift = this.nearLift) {
-    if (!lift || !this.active) return null;
+    if (!lift?.target || !this.active) return null;
     const next = this.room(lift.target);
     this.active.group.visible = false;
-    this.floorY = 0;
+    this.floorY = lift.arrivalFloor ?? 0;
     this.active = next;
     this.activeId = lift.target;
     this.rot = next.spec.rot;
@@ -459,13 +487,13 @@ export class Interiors {
     return !!(spec && !spec.suite && spec.courtyard && this.s > spec.depth + 0.1);
   }
 
-  enterSuite(id, courtDoor = null) {
+  enterSuite(id, courtDoor, view) {
     if ((this.inCourtyard && !courtDoor) || !this.active || this.active.spec.suite || !this.roomTours?.some(tour => tour.id === id)) return null;
     const suite = this.suite(id);
     if (!suite) return null;
     this.parentLobby = this.active;
     this.parentId = this.activeId;
-    this.parentPose = courtDoor ? { ...courtDoor.returnPose, fromCourt: true } : { x: this.x, s: this.s };
+    this.parentPose = suiteReturn(this, courtDoor, view);
     this.active.group.visible = false;
     this.active = suite;
     this.activeId = id;
@@ -494,7 +522,7 @@ export class Interiors {
     this.parentPose = null;
     this.rot = this.active.spec.rot;
     this.atTrain = false;
-    return pose.yaw != null ? pose.yaw - this.rot : -this.rot;
+    return pose;
   }
 
   leaveToBridgeRoad() {
@@ -514,7 +542,7 @@ export class Interiors {
     return null;
   }
 
-  enter(id, x, s, yaw) {
+  enter(id, x, s, yaw, landing) {
     const fromBridge = id === 'station-bridge';
     const roomId = fromBridge ? 'station' : id;
     const room = this.room(roomId);
@@ -528,12 +556,13 @@ export class Interiors {
     this.rot = room.spec.rot;
     this.origin.copy(room.group.position);
     // Local forward is +s, so stand just inside the door and face in.
-    this.x = fromBridge ? -8.4 : (room.spec.entryX ?? 0);
-    this.s = fromBridge ? 1.55 : (room.spec.entryS ?? 1.1);
+    this.x = fromBridge ? -8.4 : (landing?.arrivalX ?? room.spec.entryX ?? 0);
+    this.s = fromBridge ? 1.55 : (landing?.arrivalS ?? room.spec.entryS ?? 1.1);
+    this.floorY = landing?.arrivalFloor ?? 0;
     this.atTrain = false;
     for (const object of this.street) object.visible = false;
     this.showRoom(room);
-    return (room.spec.entryYaw ?? 0) - this.rot;
+    return (landing?.arrivalYaw ?? room.spec.entryYaw ?? 0) - this.rot;
   }
 
   /// Hides the room without returning to the street, for the descent to the
@@ -593,7 +622,8 @@ export class Interiors {
       if (length) this.walkSuite(dx, ds);
       return this.cameraPosition();
     }
-    this.walkRoom(dx, ds);
+    const belt=this.active.beltAt?.(this.x,this.s)??0;
+    this.walkRoom(dx,ds+belt*dt);
     this.atTrain = !!spec.train && Math.abs(this.x) < 3.1 && this.s > spec.depth - 1.6;
     return this.cameraPosition();
   }
@@ -674,6 +704,7 @@ export class Interiors {
   }
 
   blocked(x, s) {
+    if(this.festive?.blocks(this.active.group,x,s,this.x,this.s))return true;
     for (const [x0, x1, s0, s1] of this.active.obstacles) {
       if (x > x0 && x < x1 && s > s0 && s < s1) return true;
     }

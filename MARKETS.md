@@ -57,3 +57,5 @@ Every walkable interior in this file was rebuilt with the furnishing and finish 
 ## Controls and in-game disclosures
 
 Every listed door is a normal street entrance: approach and press F (or the door button on touch) to walk in, and F / the exit button to step back onto the same paving. BOXPARK and Wembley Park Market show a permanent HUD note ("Units estimated" / "Stalls estimated") and the amber `?` markers; Novotel, Butlers and Sainsbury's Local show "ESTIMATE" in the HUD tag. The local map adds destinations for those five places under a separate Shop & market marker type. Tesco Express is not among them. Night lighting, shadows and view distances elsewhere on the walk are unchanged.
+
+The **Stadium Retail Park** on Wembley Park Drive (Lidl, JD Sports, Currys PC World, McDonald's and the customer car park) is documented separately in [STADIUM_RETAIL_PARK.md](STADIUM_RETAIL_PARK.md); its two walkable interiors (Lidl and McDonald's) use the same shop door and "ESTIMATE" conventions.

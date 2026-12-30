@@ -27,6 +27,16 @@ const placements = {
     ...[0,1,2,3].flatMap(row=>[-1,1].map(side=>
       ['student',side*(1.6+.88*((row+(side>0?1:0))%4)),13+row*1.1,Math.PI,.51+(4-row)*.15,'listen']))
   ],
+  'westminster-library':[['student',-5.5,9.9,0,.56],['student',5.5,16.4,0,.56],['student',-11,27.4,0,.56],['student',9,22.9,0,.56]],
+  'westminster-teaching':[['teacher',-10,9.65,0],['student',8,9.3,0,.56]],
+  'westminster-food':[['student',10.4,16.2,0,.56],['student',-6,16.2,0,.56],['student',-9,13.8,Math.PI,.56]],
+  'westminster-print':[['student',-8,7.6,Math.PI],['teacher',-7.5,18.3,0]],
+  'wembley-arena':[['steward',-7,9,0],['employee',10.8,14.3,0]],
+  'wembley-arena-bowl':[['steward',-1,8,0],['steward',26,30,-half]],
+  'outlet-arcade':[['tourist',4,15,half],['parent',-4,29,-half]],
+  'outlet-gallery':[['tourist',-4,8,-half],['student',4,34,half]],
+  'outlet-dining':[['student',5,8.3,0,.56],['employee',9,40.5,0]],
+  'outlet-cinema':[['employee',-4,5,0]],
   ambika: [
     ['tourist',-3.3,4.32,3.04],['teacher',5.73,10.6,-2.36],
     ['student',6.55,9.97,-1.34],['tourist',-4.6,28,2.23],
@@ -44,6 +54,9 @@ const placements = {
   'outlet-treatz':[['student',-4.2,2,half,.5],['parent',-2.71,2,-half,.5]],
   boxpark:[['student',3.2,11.84,Math.PI,.49],['parent',3.2,13.56,0,.49],['teacher',5.66,11.84,Math.PI,.49],
     ['student',-5.66,17.64,Math.PI,.49],['student',-5.66,19.36,0,.49]],
+  mcdonalds:[['employee',2.6,12.6,Math.PI],['employee',4.8,13.6,0],['student',-6.55,3.2,half,.48],
+    ['parent',-5.98,3.2,-half,.44],['parent',-6.55,5.5,half,.48],['student',-5.98,5.5,-half,.44],
+    ['student',6.78,3.6,half,.62],['parent',6.78,5.6,half,.62],['teacher',2.7,3.2,-half,.45]],
   greenwich:[['tourist',-6.43,54,-2.89],['student',4.02,46,2.18],['teacher',-6.33,73,-half],
     ['tourist',3.27,85,half],['tourist',-5.97,146,3.06],['parent',-4.98,146.34,-2.53]]
 };
@@ -61,7 +74,7 @@ function shoppers({spec,obstacles}) {
 }
 
 export function roomActivity(id,room) {
-  const layout = placements[id] ?? (['sainsburys','outlet-gap','market','butlers'].includes(id) ? shoppers(room) : []);
+  const layout = placements[id] ?? (['sainsburys','quadrant','lidl','outlet-gap','market','butlers'].includes(id) ? shoppers(room) : []);
   if (!layout.length) return;
   let seed = 43;
   for (const ch of id) seed = (Math.imul(seed,31)+ch.charCodeAt(0))>>>0;

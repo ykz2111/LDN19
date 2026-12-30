@@ -1,5 +1,14 @@
 # Greater London expansion · merged implementation review
 
+## Current visitor access (supersedes the historical review below)
+
+- At M35, walk through the open centre gate to the rear lifts. E or the arrow opens the floor directory. P3, P1, ground, library, café, teaching, 4F studios and 5F gallery have separate landings. The gallery shares its physical deck and stair with the studio. The side openings lead to the roofed Learning Platform.
+- Between Olympic Way and Bridge Road, navigation shows the distance to the ticket hall first. Enter with F or the door button. For Bridge Road use the marked side exit (E or arrow); for Olympic Way use the main exit (F or door). Outdoor guidance resumes on the other side.
+- At Wembley, use the local map for the Arena Square foyer, Quadrant Court grocery and the main outlet arcade. Enter with F or the door button. Use the foyer directory for the auditorium and outlet lifts for the shopping gallery, dining and Level Four cinema. Escalator landings use the same arrow action to change scenes. F returns outside from any public floor.
+- Jubilee already serves 20 stops through North Greenwich; Metropolitan still ends at Baker Street. Street actions now use the same station lookup as Tube boarding, including Waterloo and Southwark. The Westminster and London Bridge portals are no longer the only river entry actions.
+- These are playable interpretations, not a measured campus footprint, period-verified tenancies or a reconstruction of every public concourse. The bridge is staged, the arena tiers are scenery and the cinema has no screened film. The arch uses a nominal 133 m outer crown above the pitch and 41 structural rings. Independent measurements, clearances and visual review remain open.
+- Added `tools/publicAccess.test.mjs` for floor support, lift returns, deck separation, escalators and mapped approaches. The earlier test results below do not certify these changes. See [the atlas](LONDON_ATLAS.md) for the world records.
+
 **29 December 2026** · Reviewed the *LDN19 — Greater London Expansion & Graphics Overhaul* plan against `main` at `4b194e2866906110e0e2768edb6f022fdfaf335e`, then retested the local fixes below. Git fetched and fast-forwarded from `51925c0`. The expansion plan starts at `f85157e`. Its Roman numerals describe a different scope from the older numbered milestones in the handover. The Tube extension is a separate, unnumbered section of the plan.
 
 **Decision** — Keep I, IV and V as playable checkpoints. Schedule the campus and Wembley reconstructions as outstanding work. No district has the independent route survey, matched photographic comparisons and sustained device results needed to close the whole brief. The [Phase VII graphics guide](PHASE_VII_GRAPHICS.md) proposes two passes, starting with the walk from Reuters Plaza to the B1 shops.
@@ -12,11 +21,17 @@ The connected approach, two bridges, lakeside loop, Queen Mary’s Gardens, loca
 
 The map gives 354.78 m from the main entrance to Clarence Gate, 282.78 m from the side entrance and 470.27 m from the main entrance to the far landing. All fall within 2% of the provisional 354, 278 and 464 m. The [atlas](LONDON_ATLAS.md) records the source limitations. Verify the period frontages, path lengths, planting and lake clearance before sign-off. The slower pace currently applies only in Marylebone.
 
-### II · University of Westminster — earlier campus retained
+### II · University of Westminster — eight playable levels, visual verification pending
 
-M35, the foyer and ramp, a podium garden, Ambika P3 and a combined 4F/5F studio work. [bakerPlan.js](../src/bakerPlan.js) and [bakerStreet.js](../src/bakerStreet.js) still describe a rectangular 104 × 62 m envelope. [interiors.js](../src/interiors.js) routes visitors to representative rooms. The tests verify those existing rooms. A directory label alone gives no access to the named floor.
+M35 has an accessible approach, a reception exhibition, an open centre gate, two passages to the roofed Learning Platform and a rear directory. The colour keys on the street totem, foyer board and lift picker come from the same floor list. The picker marks the current level, including the two separate landings in the studio scene. Fast travel groups all eight floors and the Learning Platform under University of Westminster. F or the exit control returns to Marylebone Road.
 
-**Next build** — Redraw the irregular footprint from the brief’s campus references, keeping the ramp and accessible street approach. Define floors and lift stops before making rooms. Replace the garden interpretation with the roofed Learning Platform. Add P1 fabrication and print, distinct 4F and 5F circulation, library, food, teaching and student spaces. Test every floor from reception and back, including a step-free route.
+- P3: walk through the representative Ambika installation. The side stairs return to M35; the central lift opens the directory.
+- P1: print and model making on the left, CAT Lab on the right, with detailed plotters, a cutaway model and articulated robot geometry.
+- 1F–3F: library stacks, quiet and group study, student common room, café and seminars A1–A3 and B1–B3 have doorway signage and local room names. Left and right are relative to the inbound lift approach.
+- 4F–5F: the yellow studio and computer gallery share a guarded stair. The 5F central bay now leads to lift doors instead of a workstation.
+- Winter: the entrance canopy and the Learning Platform have dedicated displays. These, the footprint, room assignments and dimensions are illustrative, not surveyed or period-verified.
+
+[Public access tests](../tools/publicAccess.test.mjs) cover lift returns, physical doorway walks, the gallery stair, room status, model bounds and winter clearances. [Browser checks](../tools/verify.mjs) include the directory, winter switches and camera views. The new cases have not been executed in this session; earlier test totals are historical.
 
 ### III · Wembley — substantial existing game, reconstruction pending
 

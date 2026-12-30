@@ -6,6 +6,7 @@ import { createCharacter, createPet } from './characters.js';
 import { animatePerson, animatePet, leashes } from './crowdMotion.js';
 import { crowdBatches, distantCrowd, mallContacts } from './crowdBatches.js';
 import { groundAt } from './coords.js';
+import { WallIndex } from './physics.js';
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -44,6 +45,20 @@ const ZONES = {
       [-21, 165], [-23, 180] // Novotel / Butlers
     ]
   },
+  // Stadium Retail Park (Wembley Park Drive): shop frontages, car park aisles
+  // and the east strip running back to Olympic Way.
+  retailPark: {
+    center: [58, 152],
+    loops: [
+      [[20, 163.6], [100, 163.6], [100, 164.4], [20, 164.4]],   // shop front footway
+      [[19.4, 168], [19.4, 218], [20.6, 218], [20.6, 168]],     // east strip by Olympic Way
+      [[24, 134.6], [96, 134.6], [96, 133.8], [24, 133.8]]      // car park aisle
+    ],
+    spots: [
+      [95.8, 163.4], [74.4, 165.8], [38.9, 163.4],              // Lidl, JD Sports, Currys
+      [117.5, 124.8], [60.5, 163.2]                             // McDonald's, footway
+    ]
+  },
   studentAccom: {
     center: [-38, 220],
     loops: [
@@ -74,7 +89,7 @@ const ZONES = {
   bakerAndWestminster: {
     center: [0, 2568],
     loops: [
-      [[-54, 2549], [66, 2549], [66, 2546], [-54, 2546]], // North pavement (Station / Chiltern Ct / Tussauds)
+      [[-74, 2549], [66, 2549], [66, 2546], [-74, 2546]], // North pavement (Station / Chiltern Ct / Tussauds)
       [[-64, 2589], [22, 2589], [22, 2586], [-64, 2586]], // South pavement (35 Marylebone Rd)
       [[-24, 2549], [-24, 2589], [18, 2589], [18, 2549]]  // Pedestrian crossings & Marylebone pavements
     ],
@@ -89,17 +104,7 @@ export class WorldPopulation {
     this.near = [];
     this.setQuality({});
     this.setWinter(false);
-    this.obstacles = new Map();
-    // Insert the collision rectangles once, including a one-metre lookahead.
-    for(const bounds of walls) {
-      const [x0,x1,s0,s1]=bounds;
-      for(let x=Math.floor((x0-1)/8);x<=Math.floor((x1+1)/8);x++)
-        for(let s=Math.floor((s0-1)/8);s<=Math.floor((s1+1)/8);s++) {
-          const key=x+s*8192;
-          if(!this.obstacles.has(key)) this.obstacles.set(key,[]);
-          this.obstacles.get(key).push(bounds);
-        }
-    }
+    this.obstacles = walls instanceof WallIndex ? walls : new WallIndex(walls);
     this.root = root;
     this.group = new THREE.Group();
     this.group.name = 'WorldPopulation';
@@ -202,7 +207,7 @@ export class WorldPopulation {
   }
 
   _clearWalls(a,padding) {
-    const rects=this.obstacles.get(Math.floor(a.x/8)+Math.floor(a.s/8)*8192);
+    const rects=this.obstacles.near(a.x,a.s);
     if(!rects)return;
     for(const [x0,x1,s0,s1] of rects) {
       const xL=a.x-x0+padding, xR=x1+padding-a.x;
@@ -418,6 +423,18 @@ export class WorldPopulation {
     this._spawnPet('cat', null, ZONES.cafesAndMarkets.spots[1]);
     this._spawnPet('dog', null, ZONES.cafesAndMarkets.spots[3]);
 
+    // 4b. Stadium Retail Park (Lidl, McDonald's, JD Sports, car park)
+    for (let i = 0; i < 4; i++) {
+      this._spawnWalker('employee', ZONES.retailPark.loops[i % 3], 1.32);
+    }
+    for (let i = 0; i < 3; i++) {
+      this._spawnCouple(ZONES.retailPark.loops[i % 2], 1.04);
+    }
+    this._spawnParentWithChild(ZONES.retailPark.loops[0], 1.0);
+    for (const [i, spot] of ZONES.retailPark.spots.entries()) {
+      this._spawnIdle(['student', 'parent', 'employee', 'tourist', 'student'][i % 5], spot);
+    }
+
     // 5. Uni & Stadium Concourse (students, teachers, couples)
     for (let i = 0; i < 10; i++) {
       this._spawnWalker('student', ZONES.uniAndStadium.loops[i % 2], 1.22);
@@ -457,7 +474,7 @@ export class WorldPopulation {
     ]) {
       for (let i = 0; i < 4; i++) this._spawnWalker('tourist', loop, 1.08);
     }
-    for (const spot of [[96,2391],[96,2395],[-45,2544],[-49,2544],[10,2545]]) {
+    for (const spot of [[96,2391],[96,2395],[-65,2544],[-69,2544],[10,2545]]) {
       this._spawnIdle('tourist', spot);
     }
     for (const spot of ZONES.bakerAndWestminster.spots) {

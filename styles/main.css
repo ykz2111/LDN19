@@ -174,11 +174,25 @@ html, body {
 .local-map-stage{position:relative;flex:0 0 auto;height:min(39dvh,340px);min-height:190px;display:flex;align-items:center;justify-content:center;padding:8px;border-radius:15px;background:#eae7de;overflow:hidden}
 .local-map-svg{display:block;width:100%;height:100%;max-width:100%;object-fit:contain}
 .local-map-canvas{fill:#eae7de}
+.map-buildings rect{fill:#dedacd;stroke:#c3bcab;stroke-width:.7}
+.map-park{fill:#c6d7ba}
+.map-compass-ring{fill:#fffefa;stroke:#79888c;stroke-width:1.4}
+.map-compass-needle{fill:#1f4f70}
+.map-compass-letter{fill:#44555b;font:800 10px -apple-system,system-ui,sans-serif;text-anchor:middle}
+.map-scale-bg{fill:#fffefad9}
+.map-scale-line{fill:none;stroke:#405257;stroke-width:2}
+.map-scale-text{fill:#405257;font:750 9px -apple-system,system-ui,sans-serif;dominant-baseline:middle}
 .map-street-outline{fill:none;stroke:#c9c8c2;stroke-linecap:round;stroke-linejoin:round}
 .map-street{fill:none;stroke:#fffefa;stroke-linecap:round;stroke-linejoin:round}
 .map-street-walk{fill:none;stroke:#d8d1c4;stroke-linecap:round;stroke-linejoin:round}
+.map-watercourse{fill:none;stroke:#4b91a8;stroke-linecap:round;stroke-linejoin:round}
+.map-buried-water{fill:none;stroke:#789196;stroke-dasharray:5 5;stroke-linecap:round;stroke-linejoin:round}
+.map-park-edge{fill:none;stroke:#877a5a;stroke-linecap:round;stroke-linejoin:round}
 .map-street-label{fill:#707773;font:700 7px -apple-system,system-ui,sans-serif;letter-spacing:.8px;text-anchor:middle}
 .map-route{fill:none;stroke:#d84b42;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 1px #7a302b55)}
+.map-route.is-drawing{stroke-dasharray:1;stroke-dashoffset:1;animation:map-route-draw .7s cubic-bezier(.22,1,.36,1) forwards}
+@keyframes map-route-draw{to{stroke-dashoffset:0}}
+@media (prefers-reduced-motion:reduce){.map-route.is-drawing{animation:none;stroke-dasharray:none;stroke-dashoffset:0}}
 .map-marker-halo{fill:#fffefa;stroke:#fffefa;stroke-width:2}
 .map-marker-dot{stroke:#fffefa;stroke-width:1.5}
 .map-marker-index{fill:white;font:800 8px -apple-system,system-ui,sans-serif;text-anchor:middle;dominant-baseline:central}
@@ -354,6 +368,11 @@ html, body {
 }
 #hud .weather-toggle {left: max(18px,env(safe-area-inset-left)); top: calc(111px + env(safe-area-inset-top))}
 #hud .festive-toggle {position:absolute;left:max(18px,env(safe-area-inset-left));top:calc(234px + env(safe-area-inset-top));z-index:12;width:45px;height:45px;border:1px solid #ffffff2b;border-radius:50%;background:#173654 center/21px no-repeat var(--icon-gift);color:transparent;box-shadow:0 5px 18px #081c2e55}
+#hud .season-toggle{position:absolute;z-index:12;left:max(18px,env(safe-area-inset-left));top:calc(289px + env(safe-area-inset-top));width:auto;height:45px;padding:0 16px 0 43px;border:1px solid #ffffff2b;border-radius:24px;background-color:#173654;background-repeat:no-repeat;background-size:21px;background-position:13px center;color:#fff;box-shadow:0 5px 18px #081c1e55;font:650 13px system-ui,sans-serif}
+#hud .season-toggle[hidden]{display:none!important}
+@media(max-height:430px){#hud .season-toggle{top:calc(184px + env(safe-area-inset-top))}}
+@media (any-pointer: coarse) and (max-height: 500px) and (orientation: portrait){#hud .season-toggle{left:50%;top:calc(289px + env(safe-area-inset-top));width:45px;height:45px;padding:0;border-radius:50%;background-position:center;font-size:0}}
+@media (max-height: 560px) and (orientation: landscape){#hud .season-toggle{left:auto;right:calc(76px + env(safe-area-inset-right));top:calc(126px + env(safe-area-inset-top))}}
 #hud .sleep-toggle {right: max(18px,env(safe-area-inset-right)); bottom: calc(105px + env(safe-area-inset-bottom))}
 #hud .rest-screen {
   inset: 0;
@@ -768,3 +787,9 @@ html, body {
 @media (orientation: landscape) and (max-height: 430px) and (any-pointer: fine) {
   #hud .radio-toggle { top: 176px; }
 }
+
+/* Lift directory reuses the scrollable, safe-area-aware travel card. */
+#hud .level-directory .level-stop {min-height:46px;padding-right:48px;background-position:right 14px center;background-size:18px;background-repeat:no-repeat;cursor:pointer}
+#hud .level-directory .level-stop:hover {background-color:#25435a}
+#hud .level-directory .teleport-list {touch-action:pan-y;overscroll-behavior:contain}
+#hud .level-directory h2 {font-size:clamp(17px,5vw,24px);overflow-wrap:anywhere}

@@ -156,3 +156,22 @@ test('contactLight binds newly revealed materials on Canary Wharf, Wharf B1, Tha
   contacts.dispose();
   assert.ok(!wembleyMesh.material.customProgramCacheKey().includes('-city-light'), 'dispose restores original material hooks');
 });
+
+
+test('place distinguishes deck cover, courtyard exposure and plaza lighting', async () => {
+  const { classifyPlace } = await import('../src/place.js');
+  const player = { x:1, s:4060, y:-1, interiors:{}, tube:{mode:'street'} };
+  assert.equal(classifyPlace(player).covered, false);
+  player.y = -1.01;
+  assert.equal(classifyPlace(player).covered, true);
+  assert.equal(classifyPlace(player).outdoor, false);
+  player.interiors = { active:{spec:{courtyard:{shelter:[1,2,3,4]}}}, inCourtyard:true };
+  const court = classifyPlace(player);
+  assert.equal(court.seasonalOutdoors, true);
+  assert.equal(court.outdoor, false);
+  assert.deepEqual(court.shelter,[1,2,3,4]);
+  player.interiors = { active:{spec:{}}, activeId:'greenwich', s:60 };
+  const plaza = classifyPlace(player);
+  assert.equal(plaza.zone,'plaza');
+  assert.equal(plaza.lightContext,'street');
+});

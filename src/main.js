@@ -15,7 +15,9 @@ const stage = document.getElementById('stage');
 const options = { antialias: true, powerPreference: 'high-performance' };
 const backend = new URLSearchParams(location.search).get('backend');
 async function createRenderer() {
-  if (backend !== 'webgl' && navigator.gpu) {
+  // WebGL2 is the responsive default; WebGPU remains an explicit option while
+  // the native pipeline is validated across devices.
+  if (backend === 'webgpu' && navigator.gpu) {
     try {
       const { createNativeRenderer } = await import('./nativeRenderer.js');
       return await createNativeRenderer(options);
@@ -25,35 +27,48 @@ async function createRenderer() {
   }
   return new THREE.WebGLRenderer(options);
 }
-const renderer = await createRenderer();
+let renderer = null;
+try {
+  renderer = await createRenderer();
+} catch {
+  document.getElementById('arrival')?.remove();
+  const fallback = document.createElement('div');
+  fallback.className = 'webgl-fallback';
+  fallback.setAttribute('role', 'alert');
+  fallback.textContent = '3D graphics could not start. Enable WebGL in your browser and reload the game.';
+  document.getElementById('hud').replaceChildren(fallback);
+}
 
-initCityTextures(renderer);
-await Promise.all([preloadWembleyTextures(), preloadHeroModels(renderer)]);
+if (renderer) {
+  initCityTextures(renderer);
+  await Promise.all([preloadWembleyTextures(), preloadHeroModels(renderer)]);
 
-// Phones report a device pixel ratio of 3, which means rendering nine times the
-// pixels for a difference nobody can see and a frame rate everybody can. The
-// scene manager lowers this further if the frame budget is missed and restores
-// it when there is headroom, so this is a ceiling rather than a fixed size.
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-// The active furnished room shares one static daylight shadow map.
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap;
-renderer.setClearColor(themeColor('--bg'));
-// AgX rolls bright daylight into the display range without ACES's stronger
-// colour shifts. Apply this transform once in the output pass. The world eases exposure at indoor/night transitions.
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.AgXToneMapping;
-renderer.toneMappingExposure = 1;
-stage.appendChild(renderer.domElement);
+  // Phones report a device pixel ratio of 3, which means rendering nine times the
+  // pixels for a difference nobody can see and a frame rate everybody can. The
+  // scene manager lowers this further if the frame budget is missed and restores
+  // it when there is headroom, so this is a ceiling rather than a fixed size.
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  // The active furnished room shares one static daylight shadow map.
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.setClearColor(themeColor('--bg'));
+  // AgX rolls bright daylight into the display range without ACES's stronger
+  // colour shifts. Apply this transform once in the output pass. The world eases exposure at indoor/night transitions.
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.AgXToneMapping;
+  renderer.toneMappingExposure = 1;
+  stage.appendChild(renderer.domElement);
 
-const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 500);
-camera.position.set(0, 3, 7);
-camera.lookAt(0, 0, 0);
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 500);
+  camera.position.set(0, 3, 7);
+  camera.lookAt(0, 0, 0);
 
-// On window so the running game can be inspected from outside the module graph.
-window.game = new SceneManager(renderer, camera, stage);
-window.game.start(BootScene);
-window.game.run();
+  // On window so the running game can be inspected from outside the module graph.
+  window.game = new SceneManager(renderer, camera, stage);
+  window.game.start(BootScene);
+  document.getElementById('arrival')?.remove();
+  window.game.run();
 
-const phoneModel=new URLSearchParams(location.search).get('phoneCheck');
-if(phoneModel) import('../tools/phone.mjs').then(m=>m.install(window.game,phoneModel));
+  const phoneModel=new URLSearchParams(location.search).get('phoneCheck');
+  if(phoneModel) import('../tools/phone.mjs').then(m=>m.install(window.game,phoneModel));
+}

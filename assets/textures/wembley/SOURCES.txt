@@ -1,13 +1,13 @@
 CC0 scans from Poly Haven (https://polyhaven.com), JPG, used as albedo, normal, roughness and height.
 
-paving   concrete_pavement          2K   1.8 m
-asphalt  asphalt_02                 1K   3.0 m
-brick_red red_brick                 1K   1.4 m
-brick_buff yellow_brick             1K   2.0 m
-brick_grey white_sandstone_bricks   1K   2.0 m
-render   plastered_wall             1K   2.0 m
-concrete concrete_wall_001          1K   1.5 m
-panels   concrete_panels            1K   8.0 m
-stone    large_sandstone_blocks_01  1K   3.0 m
+paving    concrete_pavement          2K PBR set   1.8 m
+asphalt   asphalt_02                 1K PBR set   3.0 m
+brick_red red_brick                  1K PBR set   1.4 m
+brick_buff yellow_brick              1K PBR set   2.0 m
+brick_grey white_sandstone_bricks    1K PBR set   2.0 m
+render    plastered_wall              1K PBR set   2.0 m
+concrete  concrete_wall_001           1K PBR set   1.5 m
+panels    concrete_panels             1K PBR set   8.0 m
+stone     large_sandstone_blocks_01   1K PBR set   3.0 m
 
 Poly Haven assets are CC0. No attribution required. https://polyhaven.com/license

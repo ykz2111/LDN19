@@ -6,6 +6,15 @@ import * as THREE from 'three';
 // and shape so a detailed lobby still costs only a handful of draw calls.
 // Room coordinates: x across the frontage, y up, s into the building.
 
+// Anisotropic filtering for every sign, label and artwork canvas. The
+// renderer's real capability is injected once from createSurfaces(), so a
+// phone with a low limit is not asked to sample 8x, and a desktop gets the
+// sharpest angle it can afford.
+let canvasAnisotropy = 4;
+export function setCanvasAnisotropy(value) {
+  canvasAnisotropy = Math.max(1, Math.min(16, Math.round(value) || 4));
+}
+
 export function canvasTexture(width, height, draw) {
   const element = document.createElement('canvas');
   element.width = width;
@@ -13,7 +22,10 @@ export function canvasTexture(width, height, draw) {
   draw(element.getContext('2d'), width, height);
   const map = new THREE.CanvasTexture(element);
   map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 4;
+  map.anisotropy = canvasAnisotropy;
+  map.generateMipmaps = true;
+  map.minFilter = THREE.LinearMipmapLinearFilter;
+  map.magFilter = THREE.LinearFilter;
   return map;
 }
 

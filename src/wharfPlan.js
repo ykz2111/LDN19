@@ -9,9 +9,10 @@ export const gates = [
 ];
 export const towers = [
   [0,-5,44,44,235,'One Canada Square'],[-76,-8,40,42,200,'8 Canada Square'],
-  [-132,-12,42,48,200,'25 Canada Square'],[61,1,39,48,153,'10 Upper Bank Street'],
+  [-132,-12,42,48,200,'25 Canada Square'],[61,15,39,38,153,'25 Bank Street'],
   [149,4,43,50,118,'Cabot Square'],[56,-81,48,30,105,'North Colonnade'],
-  [-105,-81,63,29,90,'Churchill Place'],[155,-82,40,36,95,'Westferry Circus']
+  [-105,-81,63,29,90,'Churchill Place'],[155,-82,40,36,95,'Westferry Circus'],
+  [-142,28,34,28,151,'10 Upper Bank Street']
 ];
 export const clocks=Array.from({length:6},(_,i)=>[28+i*3,42]);
 export const trees=[];
@@ -19,7 +20,7 @@ for(const x of [-145,-116,-93,-52,-20,26,52,80,113,149])
   for(const z of [77,96])trees.push([x,z]);
 export const stops = [
   ...gates,[36,50,'Reuters Plaza'],[-104,50,'Jubilee Park'],[0,-40,'One Canada Square'],
-  [-80,-40,'Canada Square'],[0,108,'South Dock'],[110,-144,'West India Quay']
+  [-80,-40,'Canada Square'],[0,108,'South Dock'],[110,-144,'West India Quay'],[91,-44,'Cabot Square']
 ].map(([x,z,name],i)=>({id:'wharf-'+i,x,s:origin+z,name,type:i?'theatre':'station',yaw:Math.PI}));
 // Route to the street landing around the stairwell wall.
 // The concourse marker stays at the lower end of the flight.
@@ -30,7 +31,7 @@ export const paths = [
   ...gates.map(([x,z])=>[[x-8,z],[x-8,z+23],[x,z+23]]),
   [[-155,50],[165,50]], [[-155,-40],[165,-40]],
   [[-40,-40],[-40,50]],[[110,-144],[110,-40],[114,-40],[114,50]],
-  [[-10,50],[-10,108]], [[-155,108],[165,108]]
+  [[-10,50],[-10,108]], [[-155,108],[165,108]], [[91,-40],[91,-44]]
 ].map(points=>({width:10,points:points.map(([x,z])=>[x,z+origin])}));
 export const mallPaths = [
   [[-70,50],[0,50]],[[-40,-40],[-40,50]],[[-40,-40],[100,-40]]

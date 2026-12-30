@@ -1,5 +1,15 @@
 # London atlas
 
+## World overview · November 2019
+
+Start in [Wembley Park](../worldbuilding/locations/wembley-park.md), walk through Arena Square to the outlet or Quadrant Court, or take the Metropolitan or Jubilee to Baker Street for [Marylebone campus](../worldbuilding/locations/marylebone-campus.md). The Jubilee continues to North Greenwich. The older checks below are historical. The [area comparison and corrections](MAP_FIDELITY_PASS.md#real-world-comparison) use TfL station reference points for Westminster, Waterloo, Southwark and London Bridge. The connecting streets are simplified, not measured station footprints. Canary Wharf has a rail connection at B1 and street level.
+
+[Tesco’s store record](https://www.tesco.com/store-locator/wembley/quadrant-court) distinguishes the Empire Way shop from Wembley Stadium Express. The address is confirmed; the assumed period fit-out, exact threshold, walking distances and historical tenancy dates are not independently verified. Public interiors, stair landings and canopy placement are representative. The arcade display windows do not give access to independent shops; use the four existing outside shop doors.
+
+## Stadium Retail Park · checked 2026-12-29
+
+The retail park on Wembley Park Drive (Lidl Unit 3, JD Sports Unit 1B, Currys PC World Unit 1A, McDonald's and the customer car park) is placed from OpenStreetMap contributors' data under the ODbL — ways 43307317 (shed), 1389637151 (parking), 43307310–43307316 and 43477251 (aisles and drive-thru), 249344515 and 249344519 (McDonald's and canopy), 1543018704–6 (Olympic Way steps) and 43307987 / 43307988 / 326748223–6 / 641918250 (Wembley Park Drive). Converted with `src/coords.js` `toLocal()`; the site is levelled to `RETAIL_PARK_Y`. Unit splits, bay count, markings, signage and the Lidl and McDonald's interiors are estimates. See [STADIUM_RETAIL_PARK.md](../STADIUM_RETAIL_PARK.md) for the source register and confidence notes. No map imagery, photographs or logos are bundled.
+
 ## Route checks · 29 December 2026
 
 The [implementation review](IMPLEMENTATION_PROGRESS.md) uses distances from the playable graph. They measure in-game paths and include estimated links to entrances. The plan’s 5% goal requires independent, period-appropriate pedestrian distances.
@@ -26,12 +36,23 @@ Research checked 2026-12-29. External pages supply factual references only. No i
 
 Checked 2026-12-29. The playable district uses metres with x increasing west and s increasing south. The station retains the existing game's orientation and platform links. The six WGS84 reference points are in [park-anchors.csv](park-anchors.csv). The two way anchors use outline vertices. The optional local reference map was built with interactive-map-builder 0.8.0, no basemap. Its desktop and phone browser tests cover offline search and list selection.
 
+### Architecture and campus evidence · checked 2026-12-29
+
+- [Historic England’s Baker Street Station listing](https://historicengland.org.uk/listing/the-list/list-entry/1239815) identifies the Grade II* main entrance and platforms 1–6, the surviving 1863 Fowler vaults, the 1911–13 Charles W. Clark remodelling, and Portland-stone cladding over a steel frame. It distinguishes the listed station from Chiltern Court above it.
+- The [Survey of London, South-East Marylebone, chapter 32](https://www.ucl.ac.uk/bartlett/sites/bartlett/files/chapter32_university_of_westminster.pdf#page=21) describes three educational buildings on a continuous concrete podium about 3 ft above Marylebone Road and credits the GLC Architect’s Department, Education Section, with Ron Ringshall as job architect. The official [Marylebone campus page](https://www.westminster.ac.uk/about-us/visit-us/marylebone) confirms current facilities including Ambika P3, the CAT Lab, café, library, quiet room and Learning Platform. It does not publish a floor-by-floor plan; the playable P1/1F/2F/3F room assignments and all interior dimensions remain estimates.
+
 ### Source register and confidence
 
 - [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) © OpenStreetMap contributors. The adapted coordinates in src/regentsPlan.js and the anchor CSV are available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). API v0.6 extracts used bounds (-0.1605,51.522,-0.153,51.527) and (-0.163,51.523,-0.149,51.532). High confidence in present-day topology. This is a contemporary snapshot applied to a November 2019 setting.
 - The Boating Lake uses way 4082706, the two banks use selected vertices from 4082709 and 4615422, and the gate approach uses 8171853. Clarence Bridge outline 1549583370 spans about 27 m. The 42.6 m playable crossing includes ramp approaches to the bank paths. Local conversion rounds west and south metres from (-0.157,51.5225), using 69,400 and 111,250 metres per degree. Then x = 38 + 0.96 west + 0.28 south and s = 2544 − 0.28 west + 0.96 south, rounded to metres. The existing station exits and southern blocks are retained. The approach is adjusted to meet those pavements.
 - [Royal Parks visitor map, August 2024](https://www.royalparks.org.uk/sites/default/files/2024-08/Regents-Park-Map-English.pdf) informed landmark order, lake access and the York Bridge return. [Westminster park management plan](https://www.westminster.gov.uk/media/document/regents-park---management-plan#page=73) identifies the 1885 bridge's stone and lattice construction. [Hurst Peirce + Malcolm](https://hurstpm.net/con-clarencebridge) shows close views of the lattice, supports and painted iron. These are visual references only. Their photos and artwork are excluded from the build.
 - Medium confidence in the northern junctions and terrace massing. The museum position is adjusted to the game frontage. Signage, historic shop tenants, architectural details, bed geometry, garden links, rail heights, planting, path widths and deck profiles are illustrative. No surveyed 2019 plans or measured elevation data were available. The park beyond the southern loop is scenery.
+
+### Selected map gaps · provisional placement
+
+- Wembley’s Wealdstone Brook follows contemporary OpenStreetMap way 664042713 (© OpenStreetMap contributors, ODbL). Its local centerline, channel width, bed depth and Bridge Road culvert are illustrative; the OSM snapshot is not November 2019 evidence. Brent Council identifies Barn Hill as reaching 86 m above sea level; the game’s local hill placement and relative rise are approximate. Wembley Hill Road’s ridge height is an estimate.
+- The staged Marylebone Lane curve and mews are provisional local inserts, not direct surveyed traces: the researched candidates do not land within the existing block. The Tyburn appears only as intermittent paving inlay and does not represent visible water or a verified alignment. The Regent’s Park rail follows the current staged park boundary and preserves its existing path openings; its exact fence location is estimated.
+- These additions do not enlarge the Wembley or Marylebone playable districts or connect them into a continuous London map. The world remains set in November 2019.
 - In-game graph lengths from the main and side entrances to Clarence Gate are 354.78 m and 282.78 m. The main entrance to the far landing is 470.27 m. All are within 2% of the supplied provisional 354, 278 and 464 m values. This checks the design targets only. Independent route surveying remains open.
 
 ## Canary Wharf in November 2019

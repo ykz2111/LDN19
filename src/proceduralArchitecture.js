@@ -209,7 +209,7 @@ export const DEFAULT_BUILDING_SETTINGS = Object.freeze({
   floorHeight: 3.15,
   crownFloors: 1,
   crownFloorHeight: 3.3,
-  archetype: 'wembley-brick-residential', // 'wembley-brick-residential' | 'wembley-panel-tower' | 'edwardian-mansion' | 'classical-portland-station' | 'modernist-civic-campus' | 'london-terrace' | 'industrial-theatre'
+  archetype: 'wembley-brick-residential', // 'wembley-brick-residential' | 'wembley-modern-residential' | 'wembley-panel-tower' | 'edwardian-mansion' | 'classical-portland-station' | 'modernist-civic-campus' | 'london-terrace' | 'industrial-theatre'
   footprintStyle: 'rectangle',
   shaftFootprintStyle: null,
   wallSlot: 'brick-buff',
@@ -386,6 +386,7 @@ function usableEdgeSpan(settings, edge) {
 }
 
 function choosePodiumBayModule(settings, side, i, count) {
+  if (settings.archetype === 'wembley-modern-residential') return 'wembley-modern-podium-bay';
   if (settings.archetype === 'classical-portland-station') return 'rusticated-arch-bay';
   if (settings.archetype === 'edwardian-mansion') {
     return (i === Math.floor(count * 0.5) && side === 'front') ? 'mansion-portal-bay' : 'rusticated-shop-bay';
@@ -512,6 +513,7 @@ function chooseShaftBayId(settings, side, i, count, floor, floors, rand) {
   if (allowBalcony && ((floor + (side === 'front' ? 0 : 1)) % 2 === 0 || settings.balconyDensity > 0.45)) {
     return 'projecting-balcony-bay';
   }
+  if (settings.archetype === 'wembley-modern-residential') return 'wembley-modern-window-bay';
   if (settings.archetype === 'wembley-panel-tower') {
     return (i + floor) % 4 === 0 ? 'panel-slit-pair-bay' : 'panel-casement-bay';
   }
@@ -879,6 +881,7 @@ function buildRecessedApertureBay(ctx, opts) {
   const wallSlot = opts.wallSlot || settings.wallSlot;
   const trimSlot = opts.trimSlot || settings.trimSlot;
   const frameSlot = opts.frameSlot || settings.frameSlot;
+  const frameTint = opts.frameTint || C_DARK;
   const revealD = opts.revealDepth ?? 0.30;
   const pierProj = opts.pierProj ?? 0.06;
   const jambL = opts.jambL ?? Math.max(0.32, W * 0.16);
@@ -935,19 +938,19 @@ function buildRecessedApertureBay(ctx, opts) {
   // Recessed outer window frame (seated inside reveal at z = -revealD + 0.02 .. -revealD + 0.09)
   const fZ0 = -revealD + 0.01, fZ1 = -revealD + 0.085;
   const fT = 0.065;
-  writer.appendLocalBox(frameSlot, xf, [apX0, sillY, fZ0], [apX0 + fT, headY, fZ1], C_DARK, ['front', 'right']);
-  writer.appendLocalBox(frameSlot, xf, [apX1 - fT, sillY, fZ0], [apX1, headY, fZ1], C_DARK, ['front', 'left']);
-  writer.appendLocalBox(frameSlot, xf, [apX0 + fT, headY - fT, fZ0], [apX1 - fT, headY, fZ1], C_DARK, ['front', 'bottom']);
-  writer.appendLocalBox(frameSlot, xf, [apX0 + fT, sillY, fZ0], [apX1 - fT, sillY + fT, fZ1], C_DARK, ['front', 'top']);
+  writer.appendLocalBox(frameSlot, xf, [apX0, sillY, fZ0], [apX0 + fT, headY, fZ1], frameTint, ['front', 'right']);
+  writer.appendLocalBox(frameSlot, xf, [apX1 - fT, sillY, fZ0], [apX1, headY, fZ1], frameTint, ['front', 'left']);
+  writer.appendLocalBox(frameSlot, xf, [apX0 + fT, headY - fT, fZ0], [apX1 - fT, headY, fZ1], frameTint, ['front', 'bottom']);
+  writer.appendLocalBox(frameSlot, xf, [apX0 + fT, sillY, fZ0], [apX1 - fT, sillY + fT, fZ1], frameTint, ['front', 'top']);
 
   // Vertical mullions & horizontal transom
   for (let s = 1; s < splits; s++) {
     const mx = apX0 + (apW * s) / splits;
-    writer.appendLocalBox(frameSlot, xf, [mx - 0.028, sillY + fT, fZ0 + 0.01], [mx + 0.028, headY - fT, fZ1 + 0.015], C_DARK, ['front', 'left', 'right']);
+    writer.appendLocalBox(frameSlot, xf, [mx - 0.028, sillY + fT, fZ0 + 0.01], [mx + 0.028, headY - fT, fZ1 + 0.015], frameTint, ['front', 'left', 'right']);
   }
   if (transomRatio > 0 && apH > 1.1) {
     const ty = sillY + apH * transomRatio;
-    writer.appendLocalBox(frameSlot, xf, [apX0 + fT, ty - 0.028, fZ0 + 0.01], [apX1 - fT, ty + 0.028, fZ1 + 0.015], C_DARK, ['front', 'top', 'bottom']);
+    writer.appendLocalBox(frameSlot, xf, [apX0 + fT, ty - 0.028, fZ0 + 0.01], [apX1 - fT, ty + 0.028, fZ1 + 0.015], frameTint, ['front', 'top', 'bottom']);
   }
 
   // Recessed glazing plane + dark interior backing + deterministic evening room light
@@ -1044,6 +1047,32 @@ registerModule('civic-colonnade-bay', (ctx) => {
     hasSill: false,
     hasLintelCourse: false
   });
+});
+
+// Contemporary Wembley podium: dark shop base, deep glazing and a pale cap band.
+registerModule('wembley-modern-podium-bay', (ctx) => {
+  const { writer, xf, width: W, height: H, settings } = ctx;
+  const jamb = Math.max(0.40, W * 0.14);
+  writer.appendLocalBox('granite', xf, [-W * 0.5, 0, -0.44], [W * 0.5, 0.42, 0.18], C_CAVITY, ['front', 'top']);
+  buildRecessedApertureBay(ctx, {
+    wallSlot: settings.podiumSlot || 'metal-dark',
+    spandrelSlot: settings.podiumSlot || 'metal-dark',
+    trimSlot: settings.trimSlot || 'render-ivory',
+    frameSlot: settings.frameSlot || 'metal-dark',
+    frameTint: [0.07, 0.11, 0.19],
+    revealDepth: 0.62,
+    pierProj: 0.20,
+    jambL: jamb,
+    jambR: jamb,
+    sillY: 0.42,
+    headY: H - 0.62,
+    splits: 3,
+    transomRatio: 0.68,
+    recessedSpandrel: true,
+    hasSill: false,
+    hasLintelCourse: false
+  });
+  writer.appendLocalBox('render-ivory', xf, [-W * 0.5, H - 0.48, 0.12], [W * 0.5, H - 0.30, 0.28], C_WARM, ['front', 'top']);
 });
 
 registerModule('rusticated-arch-bay', (ctx) => {
@@ -1382,6 +1411,29 @@ registerModule('curtain-fin-bay', (ctx) => {
     headY: ctx.height - 0.24,
     splits: 3,
     transomRatio: 0.68,
+    recessedSpandrel: true,
+    hasLintelCourse: false
+  });
+});
+
+// Cream-render apartment bay with navy frames, panel spandrels and deep reveals.
+registerModule('wembley-modern-window-bay', (ctx) => {
+  const { settings, width: W, height: H } = ctx;
+  const jamb = Math.max(0.30, W * 0.14);
+  buildRecessedApertureBay(ctx, {
+    wallSlot: settings.wallSlot || 'render-ivory',
+    spandrelSlot: settings.secondaryWallSlot || 'panel-grey',
+    trimSlot: settings.trimSlot || 'render-ivory',
+    frameSlot: settings.frameSlot || 'metal-dark',
+    frameTint: [0.07, 0.11, 0.19],
+    revealDepth: 0.42,
+    pierProj: 0.12,
+    jambL: jamb,
+    jambR: jamb,
+    sillY: 0.78,
+    headY: H - 0.28,
+    splits: 2,
+    transomRatio: 0.62,
     recessedSpandrel: true,
     hasLintelCourse: false
   });

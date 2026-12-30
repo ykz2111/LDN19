@@ -537,7 +537,7 @@ const VIEWS = [
   { id:'night-station', type:'street', x:6, s:2550, yaw:Math.PI-.39, pitch:.1, evening:true },
   { id: 'bollard-pair', label: 'Olympic Way crossing bollard pair', type: 'street', x: 15.7, s: 227, yaw: Math.PI, pitch: -.18 },
   { id: 'asset-trial', label: 'Two generated figures at Baker Street', type: 'street', x: -47, s: 2550, yaw: Math.PI, pitch: -.08 },
-  { id: 'marylebone', label: 'Tussauds and Planetarium', type: 'street', x: -40, s: 2589, yaw: Math.PI+0.46, pitch: 0.2 },
+  { id: 'marylebone', label: 'Tussauds and former planetarium', type: 'street', x: -40, s: 2589, yaw: Math.PI+0.46, pitch: 0.2 },
   { id: 'holmes', label: 'Station forecourt', type: 'street', x: 6, s: 2550, yaw: Math.PI-0.39, pitch: 0.12 },
   { id: 'museum', label: '221B Baker Street', type: 'street', x: 83, s: 2393, yaw: Math.PI/2, pitch: 0.26 },
   { id:'gate',type:'street',x:56,s:2300,yaw:-2.75,pitch:.055,compare:true },
@@ -604,7 +604,15 @@ const VIEWS = [
   { id: '11-boxpark-interior', label: 'BOXPARK interior', type: 'teleport', dest: 'boxpark-interior', evening: false },
   { id: '12-raffles-court', label: 'Raffles House courtyard', type: 'teleport', dest: 'raffles-court', evening: false },
   { id: 'foyer', type:'teleport', dest:'westminster-interior', pose:[0,8,0,.07] },
-  { id: 'garden', type:'teleport', dest:'westminster-interior', pose:[5.8,18.3,-.4,.15] },
+  { id: 'garden', type:'teleport', dest:'campus-platform-interior', pose:[5.8,18.3,-.4,.15] },
+  { id: 'campus-winter', type:'teleport', dest:'campus-platform-interior', pose:[3,22,-.63,.09], evening:true, winter:true },
+  { id: 'm35-winter', type:'street', x:-24,s:2584,yaw:.25,pitch:.16,evening:true,winter:true },
+  { id: 'campus-model', type:'teleport', dest:'westminster-interior', pose:[7.55,4.5,.36,-.17] },
+  { id: 'campus-robot', type:'teleport', dest:'campus-p1-interior', pose:[9.5,11.3,0,.04] },
+  { id: 'campus-print', type:'teleport', dest:'campus-p1-interior', pose:[-9,21,-.57,-.2] },
+  { id: 'campus-library', type:'teleport', dest:'campus-1-interior', pose:[-2.3,23.5,-1.47,-.08] },
+  { id: 'campus-cafe', type:'teleport', dest:'campus-2-interior', pose:[8.35,18.8,0,-.12] },
+  { id: 'campus-teaching', type:'teleport', dest:'campus-3-interior', pose:[1.2,7.8,1.48,-.08] },
   { id: 'studio', type:'teleport', dest:'westminster-studio-interior', pose:[0,1.8,-.25,.17], compare:true },
   { id: 'lab', type:'teleport', dest:'westminster-studio-interior', pose:[15,5,.82,-.06] },
   { id: 'gallery', type:'teleport', dest:'westminster-studio-interior', pose:[-10.2,12.5,1.94,-.24,3.6] },
@@ -970,6 +978,16 @@ async function main() {
       const beforeWeather = groundWeather.snapshot();
       const savedForecast = s.weatherIndex;
       const savedSeason = s.festive.enabled;
+      const originalSeason = s.season;
+      for(let n=0;n<4 && s.season!=='christmas';n++)s.cycleSeason();
+      const winterOn = s.festive.enabled && s.festiveButton.getAttribute('aria-pressed')==='true';
+      s.cycleWeather();
+      const staysOn = s.festive.enabled;
+      s.cycleSeason();
+      check('winter-switch',winterOn && staysOn && !s.festive.enabled,
+        'Christmas enables all decorations, changing the forecast keeps them, leaving winter clears them.');
+      for(let n=0;n<4 && s.season!==originalSeason;n++)s.cycleSeason();
+      s.weatherIndex = savedForecast; s.weatherLabel(); s.setFestive(savedSeason);
       const simulate = (index, place, seconds) => {
         s.weatherIndex = (index + 4) % 5;
         s.cycleWeather();
@@ -1145,6 +1163,19 @@ async function main() {
         rooms.walkable(0,9.4) && [-1.925,1.925].every(x => !rooms.walkable(x,9.4)),
         'Entrance stays active through the recessed landing. Only the centre gate is open.');
       if (foyer) rooms.walkRoom(0,14);
+      if (foyer) {
+        const menu=()=>document.querySelector('.level-directory');
+        const current=()=>menu()?.querySelector('[aria-current="location"]')?.textContent;
+        s.usePublicAccess();
+        const groundCurrent=menu()?.querySelectorAll('.level-stop').length===8 && /M35/.test(current());
+        Array.from(menu()?.querySelectorAll('button')??[]).find(b=>b.textContent.includes('Computer gallery'))?.click();
+        const gallery=rooms.floorY===3.6 && rooms.nearLift?.group==='campus';
+        s.usePublicAccess();
+        check('campus-directory',groundCurrent && gallery && /Computer gallery/.test(current()),
+          'Directory reports the current landing, including the 5F deck.');
+        s.levelMenu?.close();
+        s.teleportTo('westminster-interior');rooms.walkRoom(0,14);
+      }
       const studio = foyer && s.takeWestminsterLift() && rooms.activeId === 'westminster-studio';
       if (studio) {
         rooms.walkRoom(0,3.7);
@@ -1485,7 +1516,11 @@ async function main() {
         s.localMap.selectDestination(stop.id);
         return s.allowed(stop.x,stop.s) && Number.isFinite(s.localMap.route?.distance);
       });
-      check('thames-stops',connected && s.localMap.destinations.length===15,'All riverside destinations are routable and walkable.');
+      const stationPins=s.localMap.destinations.filter(p=>p.type==='station');
+      const {nearbyStation}=await import('./src/tube.js');
+      check('thames-stops',connected && s.localMap.destinations.length===18 &&
+        stationPins.map(p=>nearbyStation(p)).sort((a,b)=>a-b).join(',')==='12,13,14,15',
+        'River landmarks, approaches and Jubilee entrances are routable and walkable.');
       s.localMap.selectDestination('river-engines');
       check('thames-route',s.localMap.zone==='river' && s.localMap.route?.distance>3500,
         'Route from Westminster to the Engine Rooms using the bank and bridge network.');
@@ -1499,9 +1534,33 @@ async function main() {
         check('tower-lift-'+visit,above && below && district && district===s.thames.district && !district.visible,
           'Lift up, upper glass and void collision, lift down and return to Wembley.');
       }
-      const priorWalk={free:s.free,cp:s.cp,t:s.t};
+      // Use a session-only wallet so verification never spends the player's cash.
+      const inventory = s.groceries;
+      const {Shopping} = await import('./src/shopping.js');
+      try {
+        s.groceries = new Shopping();
+        s.teleportTo('lidl-interior');s.update(0);
+        const {button,dialog} = s.shopping;
+        button.click();
+        const shoppingPaused = s.paused;
+        dialog.querySelector('[aria-label="Add Whole milk"]').click();
+        dialog.querySelector('[aria-label="Pay for basket"]').click();
+        const paid = s.groceries.wallet === 2905 && s.groceries.bag.milk === 1;
+        dialog.querySelector('[aria-label="Close shopping"]').click();
+        s.teleportTo('scape-bronze-studio');s.update(0);
+        button.click();
+        dialog.querySelector('[aria-label="Stock fridge from bag"]').click();
+        dialog.querySelector('[aria-label="Close shopping"]').click();
+        check('shop-to-fridge',shoppingPaused && paid && !s.paused && s.groceries.bagSize === 0 &&
+          s.groceries.fridge('scape-bronze-studio').milk === 1,'Lidl checkout, fast travel and Scape fridge.');
+      } finally {
+        s.shopping.dialog.close();
+        s.groceries=inventory;
+        s.shopping.sync(true);
+      }
+      const priorFree=s.free, priorWalk={...s.walk};
       s.free=false;
-      s.cp=0;
+      s.walk.reset();
       s.teleportTo('street-olympic');s.update(0);
       const firstCheckpoint=s.cp===1;
       s.teleportTo('street-baker');s.update(0);
@@ -1560,8 +1619,13 @@ async function main() {
       s.teleportTo('street-steps');s.x=5.5;s.s=575;s.update(0);
       check('wembley-checkpoints',firstCheckpoint && stayedAtOne && s.cp===2,
         'Only the Wembley steps advance the walk after Fulton Road.');
-      Object.assign(s,priorWalk);
-      s.teleportTo('street-station');
+      s.teleportTo('street-stadium');s.update(0);
+      const practiceFinish=s.done && s.walk.practice && !s.walk.newBest;
+      s.teleportTo('street-station');s.update(0);
+      check('practice-finish',practiceFinish && s.free && !s.done,'Assisted completion and travel after the walk.');
+      s.free=priorFree;
+      Object.assign(s.walk,priorWalk);
+      s.update(0);
 
       // Verify the requested backend actually rendered, not just its fallback.
       const backend = g.renderer.backend?.isWebGPUBackend ? 'webgpu' : 'webgl';

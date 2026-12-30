@@ -4,7 +4,7 @@ import * as THREE from 'three';
 
 export const cloudBase = 750, cloudDepth = 700, cloudPeriod = 5120;
 export const rayleigh = new THREE.Vector3(.005802, .013558, .0331); // per km
-const size = 128, slices = 24, plane = size * size;
+const size = 128, slices = 32, plane = size * size;
 const clamp = x => Math.max(0, Math.min(1, x));
 const smooth = x => x * x * (3 - 2 * x);
 const blend = (a,b,t) => a + (b-a)*t;
@@ -41,9 +41,11 @@ function cloudShape() {
       const mass=noise(x+warp,z-warp,h*1.6+7,8);
       const billows=noise(x,z,h*2.7+23,16);
       const erosion=noise(x,z,h*6.8+51,32);
-      fields[k]=255*(.5*weather+.31*mass+.19*billows);
-      fields[k+1]=255*(.31*middle+.47*mass+.22*billows);
-      fields[k+2]=255*(.65*erosion+.35*noise(x,z,h*10+12,64));
+      // Higher, softer wisps add a cirrus-like veil over the lower cumulus deck.
+      const wisps=noise(x,z,h*1.9+71,16);
+      fields[k]=255*(.43*weather+.27*mass+.18*billows+.12*wisps);
+      fields[k+1]=255*(.31*middle+.46*mass+.23*billows);
+      fields[k+2]=255*(.6*erosion+.25*noise(x,z,h*10+12,64)+.15*wisps);
     }
   }
   return fields;

@@ -376,7 +376,7 @@ function buildRafflesStudioWing(baseSpec, surfaces, studios) {
   studios.forEach((st, idx) => {
     const cx = cursor + st.w / 2;
     spec.zones.unshift({
-      name: st.zoneTitle, minX: cursor, maxX: cursor + st.w, minS: 0, maxS: d
+      name: st.zoneTitle, fridgeId: st.label, minX: cursor, maxX: cursor + st.w, minS: 0, maxS: d
     });
     buildStudioUnit(k, spec, {
       cx, w: st.w, d, h, brand: 'raffles', inCorridor: true,

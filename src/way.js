@@ -10,6 +10,7 @@ import { configureRelief, setPhotoSun } from './photoSurfaces.js';
 import { buildResidences } from './residences.js';
 import { buildOutlet } from './outlet.js';
 import { buildOlympic2019 } from './olympic2019.js';
+import { buildRetailPark } from './retailPark.js';
 import { buildHotelFront } from './hotelFront.js';
 import { addStreetLighting, pavementSpill, mallLighting } from './streetLighting.js';
 import { buildSnowOverlay } from './snowCaps.js';
@@ -22,14 +23,17 @@ import {
   STATION_FLIGHT_STEPS,
   STATION_FLIGHT_LENGTH,
   STATION_LANDING,
-  STATION_STEPS_END, stationStairsY,
+  SURVEY, STATION_STEPS_END, stationStairsY,
   terrainY
 } from './coords.js';
 import { addTerrain } from './terrain.js';
+import { addWealdstoneBrook } from './brook.js';
 import { addStadium } from './stadium.js';
 import { addWestPrecinct } from './westPrecinct.js';
 import { addDistrictBuildings } from './buildings.js';
 import { buildBakerStreetScene } from './bakerStreet.js';
+import { addBakerLandmarks } from './bakerLandmarks.js';
+import { BOBBY_MOORE_MOSAIC_PALETTE, createBobbyMooreMosaic } from './bobbyMooreBridge.js';
 
 export function stationGround(s) {
   return stationStairsY(s);
@@ -198,8 +202,14 @@ export function build(scene, renderer) {
 
   // ------------------------------------------------ Major World Layers
   addTerrain({ root: scene, textures: surfaces });
+  addWealdstoneBrook({ root: wembleyStatic, surfaces });
   const stadium=addStadium({ root: scene, textures: surfaces, registerNight });
   addWestPrecinct({ root: wembleyStatic, textures: surfaces, registerNight });
+  const arenaX=SURVEY.ovoArena.x, arenaY=terrainY(arenaX,534);
+  walls.push([arenaX-36.5,arenaX+36.5,447.5,536.1]);
+  for(let i=-3;i<=3;i++)walls.push([arenaX+i*7.2-1,arenaX+i*7.2+1,534.8,537.5]);
+  sign(arenaX,arenaY+6.97,541.12,23,.72,'THE SSE ARENA, WEMBLEY','#7f2332',true);
+  sign(arenaX+3.6,arenaY+3.15,536.14,5.3,.57,'FOYER   /   BOX OFFICE','#142847',true);
   const district=addDistrictBuildings({ root: scene, textures: surfaces, registerNight });
 
   buildResidences(wembleyStatic, paint, S);
@@ -207,6 +217,7 @@ export function build(scene, renderer) {
   walls.push(...outlet.walls);
   buildHotelFront(wembleyStatic, surfaces, walls);
   buildOlympic2019(wembleyStatic, surfaces, walls);
+  buildRetailPark(wembleyStatic, surfaces, walls);
   addTheatreEntrance(wembleyStatic, surfaces, walls);
 
   // ------------------------------------------------ Olympic Way Promenade & Samovar Space
@@ -226,6 +237,67 @@ export function build(scene, renderer) {
   samovarPlaza.receiveShadow = true;
   wembleyStatic.add(samovarPlaza);
 
+  // Staged Bobby Moore Bridge crossing at the foot of the station stairs.
+  // The actual upper road is represented separately behind the station.
+  box(0,5.48,30,39,.76,16,0xacaba6,'concrete');
+  box(0,5.06,30,37.3,.12,15.1,0x35424b,'metal-dark');
+  for(let rib=0;rib<7;rib++){
+    const s=23.4+rib*2.2;
+    box(0,4.98,s,36.8,.16,.18,0x879098,'metal-bright');
+  }
+  for(const x of [-7.5,0,7.5])box(x,4.96,30,.075,.035,14.4,0xffefd7,'window-warm');
+
+  const mosaicPattern=createBobbyMooreMosaic(128,28);
+  const bridgeMosaic=paint(2048,448,g=>{
+    const tileW=2048/mosaicPattern.columns,tileH=448/mosaicPattern.rows;
+    g.fillStyle='#172630';g.fillRect(0,0,2048,448);
+    for(let row=0;row<mosaicPattern.rows;row++){
+      for(let column=0;column<mosaicPattern.columns;column++){
+        const x=column*tileW,y=row*tileH;
+        g.fillStyle=BOBBY_MOORE_MOSAIC_PALETTE[mosaicPattern.tiles[row*mosaicPattern.columns+column]];
+        g.fillRect(x+0.8,y+0.8,tileW-1.6,tileH-1.6);
+        g.fillStyle='rgba(255,255,255,.14)';g.fillRect(x+2,y+2,tileW-4,1.3);
+        g.fillStyle='rgba(8,18,26,.24)';g.fillRect(x+2,y+tileH-2.4,tileW-4,1.2);
+      }
+    }
+    g.fillStyle='rgba(12,25,34,.46)';
+    for(let column=16;column<mosaicPattern.columns;column+=16)g.fillRect(column*tileW-0.8,0,1.6,448);
+  });
+  const bridgeMosaicMaterial=new THREE.MeshStandardMaterial({
+    map:bridgeMosaic,roughness:.72,metalness:.015,side:THREE.DoubleSide
+  });
+  bridgeMosaicMaterial.name='bobby-moore-original-ceramic-mosaic';
+
+  for(const side of [-1,1]){
+    box(side*16.9,2.4,30,.8,5.6,16,0xe6e1d7,'stone',true);
+    box(side*16.9,.02,30,1.14,.36,16.25,0x72787a,'granite');
+    box(side*16.9,4.82,30,1.08,.32,16.18,0xd3cbbb,'stone');
+    box(side*16.9,5.03,30,1.12,.12,16.12,0x45535d,'metal-dark');
+    box(side*16.4,.56,30,.16,.18,15.55,0xd0c8b9,'stone');
+    box(side*16.4,4.78,30,.16,.18,15.55,0xd0c8b9,'stone');
+
+    const mosaic=new THREE.Mesh(new THREE.PlaneGeometry(15.35,3.98),bridgeMosaicMaterial);
+    mosaic.name=`Bobby Moore Bridge ${side<0?'west':'east'} original tilework`;
+    mosaic.position.set(side*16.39,2.67,-30);
+    mosaic.rotation.y=-side*Math.PI/2;
+    if(side<0)mosaic.scale.x=-1;
+    wembleyStatic.add(mosaic);
+
+    for(const s of [22.38,37.62]){
+      box(side*16.39,2.67,s,.14,4.18,.18,0x707b80,'metal-bright');
+    }
+    box(side*11,5.04,30,.24,.1,15.8,0xffefd7,'window-warm');
+    box(0,6.42,30+side*7.9,39,1.12,.18,0x535960,'metal-dark');
+    box(0,7.02,30+side*7.9,39.3,.14,.24,0xd3cbbb,'stone');
+    box(0,5.98,30+side*7.9,39.1,.10,.22,0xb39a69,'metal-bright');
+    for(const x of [-15,-11.25,-7.5,-3.75,0,3.75,7.5,11.25,15]){
+      box(x,6.42,30+side*7.94,.045,.88,.04,0x78838a,'metal-bright');
+    }
+    const signS=30+side*8.14;
+    box(0,5.51,30+side*7.94,14.8,.84,.24,0x29343b,'metal-dark');
+    box(0,5.51,30+side*8.07,14.36,.68,.10,0xb39a69,'metal-bright');
+    sign(0,5.51,signS,14,.62,'BOBBY MOORE BRIDGE','#173c61',side>0);
+  }
   // Light transverse Portuguese granite accent courses across Olympic Way every 12 m
   for (let s = 24; s < 572; s += 12) {
     if (Math.abs(s - 230) < 7) continue;
@@ -291,6 +363,30 @@ export function build(scene, renderer) {
   // Side pavements connecting Bridge Road past the station east & west wings to the Olympic Way landing
   for (const sx of [-26.8, 26.8]) {
     box(sx, 5.03, -5.2, 5.4, 0.10, 14.8, 0xcacdd2, 'paving');
+  }
+  // Visible boundaries for the raised overbridge: a low brick parapet along
+  // the southern deck edge outside the station frontage and side openings,
+  // plus steel balustrades at the south end and cutting edge of both side
+  // pavements. Previously the walkable limit sat on open-looking ground.
+  for (const [a, b] of [[-165, -29.5], [29.5, 165]]) {
+    box((a + b) / 2, 5.58, -10.18, b - a, 1.10, 0.16, 0x8d4e3f, 'brick-red');
+    box((a + b) / 2, 6.20, -10.18, b - a + 0.12, 0.14, 0.44, 0xdad4c7, 'stone');
+    beam(V(a, 6.44, -10.18), V(b, 6.44, -10.18), 0.05, 0x9aa3ab, 'metal-bright');
+    walls.push([a, b, -10.34, -10.02]);
+  }
+  for (const side of [-1, 1]) {
+    const sx = side * 26.8;
+    // South end of the side pavement (s = 2.2): balustrade across the walk.
+    box(sx, 5.58, 2.22, 5.44, 1.06, 0.10, 0x3a4955, 'metal-dark');
+    box(sx, 6.14, 2.22, 5.44, 0.08, 0.14, 0xb8c1c7, 'metal-bright');
+    walls.push([Math.min(side * 24.1, side * 29.5), Math.max(side * 24.1, side * 29.5), 2.12, 2.34]);
+    // Cutting-side rail along the outer edge and the short inner rail beside
+    // the stair void south of the station facade.
+    box(side * 29.56, 5.58, -5.2, 0.09, 1.04, 14.8, 0x3a4955, 'metal-dark');
+    box(side * 29.56, 6.12, -5.2, 0.13, 0.07, 14.8, 0xb8c1c7, 'metal-bright');
+    walls.push([Math.min(side * 29.5, side * 29.7), Math.max(side * 29.5, side * 29.7), -12.6, 2.2]);
+    box(side * 24.16, 5.58, -0.4, 0.09, 1.04, 5.2, 0x3a4955, 'metal-dark');
+    walls.push([Math.min(side * 24.1, side * 24.3), Math.max(side * 24.1, side * 24.3), -3.0, 2.2]);
   }
 
   // Main Bridge Road (A4089) Step-Free Station Frontage (north face at s = -11.0, facing -s)
@@ -495,12 +591,24 @@ export function build(scene, renderer) {
       box(0, landingLevel + 0.025, landingStart + STATION_LANDING - 0.14, stairWidth - 0.3, 0.035, 0.08, 0xd5cdb7, 'stone');
     }
   }
+  // Stone copings give the stair's existing walkable width a visible edge.
+  for (const side of [-1, 1]) {
+    for (let s0 = 0; s0 < STATION_STEPS_END; s0 += 1.9) {
+      const s1 = Math.min(STATION_STEPS_END, s0 + 1.9), sMid = (s0 + s1) / 2;
+      const yTop = stationStairsY(sMid) + 0.92;
+      const yBase = Math.max(0, terrainY(side * 12.2, sMid) - 0.35);
+      box(side * 11.42, (yTop + yBase) / 2, sMid, 0.34, Math.max(0.3, yTop - yBase), s1 - s0 + 0.02, 0xc8c7c1, 'granite');
+      box(side * 11.42, yTop + 0.04, sMid, 0.5, 0.1, s1 - s0 + 0.04, 0xdad4c7, 'stone');
+    }
+    walls.push([Math.min(side * 11.2, side * 11.6), Math.max(side * 11.2, side * 11.6), 0, STATION_STEPS_END]);
+  }
 
   // ------------------------------------------------ Street Furniture, Baker Street & Night Lamps
   const furniture = buildFurniture(wembleyStatic, surfaces);
   walls.push(...furniture.walls);
 
   const bakerStreet = buildBakerStreetScene(scene, surfaces);
+  addBakerLandmarks(bakerStreet.group, S, walls);
   const park=buildPark(bakerStreet.group, furniture.lamps, renderer);
   walls.push(...bakerStreet.walls);
   furniture.lamps.push(...bakerStreet.lamps);
@@ -662,7 +770,7 @@ export function build(scene, renderer) {
       if (dest === 'ambika') return 'ambika';
       if (dest.startsWith('westminster')) return 'campus';
       if (dest.startsWith('novotel') || dest === 'troubadour' || dest === 'greenwich') return 'hotel';
-      if (dest.startsWith('outlet-') || ['boxpark', 'market', 'butlers', 'sainsburys', 'station'].includes(dest)) return 'retail';
+      if (dest.startsWith('outlet-') || ['boxpark', 'market', 'butlers', 'sainsburys', 'quadrant', 'station'].includes(dest)) return 'retail';
       return 'residence';
     }
     if (env?.zone === 'pitch' && (evening || env?.mode === 'matchday')) return 'stadium-match';

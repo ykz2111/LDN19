@@ -151,7 +151,7 @@ export function platform(index, met, back) {
   if (index === BAKER_INDEX) return met ? (back ? 2 : 3) : (back ? 10 : 7);
   if (index === BOND_INDEX) return back ? 3 : 4;
   if (index === GREEN_PARK_INDEX) return back ? 5 : 6;
-  if (index === WESTMINSTER_INDEX) return back ? 3 : 4;
+  if (index === WESTMINSTER_INDEX) return back ? 4 : 3;
   if (index === WATERLOO_INDEX) return back ? 5 : 6;
   if (index === LONDON_BRIDGE_INDEX) return back ? 3 : 4;
   if (index === NORTH_GREENWICH_INDEX) return back ? 1 : 3;
@@ -200,24 +200,24 @@ export const STATION_META = {
     interchangeLine: 'Circle & District'
   },
   [WATERLOO_INDEX]: {
-    sub: 'Jubilee   ·   Bakerloo   /   Northern   /   Rail',
-    exitLabel: 'Southbank  /  London Eye',
-    exitAction: 'Exit to Southbank',
+    sub: 'Jubilee   ·   Bakerloo / Northern / Waterloo & City / Rail',
+    exitLabel: 'York Road  /  South Bank',
+    exitAction: 'Exit to York Road',
     district: 'waterloo',
     escalator: true,
     accent: 0x5d7285,
     jleStyle: 'waterloo',
-    interchangeLine: 'Bakerloo / Northern / Rail'
+    interchangeLine: 'Bakerloo / Northern / Waterloo & City / Rail'
   },
   [SOUTHWARK_INDEX]: {
-    sub: 'Jubilee   ·   Tate Modern   /   Bankside',
-    exitLabel: 'Tate Modern  /  Bankside',
-    exitAction: 'Exit to Bankside',
+    sub: 'Jubilee   ·   Waterloo East / National Rail',
+    exitLabel: 'Blackfriars Road  /  Bankside',
+    exitAction: 'Exit to Blackfriars Road',
     district: 'southwark',
     escalator: true,
     accent: 0x1c5aa6,
     jleStyle: 'southwark',
-    interchangeLine: 'Tate Modern · Bankside'
+    interchangeLine: 'Waterloo East · National Rail'
   },
   [LONDON_BRIDGE_INDEX]: {
     sub: 'Jubilee   ·   Northern   /   National Rail',

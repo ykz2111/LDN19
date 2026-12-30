@@ -51,6 +51,20 @@ function contact(x,s,upper=false){
  assert.ok(hits.some(hit=>Math.abs(hit.distance-1)<.06),`Missing deck at ${x},${s} floor ${h}`);
 }
 for(const {x,s} of stops)contact(x,s);
+const shard=scene.district.getObjectByName('The Shard');
+const station=stops.find(stop=>stop.id==='river-london');
+const tower=shard.getWorldPosition(new T.Vector3());
+assert.ok(-tower.z > station.s && tower.x < station.x, 'Shard must be south-east of the Underground entrance');
+assert.ok(Math.hypot(tower.x-station.x,-tower.z-station.s)<260, 'Shard and London Bridge station must be neighbours');
+const clearance=new T.Raycaster(new T.Vector3(),new T.Vector3(0,1,0),0,2.1);
+for(const {points} of walks.slice(2))for(let i=1;i<points.length;i++){
+  const [a,b]=points[i-1],[u,v]=points[i],n=Math.ceil(Math.hypot(a-u,b-v)/8);
+  for(let j=0;j<=n;j++){
+    const x=a+(u-a)*j/n,s=b+(v-b)*j/n;
+    clearance.ray.origin.set(x,floor(x,s)+.1,-s);
+    assert.equal(clearance.intersectObjects(support,false).length,0,`Blocked walking headroom at ${x},${s}`);
+  }
+}
 for(const {points} of walks)for(let i=1;i<points.length;i++){
  const [x,s]=points[i-1],[a,b]=points[i];
  for(let j=0;j<=10;j++)contact(x+(a-x)*j/10,s+(b-s)*j/10);

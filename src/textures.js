@@ -1,5 +1,10 @@
 import * as THREE from 'three';
 import { attachRelief, configurePhotoAnisotropy, photoFinish } from './photoSurfaces.js';
+import { setCanvasAnisotropy } from './interiorKit.js';
+import { readPreference } from './quality.js';
+
+export const promenadeTextureSize = (mobile, preference, maxSize) =>
+  mobile ? 512 : preference === 'cinematic' && maxSize >= 4096 ? 4096 : 1024;
 
 // Surfaces for the city.
 //
@@ -56,6 +61,9 @@ function fbm(size, seed, octaves = 4) {
 /// lowers it on a touch device before any canvas is drawn, so a phone pays for
 /// the smaller bitmap instead of drawing 1024 px and then discarding most of it.
 let RES = 1;
+// Raised from the 4x default to the renderer's own limit once the device is
+// known, so paving and sky horizons stay sharp at grazing angles.
+let MAX_ANISO = 4;
 
 function tile(px) {
   return Math.max(64, Math.round(px * RES));
@@ -79,7 +87,7 @@ function texture(element, repeat = 1, srgb = true) {
   map.generateMipmaps = true;
   map.minFilter = THREE.LinearMipmapLinearFilter;
   map.magFilter = THREE.LinearFilter;
-  map.anisotropy = 4;
+  map.anisotropy = MAX_ANISO;
   return map;
 }
 
@@ -262,8 +270,8 @@ function pavingTexture(columns = 6, rows = 4) {
 
 /// Ketley Staffordshire blue clay pavers (200 x 100 mm in 45-deg herringbone)
 /// as laid along Olympic Way from the station ramp to Samovar Space.
-function ketleyPavingTexture() {
-  const size = tile(1024), { albedo, height, a, h } = surface(size);
+function ketleyPavingTexture(size) {
+  const { albedo, height, a, h } = surface(size);
   const metres = 2.4;
   // Rotating the grid by 45° sends each 2.4 m tile translation to
   // (16, ±16) half bricks. The two-unit by one-unit bond stays periodic.
@@ -986,6 +994,8 @@ export function createSurfaces(renderer) {
   const anisotropy = Math.min(16, renderer.isWebGPURenderer ?
     renderer.getMaxAnisotropy() : renderer.capabilities.getMaxAnisotropy());
   configurePhotoAnisotropy(anisotropy);
+  MAX_ANISO = Math.max(4, anisotropy);
+  setCanvasAnisotropy(anisotropy);
   // A phone pays for every texel twice: once in memory and once per sample. The
   // pattern survives half resolution at arm's length, so a touch device draws
   // every tile at half size — a quarter of the pixels to move, a quarter of the
@@ -1050,8 +1060,9 @@ export function createSurfaces(renderer) {
   scanned('paving-floor', pavingData, { normal: 2.8 }, {
     color: 0xe4e7ea, roughness: .9, metalness: 0, envMapIntensity: .62
   });
+  const ketleySize = promenadeTextureSize(lite, readPreference('quality'), renderer.capabilities?.maxTextureSize ?? 0);
   register('ketley-paving', {
-    ...pair(ketleyPavingTexture(), { normal: 2.8, anisotropyScale: 1 }),
+    ...pair(ketleyPavingTexture(ketleySize), { normal: 2.8, anisotropyScale: 1 }),
     color: 0xffffff, roughness: 0.78, metalness: 0.04, envMapIntensity: 0.75
   });
 
@@ -1176,10 +1187,10 @@ export function createSurfaces(renderer) {
   // settles the flags, the joints and the banding into one surface rather than
   // leaving a repeated tile running to the horizon.
   const damp = texture(dampTexture(), 1, false);
-  damp.repeat.set(1600 / 64, 1600 / 64);
+  damp.repeat.set(2.4 / 64, 2.4 / 64);
   textures.push(damp);
   const dampMaterial = new THREE.MeshBasicMaterial({
-    map: damp, transparent: true, depthWrite: false,
+    map: damp, transparent: true, depthWrite: false, opacity: 0.18,
     blending: THREE.NormalBlending, toneMapped: false
   });
 

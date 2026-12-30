@@ -1,7 +1,7 @@
 import { InterchangeRun } from './interchange.js';
 import { BAKER_ENTRIES, bakerStreetAt, nearBakerEntry } from './bakerPlan.js';
 import { atWharf } from './wharfPlan.js';
-import { riverside, point as riverPoint } from './thamesPlan.js';
+import { riverside, portals as THAMES_PORTALS } from './thamesPlan.js';
 import { addText, addButton, setDirectoryOpen } from './hud.js';
 import { registerIcons } from './icons.js';
 import { announcement, announcementCaption } from './announcements.js';
@@ -14,8 +14,7 @@ import {
   MUSIC_CHANNELS, updateTubeAudio, playBuskerTip, silenceTubeAudio
 } from './tubeAudio.js';
 import {
-  JUB_STOPS, WEMBLEY_INDEX, FINCHLEY, BAKER_INDEX, WESTMINSTER_INDEX,
-  WATERLOO_INDEX, SOUTHWARK_INDEX, LONDON_BRIDGE_INDEX, CANARY_WHARF_INDEX,
+  JUB_STOPS, WEMBLEY_INDEX, FINCHLEY, BAKER_INDEX, CANARY_WHARF_INDEX,
   NORTH_GREENWICH_INDEX, JLE_START, STATION_META,
   serviceTerminus, serviceContains, isInterchange, isJleStation,
   directionLabel, stationExit, nextStop, legSeconds, stationS,
@@ -27,13 +26,6 @@ const ease = t => .5 - .5 * Math.cos(Math.PI * clamp(t, 0, 1));
 const keys = ['KeyT', 'KeyC', 'KeyX', 'KeyH'];
 const doorway = DOORS[2];
 const riding = p => p.bicycle?.mounted || p.scooters?.mounted || p.traffic?.mounted;
-
-const THAMES_PORTALS = [
-  { stop: WESTMINSTER_INDEX, ...riverPoint([-55, -8]), radius: 16, exitYaw: -0.41 },
-  { stop: WATERLOO_INDEX, ...riverPoint([415, -290]), radius: 14, exitYaw: 2.08 },
-  { stop: SOUTHWARK_INDEX, ...riverPoint([1790, -910]), radius: 14, exitYaw: 0 },
-  { stop: LONDON_BRIDGE_INDEX, ...riverPoint([2810, -818]), radius: 16, exitYaw: Math.PI }
-];
 
 export function nearbyStation(p) {
   if (p.interiors?.active) {
@@ -279,7 +271,7 @@ export class Tube {
           <strong>${c.label}</strong><span>${c.desc}</span>
         </button>`
       ).join('');
-      bodyHtml = `${buskerHtml}<div class="lounge-section-title">AUDIO CHANNEL (U TO CYCLE)</div><div class="lounge-list">${channelsHtml}</div>`;
+      bodyHtml = `${buskerHtml}<div class="lounge-section-title">UK RADIO</div><a class="lounge-channel" href="https://www.bbc.co.uk/sounds/play/live:bbc_radio_fourfm" target="_blank" rel="noopener noreferrer"><strong>BBC Radio 4</strong><span>Listen live on the BBC site · opens separately</span></a><div class="lounge-section-title">AUDIO CHANNEL (U TO CYCLE)</div><div class="lounge-list">${channelsHtml}</div>`;
     } else if (tab === 'chat') {
       const items = this.life.chatHistory.length
         ? this.life.chatHistory.map(c =>
@@ -635,7 +627,7 @@ export class Tube {
       p.interiors.s = 6;
       p.yaw = 0;
       p.pitch = .14;
-      p.game.postfx?.reset();
+      p.game.cameraHistory.cut();
       this.syncVenueEntry(true);
       return;
     }
@@ -671,7 +663,7 @@ export class Tube {
     p.v = 0;
     p.pitch = .055;
     this.phase('street');
-    p.game.postfx?.reset();
+    p.game.cameraHistory.cut();
     this.update(0, 0, 0);
     if (viaHall && stop === WEMBLEY_INDEX) p.arriveInStationHall?.();
   }
@@ -690,7 +682,7 @@ export class Tube {
     this.p.pitch = .055;
     this.p.yaw = this.side * .45;
     this.phase('platform');
-    this.p.game.postfx?.reset();
+    this.p.game.cameraHistory.cut();
   }
 
   act(i) {
@@ -708,13 +700,13 @@ export class Tube {
       this.layers.setExitSign('Way out  ↑', exitMeta.exitLabel || JUB_STOPS[this.stop]);
       p.yaw = 0; p.pitch = .34;
       this.phase('exit');
-      p.game.postfx?.reset();
+      p.game.cameraHistory.cut();
     } else if (i === 3) {
       if (this.mode === 'heritage') return this.stand(true);
       this.x = 0; this.s = -4;
       p.yaw = .28; p.pitch = .23;
       this.phase('heritage');
-      p.game.postfx?.reset();
+      p.game.cameraHistory.cut();
     } else if (this.mode === 'platform') {
       if (i === 1) {
         if (this.interchange) this.met = !this.met;
@@ -790,7 +782,7 @@ export class Tube {
           if (chip) chip.textContent = p.touch ? 'Tube' : '';
         }
       }
-      action.hidden = hidden;
+      if (action.hidden !== hidden) action.hidden = hidden;
       return false;
     }
     if (this.loungeOpen) { a = 0; b = 0; }
