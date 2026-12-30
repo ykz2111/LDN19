@@ -825,22 +825,34 @@ export function createPlanarReflector(renderer, {
   guardScale = 1.18,
   maxSize = 768
 } = {}) {
-  // The oblique near-plane equation below assumes OpenGL clip depth.
-  if (!renderer || renderer.isWebGPURenderer) return null;
+  if (!renderer) return null;
 
-  const canHalfFloat = renderer.capabilities?.isWebGL2 && (
+  const isWebGPU = !!renderer.isWebGPURenderer;
+
+  // WebGL path: check half-float support for higher-precision reflections.
+  const canHalfFloat = !isWebGPU && renderer.capabilities?.isWebGL2 && (
     renderer.extensions?.has('EXT_color_buffer_float') ||
     renderer.extensions?.has('EXT_color_buffer_half_float')
   );
 
-  const target = new THREE.WebGLRenderTarget(512, 512, {
-    type: canHalfFloat ? THREE.HalfFloatType : THREE.UnsignedByteType,
-    minFilter: THREE.LinearFilter,
-    magFilter: THREE.LinearFilter,
-    depthBuffer: true,
-    stencilBuffer: false,
-    generateMipmaps: false
-  });
+  // WebGPU uses the base RenderTarget; WebGL uses WebGLRenderTarget.
+  const target = isWebGPU
+    ? new THREE.RenderTarget(512, 512, {
+        type: THREE.HalfFloatType,
+        minFilter: THREE.LinearFilter,
+        magFilter: THREE.LinearFilter,
+        depthBuffer: true,
+        stencilBuffer: false,
+        generateMipmaps: false
+      })
+    : new THREE.WebGLRenderTarget(512, 512, {
+        type: canHalfFloat ? THREE.HalfFloatType : THREE.UnsignedByteType,
+        minFilter: THREE.LinearFilter,
+        magFilter: THREE.LinearFilter,
+        depthBuffer: true,
+        stencilBuffer: false,
+        generateMipmaps: false
+      });
 
   const virtualCam = new THREE.PerspectiveCamera();
   const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -waterY + 0.04);
@@ -899,33 +911,52 @@ export function createPlanarReflector(renderer, {
     virtualCam.updateProjectionMatrix();
 
     // Apply Lengyel oblique near-plane clipping at y = waterY - 0.04 in view space.
+    // WebGPU uses [0,1] clip depth; WebGL uses [-1,1]. The q-corner and row-3
+    // replacement differ between the two conventions.
     plane.set(new THREE.Vector3(0, 1, 0), -waterY + 0.04);
     plane.applyMatrix4(virtualCam.matrixWorldInverse);
     clipPlane.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant);
     const proj = virtualCam.projectionMatrix;
-    q.x = (Math.sign(clipPlane.x) + proj.elements[8]) / proj.elements[0];
-    q.y = (Math.sign(clipPlane.y) + proj.elements[9]) / proj.elements[5];
-    q.z = -1.0;
-    q.w = (1.0 + proj.elements[10]) / proj.elements[14];
-    const dotCQ = clipPlane.dot(q);
-    if (Math.abs(dotCQ) > 1e-4) {
-      clipPlane.multiplyScalar(2.0 / dotCQ);
-      proj.elements[2] = clipPlane.x;
-      proj.elements[6] = clipPlane.y;
-      proj.elements[10] = clipPlane.z + 1.0;
-      proj.elements[14] = clipPlane.w;
+    if (isWebGPU) {
+      // WebGPU / reversed-Z [0,1]: the near corner in clip space maps z=0.
+      q.x = (Math.sign(clipPlane.x) + proj.elements[8]) / proj.elements[0];
+      q.y = (Math.sign(clipPlane.y) + proj.elements[9]) / proj.elements[5];
+      q.z = -1.0;
+      q.w = proj.elements[10] / proj.elements[14];
+      const dotCQ = clipPlane.dot(q);
+      if (Math.abs(dotCQ) > 1e-4) {
+        clipPlane.multiplyScalar(1.0 / dotCQ);
+        proj.elements[2] = clipPlane.x;
+        proj.elements[6] = clipPlane.y;
+        proj.elements[10] = clipPlane.z;
+        proj.elements[14] = clipPlane.w;
+      }
+    } else {
+      // OpenGL [-1,1] clip depth (original Lengyel formulation).
+      q.x = (Math.sign(clipPlane.x) + proj.elements[8]) / proj.elements[0];
+      q.y = (Math.sign(clipPlane.y) + proj.elements[9]) / proj.elements[5];
+      q.z = -1.0;
+      q.w = (1.0 + proj.elements[10]) / proj.elements[14];
+      const dotCQ = clipPlane.dot(q);
+      if (Math.abs(dotCQ) > 1e-4) {
+        clipPlane.multiplyScalar(2.0 / dotCQ);
+        proj.elements[2] = clipPlane.x;
+        proj.elements[6] = clipPlane.y;
+        proj.elements[10] = clipPlane.z + 1.0;
+        proj.elements[14] = clipPlane.w;
+      }
     }
 
     viewProjection.multiplyMatrices(proj, virtualCam.matrixWorldInverse);
 
     const prevTarget = renderer.getRenderTarget();
-    const prevAutoUpdate = renderer.shadowMap.autoUpdate;
+    const prevAutoUpdate = renderer.shadowMap?.autoUpdate ?? false;
     const prevWaterVis = waterMesh ? waterMesh.visible : false;
     const prevHidden = hiddenObjects.map(o => o ? o.visible : false);
 
     if (waterMesh) waterMesh.visible = false;
     for (const o of hiddenObjects) if (o) o.visible = false;
-    renderer.shadowMap.autoUpdate = false;
+    if (renderer.shadowMap) renderer.shadowMap.autoUpdate = false;
 
     try {
       renderer.setRenderTarget(target);
@@ -934,7 +965,7 @@ export function createPlanarReflector(renderer, {
       active = true;
     } finally {
       renderer.setRenderTarget(prevTarget);
-      renderer.shadowMap.autoUpdate = prevAutoUpdate;
+      if (renderer.shadowMap) renderer.shadowMap.autoUpdate = prevAutoUpdate;
       if (waterMesh) waterMesh.visible = prevWaterVis;
       for (let i = 0; i < hiddenObjects.length; i++) {
         if (hiddenObjects[i]) hiddenObjects[i].visible = prevHidden[i];
