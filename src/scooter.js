@@ -308,9 +308,8 @@ export class ScooterFleet {
       travelled += step;
     }
     this.wheelSpin += travelled / 0.16;
-    for (const wheel of [item.group.userData.frontWheel, item.group.userData.rearWheel]) {
-      wheel.rotation.x = this.wheelSpin;
-    }
+    item.group.userData.frontWheel.rotation.x = this.wheelSpin;
+    item.group.userData.rearWheel.rotation.x = this.wheelSpin;
   }
 
   get x() { return this.rider?.x ?? 0; }

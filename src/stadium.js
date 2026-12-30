@@ -1,5 +1,9 @@
 import { buildBowl } from './bowl.js';
 import * as THREE from 'three';
+
+// Scratch colour for the evening glow-hoop pulse in update(): hoisted so the
+// hot loop reuses one object instead of allocating a new Colour every frame.
+const glowTint = new THREE.Color();
 import {
   OLYMPIC_STEPS,
   OLYMPIC_FLIGHT_TREAD,
@@ -504,6 +508,7 @@ export function addStadium({ root, textures, registerNight }) {
     nctx.beginPath(); nctx.moveTo(0, i); nctx.lineTo(64, i); nctx.stroke();
   }
   const netTex = new THREE.CanvasTexture(netCanvas);
+  netTex.colorSpace = THREE.SRGBColorSpace;
   netTex.wrapS = netTex.wrapT = THREE.RepeatWrapping;
   netTex.repeat.set(14, 6);
   const netMat = new THREE.MeshStandardMaterial({
@@ -1045,10 +1050,9 @@ export function addStadium({ root, textures, registerNight }) {
       const floodPower = env?.zone === 'pitch' && (env?.evening || match) ? (env?.evening && match ? 780 : 310) : 0;
       for (const fl of pitchFloods) fl.intensity = floodPower;
       if(env?.evening && glowHoops){
-        const tint=new THREE.Color();
         for(let i=0;i<glowHoops.count;i++){
           const red=match?Math.pow(.5+.5*Math.cos(i*.52-elapsed*1.35),2):0;
-          glowHoops.setColorAt(i,tint.setRGB(3.2,2.95-red*2.9,3.8-red*3.68));
+          glowHoops.setColorAt(i,glowTint.setRGB(3.2,2.95-red*2.9,3.8-red*3.68));
         }
         glowHoops.instanceColor.needsUpdate=true;
       }

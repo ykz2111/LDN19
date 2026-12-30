@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {baseRoom,finishRoom,ceilingLight} from './roomBase.js';
+import {baseRoom,finishRoom,ceilingLight,doormat} from './roomBase.js';
 import {plaque,fabricationLab} from './campus.js';
 import {campusLevel,escalatorFloor,onTread} from './publicAccessPlan.js';
 import {campusModel} from '../assets/meshes/campus.js';
@@ -59,6 +59,25 @@ function liftLobby(k,spec){
     plaque(k,spec.name,0,3.35,spec.depth-.2,Math.min(11,spec.width-4));
     plaque(k,'ESTIMATED VISITOR LAYOUT',0,2.8,spec.depth-.2,6);
   }
+}
+
+// Every public room receives a threshold at the lift-bank / entry line: a metal
+// sill, a contrasting safety edge and a named entry mat. Checked by
+// tools/districtAudit.test.mjs so a new public room cannot omit one.
+function entryThreshold(k,spec,level){
+  const accent=level?.accent??'#b08a54';
+  const accentHex=parseInt(accent.slice(1),16);
+  const group=spec.lift?.group;
+  const title=level?`${level.code} · ${level.name}`
+    :group==='arena'?(spec.kind==='arena'?'SSE ARENA · AUDITORIUM':'SSE ARENA · FOYER')
+    :group==='outlet'?(spec.kind==='cinema'?'LEVEL 4 · CINEMA':spec.kind==='food'?'OUTLET · DINING TERRACE':'OUTLET · SHOPPING')
+    :spec.name.toUpperCase();
+  k.ibox('satin',0x9aa3a8,0,.008,.34,2.9,.016,.22);
+  k.ibox('matte',accentHex,0,.006,.49,2.6,.012,.055);
+  const mat=doormat(k,title,'REPRESENTATIVE INTERIOR · ESTIMATED',accent,2.35,.82);
+  mat.name='entry-threshold';
+  mat.userData.threshold=true;
+  return mat;
 }
 
 function campusSpaceBuilder(group,kit){
@@ -122,6 +141,7 @@ export function buildPublicRoom(id,surfaces,spec){
   group.name=id;
   liftLobby(k,spec);
   const level=campusLevel(id);
+  entryThreshold(k,spec,level);
   const campusSpace=level?campusSpaceBuilder(group,k):null;
   const zones=[];
   // One door schedule drives the corridor plates, coloured reveals and room
@@ -294,14 +314,25 @@ export function buildPublicRoom(id,surfaces,spec){
     plaque(k,'LIFTS · STEP-FREE TO EVERY LEVEL',0,3.8,7.5,6);
   }else if(spec.kind==='arena'||spec.kind==='cinema'){
     const cinema=spec.kind==='cinema';
-    const start=cinema?11:16,rows=cinema?9:14;
+    const start=cinema?11:16,rows=cinema?9:14,rowStep=cinema?1.5:2.5;
     for(let row=0;row<rows;row++){
-      const s=start+row*(cinema?1.5:2.5),rise=row*.22;
+      const s=start+row*rowStep,rise=row*.22;
       for(const side of [-1,1]){
         const half=cinema?6:11,x=side*(half+2);
         k.ibox('matte',0x40434a,x,rise/2,s,half*2,rise+.02,cinema?1.4:2.3);
         k.solid(x,s,half+.2,cinema?.72:1.2);
         for(let i=0;i<(cinema?12:22);i++)seat(k,side*(3+i*.88),s,rise,true);
+        // Low-level step lights mark each tier edge along the central aisle.
+        k.ibox('glow',0xffd8a0,side*2.5,rise+.026,s-(cinema?.7:1.15)+.05,.34,.02,.035);
+      }
+    }
+    // Guarded handrails follow the two aisle edges from the entry to the top tier.
+    for(const side of [-1,1]){
+      const railX=side*2.25;
+      k.irod('metal',0x7d868c,railX,.94,start-1.3,railX,.94+(rows-1)*.22,start+(rows-1)*rowStep,.03);
+      for(let row=0;row<rows;row+=2){
+        const s=start+row*rowStep,rise=row*.22;
+        k.ibox('metal',0x5c656b,railX,rise+.47,s,.045,.94,.045);
       }
     }
     k.ibox('matte',0x20252d,0,cinema?4:1,d-8,cinema?23:32,cinema?8:2,cinema?.2:10);
@@ -309,6 +340,7 @@ export function buildPublicRoom(id,surfaces,spec){
     if(cinema){
       k.ibox('glow',0xb0bec3,0,4.6,d-8.15,21,5.5,.04);
       plaque(k,'CINEMA · NO FILM PLAYING',0,3.5,d-8.2,10);
+      plaque(k,'LOBBY & CONCESSIONS · EST.',0,2.6,4.1,6.5);
     }else{
       for(const x of [-16,16])k.ibox('metal',0x272d32,x,9,d-10,.5,18,.5);
       k.ibox('metal',0x272d32,0,18,d-10,32,.5,.5);
@@ -320,6 +352,8 @@ export function buildPublicRoom(id,surfaces,spec){
   if(spec.escalators)escalators(base);
   if(spec.links?.some(link=>link.arrivalFloor>0))plaque(k,'DOWN ESCALATOR · USE ARROW',-8,2.8,5.5,4);
   const room=finishRoom(base);
+  room.threshold=Boolean(group.getObjectByName('entry-threshold'));
+  room.aisleCirculation=spec.kind==='arena'||spec.kind==='cinema';
   if(level)room.zoneAt=(x,s)=>{
     for(const z of zones)if(x*z.side>z.inner&&x*z.side<z.outer&&s>z.front&&s<z.rear)return z.name;
     return null;

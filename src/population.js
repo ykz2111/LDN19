@@ -816,6 +816,14 @@ export class WorldPopulation {
                 this.queue.shift(); a.activity='collect'; a.purchased=true; a.until=now+1;
               }
             }else a.activity='carry';
+          }else if(a.river && a.role==='tourist' && rainFactor<.35){
+            // Look towards the nearest authored viewpoint before turning back.
+            let best=Infinity;
+            for(const stop of riverStops){
+              const d=(stop.x-a.x)**2+(stop.s-a.s)**2;
+              if(d<best){best=d;a.yaw=Math.PI-stop.yaw;}
+            }
+            a.until=now+(a.targetIdx?3.5:2);
           }else if(a.office && (a.targetIdx===0||a.targetIdx===4)){
             a.activity=a.targetIdx===0?'station':'office';
             a.until=now+2.5;

@@ -67,8 +67,8 @@ export async function preloadHeroModels(renderer) {
     try {
       const { createAssetLoader } = await import('./assetLoader.js');
       const loader = createAssetLoader({ renderer });
-      for (const [key, definition] of Object.entries(HERO_MODELS)) {
-        if (templates.has(key)) continue;
+      await Promise.all(Object.entries(HERO_MODELS).map(async ([key, definition]) => {
+        if (templates.has(key)) return;
         try {
           const model = await loader.loadModel(definition.url);
           model.traverse(object => {
@@ -83,7 +83,7 @@ export async function preloadHeroModels(renderer) {
         } catch (error) {
           console.warn('Hero GLB unavailable:', definition.url, error);
         }
-      }
+      }));
       loader.dispose();
     } catch (error) {
       console.warn('Hero GLB loader unavailable', error);

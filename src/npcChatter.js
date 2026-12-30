@@ -96,14 +96,14 @@ export const WORLD_EXCHANGES = [
     ],
   },
   {
-    id: 'boxpark', area: 'world', zones: ['boxpark'], anchor: null,
+    id: 'boxpark', area: 'world', zones: ['boxpark'], anchor: null, when: { evening: true },
     lines: [
       line('Rhys', '“BOXPARK Radio is playing again. The food hall is packed tonight.”', 'world/boxpark-01'),
       line('Zara', '“I’ve got the table by the window. Order the halloumi wrap, trust me.”', 'world/boxpark-02'),
     ],
   },
   {
-    id: 'market', area: 'world', zones: ['market'], anchor: null,
+    id: 'market', area: 'world', zones: ['market'], anchor: null, when: { evening: false },
     lines: [
       line('Trader', '“Fresh bread, still warm. Last few loaves of the afternoon.”', 'world/market-01'),
       line('Customer', '“I’ll take one, and a slice of the lemon cake as well, please.”', 'world/market-02'),
@@ -126,14 +126,14 @@ export const WORLD_EXCHANGES = [
     ],
   },
   {
-    id: 'thames-walk', area: 'world', zones: ['thames'], anchor: null,
+    id: 'thames-walk', area: 'world', zones: ['thames'], anchor: null, when: { evening: false, dry: true },
     lines: [
       line('Tourist', '“Hold still by the railing. I want the river and Big Ben in the same photo.”', 'world/thames-walk-01'),
       line('Jogger', '“Lovely morning for it. The gulls are out and the boat is coming under the bridge.”', 'world/thames-walk-02'),
     ],
   },
   {
-    id: 'regents-park', area: 'world', zones: ['park'], anchor: null,
+    id: 'regents-park', area: 'world', zones: ['park'], anchor: null, when: { evening: false },
     lines: [
       line('Dog walker', '“The lake is just beyond the trees. The ducks have been very vocal this morning.”', 'world/regents-park-01'),
       line('Local', '“It’s peaceful here after the Marylebone Road traffic. Listen to those birds.”', 'world/regents-park-02'),
@@ -147,14 +147,14 @@ export const WORLD_EXCHANGES = [
     ],
   },
   {
-    id: 'novotel-lobby', area: 'world', zones: ['hotel'], anchor: null,
+    id: 'novotel-lobby', area: 'world', zones: ['hotel'], anchor: null, when: { evening: true },
     lines: [
       line('Guest', '“Is Chill FM always on in the Novotel lobby? It’s a lovely way to arrive in Wembley.”', 'world/novotel-lobby-01'),
       line('Receptionist', '“Every evening. If you’re heading to the arena, Olympic Way is a two-minute walk.”', 'world/novotel-lobby-02'),
     ],
   },
   {
-    id: 'station-hall', area: 'world', zones: ['station'], anchor: null,
+    id: 'station-hall', area: 'world', zones: ['station'], anchor: null, when: { dry: true },
     lines: [
       line('Commuter', '“Wembley Park Travel Radio says drizzle later. Did you bring a coat?”', 'world/station-hall-01'),
       line('Visitor', '“No, but I’ve got a ticket to The O two. I’ll risk it and take the Jubilee.”', 'world/station-hall-02'),
@@ -175,7 +175,7 @@ export const WORLD_EXCHANGES = [
     ],
   },
   {
-    id: 'o2-arena', area: 'world', zones: ['o2'], anchor: null,
+    id: 'o2-arena', area: 'world', zones: ['o2'], anchor: null, when: { evening: true },
     lines: [
       line('Concertgoer', '“The O two looks incredible all lit up. Our seats are on the upper level.”', 'world/o2-arena-01'),
       line('Friend', '“Let’s grab a drink on Entertainment Avenue before the support act starts.”', 'world/o2-arena-02'),
@@ -199,15 +199,34 @@ export const BUSKER_REPLY_BY_STOP = {
 
 let activeChatter = null;
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
-const cooldown = () => 30 + Math.random() * 30;
+const RECENT_EXCHANGE_SECONDS = 150;
+function seededRandom(seed) {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let value = Math.imul(state ^ (state >>> 15), 1 | state);
+    value = (value + Math.imul(value ^ (value >>> 7), 61 | value)) ^ value;
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function fitsConditions(exchange, context) {
+  const when = exchange.when;
+  if (!when) return true;
+  if (when.evening !== undefined && !!context.evening !== when.evening) return false;
+  if (when.dry && (context.weather?.wet || context.weather?.snow)) return false;
+  return true;
+}
 
 export class NpcChatter {
-  constructor({ camera = null, onCaption, onClear } = {}) {
+  constructor({ camera = null, onCaption, onClear, seed = 20191105 } = {}) {
     this.camera = camera;
     this.onCaption = onCaption;
     this.onClear = onClear;
+    this.random = seededRandom(seed);
     this.cooldown = 6;
     this.used = new Set();
+    this.elapsed = 0;
+    this.recent = new Map();
     this.run = null;
     this.captionVisible = false;
     this.paActive = false;
@@ -233,6 +252,10 @@ export class NpcChatter {
     if (blocked || (run?.area === 'world' && (ctx.disableWorld || run.place !== ctx.place ||
       (this.camera && distance(this.camera.position, run.position) > 16)))) this.stop();
     if (blocked) return;
+    this.elapsed += Math.max(0, dt);
+    for (const [id, playedAt] of this.recent) {
+      if (this.elapsed - playedAt > RECENT_EXCHANGE_SECONDS) this.recent.delete(id);
+    }
     this.advance();
     if (ctx.disableWorld || this.playing || this.blocked) return;
     this.cooldown = Math.max(0, this.cooldown - dt);
@@ -242,7 +265,7 @@ export class NpcChatter {
     const source = near ? { x: near.x, y: near.y, z: -near.s } : ctx.anchor;
     const candidates = [];
     for (const exchange of WORLD_EXCHANGES) {
-      if (!exchange.zones.includes(ctx.zone)) continue;
+      if (!exchange.zones.includes(ctx.zone) || !fitsConditions(exchange, ctx)) continue;
       const anchor = (exchange.anchors || (exchange.anchor ? [exchange.anchor] : [])).find(a =>
         Math.hypot(ctx.x - a.x, ctx.s - a.s) <= a.radius);
       if ((exchange.anchors || exchange.anchor) && !anchor && !ctx.anchor) continue;
@@ -250,15 +273,15 @@ export class NpcChatter {
       if (position && (!camera || distance(camera, position) <= 12)) candidates.push({ exchange, position });
     }
     if (!candidates.length) return;
-    let pool = candidates.filter(({ exchange }) => !this.used.has(exchange.id));
-    if (!pool.length) {
-      for (const { exchange } of candidates) this.used.delete(exchange.id);
-      pool = candidates;
-    }
-    const { exchange, position } = pool[Math.floor(Math.random() * pool.length)];
+    const fresh = candidates.filter(({ exchange }) => !this.recent.has(exchange.id));
+    if (!fresh.length) { this.cooldown = 3; return; }
+    let pool = fresh.filter(({ exchange }) => !this.used.has(exchange.id));
+    if (!pool.length) { this.used.clear(); pool = fresh; }
+    const { exchange, position } = pool[Math.floor(this.random() * pool.length)];
     if (this.playExchange(exchange, { position, place: ctx.place })) {
       this.used.add(exchange.id);
-      this.cooldown = cooldown();
+      this.recent.set(exchange.id, this.elapsed);
+      this.cooldown = 30 + this.random() * 30;
     }
   }
 
@@ -266,7 +289,7 @@ export class NpcChatter {
     const graph = soundGraph();
     if (this.paActive || !graph || !position || !exchange?.lines?.length) return false;
     this.stop();
-    const run = this.run = { graph, position, place, moving, area: exchange.area,
+    const run = this.run = { graph, position, place, moving, area: exchange.area, exchangeId: exchange.id,
       lines: exchange.lines, index: 0, next: Infinity, buffers: null, voice: null };
     void Promise.all(run.lines.map(entry => graph.loadBuffer(entry.clip))).then(buffers => {
       if (this.run !== run) return;

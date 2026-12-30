@@ -2,7 +2,7 @@
 
 ## World overview · November 2019
 
-Start in [Wembley Park](../worldbuilding/locations/wembley-park.md), walk through Arena Square to the outlet or Quadrant Court, or take the Metropolitan or Jubilee to Baker Street for [Marylebone campus](../worldbuilding/locations/marylebone-campus.md). The Jubilee continues to North Greenwich. The older checks below are historical. The [area comparison and corrections](MAP_FIDELITY_PASS.md#real-world-comparison) use TfL station reference points for Westminster, Waterloo, Southwark and London Bridge. The connecting streets are simplified, not measured station footprints. Canary Wharf has a rail connection at B1 and street level.
+Start in [Wembley Park](../worldbuilding/locations/wembley-park.md), walk through Arena Square to the outlet or Quadrant Court, or take the Metropolitan or Jubilee to Baker Street for [Marylebone campus](../worldbuilding/locations/marylebone-campus.md). The Jubilee continues to North Greenwich, with playable street exits at Bond Street, Green Park, Westminster, Waterloo, Southwark, London Bridge, Bermondsey and Canada Water. The older checks below are historical. The [area comparison and corrections](MAP_FIDELITY_PASS.md#real-world-comparison) use TfL station reference points for Westminster, Waterloo, Southwark and London Bridge; the four additional street approaches use TfL StopPoints below. The connecting streets are simplified, not measured station footprints. Canary Wharf has a rail connection at B1 and street level.
 
 [Tesco’s store record](https://www.tesco.com/store-locator/wembley/quadrant-court) distinguishes the Empire Way shop from Wembley Stadium Express. The address is confirmed; the assumed period fit-out, exact threshold, walking distances and historical tenancy dates are not independently verified. Public interiors, stair landings and canopy placement are representative. The arcade display windows do not give access to independent shops; use the four existing outside shop doors.
 
@@ -80,3 +80,17 @@ For photo reuse retain attribution, source and licence links, indicate changes a
 ## Jubilee street approaches
 
 [TfL Unified API StopPoint references](https://api.tfl.gov.uk/StopPoint/940GZZLUBND,940GZZLUGPK,940GZZLUBMY,940GZZLUCWR) (latitude, longitude): Bond Street (51.513362, −0.148795), Green Park (51.506947, −0.142787), Bermondsey (51.497750, −0.063993), Canada Water (51.498053, −0.049667). These station centres use the Westminster-relative projection, not surveyed doors. Oxford Street through Piccadilly and St James’s Park to Parliament Square, and Tower Bridge Road via Jamaica Road to Surrey Quays Road, are estimated pedestrian links. Bends, widths, façades and junctions are schematic, not full neighbourhoods.
+
+Walkability verified 30 December 2026: `tools/thames.mjs` sampled every linked route both ways with continuous floor (138,156 samples, 4,165.2 m), `tools/tube.mjs` checked the four exits, and the full browser verifier with `--journey` (113 pass, 1 existing wall-overlap warning, 0 fail) checked `nearbyStation`, station exit, re-entry and both Finchley Road transfers. These checks validate the game’s simplified routes, not surveyed street geometry.
+
+
+### Evidence limits · November 2019 reconstruction
+
+| Record | Confidence and permitted inference |
+|---|---|
+| TfL StopPoints above, live / undated | High for station centres only. Neither doorway coordinates nor period elevations. |
+| Canary Wharf art map, March 2019 | High for period plaza relationships, not underground dimensions. |
+| Westminster facilities, LDO directory and Arena visitor guides, current | Medium for public functions; no proof of 2019 tenancy, branding or circulation. Campus 1–3, outlet terraces, arena and cinema are representative estimated layouts; access/return tests passed, while visual, accessibility and period accuracy remain unverified. Cinema visit only, no film; a public lobby and concessions are still pending. |
+| Canada Water masterplan permission, 2021 | Excluded as evidence of built 2019 fabric. Jamaica Road and Surrey Quays Road street walls remain illustrative, as do the West End approaches. |
+
+Use factual relationships only; no licence to reproduce drawings, photographs or recordings is inferred. The NPC manifest documents generation provenance, not independent distribution clearance.

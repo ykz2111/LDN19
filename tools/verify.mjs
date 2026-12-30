@@ -613,6 +613,13 @@ const VIEWS = [
   { id: 'campus-library', type:'teleport', dest:'campus-1-interior', pose:[-2.3,23.5,-1.47,-.08] },
   { id: 'campus-cafe', type:'teleport', dest:'campus-2-interior', pose:[8.35,18.8,0,-.12] },
   { id: 'campus-teaching', type:'teleport', dest:'campus-3-interior', pose:[1.2,7.8,1.48,-.08] },
+  // District route and interior audit views (campus 1F-3F, arena, outlet, cinema).
+  { id: 'arena-foyer', label: 'SSE Arena foyer (estimated)', type:'teleport', dest:'wembley-arena-interior', pose:[0,3,0,.02] },
+  { id: 'arena-bowl', label: 'SSE Arena auditorium (estimated)', type:'teleport', dest:'wembley-arena-interior', room:'wembley-arena-bowl', pose:[0,4,0,.06] },
+  { id: 'outlet-arcade', label: 'LDO ground arcade (estimated)', type:'teleport', dest:'outlet-arcade-interior', pose:[0,10,0,.02] },
+  { id: 'outlet-gallery', label: 'LDO upper gallery (estimated)', type:'teleport', dest:'outlet-arcade-interior', room:'outlet-gallery', pose:[0,9,0,.02] },
+  { id: 'outlet-dining', label: 'LDO dining terrace (estimated)', type:'teleport', dest:'outlet-arcade-interior', room:'outlet-dining', pose:[0,12,0,.02] },
+  { id: 'outlet-cinema', label: 'LDO Level 4 cinema (estimated)', type:'teleport', dest:'outlet-arcade-interior', room:'outlet-cinema', pose:[0,3.5,0,.04] },
   { id: 'studio', type:'teleport', dest:'westminster-studio-interior', pose:[0,1.8,-.25,.17], compare:true },
   { id: 'lab', type:'teleport', dest:'westminster-studio-interior', pose:[15,5,.82,-.06] },
   { id: 'gallery', type:'teleport', dest:'westminster-studio-interior', pose:[-10.2,12.5,1.94,-.24,3.6] },
@@ -1711,12 +1718,21 @@ async function main() {
         detail: g.postfx ? 'Half-float '+backend+' postfx pipeline initialized.' : 'postfx returned null (using direct forward fallback).'
       });
 
+      // Adaptive quality can step down during the long input journey. Restore
+      // the baseline profile before C2 diagnostics and captures so their
+      // detailed-tier checks are deterministic.
+      if (g.quality?.profile?.level) {
+        g.setQuality('auto');
+        await window.__verify.waitFrames(2);
+      }
+
       // C2 execution evidence (only when the composite pipeline is active).
       const cityDiag = g.postfx?.diagnostics?.city;
       if (backend === 'webgl') {
         check('c2-city-lighting', Boolean(cityDiag?.active && cityDiag?.gridReady && cityDiag?.horizonReady &&
           cityDiag?.split?.[2] > 50),
-          'cityLighting: CSM splits=' + JSON.stringify(cityDiag?.split ?? null) +
+          'cityLighting: quality=' + g.quality?.name + '/' + g.quality?.profile?.level +
+          ' CSM splits=' + JSON.stringify(cityDiag?.split ?? null) +
           ' grid=' + cityDiag?.gridReady + ' horizon=' + cityDiag?.horizonReady);
         const csm = s.root.children.find(o => o.isDirectionalLight)?.shadow;
         check('c2-csm-atlas', csm?.isCityShadow === true && csm?.mapSize?.x > 0,
@@ -1809,6 +1825,10 @@ async function main() {
           } else if (v.type === 'teleport') {
             s.setEvening(!!v.evening);
             s.teleportTo(v.dest, s.teleport.destination(v.dest));
+            if (v.room && s.interiors?.active) {
+              s.interiors.takeLift({ target: v.room });
+              s.yaw = 0; s.pitch = 0.02;
+            }
             if (v.pose) [s.interiors.x,s.interiors.s,s.yaw,s.pitch,s.interiors.floorY=0] = v.pose;
           } else if (v.type === 'tube') {
             if (s.interiors?.active) s.leaveBuilding();

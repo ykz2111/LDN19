@@ -199,8 +199,25 @@ export function buildOutlet(scene, paint, S) {
   }
   block(p0, p1, 0.98, 1.09, F + 0.38, 0.09, 0xc2c8cd, 'metal-bright');
   block(p0 - 0.1, p1 + 0.1, portal.height, 3.42, F + 0.34, 0.36, 0x171b1f, 'metal-dark');
+  // Door pulls and a brass threshold read at the pedestrian approach under the shaded canopy.
+  for (const dx of [-0.62, 0.62]) block(portal.x + dx - 0.03, portal.x + dx + 0.03, 0.95, 1.7, F + 0.33, 0.06, 0xc2c8cd, 'metal-bright');
+  block(p0 + 0.18, p1 - 0.18, 0.09, 0.13, F - 0.44, 0.18, 0xbf9a5e, 'paint');
   label(portal.x, G - 0.5, F - 0.44, 9.6, 0.68, portal.sign, '#14181c', '#ffffff');
   label(X0 - 0.08, 3.05, F + 6.2, 6.4, 0.6, portal.sign, '#14181c', '#ffffff', -Math.PI / 2);
+
+  // Warm canopy downlights and jamb strips lift the recessed portal out of the
+  // shade, so the entrance threshold stays legible in forward daylight too.
+  const portalGlow = new THREE.MeshBasicMaterial({ color: 0xffe4b2, toneMapped: false });
+  for (const gx of [-3.4, 0, 3.4]) {
+    const soffit = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.04, 0.3), portalGlow);
+    soffit.position.set(portal.x + gx, groundY + G - 0.015, -(F - 1.5));
+    scene.add(soffit);
+  }
+  for (const side of [-1, 1]) {
+    const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.1, 3.0, 0.04), portalGlow);
+    jamb.position.set(portal.x + side * (portal.opening / 2 + 0.08), groundY + 1.82, -(F - 0.34));
+    scene.add(jamb);
+  }
 
   // Entrance canopy
   block(pLeft - 0.2, pRight + 0.2, G, G + 0.17, F - 2.6, 3.1, 0x22272c, 'metal-dark');

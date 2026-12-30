@@ -1,0 +1,159 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {registerHooks} from 'node:module';
+
+// District audit for existing campus, arena, outlet and cinema public routes.
+// These checks identify threshold and circulation gaps before any interior is
+// extended; see docs/DISTRICT_AUDIT.md for the findings and outstanding tickets.
+registerHooks({resolve(id,ctx,next){
+  return next(id==='three'?new URL('../vendor/three/three.module.min.js',import.meta.url).href:id,ctx);
+}});
+const ctx=new Proxy({measureText:()=>({width:50}),createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}})},{get:(o,k)=>o[k]??(()=>{})});
+globalThis.window={matchMedia:()=>({matches:false})};
+globalThis.document={createElement:()=>({width:0,height:0,getContext:()=>ctx}),createElementNS:()=>({})};
+const THREE=await import('three');
+const {Interiors,DOORS}=await import('../src/interiors.js');
+const {LEVEL_GROUPS,PUBLIC_ROOMS,levelTargets}=await import('../src/publicAccessPlan.js');
+const {buildPublicRoom}=await import('../src/publicRooms.js');
+const {OUTLET_UNITS,OUTLET_FRONT}=await import('../src/outletPlan.js');
+const material=new THREE.MeshStandardMaterial();
+const surfaces={materials:new Proxy({}, {get:()=>material})};
+
+function manager(){
+  const i=new Interiors(new THREE.Scene(),surfaces);
+  // Occupancy animation is omitted; transitions, geometry, floors and collisions are real.
+  i.showRoom=room=>{room.group.visible=true;i.elapsed=0;};
+  return i;
+}
+
+test('every public room exposes a named entry threshold and clear lift-bank approach',()=>{
+  for(const [id,spec] of Object.entries(PUBLIC_ROOMS)){
+    const room=buildPublicRoom(id,surfaces,spec);
+    assert.equal(room.threshold,true,`${id} has no threshold marker`);
+    const mesh=room.group.getObjectByName('entry-threshold');
+    assert(mesh?.isMesh&&mesh.userData.threshold===true,`${id} lacks a named entry threshold`);
+    assert(Math.abs(mesh.position.x)<1e-6&&mesh.position.z<0,`${id} threshold is outside the entry`);
+    const i=manager();i.active=room;i.floorY=0;
+    for(let s=0.7;s<=Math.min(4,spec.depth-1);s+=0.2){
+      assert(i.walkable(0,s),`${id} lift-bank approach blocked at s=${s}`);
+    }
+  }
+});
+
+test('arena foyer and bowl round-trip through the lift with a lit central aisle',()=>{
+  const bowl=buildPublicRoom('wembley-arena-bowl',surfaces,PUBLIC_ROOMS['wembley-arena-bowl']);
+  assert.equal(bowl.aisleCirculation,true);
+  const check=manager();check.active=bowl;check.floorY=0;
+  for(let s=1.1;s<=14;s+=0.25)assert(check.walkable(0,s),`arena aisle blocked at s=${s}`);
+  assert(!bowl.obstacles.some(([x0,x1,s0,s1])=>x0<0.8&&x1>-0.8&&s0<14&&s1>1.2),'arena seating intrudes into the central aisle');
+
+  const door=DOORS.find(d=>d.id==='wembley-arena');
+  assert(door,'arena street door missing');
+  const stops=levelTargets('arena');
+  const summary=LEVEL_GROUPS.arena.stops.map(s=>s.target);
+  assert.deepEqual(summary,['wembley-arena','wembley-arena-bowl']);
+  const i=manager();i.enter('wembley-arena',door.x,door.s,0);
+  const pose={...i.streetPose};
+  for(const stop of stops){
+    i.takeLift(stop);
+    assert.equal(i.activeId,stop.target);
+    assert(i.walkable(i.x,i.s),`Blocked arena landing ${stop.target}`);
+    assert.equal(i.nearLift?.group,'arena');
+    assert.equal(i.active.threshold,true,`${stop.target} threshold missing`);
+  }
+  i.takeLift(stops[0]);
+  assert.equal(i.activeId,'wembley-arena');
+  assert.deepEqual(i.leave(),pose);
+});
+
+test('outlet arcade, gallery, dining and cinema loop by lift and both escalator lanes',()=>{
+  const stops=levelTargets('outlet');
+  assert.deepEqual(stops.map(s=>s.target),['outlet-arcade','outlet-gallery','outlet-dining','outlet-cinema']);
+  const door=DOORS.find(d=>d.id==='outlet-arcade');
+  assert(door,'outlet street portal missing');
+  const i=manager();i.enter('outlet-arcade',door.x,door.s,0);
+  const pose={...i.streetPose};
+  for(const stop of stops){
+    i.takeLift(stop);
+    assert.equal(i.activeId,stop.target);
+    assert(i.walkable(i.x,i.s),`Blocked outlet landing ${stop.target}`);
+    assert.equal(i.nearLift?.group,'outlet');
+    assert.equal(i.active.threshold,true,`${stop.target} threshold missing`);
+  }
+  for(let k=0;k<stops.length-1;k++){
+    i.takeLift(stops[k]);
+    assert.equal(i.activeId,stops[k].target);
+    i.x=8;i.s=12.1;i.floorY=.1*4.45/12;
+    for(let n=0;n<1100;n++)i.move(1/60,0,0,0,2.4);
+    assert.equal(i.floorY,4.45,`${stops[k].target} escalator did not reach the upper landing`);
+    assert.equal(i.nearLift?.target,stops[k+1].target,`${stops[k].target} up link does not lead to ${stops[k+1].target}`);
+    i.takeLift();
+    assert.equal(i.activeId,stops[k+1].target);
+    const down=i.active.spec.links.find(link=>link.target===stops[k].target);
+    assert(down,`${stops[k+1].target} has no down escalator link`);
+    i.x=-8;i.s=5;i.floorY=0;i.takeLift(down);
+    assert.equal(i.activeId,stops[k].target);
+    for(let n=0;n<1100;n++)i.move(1/60,0,0,0,2.4);
+    assert.equal(i.floorY,0,`${stops[k+1].target} down escalator did not return to ${stops[k].target}`);
+  }
+  i.takeLift(stops[0]);
+  assert.equal(i.activeId,'outlet-arcade');
+  assert.deepEqual(i.leave(),pose);
+});
+
+test('cinema auditorium keeps a clear lit aisle and named entry threshold',()=>{
+  const room=buildPublicRoom('outlet-cinema',surfaces,PUBLIC_ROOMS['outlet-cinema']);
+  assert.equal(room.aisleCirculation,true);
+  const i=manager();i.active=room;i.floorY=0;
+  for(let s=1.1;s<=10;s+=0.25)assert(i.walkable(0,s),`cinema central aisle blocked at s=${s}`);
+  assert(!room.obstacles.some(([x0,x1,s0,s1])=>x0<0.8&&x1>-0.8&&s0<10&&s1>1.2),'cinema seating intrudes into the central aisle');
+  assert.equal(PUBLIC_ROOMS['outlet-cinema'].links.length,1,'cinema should retain its single accessible return link');
+  assert.equal(PUBLIC_ROOMS['outlet-cinema'].links[0].target,'outlet-dining');
+});
+
+test('all four original outlet shopfront interiors remain reachable and return to the forecourt',()=>{
+  for(const unit of OUTLET_UNITS){
+    const door=DOORS.find(d=>d.id===unit.id);
+    assert(door,`${unit.id} door missing`);
+    assert.equal(door.x,unit.doorX);
+    assert(Math.abs(door.s-(OUTLET_FRONT-0.85))<0.01);
+    const i=manager();i.enter(unit.id,door.x,door.s,0);
+    const pose={...i.streetPose};
+    assert(i.walkable(i.x,i.s),`${unit.id} entry is blocked`);
+    assert.deepEqual(i.leave(),pose);
+  }
+});
+
+test('campus floors 1F-3F retain thresholds, lift returns and recorded room zones',()=>{
+  const i=manager();i.enter('westminster',-24,2595.1,0);
+  const pose={...i.streetPose};
+  const stops=levelTargets('campus');
+  const ground=stops.find(t=>t.target==='westminster');
+  for(const stop of stops){
+    i.takeLift(stop);
+    assert(i.walkable(i.x,i.s),`Blocked campus landing ${stop.id}`);
+    assert.equal(i.nearLift?.group,'campus');
+    if(PUBLIC_ROOMS[stop.target])assert.equal(i.active.threshold,true,`${stop.target} threshold missing`);
+    i.takeLift(ground);
+    assert.equal(i.activeId,'westminster');
+  }
+  // The three teaching floors expose their named rooms through the same door schedule.
+  for(const [id,zones] of [
+    ['westminster-print',[[-9,12,'Print & model making'],[9,12,'CAT Lab']]],
+    ['westminster-library',[[-9,24,'Quiet study'],[9,24,'Group study'],[10,10,'Library stacks']]],
+    ['westminster-food',[[-8,17.1,'Student common room'],[8,17.1,'Marylebone café']]],
+    ['westminster-teaching',[8,17,26].flatMap((s,n)=>[[-10.4,s,'Seminar A'+(n+1)],[10.4,s,'Seminar B'+(n+1)]])]
+  ]){
+    const room=i.room(id);
+    assert.equal(room.threshold,true,`${id} threshold missing`);
+    assert(room.group.getObjectByName('entry-threshold'),`${id} lacks threshold mesh`);
+    assert.equal(typeof room.zoneAt,'function',`${id} has no room readout`);
+    i.active=room;i.floorY=0;
+    for(const [x,s,name] of zones){
+      i.x=x;i.s=s;
+      assert.equal(i.currentZone,name,`${id} zone readout at ${x},${s}`);
+    }
+  }
+  i.active=i.room('westminster');i.x=0;i.s=1.1;
+  assert.deepEqual(i.leave(),pose);
+});

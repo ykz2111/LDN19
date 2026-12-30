@@ -1,3 +1,5 @@
+import { television } from '../television.js';
+
 import {buildThames} from '../thames.js';
 import {stops as riverStops, riverside, floor as riverFloor, lift as riverLift, riverPlace} from '../thamesPlan.js';
 import {atWharf,mallStops,surfaceStops,walkable,floor,wharfAction,beltSpeed,gates as wharfGates,origin as wharfOrigin} from '../wharfPlan.js';
@@ -1067,11 +1069,14 @@ export class BootScene extends Scene {
    const menuOpen=!!(this.teleport.isOpen||this.localMap.isOpen||this.tube.loungeOpen||this.presentation?.dialog.open||this.done);
    this.radioButton.hidden=!radio||menuOpen||!!this.sleeping;
    const mounted=this.bicycle.mounted||this.scooters.mounted||this.traffic.mounted;
-   const canFindVoice=!menuOpen&&!mounted&&!this.npcChatter.playing&&this.npcChatter.cooldown<=dt;
+   this.tv??=television(this.game.camera,this.ctrl.signal);
+   const watching=this.tv(dt,room?.group,menuOpen||mounted||this.sleeping||courtView,{weather:forecast,evening:this.evening});
+   const canFindVoice=!watching&&!menuOpen&&!mounted&&!this.npcChatter.playing&&this.npcChatter.cooldown<=dt;
    const near=canFindVoice&&this.population.group.visible?this.population.nearbyVoices(this.x,this.s,12,this.y):[];
    const anchor=canFindVoice&&room&&!courtView?this.interiors.activity?.nearbyVoice(this.interiors.x,this.interiors.s,this.interiors.floorY):null;
    this.npcChatter.update(dt,{x:this.x,s:this.s,y:this.y,zone:soundZone,
     place:roomId||soundZone,sleeping:!!this.sleeping,menuOpen,
+    weather:forecast,evening:this.evening,
     disableWorld:this.tube.mode!=='street'||mounted,nearby:near,anchor});
    if(courtView && !room.weatherBound){
     this.world.bindWeather(room.group.getObjectByName(this.interiors.activeId+'-resident-courtyard'));

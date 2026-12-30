@@ -8,6 +8,9 @@ import { canvasTexture } from './interiorKit.js';
 import { cleanMesh, roundedBoxMesh, toGeometry } from './procedural-mesh.js';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+// The four bumper corners probed in update(); hoisted so the driving loop
+// reuses one array instead of allocating five fresh arrays every frame.
+const DRIVE_CORNERS=[[-1,-1],[1,-1],[-1,1],[1,1]];
 const colours=[0x243b53,0x646c70,0xd4d7d2,0x8e3337,0x292d31,0xb7a58d,0x1f4d3a,0xc5c9ce];
 const material=(color,metalness=.12,roughness=.36)=>new THREE.MeshStandardMaterial({color,metalness,roughness});
 const hermite=(a,b,before,after,t)=>{
@@ -446,7 +449,7 @@ export class Traffic {
     let yaw=car.yaw+turn*dt*clamp(Math.abs(car.speed)*.085,0,.68)*Math.sign(car.speed);
     const step=car.speed*dt,nx=car.x+Math.sin(yaw)*step,ns=car.s+Math.cos(yaw)*step;
     const sideX=Math.cos(yaw)*.82,sideS=-Math.sin(yaw)*.82,frontX=Math.sin(yaw)*1.95,frontS=Math.cos(yaw)*1.95;
-    const clear=[[-1,-1],[1,-1],[-1,1],[1,1]].every(([side,end])=>onRoad(nx+side*sideX+end*frontX,ns+side*sideS+end*frontS));
+    const clear=DRIVE_CORNERS.every((corner)=>onRoad(nx+corner[0]*sideX+corner[1]*frontX,ns+corner[0]*sideS+corner[1]*frontS));
     if(clear&&!this.blocks(nx,ns,car)){car.x=nx;car.s=ns;car.yaw=yaw;}else car.speed=0;
     this.place(car,dt,turn,b);
   }
@@ -472,7 +475,9 @@ export class Traffic {
     lamp.emissiveIntensity=lit?2.45:.03;
     instrument.emissiveIntensity=active?.9:0;
     tail.emissiveIntensity=active&&(brake>.1||decel>.6)?2.4:lit?.68:.02;
-    signals.forEach((light,i)=>light.emissiveIntensity=(i?turn:-turn)>.28&&this.time%1<.52?2.4:0);
+    // Indexed loop: a forEach callback closure here is one allocation per car
+    // per frame.
+    for(let i=0;i<signals.length;i++)signals[i].emissiveIntensity=(i?turn:-turn)>.28&&this.time%1<.52?2.4:0;
     paint.roughness=.31-.15*this.rain;
     paint.clearcoatRoughness=.17-.1*this.rain;
     glass.bumpScale=.009*this.rain;
