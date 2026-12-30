@@ -27,6 +27,25 @@ const PLACES = {
     ['student', -7.2, 9.2, 0.5], ['student', 7.0, 10.4, -0.5],
     ['student', -7.0, 20.4, 0.4], ['employee', 7.0, 29.0, -0.4],
     ['student', 0, 37.8, Math.PI]
+  ],
+  'canada-water-library': [
+    ['employee', -7.4, 6.2, 0.3], ['parent', 7.6, 8.4, -0.4],
+    ['student', -4.6, 14.2, 0.5], ['tourist', 5.4, 4.6, -0.2],
+    ['student', 3.4, 15.4, 2.6]
+  ],
+  'canada-water-library-floor': [
+    ['employee', -8.4, 7.6, 0.2], ['student', 5.8, 9.6, -0.3],
+    ['student', -6.4, 15.4, 0.5], ['tourist', 4.6, 16.8, -0.5],
+    ['parent', -3.4, 22.4, 0.4], ['student', 6.2, 23.2, -0.4]
+  ],
+  'royal-academy': [
+    ['employee', -7.2, 6.4, 0.3], ['tourist', -2.2, 7.6, 0.4],
+    ['tourist', 2.4, 9.8, -0.4], ['couple', 6.4, 18.6, 2.6],
+    ['tourist', -5.4, 22.4, 0.2]
+  ],
+  'st-james-church': [
+    ['employee', -2.2, 21.4, 0.1], ['tourist', -1.4, 8.2, 0.3],
+    ['tourist', 1.6, 12.4, -0.3], ['student', 0.6, 17.2, 0.2]
   ]
 };
 

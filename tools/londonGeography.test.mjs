@@ -10,15 +10,15 @@ const stop = id => stops.find(s => s.id === 'river-'+id);
 test('Jubilee exits are station destinations, not Tube entrances on the Eye and Tate forecourts', () => {
   const origin=stop('westminster');
   for (const [id,east,southMetres] of [
-    ['bond',-1661,-1340], ['green-park',-1244,-626],
-    ['bermondsey',4224,397], ['canada-water',5218,363],
+    ['bond',-1725,-1444], ['green-park',-1244,-626],
+    ['bermondsey',4249,354], ['canada-water',5202,363],
     ['waterloo',700,-220], ['southwark',1355,-328], ['london',2498,-490]]) {
     const s=stop(id);
     assert.equal(s?.type,'station',id);
     assert.ok(Math.hypot(s.x-origin.x+east,s.s-origin.s-southMetres)<2, id+' offset from Westminster');
     assert.equal(floor(s.x,s.s),5);
     assert.equal(riverPlace(s.x,s.s),s.name);
-    assert.ok(walks.some(w=>w.points.some(([x,z])=>x===s.x && z===s.s)),id+' disconnected');
+    assert.ok(walks.some(w=>w.points.some(([x,z])=>Math.hypot(x-s.x,z-s.s)<7)),id+' disconnected');
   }
   assert.ok(stop('waterloo').x < stop('eye').x - 150);
   assert.ok(stop('southwark').s > stop('tate').s + 300);

@@ -298,7 +298,7 @@ export class LocalMap {
     this.routeOrigin = null;
 
     const station = DOORS.find(door => door.id === 'station');
-    const residences = DOORS.filter(door => door.id !== 'station' && !door.stationBridge && !door.campus && !door.outlet && !door.shop && !door.theatre);
+    const residences = DOORS.filter(door => door.id !== 'station' && !door.stationBridge && !door.campus && !door.outlet && !door.shop && !door.theatre && !door.river);
     const outlets = DOORS.filter(door => door.outlet);
     const shops = DOORS.filter(door => door.shop);
     this.destinations = [
@@ -427,7 +427,7 @@ export class LocalMap {
           <div class="local-map-route-summary"><span class="local-map-route-label">Choose a destination to plot a route</span><strong class="local-map-distance">—</strong></div>
         </aside>
       </div>
-      <footer class="local-map-foot"><span>${zone ? '© OpenStreetMap contributors · ODbL' : 'NORTH UP · STREET DISTANCES'}</span><span>${touch ? 'TAP × TO CLOSE' : 'M OR ESC TO CLOSE'}</span></footer>
+      <footer class="local-map-foot"><span>${river ? 'THAMES WALK · EST. BLOCKS & PATHS' : zone ? '© OpenStreetMap contributors · ODbL' : 'NORTH UP · STREET DISTANCES'}</span><span>${touch ? 'TAP × TO CLOSE' : 'M OR ESC TO CLOSE'}</span></footer>
     </div>`;
 
     const card = this.panel.querySelector('.local-map-card');

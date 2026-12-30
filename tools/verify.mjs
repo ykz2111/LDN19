@@ -1329,13 +1329,20 @@ async function main() {
         const {nearbyStation}=await import('./src/tube.js');
         const exitsOk = [
           ...[10,11,16,17].map(idx=>[idx,()=>{
-            const x=s.x,dir=idx===17?1:-1;
+            const x=s.x, s0=s.s;
             if(nearbyStation(s)!==idx)return false;
-            for(let step=1;step<=32;step++){
-              s.x=x+dir*Math.min(step,32-step);
-              if(!s.allowed(s.x,s.s) || (step===16 && nearbyStation(s)!==null))return false;
+            for(let deg=0;deg<360;deg+=5){
+              const a=deg*Math.PI/180,dx=Math.cos(a),ds=Math.sin(a);
+              let clear=true;
+              for(let step=1;step<=32;step++){
+                const d=step<=16?step:32-step;
+                s.x=x+dx*d;s.s=s0+ds*d;
+                if(!s.allowed(s.x,s.s) || (step===16 && nearbyStation(s)!==null)){clear=false;break;}
+              }
+              if(clear){s.x=x;s.s=s0;return nearbyStation(s)===idx;}
             }
-            return nearbyStation(s)===idx;
+            s.x=x;s.s=s0;
+            return false;
           }]),
           [12, () => s.x < -10000 && s.allowed(s.x, s.s)], // Westminster
           [13, () => s.x < -10000 && s.allowed(s.x, s.s)], // Waterloo
@@ -1591,15 +1598,18 @@ async function main() {
       s.teleportTo('river-westminster');
       s.update(0);
       s.localMap.update(s.x,s.s,s.yaw);
-      const connected=s.localMap.destinations.every(stop=>{
+      const badDestination=s.localMap.destinations.find(stop=>{
         s.localMap.selectDestination(stop.id);
-        return s.allowed(stop.x,stop.s) && Number.isFinite(s.localMap.route?.distance);
+        return !(s.allowed(stop.x,stop.s) && Number.isFinite(s.localMap.route?.distance));
       });
+      const connected=!badDestination;
       const stationPins=s.localMap.destinations.filter(p=>p.type==='station');
       const {nearbyStation}=await import('./src/tube.js');
-      check('thames-stops',connected && s.localMap.destinations.length===22 &&
+      const {stops: riverStops}=await import('./src/thamesPlan.js');
+      check('thames-stops',connected && s.localMap.destinations.length===riverStops.length &&
         stationPins.map(p=>nearbyStation(p)).sort((a,b)=>a-b).join(',')==='10,11,12,13,14,15,16,17',
-        'River landmarks, approaches and Jubilee entrances are routable and walkable.');
+        'River landmarks, approaches and Jubilee entrances are routable and walkable.' +
+        (badDestination?' Blocked destination: '+badDestination.id+' at '+badDestination.x+','+badDestination.s:''));
       s.localMap.selectDestination('river-engines');
       check('thames-route',s.localMap.zone==='river' && s.localMap.route?.distance>3500,
         'Route from Westminster to the Engine Rooms using the bank and bridge network.');

@@ -95,7 +95,7 @@ for(const {x,s} of stops){
   pop.update(.05,new THREE.Vector3(x,6,-s));
   const viewers=pop.agents.filter(a=>a.char.group.visible && a.distance<8 && a.role==='tourist');
   assert(viewers.length>0);
-  for(const a of viewers)assert.equal(a.char.group.position.y,floor(a.x,a.s));
+  for(const a of viewers)assert.equal(a.char.group.position.y,floor(a.x,a.s),`${a.role} at ${a.x.toFixed(1)},${a.s.toFixed(1)} floor ${floor(a.x,a.s)} near ${x.toFixed(1)},${s.toFixed(1)} river=${a.river} mode=${a.mode}`);
 }
 console.log('Landmark photographers grounded at each Thames stop');
 

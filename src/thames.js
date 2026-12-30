@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {south,north,spans,bridges,lifts,deck,landing,streets,stations,shardSite} from './thamesPlan.js';
 import {JUB_STOPS} from './railPlan.js';
+import {buildApproachGeometry, APPROACH_STATION_IDS} from './approachGeometry.js';
 import {
   WATER_PRESETS,
   sampleWaveCPU,
@@ -249,7 +250,8 @@ export function buildThames(root, renderer = null){
   const g=canvas.getContext('2d');g.fillStyle='#132e45';g.fillRect(0,0,768,112);
   g.fillStyle='#fff5d8';g.font='bold 62px sans-serif';g.textAlign='center';g.fillText(title,384,77,735);
   const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
-  mesh(new T.PlaneGeometry(w,w/6.86),x,y,z,new T.MeshBasicMaterial({map})).rotation.y=angle;
+  const m=mesh(new T.PlaneGeometry(w,w/6.86),x,y,z,new T.MeshBasicMaterial({map}));
+  m.rotation.y=angle;return m;
  }
  // Subtle stone-flag grain so embankment promenades read cleanly and wet puddles catch contrast.
  function makeEmbankmentMat(){
@@ -496,28 +498,35 @@ export function buildThames(root, renderer = null){
  updateClockHands(16*3600+45*60);
  // Mark the inland approaches with paving, kerbs, side streets and building
  // fronts. The route and walking surface share the same street centre lines.
- for(const {points} of streets)for(let k=1;k<points.length;k++){
-  const [x,z]=points[k-1],[u,v]=points[k];
-  const dx=u-x,dz=v-z,L=Math.hypot(dx,dz),ry=Math.atan2(dx,dz);
-  const at=(d,r,y)=>[x+(dx*d+dz*r)/L,y,z+(dz*d-dx*r)/L];
-  beam(at(0,0,4.96),at(L,0,4.96),13,.105,0x93938d);
-  for(const sign of [-1,1]){
-   beam(at(0,sign*6.2,5.02),at(L,sign*6.2,5.02),.38,.05,stone);
-   for(let d=38;d<L-34;d+=40){
-    const [a,,b]=at(d,sign*22,0);
-    if(streets.some(({points:other})=>other!==points && other.slice(1).some(([p,q],j)=>
-     distToSegmentSq(a,b,...other[j],p,q)<28*28)))continue;
-    const h=14+((k+Math.floor(d/40)+(sign>0?2:0))%4)*4;
-    box(a,5+h/2,b,24,h,39.7,h>19?brick:stone,ry);
-    box(a,5+h,b,24.5,.65,40,stone,ry);
-    box(...at(d,sign*9.9,7),.4,3.8,38,iron,ry);
-    for(let y=10;y<h+4;y+=3.8)box(...at(d,sign*9.9,y),.25,1.9,37,0x435768,ry);
-    for(let j=-17;j<=17;j+=4)box(...at(d+j,sign*9.65,5+h/2),.38,h,.48,stone,ry);
+ // The four Jubilee approaches (fabric:false) are built by approachGeometry
+ // from dated records instead of generic slabs.
+ for(const street of streets){
+  if(street.fabric===false)continue;
+  const {points}=street;
+  for(let k=1;k<points.length;k++){
+   const [x,z]=points[k-1],[u,v]=points[k];
+   const dx=u-x,dz=v-z,L=Math.hypot(dx,dz),ry=Math.atan2(dx,dz);
+   const at=(d,r,y)=>[x+(dx*d+dz*r)/L,y,z+(dz*d-dx*r)/L];
+   beam(at(0,0,4.96),at(L,0,4.96),13,.105,0x93938d);
+   for(const sign of [-1,1]){
+    beam(at(0,sign*6.2,5.02),at(L,sign*6.2,5.02),.38,.05,stone);
+    for(let d=38;d<L-34;d+=40){
+     const [a,,b]=at(d,sign*22,0);
+     if(streets.some(({points:other})=>other!==points && other.slice(1).some(([p,q],j)=>
+      distToSegmentSq(a,b,...other[j],p,q)<28*28)))continue;
+     const h=14+((k+Math.floor(d/40)+(sign>0?2:0))%4)*4;
+     box(a,5+h/2,b,24,h,39.7,h>19?brick:stone,ry);
+     box(a,5+h,b,24.5,.65,40,stone,ry);
+     box(...at(d,sign*9.9,7),.4,3.8,38,iron,ry);
+     for(let y=10;y<h+4;y+=3.8)box(...at(d,sign*9.9,y),.25,1.9,37,0x435768,ry);
+     for(let j=-17;j<=17;j+=4)box(...at(d+j,sign*9.65,5+h/2),.38,h,.48,stone,ry);
+    }
    }
   }
  }
  // The four Tube doors use exactly the same forecourts as travel and routing.
  for(const {id,site:[x,s],stop} of stations){
+  if(APPROACH_STATION_IDS.has(id))continue;
   const side=id==='westminster'?1:-1,z=s-8*side,angle=side===1?0:Math.PI;
   const w=id==='london'?76:46;
   facade(x,z-13*side,w,id==='waterloo'?22:17,26,id==='southwark'?iron:stone);
@@ -528,6 +537,7 @@ export function buildThames(root, renderer = null){
   panel(x,11.3,z+1.15*side,'UNDERGROUND',angle,3.7);
   panel(x,9.1,z+.8*side,JUB_STOPS[stop].toUpperCase(),angle,10);
  }
+ buildApproachGeometry({district,box,facade,panel,mesh,round,beam,lit});
  box(-170,5.04,-35,115,.08,72,0x658153);
  facade(445,-95,65,27,135,stone);
  const eyeX=380,eyeZ=-290,eyeRadius=67.5;

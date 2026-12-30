@@ -100,8 +100,11 @@ export function createSeasonalDecorations(scene, ecology = worldEcology) {
   const root = new THREE.Group();
   root.name = 'seasonalDecorations';
   scene.add(root);
-  const autumn = particleField(root, 74, leafGeometry(), [0xb84b2e, 0xd28a36, 0x9d672c, 0xc7a34c, 0x6e4f31], 419, 0.34, 0.72);
-  const spring = particleField(root, 62, petalGeometry(), [0xf3b6ca, 0xffdce5, 0xfff0db, 0xe7a8c1], 814, 0.25, 0.52);
+  // Leaf size: a full-size unit shape scaled by baseSize × size. These tuned
+  // values keep leaves a few centimetres across; larger cards read as flat
+  // banners, and as edge-on slivers when they settle near the ground.
+  const autumn = particleField(root, 74, leafGeometry(), [0xb84b2e, 0xd28a36, 0x9d672c, 0xc7a34c, 0x6e4f31], 419, 0.19, 0.72);
+  const spring = particleField(root, 62, petalGeometry(), [0xf3b6ca, 0xffdce5, 0xfff0db, 0xe7a8c1], 814, 0.14, 0.52);
   autumn.mesh.visible = false;
   spring.mesh.visible = false;
 

@@ -67,8 +67,9 @@ node tools/verify.mjs --metal --strict --mode both --width 960 --height 540 --vi
 ## Documentation Index
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Engine, render pipelines, coordinate contract, assets, and module map
+- [docs/LONDON_REFERENCE_PACK.md](docs/LONDON_REFERENCE_PACK.md) — Dated, confidence-rated source register and public-interior records for the Jubilee street approaches
 - [docs/GRAPHICS_OVERHAUL_STATUS.md](docs/GRAPHICS_OVERHAUL_STATUS.md) — Milestone tracker (Chapters 1 & 2)
 - [docs/PLAIN_GUIDE.md](docs/PLAIN_GUIDE.md) — Plain-English walkthrough, next steps, and agent/skill playbook
 - [MODEL_CATALOGUE.md](MODEL_CATALOGUE.md) — Asset brief & delivery catalogue
-- [GRAPHICS.md](GRAPHICS.md) — Graphics pass & photo-relief notes
+- [GRAPHICS.md](GRAPHICS.md) — Graphics pass, photo-relief notes, Phase VII visual bar and district audit links
 - [CREDITS.md](CREDITS.md) — Audio & asset licensing
