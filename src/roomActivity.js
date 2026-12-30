@@ -27,9 +27,9 @@ const placements = {
     ...[0,1,2,3].flatMap(row=>[-1,1].map(side=>
       ['student',side*(1.6+.88*((row+(side>0?1:0))%4)),13+row*1.1,Math.PI,.51+(4-row)*.15,'listen']))
   ],
-  'westminster-library':[['student',-5.5,10.4,0,.56],['student',5.5,19.4,0,.56]],
-  'westminster-teaching':[['teacher',-10,10.4,0],['student',8,9.3,0,.56]],
-  'westminster-food':[['student',5,7.3,0,.56],['student',-5,12.3,0,.56]],
+  'westminster-library':[['student',-5.5,9.9,0,.56],['student',5.5,16.4,0,.56],['student',-11,27.4,0,.56],['student',9,22.9,0,.56]],
+  'westminster-teaching':[['teacher',-10,9.65,0],['student',8,9.3,0,.56]],
+  'westminster-food':[['student',10.4,16.2,0,.56],['student',-6,16.2,0,.56],['student',-9,13.8,Math.PI,.56]],
   'westminster-print':[['student',-8,7.6,Math.PI],['teacher',-7.5,18.3,0]],
   'wembley-arena':[['steward',-7,9,0],['employee',10.8,14.3,0]],
   'wembley-arena-bowl':[['steward',-1,8,0],['steward',26,30,-half]],

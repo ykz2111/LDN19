@@ -1,6 +1,8 @@
 import { addButton, addText, setDirectoryOpen } from './hud.js';
 import { registerIcons } from './icons.js';
 
+const searchText = value => value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+
 // A quick-travel directory for the street, residence receptions and the open
 // courtyards. It reuses the local-map visual language and works by tap/click,
 // arrow keys and Enter, with G as the toggle shortcut.
@@ -86,11 +88,11 @@ export class TeleportMenu {
   }
 
   filter() {
-    const words = this.search.value.trim().toLowerCase().split(/\s+/);
+    const words = searchText(this.search.value.trim()).split(/\s+/);
     this.matches = [];
     this.buttons.forEach((button,i) => {
       const d = this.destinations[i];
-      const label = `${d.name} ${d.kind ?? ''} ${d.group}`.toLowerCase();
+      const label = searchText(`${d.name} ${d.kind ?? ''} ${d.group} ${d.keywords ?? ''}`);
       button.hidden = !words.every(word => label.includes(word));
       if (!button.hidden) this.matches.push(i);
     });

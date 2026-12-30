@@ -4,7 +4,7 @@ import {LEVEL_GROUPS,levelTargets} from './publicAccessPlan.js';
 
 // One transient picker for all lift banks. It only issues a travel command;
 // the room manager retains ownership of the visitor and their street return.
-export function levelDirectory(group,trigger,touch,onSelect,onClose){
+export function levelDirectory(group,trigger,touch,onSelect,onClose,currentId){
   const choices=levelTargets(group);
   const panel=addText('');
   panel.className='teleport-overlay level-directory';
@@ -18,15 +18,25 @@ export function levelDirectory(group,trigger,touch,onSelect,onClose){
   const dismiss=addButton({icon:'x',label:'Close directory',className:'hud-button teleport-close',onPress:close});
   panel.querySelector('header').appendChild(dismiss);
   panel.addEventListener('click',e=>{if(e.target===panel)close();});
-  let selected=0;
+  let selected=Math.max(0,choices.findIndex(stop=>stop.id===currentId));
   const buttons=choices.map((item,index)=>{
-    const button=addButton({icon:'arrow-right',label:item.label,className:'teleport-destination level-stop',onPress:()=>{close();onSelect(item);}});
-    const title=document.createElement('strong');title.textContent=item.label;button.appendChild(title);
+    const here=item.id===currentId;
+    const button=addButton({icon:here?undefined:'arrow-right',label:item.label,className:'teleport-destination level-stop',onPress:()=>{close();if(!here)onSelect(item);}});
+    if(item.code){
+      const badge=document.createElement('b');badge.textContent=item.code;
+      badge.style.backgroundColor=item.accent;button.appendChild(badge);
+    }
+    const title=document.createElement('strong');title.textContent=item.name??item.label;button.appendChild(title);
+    if(here){
+      button.setAttribute('aria-current','location');
+      const status=document.createElement('span');status.textContent='Here';button.appendChild(status);
+    }
     button.addEventListener('focus',()=>{selected=index;});
     panel.querySelector('.teleport-list').appendChild(button);
     return button;
   });
-  setDirectoryOpen(panel,trigger,true,buttons[0]);
+  setDirectoryOpen(panel,trigger,true,buttons[selected]);
+  buttons[selected].scrollIntoView?.({block:'nearest'});
   return {close,key(event){
     if(event.code==='Escape'){event.preventDefault();if(!event.repeat)close();return;}
     if(!['ArrowDown','ArrowUp','ArrowLeft','ArrowRight'].includes(event.code))return;

@@ -18,6 +18,7 @@ import {
 
 import { BAKER, bakerStreetAt, BAKER_STOPS } from './bakerPlan.js';
 import { buildCampusFront } from './westminsterExterior.js';
+import { LEVEL_GROUPS } from './publicAccessPlan.js';
 import { addMaryleboneDetails } from './marylebone.js';
 export { BAKER, bakerStreetAt };
 
@@ -536,8 +537,9 @@ export function buildBakerStreetScene(scene, surfaces) {
     g.strokeStyle = 'rgba(255,255,255,0.25)';
     g.lineWidth = 3;
     g.beginPath(); g.moveTo(28, 196); g.lineTo(w - 28, 196); g.stroke();
-    ['ARCHITECTURE', 'FABRICATION LAB', 'AMBIKA P3', 'LIBRARY', 'LECTURE THEATRES'].forEach((line, idx) => {
-      fitText(g, line, w / 2, 260 + idx * 62, w - 44, 21, '#f3f6fa', 700);
+    LEVEL_GROUPS.campus.stops.slice().reverse().forEach(({code,name,accent},i)=>{
+      fitText(g,code,38,235+i*53,43,23,accent,900);
+      fitText(g,name,147,235+i*53,164,18,'#f3f6fa',700);
     });
     fitText(g, '35', w / 2, h - 82, w - 60, 66, '#c8a24a', 900);
   });

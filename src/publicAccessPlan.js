@@ -2,15 +2,15 @@
 // staging coordinates; the street pose is retained throughout a building visit.
 export const LEVEL_GROUPS = {
   campus: { title:'Marylebone campus', stops:[
-    {id:'campus-p3',label:'P3 · Ambika exhibition',target:'ambika',arrivalS:2},
-    {id:'campus-p1',label:'P1 · Fabrication & print',target:'westminster-print'},
-    {id:'campus-g',label:'G · M35 & Learning Platform',target:'westminster',arrivalS:14,arrivalYaw:Math.PI},
-    {id:'campus-1',label:'1 · Library & quiet study',target:'westminster-library'},
-    {id:'campus-2',label:'2 · Food & student space',target:'westminster-food'},
-    {id:'campus-3',label:'3 · Teaching & seminar rooms',target:'westminster-teaching'},
-    {id:'campus-4',label:'4 · Architecture studios',target:'westminster-studio',arrivalS:1.6},
-    {id:'campus-5',label:'5 · Computer gallery',target:'westminster-studio',arrivalS:14,arrivalFloor:3.6}
-  ]},
+    {id:'campus-p3',code:'P3',name:'Ambika exhibition',target:'ambika',travelId:'ambika-interior',hint:'Field Studies · Former testing hall',accent:'#ffad72'},
+    {id:'campus-p1',code:'P1',name:'Fabrication & print',target:'westminster-print',hint:'Print & model making left · CAT Lab right',accent:'#ffad72'},
+    {id:'campus-g',code:'G',name:'M35 & Learning Platform',target:'westminster',travelId:'westminster-interior',arrivalS:14,arrivalYaw:Math.PI,hint:'Rear lifts · Side doors to open study',accent:'#e5eef7'},
+    {id:'campus-1',code:'1F',name:'Library & study',target:'westminster-library',hint:'Quiet study left · Group study right',accent:'#83daca'},
+    {id:'campus-2',code:'2F',name:'Café & student space',target:'westminster-food',hint:'Common room left · Café right',accent:'#ffae9e'},
+    {id:'campus-3',code:'3F',name:'Teaching & seminar rooms',target:'westminster-teaching',hint:'Seminars A1–A3 left · B1–B3 right',accent:'#9dcaff'},
+    {id:'campus-4',code:'4F',name:'Architecture studios',target:'westminster-studio',travelId:'westminster-studio-interior',arrivalS:1.6,hint:'Gallery stairs left · Fabrication lab right',accent:'#ffda56'},
+    {id:'campus-5',code:'5F',name:'Computer gallery',target:'westminster-studio',arrivalS:14,arrivalFloor:3.6,arrivalYaw:Math.PI,hint:'Above the studio · Lift at the centre',accent:'#ffda56'}
+  ].map(stop=>({...stop,label:`${stop.code} · ${stop.name}`,tag:`${stop.code} · MARYLEBONE CAMPUS · EST.`}))},
   arena: { title:'Wembley Arena', stops:[
     {id:'arena-foyer',label:'G · Entrance foyer',target:'wembley-arena'},
     {id:'arena-floor',label:'G · Auditorium floor',target:'wembley-arena-bowl'}
@@ -22,6 +22,25 @@ export const LEVEL_GROUPS = {
     {id:'outlet-4',label:'4 · Cinema',target:'outlet-cinema'}
   ]}
 };
+
+// 4F and 5F occupy the same scene. Only the raised deck is the fifth floor.
+export function campusLevel(id,y=0){
+  return LEVEL_GROUPS.campus.stops.find(stop=>stop.target===id && (stop.arrivalFloor??0)===y);
+}
+
+export function campusDestinations(door){
+  const group='UNIVERSITY OF WESTMINSTER · MARYLEBONE';
+  const common={type:'interior',group,door};
+  const list=levelTargets('campus').map(stop=>({
+    ...common,id:stop.travelId??stop.id+'-interior',kind:'Campus · '+stop.code,
+    name:stop.code==='G'?'M35 ground foyer':stop.name,building:stop.target,
+    keywords:stop.hint,landing:stop.code==='G'?undefined:stop
+  }));
+  list.splice(3,0,{...common,id:'campus-platform-interior',kind:'Campus · G',
+    name:'Learning Platform',building:'westminster',keywords:'M35 open study courtyard garden',
+    landing:{arrivalX:5.8,arrivalS:19.2,arrivalYaw:-.62}});
+  return list;
+}
 
 export function levelTargets(group) {
   return (LEVEL_GROUPS[group]?.stops ?? []).map(stop=>({arrivalX:0,arrivalS:2,arrivalYaw:0,arrivalFloor:0,...stop}));

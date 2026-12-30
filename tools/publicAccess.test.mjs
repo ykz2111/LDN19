@@ -181,3 +181,119 @@ test('M35 upper glazing shares a lightweight transparent Fresnel finish',()=>{
   assert(panes.every(object=>object.material.isShaderMaterial&&object.material.transparent&&!object.material.depthWrite));
   assert(panes.every(object=>object.material===panes[0].material),'Campus panes must reuse one shader material');
 });
+
+
+// Walk the actual doorways, rather than only testing the spine of each floor.
+test('M35 room status changes through the correct entrance and clears on returning to the lifts',()=>{
+  const i=manager();i.enter('westminster',-24,2595.1,0);
+  const stops=levelTargets('campus');
+  for(const [floor,s,x,zone] of [
+    ['p1',6.3,9,'CAT Lab'],['p1',6.3,-9,'Print & model making'],
+    ['1',11,8,'Library stacks'],['1',24,-9,'Quiet study'],['1',24,9,'Group study'],
+    ['2',17.2,8,'Marylebone café'],['2',17.2,-8,'Student common room'],
+    ...[8,17,26].flatMap((s,n)=>[['3',s,-10.4,'Seminar A'+(n+1)],['3',s,10.4,'Seminar B'+(n+1)]])
+  ]){
+    i.takeLift(stops.find(t=>t.id==='campus-'+floor));
+    i.walkRoom(0,s-i.s);i.walkRoom(x,0);
+    assert(Math.abs(i.x-x)<.01&&Math.abs(i.s-s)<.01,`Door blocked: ${zone}`);
+    assert.equal(i.currentZone,zone);
+    i.walkRoom(-x,0);i.walkRoom(0,2-s);
+    assert.notEqual(i.currentZone,zone);
+    assert.equal(i.nearLift?.group,'campus');
+  }
+});
+
+test('5F can approach the lift doors and use the stairs back to 4F without confusing the decks',()=>{
+  const i=manager();i.enter('westminster',-24,2595.1,0);
+  i.takeLift(levelTargets('campus').find(t=>t.id==='campus-5'));
+  i.walkRoom(0,17-i.s);
+  assert(Math.abs(i.s-17)<.01,'A desk blocks the gallery lift');
+  assert.equal(i.nearLift?.group,'campus');
+  assert.equal(i.currentZone,'Computer gallery');
+  i.walkRoom(0,12.3-i.s);i.walkRoom(-10.2,0);i.walkRoom(0,-7);
+  assert.equal(i.floorY,0);assert.equal(i.currentZone,'Architecture studios');
+  i.walkRoom(10.2,0);i.walkRoom(0,1.6-i.s);
+  assert.equal(i.nearLift?.group,'campus');
+});
+
+test('leftmost foyer lift is not the P3 shortcut; the stairs work in both directions',()=>{
+  const i=manager();i.enter('westminster',-24,2595.1,0);
+  i.walkRoom(0,16-i.s);i.walkRoom(-1.55,0);
+  assert.equal(i.nearLift?.group,'campus');
+  i.walkRoom(-1.85,0);i.takeLift();assert.equal(i.activeId,'ambika');
+  i.walkRoom(-3.4-i.x,0);assert.equal(i.nearLift?.target,'westminster');
+  i.takeLift();assert.equal(i.activeId,'westminster');assert(i.walkable(i.x,i.s));
+});
+
+test('seasonal campus displays keep the lift spine and both Learning Platform doorways open',async()=>{
+  const {createFestive}=await import('../src/festive.js');
+  const f=createFestive(),i=manager();i.setFestive(f);i.enter('westminster',-24,2595.1,0);
+  const root=i.active.group;
+  assert(!root.getObjectByName('trafalgar-style-spruce'),'Do not build hidden tree meshes on room entry');
+  f.setEnabled(true);f.update(.05,true);root.updateMatrixWorld(true);
+  const trees=[];
+  root.traverseVisible(o=>{if(o.name==='trafalgar-style-spruce')trees.push(o);});
+  assert.equal(trees.length,1);
+  const treeBox=new THREE.Box3().setFromObject(trees[0],true);
+  assert(treeBox.max.y>3&&treeBox.max.y<7);
+  const path=new THREE.Box3(new THREE.Vector3(6998.8,0,-33),new THREE.Vector3(7001.2,2.1,0));
+  assert(!path.intersectsBox(treeBox));
+  for(const x of [-5.8,5.8])for(let s=15.5;s<20.8;s+=.2)assert(i.walkable(x,s));
+  f.setEnabled(false);assert.equal(root.getObjectByName('festive-interior').visible,false);
+  f.setEnabled(true);assert.equal(root.getObjectByName('trafalgar-style-spruce'),trees[0]);
+  i.takeLift(levelTargets('campus').find(t=>t.id==='campus-5'));
+  assert.equal(i.active.group.getObjectByName('festive-interior').visible,true);
+  f.setEnabled(false);assert.equal(i.active.group.getObjectByName('festive-interior').visible,false);
+});
+
+
+test('campus exhibit and machine meshes have detailed, finite surfaces supported by their worktops',()=>{
+  const i=manager();
+  for(const [id,name,top,ceiling] of [
+    ['westminster','M35 section model',1.04,1.9],
+    ['westminster-studio','CAT robot arm',.84,3.28],
+    ['westminster-print','CAT robot arm',.84,3.28],
+    ['westminster-print','Plan plotter',0,2],
+    ['westminster-food','Café espresso machine',1.04,2]
+  ]){
+    const room=i.room(id);room.group.updateMatrixWorld(true);
+    const asset=room.group.getObjectByName(name);assert(asset,`Missing ${name} in ${id}`);
+    const bounds=new THREE.Box3().setFromObject(asset,true);
+    assert(Math.abs(bounds.min.y-top)<.02 && bounds.max.y<ceiling,`${name} floats or clips its enclosure`);
+    let triangles=0,draws=0;
+    asset.traverse(m=>{if(m.isMesh){draws++;triangles+=(m.geometry.index??m.geometry.attributes.position).count/3*(m.isInstancedMesh?m.count:1);}});
+    assert(triangles>=10000&&draws<=8,`${name}: ${triangles} triangles in ${draws} batches`);
+  }
+});
+
+test('street fir has seasonal collision, lamp ornaments do not hang in pedestrian headroom',async()=>{
+  const {createFestive}=await import('../src/festive.js');
+  const f=createFestive(),world=new THREE.Group();
+  const lamp=f.decorateLamps(world,[[0,0,0,2.38],[5,2,0,9.6]]);
+  f.attachTo(world,'tree').position.set(23,0,-535);
+  assert.equal(f.blocks(world,23,535),false);
+  f.setEnabled(true);world.updateMatrixWorld(true);
+  assert(f.blocks(world,23,535));assert(!f.blocks(world,0,535));
+  assert(!f.blocks(world,23.05,535,23,535),'Switching on a tree must not trap a walker');
+  assert(f.blocks(world,23,535,23.05,535));
+  const bounds=new THREE.Box3().setFromObject(lamp,true);
+  assert(!bounds.isEmpty()&&bounds.min.y>2.5,'Lamp display hangs too low');
+  f.setEnabled(false);assert(!f.blocks(world,23,535));
+});
+
+
+test('all campus travel rows enter a supported destination and leave at M35',async()=>{
+  const {campusDestinations}=await import('../src/publicAccessPlan.js');
+  const door=DOORS.find(d=>d.id==='westminster'), routes=campusDestinations(door),i=manager();
+  const seen=new Set();
+  for(const row of routes){
+    const yaw=i.enter(row.building,door.x,door.s,0,row.landing);
+    assert(Number.isFinite(yaw)&&i.walkable(i.x,i.s),row.id);
+    seen.add(i.campusStop.code);
+    if(row.id==='campus-platform-interior')assert.equal(i.currentZone,'Learning Platform');
+    if(row.id==='westminster-interior')assert(i.s<2,'Fast travel to reception should not put visitors behind the gates');
+    assert.deepEqual(i.leave(),{x:-24,s:2595.1,yaw:0});
+  }
+  assert.equal(new Set(routes.map(r=>r.id)).size,9);
+  assert.deepEqual([...seen].sort(),['1F','2F','3F','4F','5F','G','P1','P3']);
+});

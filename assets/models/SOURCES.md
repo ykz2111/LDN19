@@ -21,3 +21,10 @@ cannot be loaded (for example in the Node geometry tests).
 No textures are baked offline into the GLBs beyond their embedded KTX2 maps;
 all KTX2 decoding uses the vendored Basis transcoder in
 `vendor/three/libs/basis/`.
+
+
+## Campus and winter displays
+
+The second-floor Marylebone breakout bays also use the two CC0 templates above, fitted to their own widths with separate walking clearances. No additional downloads. The original source meshes in `assets/meshes/campus.js` are the M35 section model, CAT arm, plan plotter and two-group espresso machine. They are assembled at first room entry, batched by finish, shared across placements and mounted on the existing collision surfaces. The high-detail bronze, enamel, wood and paper parts use vertex colours, not texture downloads.
+
+`assets/meshes/winter.js` and `src/festive.js` build the seasonal displays from local geometry, including the spruce, bells, evergreens, ribbon, angel frames and warm lamp stars. Shared templates are instantiated on the first winter switch. The spruce has near and distance meshes and a separate winter-only footprint. These assets were authored in code; no generated GLBs, external imagery or third-party models beyond the two listed above are included in this pass.

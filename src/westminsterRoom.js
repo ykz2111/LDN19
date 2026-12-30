@@ -2,6 +2,8 @@ import { finishWalls,groundFittings } from './roomFinishes.js';
 import { modelDesk, studySheet } from './studioDetails.js';
 import { campusFinish } from './maryleboneFinishes.js';
 import { fabricationLab, plaque, podium } from './campus.js';
+import { LEVEL_GROUPS } from './publicAccessPlan.js';
+import { campusModel } from '../assets/meshes/campus.js';
 import * as THREE from 'three';
 import {
   InteriorKit, canvasTexture, fitText, propBox
@@ -172,34 +174,20 @@ export function buildWestminsterFoyer(surfaces, spec) {
     kit.ibox('metal',0x72787a,x,1.48,s,.022,.86,.022);
   }
   kit.box(displayGlass, 8.2, 1.48, 6.2, 2.25, 0.86, 1.02);
-  kit.ibox('satin', 0xdecbb0, 8.2, 1.12, 6.2, 1.7, 0.14, 0.75);
-  // Section model under glass, with open decks and a stepped roofline.
-  for (let i=0; i<4; i++) {
-    const x=7.6+i*.4;
-    for (let j=0; j<2+i; j++) {
-      kit.ibox('matte',0xfaf3df,x,1.28+j*.115,6.2,.39,.025,.58);
-      kit.ibox('matte',0xad8964,x,1.235+j*.115,6.28,.19,.095,.26);
-      for (const dx of [-.15,.15]) kit.ibox('metal',0x786957,x+dx,1.235+j*.115,6,.018,.095,.018);
-    }
-  }
+  campusModel(group,'maquette',8.2,1.04,6.2);
+  plaque(kit,'M35   /   SECTION MODEL',8.2,.8,5.61,1.93);
   kit.solid(8.2, 6.2, 1.3, 0.68);
 
   const dirBoard = canvasTexture(768, 512, (g, cw, ch) => {
     g.fillStyle = '#112238'; g.fillRect(0, 0, cw, ch);
     g.fillStyle = '#c8a24a'; g.fillRect(0, 0, cw, 16);
     fitText(g, 'MARYLEBONE CAMPUS · DIRECTORY', cw / 2, 58, cw - 60, 36, '#ffffff', 900);
-    const levels = [
-      ['4F – 5F', 'Architecture studios · Computer gallery', '#f2c400'],
-      ['1F – 3F', 'Library · Student café · Teaching', '#89b4e3'],
-      ['GF · M35', 'Main reception · Learning Platform', '#dbe6f2'],
-      ['P1 · P3', 'Fabrication & print · Ambika exhibition', '#e09f5a']
-    ];
-    levels.forEach(([lvl, title, badge], idx) => {
-      const y = 128 + idx * 88;
-      g.fillStyle = '#193252'; g.fillRect(34, y, cw - 68, 68);
-      g.fillStyle = badge; g.fillRect(34, y, 128, 68);
-      fitText(g, lvl, 98, y + 35, 112, 26, '#0d1927', 900);
-      fitText(g, title, 182, y + 35, cw - 230, 22, '#f5f7fa', 700, 'left');
+    LEVEL_GROUPS.campus.stops.slice().reverse().forEach(({code,name,accent},idx)=>{
+      const y=95+idx*50;
+      g.fillStyle='#193252';g.fillRect(34,y,cw-68,44);
+      g.fillStyle=accent;g.fillRect(34,y,98,44);
+      fitText(g,code,83,y+22,85,27,'#0d1927',900);
+      fitText(g,name,153,y+22,cw-210,27,'#f5f7fa',700,'left');
     });
   });
   kit.sign(dirBoard, 11.78, 2.1, 6.2, 3.2, 2.1, -Math.PI / 2);
@@ -244,7 +232,7 @@ export function buildWestminsterFoyer(surfaces, spec) {
 
   kit.ibox('satin',0x373f47,-3.4,1.22,rearS-.2,1.6,2.44,.14);
   kit.ibox('metal',0xaaaeb1,-3,1.1,rearS-.3,.55,.055,.06);
-  plaque(kit,'↓  B1  /  AMBIKA P3',-3.4,2.67,rearS-.26,2,0,'#ef8251');
+  plaque(kit,'↓  AMBIKA P3  /  STAIRS',-3.4,2.45,rearS-.31,1.92,0,'#ef8251');
   const liftHeader = canvasTexture(1024, 160, (g, cw, ch) => {
     g.fillStyle = '#0f2747'; g.fillRect(0, 0, cw, ch);
     g.fillStyle = '#f2c400'; g.fillRect(0, ch - 12, cw, 12);
@@ -258,7 +246,13 @@ export function buildWestminsterFoyer(surfaces, spec) {
   group.add(kit.group);
   kit.flush(group);
 
-  return { group, obstacles: kit.obstacles.slice(), spec };
+  function zoneAt(x,s){
+    if(x<-5.8&&s>10.9&&s<15.2)return 'Library help desk';
+    if(x>5.5&&s>4&&s<8.5)return 'Model exhibition';
+    if(x< -3&&s<8.5)return 'Reception';
+    return 'M35 ground foyer';
+  }
+  return { group, zoneAt, obstacles: kit.obstacles.slice(), spec };
 }
 
 // Marylebone Campus 4F/5F architecture-studio section (1966–70 GLC complex,
@@ -360,7 +354,7 @@ export function buildWestminsterRoom(surfaces, spec) {
   }
   const returnSign = canvasTexture(512, 96, (g, cw, ch) => {
     g.fillStyle = '#0f2747'; g.fillRect(0, 0, cw, ch);
-    fitText(g, 'LIFT ↓ GROUND FOYER (M35) · E', cw / 2, ch / 2 + 1, cw - 36, 26, '#f2c400', 800);
+    fitText(g, '4F  /  LIFT TO ALL LEVELS', cw / 2, ch / 2 + 1, cw - 36, 26, '#f2c400', 800);
   });
   kit.sign(returnSign, 0, 3.45, 0.24, 3.4, 0.56, Math.PI);
 
@@ -430,7 +424,15 @@ export function buildWestminsterRoom(surfaces, spec) {
     return 0;
   }
   plaque(kit, '5F  ↑  COMPUTER GALLERY', stairX, galleryY+.23, d-.2, 4.4);
-  plaque(kit,'5F · STEP-FREE LIFT',0,galleryY+2.35,d-.21,4.2);
+  // Recessed gallery lift in the centre of the desk bank; the lower critique
+  // aisle stays clear because all the fittings are on the raised deck.
+  kit.ibox('matte',0x243546,0,galleryY+1.53,d-.15,3.55,3.06,.22);
+  for(const side of [-1,1]){
+    kit.ibox('metal',0xb7bdc2,side*.62,galleryY+1.19,d-.28,1.21,2.38,.06);
+    kit.ibox('glow',0xffda56,side*1.46,galleryY+1.24,d-.28,.095,.15,.06);
+  }
+  plaque(kit,'5F  /  LIFT TO ALL LEVELS',0,galleryY+2.72,d-.33,3.43);
+  plaque(kit,'← 5F stairs     /     Fabrication lab →',0,3.83,galleryFront-.1,5.2);
   fabricationLab(kit);
 
   // Exposed cable trays, linear luminaires and hanging yellow power drops.
@@ -500,7 +502,7 @@ export function buildWestminsterRoom(surfaces, spec) {
   for (const x of [-10.4, 10.4]) {
     for (const s of (x < 0 ? [2.8] : [3.2, 7.2])) computerDesk(x, s, 0, x < 0 ? Math.PI / 2 : -Math.PI / 2);
   }
-  const galleryDesks = [-49,-43,-38,-32,-24,-18,-13,-7,0,7,13,18,24,32,38,43,49];
+  const galleryDesks = [-49,-43,-38,-32,-24,-18,-13,-7,7,13,18,24,32,38,43,49];
   for (const x of galleryDesks) computerDesk(x, 16.4, galleryY, 0);
 
   // Large pin-up partitions and original procedural architectural drawings.
@@ -626,5 +628,11 @@ export function buildWestminsterRoom(surfaces, spec) {
   group.add(kit.group);
   kit.flush(group);
 
-  return { group, floorAt, obstacles: kit.obstacles.slice(), spec };
+  function zoneAt(x,s,y){
+    if(y>0)return null;
+    if(x>=14&&x<27)return 'Fabrication lab';
+    if(s>11.5&&Math.abs(x)<7)return 'Critique space';
+    return null;
+  }
+  return { group, floorAt, zoneAt, obstacles: kit.obstacles.slice(), spec };
 }

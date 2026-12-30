@@ -21,11 +21,17 @@ The connected approach, two bridges, lakeside loop, Queen Mary’s Gardens, loca
 
 The map gives 354.78 m from the main entrance to Clarence Gate, 282.78 m from the side entrance and 470.27 m from the main entrance to the far landing. All fall within 2% of the provisional 354, 278 and 464 m. The [atlas](LONDON_ATLAS.md) records the source limitations. Verify the period frontages, path lengths, planting and lake clearance before sign-off. The slower pace currently applies only in Marylebone.
 
-### II · University of Westminster — campus floors and rooms in place
+### II · University of Westminster — eight playable levels, visual verification pending
 
-M35 retains its accessible ramp and foyer, with the roofed Learning Platform, P3 Ambika exhibition and connected 4F studio/5F computer gallery. The floor directory now opens separate P1 CAT Lab and print/model rooms, 1F library/quiet and group study, 2F café/student common room, and 3F seminar rooms; the central lift approach stays clear. The T-shaped campus massing and exact room assignments remain estimates rather than a surveyed footprint or floor plan.
+M35 has an accessible approach, a reception exhibition, an open centre gate, two passages to the roofed Learning Platform and a rear directory. The colour keys on the street totem, foyer board and lift picker come from the same floor list. The picker marks the current level, including the two separate landings in the studio scene. Fast travel groups all eight floors and the Learning Platform under University of Westminster. F or the exit control returns to Marylebone Road.
 
-`tools/publicAccess.test.mjs` now includes assertions for the dedicated room groups and each floor’s central lift route. Those tests and a current visual capture have not been run in this phone-only session.
+- P3: walk through the representative Ambika installation. The side stairs return to M35; the central lift opens the directory.
+- P1: print and model making on the left, CAT Lab on the right, with detailed plotters, a cutaway model and articulated robot geometry.
+- 1F–3F: library stacks, quiet and group study, student common room, café and seminars A1–A3 and B1–B3 have doorway signage and local room names. Left and right are relative to the inbound lift approach.
+- 4F–5F: the yellow studio and computer gallery share a guarded stair. The 5F central bay now leads to lift doors instead of a workstation.
+- Winter: the entrance canopy and the Learning Platform have dedicated displays. These, the footprint, room assignments and dimensions are illustrative, not surveyed or period-verified.
+
+[Public access tests](../tools/publicAccess.test.mjs) cover lift returns, physical doorway walks, the gallery stair, room status, model bounds and winter clearances. [Browser checks](../tools/verify.mjs) include the directory, winter switches and camera views. The new cases have not been executed in this session; earlier test totals are historical.
 
 ### III · Wembley — substantial existing game, reconstruction pending
 

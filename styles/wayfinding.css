@@ -384,3 +384,11 @@
 @media (prefers-reduced-motion: reduce) {
   #arrival::after {animation: none;background: var(--signal)}
 }
+
+
+/* Lift enamel matches the coloured floor keys on the M35 directory. */
+#hud .level-stop b {flex:none;min-width:32px;line-height:28px;color:var(--ink);border-radius:3px;text-align:center;font-size:14px}
+#hud .level-stop strong {flex:1;text-align:left}
+#hud .level-directory .level-stop[aria-current] {padding-right:14px;border-color:var(--signal);background-color:#303f49}
+#hud .level-stop[aria-current] span {color:var(--signal);font-size:10px}
+#hud .level-directory .level-stop:focus-visible {outline:2px solid var(--paper);outline-offset:-3px}

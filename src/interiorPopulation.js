@@ -8,7 +8,7 @@ const PLACES = {
     ['student', -2.6, 3.0, 0.3], ['student', 2.7, 3.0, -0.3],
     ['teacher', -1.2, 11.8, Math.PI], ['student', 1.2, 11.8, Math.PI],
     ['student', -7.7, 12.0, 0.4], ['student', 7.7, 12.0, -0.4],
-    ['teacher', 0, 16.6, Math.PI]
+    ['teacher', 3.6, 16.6, Math.PI]
   ],
   felda: [
     ['student', -6.1, 2.1, 0.1], ['employee', 5.7, 2.2, -0.2],

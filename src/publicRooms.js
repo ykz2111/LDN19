@@ -1,10 +1,24 @@
 import * as THREE from 'three';
 import {baseRoom,finishRoom,ceilingLight} from './roomBase.js';
 import {plaque,fabricationLab} from './campus.js';
-import {escalatorFloor,onTread} from './publicAccessPlan.js';
+import {campusLevel,escalatorFloor,onTread} from './publicAccessPlan.js';
+import {campusModel} from '../assets/meshes/campus.js';
+import {createHeroProp,heroTemplate} from './heroProps.js';
 
-// Model generation was unavailable. These original fittings use the existing
-// batched kit; no new renderer, external assets or per-seat draw calls.
+// The campus breakout area reuses the already-loaded timber and planter GLBs.
+// Fit the whole centred template, not individual meshes or the asset pivot.
+function breakout(k,group,x,s){
+  for(const [kind,offset,width] of [['seating',0,4.2],['planter',-3.2,1.56],['planter',3.2,1.56]]){
+    const model=createHeroProp(kind);
+    if(!model)continue;
+    const {size}=heroTemplate(kind);
+    const anchor=new THREE.Group(),scale=width/Math.max(size.x,size.z);
+    anchor.add(model);anchor.position.set(x+offset,0,-s);anchor.scale.setScalar(scale);
+    if(size.z>size.x)anchor.rotation.y=Math.PI/2;
+    group.add(anchor);
+    k.solid(x+offset,s,width/2+.18,Math.min(size.x,size.z)*scale/2+.2);
+  }
+}
 function seat(k,x,s,y=0,auditorium=false){
   k.ibox('fabric',0x773745,x,y+.48,s,.53,.16,.53);
   k.ibox('fabric',0x773745,x,y+.91,s+(auditorium?-.26:.26),.53,.8,.14);
@@ -41,8 +55,10 @@ function liftLobby(k,spec){
   for(const x of [-.65,.65])k.ibox('metal',0xa6afb2,x,1.2,.15,1.26,2.4,.13);
   k.ibox('matte',0x26323b,0,2.61,.14,3.1,.3,.2);
   plaque(k,spec.lift.group==='arena'?'PUBLIC SPACES':'LIFTS · ALL PUBLIC LEVELS',0,2.62,.26,3,Math.PI);
-  plaque(k,spec.name,0,3.35,spec.depth-.2,Math.min(11,spec.width-4));
-  plaque(k,'ESTIMATED VISITOR LAYOUT',0,2.8,spec.depth-.2,6);
+  if(spec.lift.group!=='campus'){
+    plaque(k,spec.name,0,3.35,spec.depth-.2,Math.min(11,spec.width-4));
+    plaque(k,'ESTIMATED VISITOR LAYOUT',0,2.8,spec.depth-.2,6);
+  }
 }
 
 function campusSpaceBuilder(group,kit){
@@ -105,15 +121,54 @@ export function buildPublicRoom(id,surfaces,spec){
   const {kit:k,group,w,d,h}=base;
   group.name=id;
   liftLobby(k,spec);
-  const campusSpace=spec.lift?.group==='campus'?campusSpaceBuilder(group,k):null;
+  const level=campusLevel(id);
+  const campusSpace=level?campusSpaceBuilder(group,k):null;
+  const zones=[];
+  // One door schedule drives the corridor plates, coloured reveals and room
+  // readout. The trim sits over the opening, clear of the walking surface.
+  function entrance(name,side,inner,outer,front,rear,s,gap){
+    zones.push({name,side,inner,outer,front,rear});
+    const x=side*inner;
+    for(const dir of [-1,1]){
+      k.ibox('satin',0x1e3549,x,1.35,s+dir*gap/2,.21,2.7,.1);
+      k.ibox('gloss',level.accent,x-side*.111,1.35,s+dir*gap/2,.015,2.7,.055);
+    }
+    k.ibox('satin',0x1e3549,x,2.53,s,.21,.46,gap+.1);
+    plaque(k,name.toUpperCase(),x-side*.12,2.53,s,gap-.04,-side*Math.PI/2,level.accent);
+    k.ibox('satin',level.accent,x,.006,s,.27,.012,gap);
+  }
+  if(level){
+    plaque(k,level.label.toUpperCase(),0,2.5,d-.17,7.8,0,level.accent);
+    const span=5.75;
+    for(const x of [-2.4,2.4])k.irod('metal',0x293848,x,h,5,x,3.36,5,.018);
+    k.ibox('matte',0x122339,0,3.12,5,span,.81,.11);
+    plaque(k,level.label,0,3.12,4.93,span,0,level.accent);
+    plaque(k,level.code+'   /   LIFTS ↑',0,3.12,5.07,span,Math.PI,level.accent);
+    for(const side of [-1,1]){
+      k.ibox('satin',0x425569,side*1.68,.005,d/2,.045,.009,d-.7);
+      k.ibox('satin',level.accent,side*1.75,.005,d/2,.075,.009,d-.7);
+    }
+  }
   // Readable fixtures, two real lights; the existing room environment supplies fill.
   for(let s=5;s<d;s+=7)for(const x of [-w*.28,w*.28])ceilingLight(k,x,s,h-.18,3,.2);
   k.lamp(0xffefd7,50,Math.max(w,d),-w*.22,h-.6,d*.3);
   k.lamp(0xe4efff,50,Math.max(w,d),w*.22,h-.6,d*.72);
   if(spec.kind==='library'){
-    for(const x of [-11,11])for(const s of [7,13,19])shelf(k,x,s);
-    for(const x of [-5.5,5.5])for(const s of [9,18,25]){
+    for(const x of [-11,11])for(const s of [5,11,17])shelf(k,x,s);
+    for(const x of [-5.5,5.5])for(const s of [8.5,15]){
       table(k,x,s);seat(k,x,s+1.4);k.solid(x,s+1.4,.6,.7);
+    }
+    for(const s of [21.5,26]){
+      for(const x of [-11,-7]){
+        table(k,x,s);seat(k,x,s+1.4);k.solid(x,s+1.4,.6,.7);
+        k.ibox('satin',0x53787c,x,1.01,s-.46,2.4,.48,.06);
+        k.ibox('matte',0xefe9d2,x,.804,s,.44,.022,.32,.13);
+      }
+      table(k,10,s,5.2);
+      for(const x of [8,9,10,11,12]){
+        seat(k,x,s+1.4);k.solid(x,s+1.4,.45,.61);
+        k.ibox('matte',0xedece2,x,.804,s,.4,.022,.28,x*.14);
+      }
     }
     campusSpace('campus-library-stacks',[
       [-13,10,.12,3.8,1.9],[-13,16,.12,3.8,1.9],[13,10,.12,3.8,1.9],[13,16,.12,3.8,1.9]
@@ -126,13 +181,16 @@ export function buildPublicRoom(id,surfaces,spec){
       [9.5,18.9,10.2,.14,2.7],[14.6,24,.14,10.2,2.7],[9.5,29.1,10.2,.14,2.7],
       [4.4,20.2,.14,2.6,2.7],[4.4,27.8,.14,2.6,2.7]
     ]);
-    plaque(k,'QUIET STUDY',-10,2.9,d-.3,5);
-    plaque(k,'BOOKS · ARCHITECTURE & BUSINESS',9,2.9,d-.3,8);
-    plaque(k,'GROUP STUDY',9,2.9,18.9,5);
+    for(const side of [-1,1]){
+      entrance(side<0?'Quiet study':'Group study',side,4.4,14.6,18.9,29.1,24,5);
+      zones.push({name:'Library stacks',side,inner:7,outer:14.6,front:3,rear:18.9});
+      plaque(k,side<0?'QUIET STUDY':'GROUP STUDY',side*9.5,2.13,18.8,5.2,0,level.accent);
+      plaque(k,side<0?'ARCHITECTURE':'BUSINESS',side*11,2.53,4.8,3.5,0,level.accent);
+    }
   }else if(spec.kind==='workshop'){
     // Existing CAT kit is kept in its own local frame and its collision moves with it.
     const lab=new THREE.Group();
-    const local=new (k.constructor)(surfaces);fabricationLab(local);
+    const local=new (k.constructor)(surfaces);fabricationLab(local,false);
     lab.add(local.flush());lab.position.x=-11.5;group.add(lab);
     for(const [a,b,c,e] of local.obstacles)k.obstacles.push([a+lab.position.x,b+lab.position.x,c,e]);
     // Two separately entered workshops sit behind the central, step-free aisle.
@@ -144,21 +202,23 @@ export function buildPublicRoom(id,surfaces,spec){
       [-9.5,4.7,10.2,.14,2.8],[-14.6,15.1,.14,20.8,2.8],[-9.5,25.5,10.2,.14,2.8],
       [-4.4,15.1,.14,14.4,2.8]
     ]);
-    for(const s of [9,17,23])table(k,-8,s,5);
-    for(const s of [19,24]){
-      k.ibox('satin',0xd5d9d4,7,.6,s,3,1.2,1.3);
-      k.ibox('metal',0x3e4951,7,1.27,s,3.25,.18,1.4);
-      k.ibox('matte',0x27323d,7,1.65,s+.45,2.5,.65,.32);
-      k.solid(7,s,1.9,.95);
+    for(const s of [9,17,22])table(k,-8,s,5);
+    for(const x of [-7,-11.5]){
+      campusModel(group,'plotter',x,0,24.45);
+      k.solid(x,24.4,1.19,.74);
     }
+    campusModel(group,'maquette',-8,.793,17,.92);
     for(const s of [12,20]){
       k.ibox('matte',0x303b43,-11,.68,s,3.8,1.36,1.05);
       k.ibox('metal',0x92999b,-11,1.42,s,3.9,.12,1.1);
       for(let i=0;i<5;i++)k.ibox('satin',[0x76979b,0xb7b2a7,0x59666e][i%3],-12.4+i*.7,1.52,s,.55,.09,.78);
       k.solid(-11,s,2.1,.72);
     }
-    plaque(k,'PRINT · MODEL MAKING',-8,3,d-.2,7);
-    plaque(k,'CAT LAB · OPEN ACCESS',8,3,d-.2,7);
+    for(const side of [-1,1]){
+      const name=side<0?'Print & model making':'CAT Lab';
+      entrance(name,side,4.4,14.6,4.7,25.5,6.3,3.2);
+      plaque(k,name.toUpperCase(),side*9.5,2.08,4.6,6.2,0,level.accent);
+    }
   }else if(spec.kind==='teaching'){
     for(const [row,s] of [8,17,26].entries()){
       const walls=[];
@@ -170,14 +230,19 @@ export function buildPublicRoom(id,surfaces,spec){
         for(const x of [side*8,side*13]){
           table(k,x,s);seat(k,x,s+1.3);k.solid(x,s+1.3,.6,.7);
         }
-        plaque(k,'SEMINAR '+(side>0?'B':'A')+(row+1),side*10,2.6,s+2.5,5);
-        k.ibox('matte',0xf3f0e2,side*10,1.9,s+2.65,5,1.8,.08);
+        const name='Seminar '+(side>0?'B':'A')+(row+1);
+        entrance(name,side,5.2,15.6,s-3.4,s+3.4,s,2.8);
+        plaque(k,name.toUpperCase(),x,2.22,s-3.49,4,0,level.accent);
+        k.ibox('metal',0x36434b,x,1.8,s+3.25,5.15,1.92,.1);
+        k.ibox('matte',0xf3f0e2,x,1.8,s+3.18,5,1.8,.08);
       }
       campusSpace('campus-seminar-'+(row+1),walls);
     }
   }else if(spec.kind==='food'&&spec.lift?.group==='campus'){
-    counter(k,7.3,d-5);
-    plaque(k,'MARYLEBONE CAFE · FOOD & DRINK',7.3,2.8,d-3.5,9);
+    for(const x of [-8.7,8.7])breakout(k,group,x,8.6);
+    counter(k,8.35,d-5);
+    campusModel(group,'espresso',8.35,1.04,d-5);
+    plaque(k,'MARYLEBONE CAFÉ  /  FOOD & DRINK',8.8,2.22,21.99,7);
     campusSpace('campus-cafe',[
       [8.8,12.1,10.0,.14,2.8],[13.8,17.1,.14,10.0,2.8],[8.8,22.1,10.0,.14,2.8],
       [3.8,14.4,.14,2.3,2.8],[3.8,19.8,.14,2.3,2.8]
@@ -187,13 +252,16 @@ export function buildPublicRoom(id,surfaces,spec){
       [-3.8,14.4,.14,2.3,2.5],[-3.8,19.8,.14,2.3,2.5]
     ]);
     for(const x of [-9,-6])for(const s of [15,19]){
-      table(k,x,s,2.2);seat(k,x,s+1.2);seat(k,x,s-1.2);k.solid(x,s,1.2,1.7);
+      table(k,x,s,2.2);seat(k,x,s+1.2);seat(k,x,s-1.2,0,true);k.solid(x,s,1.2,1.7);
     }
-    for(const x of [5.4,10.4])for(const s of [15,19]){
-      table(k,x,s,2);seat(k,x,s+1.2);k.solid(x,s+1.2,.6,.7);
+    for(const x of [5.4,10.4]){
+      table(k,x,15,2);seat(k,x,16.2);k.solid(x,16.2,.6,.7);
     }
-    plaque(k,'STUDENT COMMON',-8,2.7,22.1,6);
-    plaque(k,'CAFE',8,2.7,12.1,4);
+    for(const side of [-1,1]){
+      const name=side<0?'Student common room':'Marylebone café';
+      entrance(name,side,3.8,13.8,12.1,22.1,17.1,3.1);
+      plaque(k,name.toUpperCase(),side*8.8,1.94,12,5.75,0,level.accent);
+    }
   }else if(spec.kind==='food'){
     for(const x of [-w*.3,w*.3]){
       counter(k,x,d-5);plaque(k,'CAFE · FOOD & DRINK',x,2.8,d-3.5,7);
@@ -248,6 +316,10 @@ export function buildPublicRoom(id,surfaces,spec){
   if(spec.escalators)escalators(base);
   if(spec.links?.some(link=>link.arrivalFloor>0))plaque(k,'DOWN ESCALATOR · USE ARROW',-8,2.8,5.5,4);
   const room=finishRoom(base);
+  if(level)room.zoneAt=(x,s)=>{
+    for(const z of zones)if(x*z.side>z.inner&&x*z.side<z.outer&&s>z.front&&s<z.rear)return z.name;
+    return null;
+  };
   if(spec.escalators){
     room.floorAt=escalatorFloor;
     room.beltAt=(x,s)=>s>12&&s<24&&onTread(x) ? Math.sign(x)*.7 : 0;

@@ -15,7 +15,7 @@ import {registerIcons} from '../icons.js';
 import {Tube, nearbyStation} from '../tube.js';
 import {JUB_STOPS, WEMBLEY_INDEX, NORTH_GREENWICH_INDEX} from '../railPlan.js';
 import {levelDirectory} from '../levelDirectory.js';
-import {levelTargets} from '../publicAccessPlan.js';
+import {campusDestinations} from '../publicAccessPlan.js';
 import {Interiors,DOORS,TOURS} from '../interiors.js';
 import {COURTYARD_PROFILES} from '../courtyards.js';
 import {tourMenu} from '../tourMenu.js';
@@ -183,7 +183,6 @@ export class BootScene extends Scene {
   this.timeButton=addButton({icon:'moon',label:'Switch to evening',className:'hud-button time-toggle',onPress:()=>this.toggleEvening()});
   this.weatherIndex=0;
   this.season=DEFAULT_SEASON;
-  this.seasonCycleIndex=SEASONS.findIndex(season=>season.id===this.season);
   this.seasonDecorations=createSeasonalDecorations(this.root);
   this.seasonDecorations.setSeason(this.season);
   this.seasonAudio=createSeasonalAudio(this.season);
@@ -193,19 +192,17 @@ export class BootScene extends Scene {
   this.weatherButton=addButton({className:'hud-button weather-toggle',label:'Change weather',onPress:()=>this.cycleWeather()});
   this.festive=createFestive();
   this.festive.decorateLamps(world.festiveWorld,this.furniture.lamps);
-  const festiveLocations=[[0,18],[-3,118],[3,244],[0,470],[8,548]];
-  for(let i=0;i<festiveLocations.length;i++){
-   const [x,s]=festiveLocations[i];
-   const anchor=this.festive.attachTo(world.festiveWorld,'street',{index:i,landmark:i===festiveLocations.length-1});
-   anchor.position.set(x,this.groundAt(x,s),-s);
+  for(const s of [18,118,244,426,548]){
+   const span=this.festive.attachTo(world.festiveWorld,'street');
+   span.position.set(0,this.groundAt(0,s),-s);
   }
+  for(const [x,s,scale] of [[23,535,1.26],[10.2,47,.89],[BAKER.uniDoorX+7.65,BAKER.uniFront-4.95,.65]]){
+   const tree=this.festive.attachTo(world.festiveWorld,'tree',{scale});
+   tree.position.set(x,this.groundAt(x,s),-s);
+  }
+  this.festive.attachTo(world.festiveWorld,'m35').position.set(BAKER.uniDoorX,0,-BAKER.uniFront);
   this.festiveButton=addButton({icon:'gift',className:'hud-button festive-toggle',label:'Christmas decorations off',onPress:()=>{
-   const winter=!this.festive.enabled;
-   this.setFestive(winter);
-   this.weatherIndex=winter?forecasts.findIndex(mode=>mode.snow):0;
-   this.world.setWeather(forecasts[this.weatherIndex]);
-   this.weatherLabel();
-   this.game.cameraHistory.cut();
+   this.selectSeason(this.festive.enabled?DEFAULT_SEASON:'christmas');
   }});
   this.sleepButton=addButton({className:'hud-button sleep-toggle',icon:'bed-double',label:'Sleep',onPress:()=>this.sleep()});
   this.sleepButton.hidden=true;
@@ -225,14 +222,22 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
   if(!Object.values(TOURS).flat().some(room=>room.id===saved.suiteId)||!DOORS.some(door=>door.id===saved.buildingId))return;
   try{
    this.weatherIndex=saved.weatherIndex;this.world.setWeather(forecasts[this.weatherIndex]);this.weatherLabel();
-   this.setEvening(!!saved.evening);this.setFestive(!!forecasts[this.weatherIndex].snow || !!saved.festive);this.world.restoreWeatherCoverage(saved.coverage);
+   this.season=this.seasonDecorations.setSeason(saved.season??(saved.festive?'christmas':DEFAULT_SEASON));
+   this.seasonAudio.dispose();this.seasonAudio=createSeasonalAudio(this.season);this.seasonLabel();
+   this.setFestive(this.season==='christmas'||!!forecasts[this.weatherIndex].snow);
+   this.setEvening(!!saved.evening);this.world.restoreWeatherCoverage(saved.coverage);
    this.enterBuilding(saved.buildingId);
    if(!this.enterAccommodationRoom(saved.suiteId)){this.leaveBuilding();return}
    this.interiors.x=saved.pose.x;this.interiors.s=saved.pose.s;this.yaw=saved.pose.yaw||0;this.pitch=saved.pose.pitch||0;
    this.resetView();this.syncNight();
   }catch{this.leaveBuilding?.()}
  }
- setFestive(on){this.festive.setEnabled(on);this.festiveButton.setAttribute('aria-label',on?'Christmas decorations on':'Christmas decorations off');this.festiveButton.title=on?'Christmas decorations on':'Christmas decorations off'}
+ setFestive(on){
+  this.festive.setEnabled(on);this.festive.update(0,this.evening);
+  this.festiveButton.setAttribute('aria-pressed',String(!!on));
+  this.festiveButton.setAttribute('aria-label','Christmas decorations');
+  this.festiveButton.title=on?'Christmas decorations on':'Christmas decorations off';
+ }
  center(){this.ax=this.az=0;this.id=null;if(this.pad)this.pad.firstChild.style.transform='none'}
  release(){this.center();this.keys.clear();this.look=null}
  setSprint(on){
@@ -283,19 +288,12 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    // Every other walkable interior is reachable in one step from the map-pin
    // directory as well as on foot: station ticket hall, market halls, hotel,
    // shops and the outlet row.
-   const interiorKinds={station:'Station',troubadour:'Theatre',westminster:'Campus · Ground Foyer',boxpark:'Food hall',market:'Market',novotel:'Hotel',butlers:'Shop',sainsburys:'Shop',quadrant:'Shop','wembley-arena':'Arena foyer',lidl:'Supermarket',mcdonalds:'Restaurant'};
+   const interiorKinds={station:'Station',troubadour:'Theatre',boxpark:'Food hall',market:'Market',novotel:'Hotel',butlers:'Shop',sainsburys:'Shop',quadrant:'Shop','wembley-arena':'Arena foyer',lidl:'Supermarket',mcdonalds:'Restaurant'};
    for(const id of Object.keys(interiorKinds)){
     const item=door(id);if(!item)continue;
     list.push({id:`${id}-interior`,group:'STATION, MARKETS & SHOPS',kind:interiorKinds[id]||'Interior',name:item.label,type:'interior',building:id,door:item});
    }
-   if(door('westminster')){
-    for(const stop of levelTargets('campus')){
-      if(['campus-g','campus-4','campus-p3'].includes(stop.id))continue;
-      list.push({id:stop.id+'-interior',group:'MARYLEBONE & BAKER STREET',kind:'Campus',name:stop.label,type:'interior',building:stop.target,landing:stop,door:door('westminster')});
-    }
-    list.push({id:'ambika-interior',group:'MARYLEBONE & BAKER STREET',kind:'Campus · P3',name:'Ambika P3',type:'interior',building:'ambika',door:door('westminster')});
-    list.push({id:'westminster-studio-interior',group:'STATION, MARKETS & SHOPS',kind:'Campus · 4F/5F Studio',name:'University of Westminster Studio',type:'interior',building:'westminster-studio',door:door('westminster')});
-   }
+   list.push(...campusDestinations(door('westminster')));
    for(const item of DOORS.filter(entry=>entry.outlet)){
     list.push({id:`${item.id}-interior`,group:'LONDON DESIGNER OUTLET · 2019',kind:item.address,name:item.label,type:'interior',building:item.id,door:item});
    }
@@ -366,7 +364,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    if(this.tube.mode!=='street'||(this.interiors.active&&!this.interiors.inCourtyard))return;
    this.weatherIndex=(this.weatherIndex+1)%forecasts.length;
    this.world.setWeather(forecasts[this.weatherIndex]);
-   this.setFestive(!!forecasts[this.weatherIndex].snow);
+   this.setFestive(this.season==='christmas'||!!forecasts[this.weatherIndex].snow);
    sound('weather');
    this.weatherLabel();
    this.game.cameraHistory.cut();
@@ -382,12 +380,15 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
   }
   cycleSeason(){
    if(this.tube?.mode!=='street'||(this.interiors?.active&&!this.interiors.inCourtyard))return false;
-   this.seasonCycleIndex=(this.seasonCycleIndex+1)%SEASONS.length;
-   const requested=SEASONS[this.seasonCycleIndex].id;
+   const current=SEASONS.findIndex(entry=>entry.id===this.season);
+   return this.selectSeason(SEASONS[(current+1)%SEASONS.length].id);
+  }
+  selectSeason(requested){
    const id=resolveSeason(requested,this.seasonDecorations.available);
    const mode=SEASONS.find(entry=>entry.id===id)||SEASONS.find(entry=>entry.id===DEFAULT_SEASON);
    this.season=id;
    this.seasonDecorations.setSeason(id);
+   this.setFestive(id==='christmas');
    const forecastIndex=forecasts.findIndex(entry=>entry.label===mode.forecast);
    if(forecastIndex>=0){
     this.weatherIndex=forecastIndex;
@@ -403,7 +404,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    // Preserve the active visit context before transitioning into rest.
    sound('sleep');
    if(this.sleeping||!this.interiors.nearBed||this.teleport.isOpen||this.localMap.isOpen)return;
-   try{localStorage.setItem('ldn19.sleep',JSON.stringify({suiteId:this.interiors.activeId,buildingId:this.interiors.parentId,pose:{x:this.interiors.x,s:this.interiors.s,yaw:this.yaw,pitch:this.pitch},weatherIndex:this.weatherIndex,evening:this.evening,festive:this.festive.enabled,coverage:this.world.groundWeather.snapshot()}))}catch{}
+   try{localStorage.setItem('ldn19.sleep',JSON.stringify({suiteId:this.interiors.activeId,buildingId:this.interiors.parentId,pose:{x:this.interiors.x,s:this.interiors.s,yaw:this.yaw,pitch:this.pitch},weatherIndex:this.weatherIndex,season:this.season,evening:this.evening,festive:this.festive.enabled,coverage:this.world.groundWeather.snapshot()}))}catch{}
    this.release();
    this.sleeping={elapsed:0,evening:!this.evening};
    this.restScreen.hidden=false;
@@ -514,7 +515,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
   if(!access.group)return this.takeWestminsterLift(access);
   this.release();
   this.levelMenu=levelDirectory(access.group,this.liftButton,this.touch,
-    stop=>this.takeWestminsterLift(stop),()=>{this.levelMenu=null;this.release();});
+    stop=>this.takeWestminsterLift(stop),()=>{this.levelMenu=null;this.release();},this.interiors.campusStop?.id);
   return true;
  }
  takeWestminsterLift(lift=this.interiors?.nearLift){
@@ -714,6 +715,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
   c.updateProjectionMatrix();
  }
  allowed(x,s){
+  if(this.festive?.blocks(this.world.festiveWorld,x,s,this.x,this.s))return false;
   if(riverside(x,s))return riverFloor(x,s,this.upperBridge)!==null;
   if(atWharf(s))return walkable(x,s,this.y);
   if(bakerStreetAt(x,s)){
@@ -801,7 +803,7 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    this.festive?.update(dt,this.evening);
    this.interiors?.update(dt);
    this.seasonAudio?.update(dt,seasonalOutdoors);
-   this.seasonDecorations?.update(dt,this.game.camera,this.y||0,seasonalOutdoors);
+   this.seasonDecorations?.update(dt,this.game.camera,this.y||0,seasonalOutdoors&&!winter&&!room?.spec.courtyard?.campus);
    this.population.group.visible=zone==='street';
    if(this.population.group.visible)this.population.update(dt,this.game.camera.position,rainFactor,this.traffic.items,this.game.camera,inEstate?this.y:0,this.estate?.elapsed??0);
    const env=this.root.userData.environment??={};
@@ -900,12 +902,14 @@ this.foot=0;this.tube=new Tube(this,on);this.tube.street.push(this.bicycle.rack,
    // but don't give turn instructions based on the outdoor pose indoors.
    if(inCourt){
     const court=spec.courtyard;
-    this.showRoute(court.campus?'M35 · LEARNING PLATFORM · EST.':'RESIDENT COURTYARD · ESTIMATE',
-     court.campus?spec.name:`${spec.name} ${court.space||'courtyard'}`,`Est. ${court.width.toFixed(1)} × ${court.depth.toFixed(1)} m`);
+    this.showRoute(court.campus?'G · MARYLEBONE CAMPUS · EST.':'RESIDENT COURTYARD · ESTIMATE',
+     court.campus?court.space:`${spec.name} ${court.space||'courtyard'}`,court.campus?'Open study · Side doors to M35':`Est. ${court.width.toFixed(1)} × ${court.depth.toFixed(1)} m`);
     text(this.tip,this.touch?'':'F · Return to the street');
     hide(this.tip,this.touch);
    }else{
-    this.showRoute(spec.tag,title,spec.tourTitle||spec.representative?spec.note:this.free?'Free walk':time(this.t));
+    const floor=this.interiors.campusStop;
+    if(floor)this.showRoute(floor.tag,title,floor.hint);
+    else this.showRoute(spec.tag,title,spec.tourTitle||spec.representative?spec.note:this.free?'Free walk':time(this.t));
     if(!spec.suite){
      if(spec.id==='greenwich')text(this.tip,this.interiors.s<=18
        ?(this.touch?'Tap Tube icon for North Greenwich · door button returns':'T · North Greenwich platforms  ·  F · Return')

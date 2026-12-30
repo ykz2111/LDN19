@@ -604,7 +604,15 @@ const VIEWS = [
   { id: '11-boxpark-interior', label: 'BOXPARK interior', type: 'teleport', dest: 'boxpark-interior', evening: false },
   { id: '12-raffles-court', label: 'Raffles House courtyard', type: 'teleport', dest: 'raffles-court', evening: false },
   { id: 'foyer', type:'teleport', dest:'westminster-interior', pose:[0,8,0,.07] },
-  { id: 'garden', type:'teleport', dest:'westminster-interior', pose:[5.8,18.3,-.4,.15] },
+  { id: 'garden', type:'teleport', dest:'campus-platform-interior', pose:[5.8,18.3,-.4,.15] },
+  { id: 'campus-winter', type:'teleport', dest:'campus-platform-interior', pose:[3,22,-.63,.09], evening:true, winter:true },
+  { id: 'm35-winter', type:'street', x:-24,s:2584,yaw:.25,pitch:.16,evening:true,winter:true },
+  { id: 'campus-model', type:'teleport', dest:'westminster-interior', pose:[7.55,4.5,.36,-.17] },
+  { id: 'campus-robot', type:'teleport', dest:'campus-p1-interior', pose:[9.5,11.3,0,.04] },
+  { id: 'campus-print', type:'teleport', dest:'campus-p1-interior', pose:[-9,21,-.57,-.2] },
+  { id: 'campus-library', type:'teleport', dest:'campus-1-interior', pose:[-2.3,23.5,-1.47,-.08] },
+  { id: 'campus-cafe', type:'teleport', dest:'campus-2-interior', pose:[8.35,18.8,0,-.12] },
+  { id: 'campus-teaching', type:'teleport', dest:'campus-3-interior', pose:[1.2,7.8,1.48,-.08] },
   { id: 'studio', type:'teleport', dest:'westminster-studio-interior', pose:[0,1.8,-.25,.17], compare:true },
   { id: 'lab', type:'teleport', dest:'westminster-studio-interior', pose:[15,5,.82,-.06] },
   { id: 'gallery', type:'teleport', dest:'westminster-studio-interior', pose:[-10.2,12.5,1.94,-.24,3.6] },
@@ -970,6 +978,16 @@ async function main() {
       const beforeWeather = groundWeather.snapshot();
       const savedForecast = s.weatherIndex;
       const savedSeason = s.festive.enabled;
+      const originalSeason = s.season;
+      for(let n=0;n<4 && s.season!=='christmas';n++)s.cycleSeason();
+      const winterOn = s.festive.enabled && s.festiveButton.getAttribute('aria-pressed')==='true';
+      s.cycleWeather();
+      const staysOn = s.festive.enabled;
+      s.cycleSeason();
+      check('winter-switch',winterOn && staysOn && !s.festive.enabled,
+        'Christmas enables all decorations, changing the forecast keeps them, leaving winter clears them.');
+      for(let n=0;n<4 && s.season!==originalSeason;n++)s.cycleSeason();
+      s.weatherIndex = savedForecast; s.weatherLabel(); s.setFestive(savedSeason);
       const simulate = (index, place, seconds) => {
         s.weatherIndex = (index + 4) % 5;
         s.cycleWeather();
@@ -1145,6 +1163,19 @@ async function main() {
         rooms.walkable(0,9.4) && [-1.925,1.925].every(x => !rooms.walkable(x,9.4)),
         'Entrance stays active through the recessed landing. Only the centre gate is open.');
       if (foyer) rooms.walkRoom(0,14);
+      if (foyer) {
+        const menu=()=>document.querySelector('.level-directory');
+        const current=()=>menu()?.querySelector('[aria-current="location"]')?.textContent;
+        s.usePublicAccess();
+        const groundCurrent=menu()?.querySelectorAll('.level-stop').length===8 && /M35/.test(current());
+        Array.from(menu()?.querySelectorAll('button')??[]).find(b=>b.textContent.includes('Computer gallery'))?.click();
+        const gallery=rooms.floorY===3.6 && rooms.nearLift?.group==='campus';
+        s.usePublicAccess();
+        check('campus-directory',groundCurrent && gallery && /Computer gallery/.test(current()),
+          'Directory reports the current landing, including the 5F deck.');
+        s.levelMenu?.close();
+        s.teleportTo('westminster-interior');rooms.walkRoom(0,14);
+      }
       const studio = foyer && s.takeWestminsterLift() && rooms.activeId === 'westminster-studio';
       if (studio) {
         rooms.walkRoom(0,3.7);

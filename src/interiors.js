@@ -14,7 +14,7 @@ import { ROOM_TOURS, buildStudentRoom } from './studentRooms.js';
 import { buildCourtyard, COURTYARD_PROFILES } from './courtyards.js';
 import { MARKET_SPECS, buildMarketRoom } from './marketRooms.js';
 import { OUTLET_UNITS, OUTLET_FRONT, OUTLET_PORTAL } from './outletPlan.js';
-import { PUBLIC_ROOMS, nearbyAccess } from './publicAccessPlan.js';
+import { PUBLIC_ROOMS, nearbyAccess, campusLevel } from './publicAccessPlan.js';
 import { buildPublicRoom } from './publicRooms.js';
 import { buildOutletRoom } from './outletInteriors.js';
 import { buildStationHall } from './stationHall.js';
@@ -76,8 +76,8 @@ const SPECS = {
     origin: [7000, 0], width: 24, depth: 18, height: 4.6, rot: 0,
     entryX: 0, entryS: 1.1, entryYaw: 0, lit: 18, representative: true,
     // The podium roof underside is 7 m, independent of the 4.6 m lobby ceiling.
-    courtyard: { width: 32, depth: 16, space: 'podium garden', shelter: [7000,-26,16,8], coverHeight: 7, campus: true },
-    stairs: { x: -3.4, s: 16, radius: 2.2, target: 'ambika', label: 'Down to Ambika P3', arrivalS: 2 },
+    courtyard: { width: 32, depth: 16, space: 'Learning Platform', shelter: [7000,-26,16,8], coverHeight: 7, campus: true },
+    stairs: { x: -3.4, s: 16, radius: 1.65, target: 'ambika', label: 'Stairs to Ambika P3', arrivalS: 2 },
     lift: { x: 0, s: 15.6, radius: 2.55, target: 'westminster-studio', label: 'Take lift to 4F/5F Architecture Studio', arrivalX: 0, arrivalS: 1.6, arrivalYaw: 0 },
     note: 'Estimated layout. Rear lifts to studios, left stairs to P3, glass doors to garden.'
   },
@@ -89,7 +89,8 @@ const SPECS = {
     note: 'Estimated six-bay studio. Stairs on the left, fabrication lab on the right.'
   },
   ambika: {
-    name: 'Ambika P3', tag: 'B1 · REPRESENTATIVE EXHIBITION · EST.',
+    name: 'Ambika P3', tag: 'P3 · REPRESENTATIVE EXHIBITION · EST.',
+    stairs: { x:-3.4, s:2, radius:1.65, target:'westminster', label:'Stairs to M35', arrivalX:-3.4, arrivalS:15.5, arrivalYaw:Math.PI },
     origin: [8000, 0], width: 26, depth: 50, height: 12, rot: 0,
     entryS: 2, representative: true, lit: 16,
     lift: { x: 0, s: 1.5, radius: 2.5, target: 'westminster', label: 'Up to M35 foyer', arrivalX: -3.4, arrivalS: 14.5, arrivalYaw: Math.PI },
@@ -121,8 +122,7 @@ const SPECS = {
 for (const id of ['westminster','westminster-studio','ambika']) {
   Object.assign(SPECS[id].lift,{group:'campus',label:'Choose campus floor'});
 }
-SPECS['westminster-studio'].lifts=[{x:0,s:14,y:3.6,radius:1.55,group:'campus',label:'5F · Choose campus floor'}];
-SPECS.westminster.courtyard.space='Learning Platform';
+SPECS['westminster-studio'].lifts=[{x:0,s:15.65,y:3.6,radius:2.35,group:'campus',label:'5F · Choose campus floor'}];
 SPECS.westminster.note='Estimated layout · Rear lifts to all levels, left stairs to P3, glass doors to Learning Platform.';
 
 // Outlet units are walkable rooms too, but single-level and explicitly
@@ -328,7 +328,7 @@ export class Interiors {
         : MARKET_SPECS[id] ? buildMarketRoom(id, this.surfaces) : buildRoom(id, this.surfaces);
       built.group.visible = false;
       built.people = createInteriorPopulation(id, built.group);
-      if (this.festive) this.festive.attachTo(built.group, 'interior');
+      if (this.festive) this.festive.attachTo(built.group, 'interior',{id,spec:built.spec});
       this.root.add(built.group);
       this.rooms.set(id, built);
     }
@@ -340,7 +340,7 @@ export class Interiors {
       const built = buildStudentRoom(id, this.surfaces);
       if (!built) return null;
       built.group.visible = false;
-      if (this.festive) this.festive.attachTo(built.group, 'suite');
+      if (this.festive) this.festive.attachTo(built.group, 'suite',{id,spec:built.spec});
       this.root.add(built.group);
       this.suites.set(id, built);
     }
@@ -349,7 +349,7 @@ export class Interiors {
 
   setFestive(festive) {
     this.festive = festive;
-    for (const room of [...this.rooms.values(), ...this.suites.values()]) festive.attachTo(room.group, room.spec.suite ? 'suite' : 'interior');
+    for (const [id,room] of [...this.rooms,...this.suites]) festive.attachTo(room.group,room.spec.suite?'suite':'interior',{id,spec:room.spec});
   }
 
   // Refit once at the podium threshold. The courtyard is static, so
@@ -420,7 +420,15 @@ export class Interiors {
     return false;
   }
 
+  get campusStop(){
+    return this.active?.spec.lift?.group==='campus'?campusLevel(this.activeId,this.floorY):null;
+  }
+
   get currentZone() {
+    if(this.active?.spec.lift?.group==='campus'){
+      if(this.inCourtyard)return this.active.spec.courtyard.space;
+      return this.active.zoneAt?.(this.x,this.s,this.floorY)??this.campusStop?.name??'Gallery stairs';
+    }
     const zones = this.active?.spec.zones;
     if (!zones) return null;
     for (const z of zones) {
@@ -696,6 +704,7 @@ export class Interiors {
   }
 
   blocked(x, s) {
+    if(this.festive?.blocks(this.active.group,x,s,this.x,this.s))return true;
     for (const [x0, x1, s0, s1] of this.active.obstacles) {
       if (x > x0 && x < x1 && s > s0 && s < s1) return true;
     }

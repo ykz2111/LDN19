@@ -2,6 +2,8 @@ import { groundFittings } from './roomFinishes.js';
 import { transitFinish } from './photoSurfaces.js';
 import * as THREE from 'three';
 import { InteriorKit, canvasTexture, fitText } from './interiorKit.js';
+import { campusModel } from '../assets/meshes/campus.js';
+import { STYLE_FAMILIES } from './palette.js';
 
 const campusFloor = () => transitFinish('concrete_floor_02', 0xaaa79c, 0xdce9ff, 2, .75);
 
@@ -117,31 +119,26 @@ export function podium(kit, spec, concrete, glass, group) {
   kit.lamp(0xffefd6, 46, 22, 0, 5.8, mid);
 }
 
-export function fabricationLab(kit) {
+export function fabricationLab(kit,studio=true) {
   const glass = new THREE.MeshStandardMaterial({ color:0x9bd2e2, transparent:true, opacity:.22, depthWrite:false });
   const steel = 0x36434a, orange = 0xf6811e;
-  // Glazed partition, door-facing sightline from the main aisle.
-  for (const [s,d] of [[2,4],[12.5,11]]) {
-    kit.box(glass, 14, 1.7, s, .07, 3.4, d);
-    kit.solid(14, s, .24, d/2+.18);
-    for (let z=s-d/2; z<s+d/2; z+=2) kit.ibox('metal', steel, 14, 1.7, z, .1, 3.4, .09);
+  // Only 4F has this screen. P1 has its own wall on the workshop boundary.
+  if(studio){
+    for (const [s,d] of [[2,4],[12.5,11]]) {
+      kit.box(glass, 14, 1.63, s, .07, 3.26, d);
+      kit.solid(14, s, .24, d/2+.18);
+      for (let z=s-d/2; z<s+d/2; z+=2) kit.ibox('metal', steel, 14, 1.63, z, .1, 3.26, .09);
+    }
+    kit.ibox('satin', steel, 14, 3, 5.5, .14, .52, 3.2);
+    plaque(kit, 'CAT  /  FABRICATION LAB', 13.91, 3, 5.5, 3.1, -Math.PI/2);
   }
-  kit.ibox('satin', steel, 14, 3.14, 5.5, .14, .52, 3.2);
-  plaque(kit, 'CAT  /  FABRICATION LAB', 13.91, 3.14, 5.5, 3.1, -Math.PI/2);
   for (const [x,s,label] of [[18,9,'CNC ROUTER'],[24,9,'LASER CUTTER'],[21,14,'ROBOTIC FABRICATION']]) {
     kit.ibox('satin', steel, x, .38, s, 3.6, .76, 2.1);
     kit.ibox('metal', 0x97a4ad, x, .8, s, 3.7, .08, 2.2);
     kit.solid(x,s,2,1.27);
     plaque(kit, label, x, .46, s-1.07, 2.4);
     if (s === 14) {
-      kit.icyl('metal', steel, x, .99, s, .42, .3);
-      let prev = [x,1.14,s];
-      for (const joint of [[x,1.6,s],[x+.55,2.7,s],[x-.58,2.2,s-.2],[x-.8,1.52,s-.2]]) {
-        kit.irod('gloss', orange, ...prev, ...joint, .14);
-        kit.icyl('metal', steel, ...joint, .2, .38, Math.PI/2);
-        prev = joint;
-      }
-      kit.icone('metal', 0x899496, x-.8,1.21,s-.2,.09,.38);
+      campusModel(kit.group,'robotArm',x,.84,s);
     } else {
       for (let i=0; i<13; i++) kit.ibox('metal', 0x849098,x-1.5+i*.25,.87,s,.22,.06,1.88);
       for (const side of [-1,1]) {
@@ -235,7 +232,15 @@ export function buildAmbika(surfaces, spec) {
   }
   for (const s of [7,20,34,46]) kit.lamp(0xffdfb8,90,19,0,6.6,s);
   kit.ibox('matte',steel,0,1.45,.08,3.2,2.9,.16);
-  plaque(kit,'↑  M35   /   LIFTS & STAIRS',0,2.47,.18,3,Math.PI);
+  const ochre=STYLE_FAMILIES.institutional1960s.portalSteel;
+  for(const side of [-1,1]){
+    kit.ibox('metal',0x90999e,side*.65,1.13,.19,1.27,2.26,.05);
+    kit.ibox('satin',ochre,-3.4+side*.86,1.32,.19,.12,2.64,.18);
+  }
+  kit.ibox('matte',steel,-3.4,1.27,.1,1.66,2.54,.18);
+  kit.ibox('satin',ochre,-3.4,2.66,.19,1.84,.12,.18);
+  plaque(kit,'↑ M35  /  STAIRS',-3.4,2.33,.24,1.55,Math.PI);
+  plaque(kit,'P3   /   CAMPUS LIFTS',0,2.56,.23,3,Math.PI);
   plaque(kit,'AMBIKA P3    /    REPRESENTATIVE EXHIBITION',0,3.3,d-.04,12);
   kit.ibox('satin',steel,-3.3,1.36,6,3.8,2.72,.12);
   kit.solid(-3.3,6,2.1,.24);
