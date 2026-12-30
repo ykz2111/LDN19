@@ -1363,20 +1363,72 @@ async function main() {
       press('KeyT'); press('KeyC'); press('KeyH');
       const keyboard=tube.mode==='heritage' && !tube.met;
       tube.actions[3].click();
+      tube.update(0, 0, 0); // Settle the platform camera after leaving the heritage vaults.
       const bounds=tube.info.getBoundingClientRect();
       // Also verify Tube Lounge entertainment, music channel switch, chatter, trivia & poems.
       press('KeyK');
       const loungeOpen = tube.loungeOpen && !tube.loungePanel.hidden;
-      const loungeRect = tube.loungePanel.querySelector('.tube-lounge-card').getBoundingClientRect();
-      const loungeFits = loungeRect.left >= 0 && loungeRect.right <= innerWidth && loungeRect.bottom <= innerHeight;
+      const loungeFits = {};
+      for (const tab of ['audio', 'chat', 'trivia', 'poems']) {
+        tube.life.activeTab = tab;
+        tube.renderLounge();
+        const rect = tube.loungePanel.querySelector('.tube-lounge-card').getBoundingClientRect();
+        loungeFits[tab] = rect.left >= 0 && rect.top >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight;
+      }
+      tube.life.activeTab = 'audio';
+      tube.renderLounge();
+      const previousChannel = tube.life.channel.id;
       tube.cycleMusic();
+      const musicChanged = tube.life.channel.id !== previousChannel &&
+        tube.loungePanel.querySelector('[data-channel="' + tube.life.channel.id + '"]')?.classList.contains('is-selected');
+      // Let the music announcement caption clear so the conversation caption is observable.
+      tube.paCaptionTimer = 0;
+      tube.paCaption = '';
       tube.listenConversation();
-      const hadChat = !!tube.life.currentChat && !tube.chatter.hidden;
-      tube.tipNearbyBusker();
-      const tipped = tube.life.tipsGiven >= 1;
+      const chat = tube.life.currentChat;
+      const hadChat = !!chat && !tube.chatter.hidden &&
+        tube.chatter.textContent.includes(chat.speaker) && tube.chatter.textContent.includes(chat.text);
+      tube.setLoungeOpen(true);
+      tube.life.activeTab = 'trivia';
+      tube.renderLounge();
+      const triviaBefore = tube.life.triviaIndex;
+      const answeredBefore = tube.life.triviaAnswered;
+      tube.loungePanel.querySelector('[data-choice]')?.click();
+      const triviaAnswered = tube.life.triviaAnswered === answeredBefore + 1 &&
+        !!tube.life.lastAnswer && !!tube.loungePanel.querySelector('.lounge-fact');
+      tube.loungePanel.querySelector('[data-next-trivia]')?.click();
+      const triviaAdvanced = tube.life.triviaIndex !== triviaBefore && !tube.life.lastAnswer;
+      tube.life.activeTab = 'poems';
+      tube.renderLounge();
+      const poemBefore = tube.life.poemIndex;
+      const poemTitle = tube.loungePanel.querySelector('.lounge-poem h3')?.textContent;
+      tube.loungePanel.querySelector('[data-next-poem]')?.click();
+      const poemAdvanced = tube.life.poemIndex !== poemBefore &&
+        tube.loungePanel.querySelector('.lounge-poem h3')?.textContent !== poemTitle;
       tube.setLoungeOpen(false);
-      check('tube-entertainment', loungeOpen && loungeFits && hadChat && tipped && !tube.loungeOpen,
-        'Tube Lounge fits viewport; music channels, overheard chatter, busker tipping and trivia/poems active.');
+      const busker = tube.life.buskerAt(tube.stop, tube.met, tube.matchDay);
+      const buskerPosition = tube.buskerPosition(busker);
+      const spawnDistance = buskerPosition ? tube.p.game.camera.position.distanceTo(buskerPosition) : null;
+      if (busker && buskerPosition) {
+        // Walk the verification camera to the rendered pitch; tipping is intentionally proximity-gated.
+        const sign = tube.side > 0 ? 1 : -1;
+        tube.x = sign * .58;
+        tube.s = sign * busker.s;
+        tube.update(0, 0, 0);
+      }
+      const tipsBefore = tube.life.tipsGiven;
+      tube.tipNearbyBusker();
+      const tipped = tube.life.tipsGiven === tipsBefore + 1 &&
+        tube.life.currentChat?.speaker.includes(busker?.name || '');
+      tube.setLoungeOpen(false);
+      const entertainmentPass = loungeOpen && Object.values(loungeFits).every(Boolean) &&
+        musicChanged && hadChat && triviaAnswered && triviaAdvanced && poemAdvanced && tipped && !tube.loungeOpen;
+      checks.push({
+        id: 'tube-entertainment', kind: 'runtime', status: entertainmentPass ? 'pass' : 'fail',
+        detail: 'Tube Lounge fits every tab; music channels, overheard chatter, busker tipping, trivia and poems are active.',
+        data: { loungeOpen, loungeFits, musicChanged, hadChat, triviaAnswered, triviaAdvanced, poemAdvanced, tipped,
+          spawnDistance, channel: tube.life.channel.id, tipsGiven: tube.life.tipsGiven }
+      });
       check('tube-input', keyboard && tube.mode==='platform' && s.touch===${!!opts.touch}
         && bounds.left>=0 && bounds.right<=innerWidth && tube.info.textContent.includes('H Visit')!==s.touch,
         'Keyboard and button controls visit and leave the vaults. Input hints and panel fit the viewport.');
