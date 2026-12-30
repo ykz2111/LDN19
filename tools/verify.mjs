@@ -1530,9 +1530,33 @@ async function main() {
         check('tower-lift-'+visit,above && below && district && district===s.thames.district && !district.visible,
           'Lift up, upper glass and void collision, lift down and return to Wembley.');
       }
-      const priorWalk={free:s.free,cp:s.cp,t:s.t};
+      // Use a session-only wallet so verification never spends the player's cash.
+      const inventory = s.groceries;
+      const {Shopping} = await import('./src/shopping.js');
+      try {
+        s.groceries = new Shopping();
+        s.teleportTo('lidl-interior');s.update(0);
+        const {button,dialog} = s.shopping;
+        button.click();
+        const shoppingPaused = s.paused;
+        dialog.querySelector('[aria-label="Add Whole milk"]').click();
+        dialog.querySelector('[aria-label="Pay for basket"]').click();
+        const paid = s.groceries.wallet === 2905 && s.groceries.bag.milk === 1;
+        dialog.querySelector('[aria-label="Close shopping"]').click();
+        s.teleportTo('scape-bronze-studio');s.update(0);
+        button.click();
+        dialog.querySelector('[aria-label="Stock fridge from bag"]').click();
+        dialog.querySelector('[aria-label="Close shopping"]').click();
+        check('shop-to-fridge',shoppingPaused && paid && !s.paused && s.groceries.bagSize === 0 &&
+          s.groceries.fridge('scape-bronze-studio').milk === 1,'Lidl checkout, fast travel and Scape fridge.');
+      } finally {
+        s.shopping.dialog.close();
+        s.groceries=inventory;
+        s.shopping.sync(true);
+      }
+      const priorFree=s.free, priorWalk={...s.walk};
       s.free=false;
-      s.cp=0;
+      s.walk.reset();
       s.teleportTo('street-olympic');s.update(0);
       const firstCheckpoint=s.cp===1;
       s.teleportTo('street-baker');s.update(0);
@@ -1591,8 +1615,13 @@ async function main() {
       s.teleportTo('street-steps');s.x=5.5;s.s=575;s.update(0);
       check('wembley-checkpoints',firstCheckpoint && stayedAtOne && s.cp===2,
         'Only the Wembley steps advance the walk after Fulton Road.');
-      Object.assign(s,priorWalk);
-      s.teleportTo('street-station');
+      s.teleportTo('street-stadium');s.update(0);
+      const practiceFinish=s.done && s.walk.practice && !s.walk.newBest;
+      s.teleportTo('street-station');s.update(0);
+      check('practice-finish',practiceFinish && s.free && !s.done,'Assisted completion and travel after the walk.');
+      s.free=priorFree;
+      Object.assign(s.walk,priorWalk);
+      s.update(0);
 
       // Verify the requested backend actually rendered, not just its fallback.
       const backend = g.renderer.backend?.isWebGPUBackend ? 'webgpu' : 'webgl';

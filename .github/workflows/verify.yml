@@ -19,4 +19,4 @@ jobs:
             node "$f"
           done
       - name: Node unit suites
-        run: node --test tools/districtCells.test.mjs tools/visual.test.mjs tools/publicAccess.test.mjs tools/bobbyMooreBridge.test.mjs tools/suiteReturn.test.mjs tools/mapFixes.test.mjs
+        run: node --test tools/*.test.mjs

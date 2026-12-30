@@ -1,6 +1,7 @@
 import {addButton} from './hud.js';
 import {registerIcons} from './icons.js';
 import {readPreference, savePreference} from './quality.js';
+import {walkTime} from './wembleyWalk.js';
 
 export function presentation(scene) {
   registerIcons(['pause','play']);
@@ -21,7 +22,8 @@ export function presentation(scene) {
         <label><input type="radio" name="quality" value="performance">Performance</label>
       </fieldset>
       <p aria-live="polite"></p>
-      <footer>${scene.touch?'Stick to move · Drag to look · Tap the map to route':'WASD · Move &nbsp; Shift · Sprint &nbsp; M · Map &nbsp; G · Travel'}</footer>
+      <div class="walk-restart"><div><strong>Restart Wembley walk</strong><span></span></div></div>
+      <footer>${scene.touch?'Stick to move · Map for routes · Bag for shopping':'WASD · Move &nbsp; Shift · Sprint &nbsp; M · Map &nbsp; G · Travel &nbsp; I · Shopping'}</footer>
     </form>`;
   document.body.append(dialog);
   const resume=addButton({className:'hud-button resume',icon:'play',label:'Resume',onPress:()=>dialog.close()});
@@ -29,7 +31,20 @@ export function presentation(scene) {
   dialog.querySelector('header').append(resume);
   const controls=dialog.querySelector('.conditions');
   controls.append(scene.weatherButton,scene.seasonButton,scene.timeButton,scene.festiveButton);
-  dialog.addEventListener('keydown',e=>e.stopPropagation());
+  const walk=dialog.querySelector('.walk-restart');
+  const restart=()=>{
+    if(!dialog.open || scene.sleeping)return;
+    dialog.close();
+    // Travel performs the same clean dismount / street return from every mode.
+    if(scene.teleportTo('street-station'))scene.choose(0);
+  };
+  const reset=addButton({className:'hud-button',icon:'rotate-ccw',label:'Restart walk at Wembley Park station',onPress:restart});
+  reset.setAttribute('aria-keyshortcuts','R');
+  walk.append(reset);
+  dialog.addEventListener('keydown',e=>{
+    e.stopPropagation();
+    if(e.code==='KeyR'&&!e.metaKey&&!e.ctrlKey&&!e.altKey){e.preventDefault();if(!e.repeat)restart()}
+  });
   dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});
   dialog.addEventListener('close',()=>scene.release());
   function open(){
@@ -43,6 +58,9 @@ export function presentation(scene) {
   const form=dialog.querySelector('form');
   const description={auto:'Adjusts resolution and detail for this device.',cinematic:'Starts at the highest resolution for this device.',performance:'Reduces reflections, shadows and rendering resolution.'};
   function sync(){
+    const best=scene.walk.best;
+    walk.querySelector('span').textContent=(scene.touch?'':'R · ')+(best?'Best '+walkTime(best[2]):'On foot for a personal best');
+    reset.disabled=!!scene.sleeping;
     scene.timeButton.textContent=scene.evening?'Daylight':'Evening';
     scene.festiveButton.textContent='Festive';
     scene.festiveButton.setAttribute('aria-pressed',String(!!scene.festive.enabled));

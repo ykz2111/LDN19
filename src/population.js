@@ -6,6 +6,7 @@ import { createCharacter, createPet } from './characters.js';
 import { animatePerson, animatePet, leashes } from './crowdMotion.js';
 import { crowdBatches, distantCrowd, mallContacts } from './crowdBatches.js';
 import { groundAt } from './coords.js';
+import { WallIndex } from './physics.js';
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -103,17 +104,7 @@ export class WorldPopulation {
     this.near = [];
     this.setQuality({});
     this.setWinter(false);
-    this.obstacles = new Map();
-    // Insert the collision rectangles once, including a one-metre lookahead.
-    for(const bounds of walls) {
-      const [x0,x1,s0,s1]=bounds;
-      for(let x=Math.floor((x0-1)/8);x<=Math.floor((x1+1)/8);x++)
-        for(let s=Math.floor((s0-1)/8);s<=Math.floor((s1+1)/8);s++) {
-          const key=x+s*8192;
-          if(!this.obstacles.has(key)) this.obstacles.set(key,[]);
-          this.obstacles.get(key).push(bounds);
-        }
-    }
+    this.obstacles = walls instanceof WallIndex ? walls : new WallIndex(walls);
     this.root = root;
     this.group = new THREE.Group();
     this.group.name = 'WorldPopulation';
@@ -203,7 +194,7 @@ export class WorldPopulation {
   }
 
   _clearWalls(a,padding) {
-    const rects=this.obstacles.get(Math.floor(a.x/8)+Math.floor(a.s/8)*8192);
+    const rects=this.obstacles.near(a.x,a.s);
     if(!rects)return;
     for(const [x0,x1,s0,s1] of rects) {
       const xL=a.x-x0+padding, xR=x1+padding-a.x;
