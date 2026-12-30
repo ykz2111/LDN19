@@ -47,7 +47,7 @@ const {registerHooks}=await import('node:module');
 registerHooks({resolve(id,ctx,next){
   return next(id==='three'?new URL('../vendor/three/three.module.min.js',import.meta.url).href:id,ctx);
 }});
-const canvasContext=new Proxy({createLinearGradient:()=>({addColorStop(){}})},{get:(target,key)=>target[key]??(()=>{})});
+const canvasContext=new Proxy({createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}})},{get:(target,key)=>target[key]??(()=>{})});
 globalThis.document={createElement:()=>({getContext:()=>canvasContext})};
 const {buildWharf}=await import('../src/wharf.js');
 const estate=buildWharf();

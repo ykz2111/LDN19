@@ -685,6 +685,12 @@ async function main() {
     cdp.on('Network.loadingFailed', (p) => {
       failedRequests.push({ url: p.requestId, errorText: p.errorText, type: p.type });
     });
+    cdp.on('Network.responseReceived', (p) => {
+      const { response } = p;
+      if (response.status === 404 || response.status >= 500) {
+        console.error(`[PROBE NET ${response.status}] ${response.url} type=${response.resourceType}`);
+      }
+    });
 
     // Keep comparisons local and deterministic. No remote media is required
     // for the built-in Web Audio ambience, announcements or movement sounds.
@@ -1022,7 +1028,7 @@ async function main() {
         return true;
       });
       check('podium-route', clear && path.at(-1)?.s === 626, JSON.stringify(path));
-      const route=[[0,0],[0,21],[-7,21],[-42,45],[-92,77],[-117,109],[-137,138],[-144,149],[-144,155],[-139.7,155],[-144,155],[-151,171],[-149,190],[-149,234],[-113.3,231],[-113.3,225]];
+      const route=[[0,0],[0,21],[-7,21],[-7,44],[-42,45],[-92,77],[-117,109],[-137,138],[-144,149],[-144,155],[-139.7,155],[-144,155],[-151,171],[-149,190],[-149,234],[-113.3,231],[-113.3,225]];
       const obstructions=[];
       route.slice(1).forEach(([x,z],i)=>{
         const [u,v]=route[i], steps=Math.ceil(Math.hypot(u-x,v-z)*4);
@@ -1626,6 +1632,7 @@ async function main() {
       s.free=priorFree;
       Object.assign(s.walk,priorWalk);
       s.update(0);
+      await window.__verify.waitFrames(2);
 
       // Verify the requested backend actually rendered, not just its fallback.
       const backend = g.renderer.backend?.isWebGPUBackend ? 'webgpu' : 'webgl';

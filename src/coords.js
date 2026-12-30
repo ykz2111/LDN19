@@ -195,17 +195,32 @@ export function terrainY(x, s) {
   if (radial > 560) {
     const farBlend = smoothstep(560, 1400, radial);
     // Harrow-on-the-Hill rising to the WNW (+x, -s) and Barn Hill to the NE (-x, -s)
-    const harrow = 54 * Math.exp(-sq((x - 1400) / 620) - sq((s + 520) / 560));
-    const barnHill = 32 * Math.exp(-sq((x + 1100) / 520) - sq((s + 680) / 480));
-    const gentleHills = 16 * Math.sin(x * 0.0021) * Math.cos(s * 0.0018) + 10;
-    y += farBlend * (harrow + barnHill + Math.max(0, gentleHills) * 0.4);
+    const harrow = 54 * Math.exp(-sq((x - 1400) / 620) - sq((s + 520) / 560))
+      + 18 * Math.exp(-sq((x - 1080) / 360) - sq((s + 260) / 290));
+    const barnHill = 32 * Math.exp(-sq((x + 1100) / 520) - sq((s + 680) / 480))
+      + 22 * Math.exp(-sq((x + 680) / 320) - sq((s + 1140) / 360));
+    // Horsenden Hill / Perivale ridge to the WSW (+x, +s), kept north of s = 1480
+    const horsenden = (s < 1480 ? 1 : 1 - smoothstep(1480, 1650, s))
+      * 28 * Math.exp(-sq((x - 1540) / 420) - sq((s - 1060) / 360));
+    // Geological ridged undulation & gentle sedimentary benching on far slopes only
+    const outerBlend = smoothstep(780, 1460, radial) * (x > 640 && s > 420 && s < 780 ? 0.12 : 1.0);
+    const warpX = x + 190 * Math.sin(s * 0.0019);
+    const warpS = s + 190 * Math.cos(x * 0.0017);
+    const gentleHills = 16 * Math.sin(warpX * 0.0021) * Math.cos(warpS * 0.0018)
+      + 7 * (1 - Math.abs(Math.sin(warpX * 0.0034 + warpS * 0.0026))) + 10;
+    const rawRelief = harrow + barnHill + horsenden + Math.max(0, gentleHills) * (0.4 + 0.28 * outerBlend);
+    const terracedRelief = rawRelief + outerBlend * 1.45 * Math.sin(rawRelief * 0.42);
+    y += farBlend * terracedRelief;
   }
 
   // Estimated northern skyline relief. Barn Hill's 86 m figure is official;
   // its local placement and rendered rise are deliberately not a survey.
   const barn = WEMBLEY_HILLS.barnHill;
   if (Math.abs(x - barn.x) < barn.radiusX * 3 && Math.abs(s - barn.s) < barn.radiusS * 3) {
-    y += barn.rise * Math.exp(-sq((x - barn.x) / barn.radiusX) - sq((s - barn.s) / barn.radiusS));
+    const core = Math.exp(-sq((x - barn.x) / barn.radiusX) - sq((s - barn.s) / barn.radiusS));
+    const shoulder = Math.exp(-sq((x - (barn.x - 140)) / 240) - sq((s - (barn.s - 95)) / 180));
+    const ledge = 0.04 * Math.sin(x * 0.018 + s * 0.013);
+    y += barn.rise * (core + 0.34 * shoulder * (1 - 0.35 * smoothstep(-1340, -1210, s))) * (1 + ledge);
   }
   const ridge = WEMBLEY_HILLS.wembleyHillRoad;
   if (x > 500 && x < 1100 && s > -100 && s < 700) {

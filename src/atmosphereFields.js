@@ -103,12 +103,13 @@ function scatter(sky, sun, sunlight, horizon, mode, evening) {
       const mu=1-2*(x/(width-1))**2;
       const rayPhase=.059683*(1+mu*mu);
       const miePhase=.079577*(1-.8**2)/(1+.8**2-1.6*mu)**1.5;
-      const source=19*scale*(r*rayPhase+.9*aerosol*miePhase)/(r+aerosol);
+      const forwardHalo=.079577*(1-.92**2)/(1+.92**2-1.84*mu)**1.5;
+      const source=19*scale*(r*rayPhase+(.82*aerosol*miePhase+.18*aerosol*forwardHalo))/(r+aerosol);
       for(let y=0;y<height;y++) {
         const elevation=y/(height-1);
         const opacity=1-Math.exp(-(r+aerosol)/Math.sqrt(elevation*elevation+.0016));
         const scatter=source*opacity*(.65+.35*direct)+horizon.getComponent(c)*(.05+.31*mode.precipitation);
-        const radiance=blend(horizon.getComponent(c),scatter,smooth(clamp(elevation*5)));
+        const radiance=blend(horizon.getComponent(c),scatter,smooth(clamp(elevation*4.6)));
         data[(y*width+x)*4+c]=THREE.DataUtils.toHalfFloat(radiance);
       }
     }

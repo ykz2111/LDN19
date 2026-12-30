@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 
-import {textileMap} from '../assets/meshes/textiles.js';
+import {textileMap, textileRelief} from '../assets/meshes/textiles.js';
 import {crowdSkin} from './crowdSkin.js';
+import {cleanMesh, roundedBoxMesh, smoothShade, toGeometry} from './procedural-mesh.js';
 
 // Pose skeletons in root space and submit their parts together. Group
 // visibility matters too (e.g. a folded umbrella and its shaft).
@@ -32,6 +33,8 @@ export function crowdBatches(root) {
         if (fabric) {
           template=template.clone();
           surface.map=textileMap(template,fabric);
+          surface.bumpMap=textileRelief();
+          surface.bumpScale=0.014;
         }
         bucket = {geometry:template, surface, owned: template!==geometry, capacity:0, shadows:false};
         buckets.set(key, bucket);
@@ -92,10 +95,13 @@ export function crowdBatches(root) {
   };
 }
 
-// A single draw for distant figures using the same body proportions,
-// colours and stride as the near rigs. No skeleton traversal at this tier.
+// A single draw for distant figures using chamfered anatomical volumes
+// matching near rig proportions and colours. No skeleton traversal at this tier.
 export function distantCrowd(root,capacity) {
-  const batch=new THREE.InstancedMesh(new THREE.BoxGeometry(),new THREE.MeshStandardMaterial({roughness:.88}),capacity*6);
+  const capsuleMesh = cleanMesh(roundedBoxMesh([-.5, -.5, -.5, .5, .5, .5], 0.24, 2));
+  smoothShade(capsuleMesh, 44);
+  const capsuleGeo = toGeometry(capsuleMesh);
+  const batch=new THREE.InstancedMesh(capsuleGeo,new THREE.MeshStandardMaterial({roughness:.86}),capacity*6);
   batch.userData.ownsGeometry=true;
   batch.name='Distant pedestrians';
   batch.frustumCulled=false;

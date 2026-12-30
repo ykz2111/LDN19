@@ -2,14 +2,16 @@
 // animation clocks and material uniforms on both backends.
 import { WebGPURenderer, PMREMGenerator, RenderPipeline, MeshStandardNodeMaterial,
   MeshBasicNodeMaterial, AdditiveBlending } from 'three/webgpu';
-import { pass, mrt, output, velocity, rtt, uniform, vec2, vec3, vec4, uv,
+import { pass, mrt, output, velocity, rtt, uniform, texture, varying, instanceIndex, vec2, vec3, vec4, uv,
   attribute, cameraPosition, positionWorld, uniformArray, Fn, Loop, If, float,
-  cameraViewMatrix, modelWorldMatrix, positionLocal, normalView, positionViewDirection, mix, luminance } from 'three/tsl';
+  cameraViewMatrix, modelWorldMatrix, positionLocal, normalView, positionViewDirection,
+  mix, luminance, pow, max, min, dot, reflect, clamp, normalize, abs, exp, smoothstep } from 'three/tsl';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { nativeAtmosphere, weatherNode } from './weatherNodes.js';
 import { nativeLighting } from './nativeLighting.js';
 import { nativeGrade } from './nativeGrade.js';
+import { worldEcology } from './ecology.js';
 
 function waterNode(u) {
   const water = new MeshStandardNodeMaterial({roughness:.18,metalness:.28});
@@ -58,9 +60,83 @@ function waterNode(u) {
     return vec3(gradient,foam);
   })();
   const total = slope.mul(damp).add(ripple.mul(rain.mul(.45).add(.8))).add(wake.xy);
-  water.normalNode = cameraViewMatrix.mul(vec4(total.x.negate(),1,total.y.negate(),0)).xyz.normalize();
-  water.colorNode = mix(uniform(u.uScatterColor.value),vec3(.75,.83,.85),wake.z.saturate());
+  const worldNormal = vec3(total.x.negate(), max(0.35, float(1.0)), total.y.negate()).normalize();
+  water.normalNode = cameraViewMatrix.mul(vec4(worldNormal, 0)).xyz.normalize();
+
+  // Physical Fresnel + sky dome reflection + sun glint + shallow-to-deep absorption
+  const viewVecW = cameraPosition.sub(positionWorld);
+  const viewDistW = viewVecW.length();
+  const V = viewVecW.div(max(viewDistW, 0.001));
+  const ndv = clamp(abs(dot(worldNormal, V)), 0.02, 1.0);
+  const f0 = float(0.02);
+  const fresnel = f0.add(float(1.0).sub(f0).mul(pow(float(1.0).sub(ndv), 5.0)));
+
+  const reflDir = reflect(V.negate(), worldNormal);
+  const reflElev = clamp(abs(reflDir.y), 0.0, 1.0);
+  const skyHorizon = uniform(u.uSkyHorizon.value);
+  const skyZenith = uniform(u.uSkyZenith.value);
+  const sunDir = uniform(u.uSunDir.value);
+  const sunCol = uniform(u.uSunColor.value);
+  const sunInt = uniform(2.5).onRenderUpdate(() => u.uSunIntensity.value);
+  const reflSky = mix(skyHorizon, skyZenith, pow(reflElev, 0.52));
+
+  const depthCol = mix(
+    uniform(u.uBedTint.value).mul(0.72),
+    uniform(u.uScatterColor.value).mul(mix(skyHorizon, skyZenith, 0.45)),
+    shore.smoothstep(0.0, 0.85)
+  );
+  const halfVec = normalize(V.add(normalize(sunDir)));
+  const glint = pow(max(0.0, dot(worldNormal, halfVec)), 96.0).mul(sunCol).mul(sunInt).mul(0.18).mul(fresnel);
+  const baseWater = mix(depthCol, reflSky, fresnel).add(glint);
+  water.colorNode = mix(baseWater, vec3(.82, .88, .90), clamp(wake.z, 0.0, 0.8));
   return water;
+}
+
+function seasonalFoliageNode(source) {
+  const kind = source.userData.seasonalKind;
+  const uEco = worldEcology.uniforms;
+  const canopy = uniform(0).onRenderUpdate(() => uEco.uCanopy.value);
+  const freshness = uniform(0).onRenderUpdate(() => uEco.uFreshness.value);
+  const senescence = uniform(0).onRenderUpdate(() => uEco.uSenescence.value);
+  const mat = new MeshStandardNodeMaterial({
+    map: source.map || null,
+    roughness: source.roughness ?? 0.66,
+    metalness: 0,
+    side: source.side,
+    vertexColors: !!source.vertexColors,
+    alphaTest: source.alphaTest || 0
+  });
+  mat.alphaTestNode = uniform(0).onRenderUpdate(() => source.alphaTest || 0);
+  // Supplying colorNode bypasses the standard map path. Preserve both the
+  // silhouette alpha and the neutral vein texture when adding seasonal pigment.
+  const texel=source.map ? texture(source.map) : vec4(1);
+  mat.opacityNode=texel.a.mul(uniform(0).onRenderUpdate(()=>source.opacity));
+  mat.colorNode=texel.rgb.mul(uniform(source.color));
+  const growing=uniform(0).onRenderUpdate(()=>uEco.uGrowing.value);
+  const hasAnchor=!!source.userData.seasonalHasAnchor;
+  const anchor=hasAnchor ? attribute('aLeafAnchor','vec4') : vec4(0,0,0,.35);
+  const rank=anchor.w;
+  const amount=kind==='blossom' ? uniform(0).onRenderUpdate(()=>uEco.uBlossom.value)
+    : kind==='summerBloom' ? uniform(0).onRenderUpdate(()=>uEco.uSummerBloom.value) : canopy;
+  const buds=amount.sub(rank.mul(.42)).div(.44).clamp(0,1);
+  const mature=amount.smoothstep(rank.sub(.03),rank.add(.07));
+  const size=kind==='leaf' ? mix(mature,buds,growing) : buds;
+  const wind=uniform(source.userData.seasonalWind.value).onRenderUpdate(()=>source.userData.seasonalWind.value);
+  const phase=positionLocal.x.mul(1.7).add(positionLocal.z).add(positionLocal.y.mul(.7));
+  const flex=hasAnchor ? uv().y : positionLocal.sub(anchor.xyz).length().mul(2.5).clamp(0,1);
+  const sway=phase.add(wind.x.mul(3.2)).sin().mul(wind.y).mul(flex).mul(size);
+  mat.positionNode=mix(anchor.xyz,positionLocal,size).add(vec3(sway.mul(.014),0,sway.mul(.007)));
+  if (kind === 'leaf') {
+    const seed = varying(modelWorldMatrix.element(3).x.add(instanceIndex.toFloat().mul(12.9898)).sin().mul(43758.5453).fract());
+    const summer = mix(vec3(0.20, 0.40, 0.14), vec3(0.35, 0.54, 0.21), seed);
+    const spring = mix(vec3(0.44, 0.71, 0.23), vec3(0.60, 0.80, 0.30), seed);
+    const autumn = mix(vec3(0.83, 0.60, 0.20), vec3(0.78, 0.34, 0.15), seed);
+    const frost = vec3(0.40, 0.29, 0.18);
+    const dead = canopy.smoothstep(0.06, 0.52).oneMinus().mul(senescence);
+    const pigment = mix(mix(summer, spring, freshness), mix(autumn, frost, dead), senescence).mul(1.38);
+    mat.colorNode = texel.rgb.mul(pigment);
+  }
+  return mat;
 }
 
 function shaderNode(source) {
@@ -92,10 +168,10 @@ export async function createNativeRenderer(options) {
   // into the NodeBuilder.
   const renderObject = renderer.renderObject.bind(renderer);
   renderer.renderObject = function(object,scene,camera,geometry,material,group,lights,clip,id) {
-    if (material?.isShaderMaterial) {
+    if (material?.isShaderMaterial || material?.userData?.seasonalKind) {
       const source = material;
       if (!converted.has(source)) {
-        const node = shaderNode(source);
+        const node = source.userData.seasonalKind ? seasonalFoliageNode(source) : shaderNode(source);
         if (!node) throw new Error(`Missing node material: ${source.name}`);
         converted.set(source,node);
         source.addEventListener('dispose',() => node.dispose());
@@ -122,7 +198,7 @@ function createPipeline(renderer) {
     const now = beauty.rgb, history = temporal.rgb;
     const change = luminance(now.sub(history).abs()).div(luminance(now).add(.12));
     const resolved = mix(history,now,change.smoothstep(.15,.65));
-    const glare = bloom(resolved,.08,.54,.8);
+    const glare = bloom(resolved,.08,.54,1.7);
     const film = rtt(vec4(resolved.add(glare.rgb),1));
     const grade = nativeGrade(renderer,film);
     const outputs = {final:grade.color,lighting:world.getTextureNode('output'),history:temporal,
@@ -165,7 +241,7 @@ function createPipeline(renderer) {
       world.setResolutionScale(scale);
       beauty.setResolutionScale(scale);
       glare.strength.value = profile.bloom ? (scene.userData.environment?.evening ? .13 : .065) : 0;
-      lighting.update(profile);
+      lighting.update(profile, scale);
       air.update(dt);
       grade.update(scene,dt);
       air.begin();

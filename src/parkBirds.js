@@ -104,7 +104,15 @@ export function waterfowl(root,uniforms){
   root.add(mesh);
   const updateNecks=swanNecks(root,birds,new T.MeshStandardMaterial({color:0xf5f2e7,roughness:.72}));
   const forward=new T.Vector3(),up=new T.Vector3(),right=new T.Vector3(),basis=new T.Matrix4();
-  function swim(t){
+  let lastTime=0, activityTime=0;
+  function swim(waterTime,ecology){
+    // The shared ecology waterfowlVigour (0.52 in winter .. 1.0 in summer)
+    // throttles the flock's swimming rhythm so waterfowl activity matches season.
+    const vigour=ecology?.state?.waterfowlVigour;
+    const activity=typeof vigour==='number'?Math.max(0,Math.min(1,vigour)):1;
+    activityTime+=Math.max(0,waterTime-lastTime)*activity;
+    lastTime=waterTime;
+    const t=activityTime;
     birds.forEach(({bird,x,s,swan,wings,neck,head},i)=>{
       const phase=t*.53+2.4*i;
       const dip=Math.pow(.5+.5*Math.cos(phase),8);
@@ -113,11 +121,11 @@ export function waterfowl(root,uniforms){
       const rate=.235-.26*.53*Math.cos(phase);
       const bx=x+1.12*Math.cos(a),bz=-s+Math.sin(a);
       forward.set(-1.12*Math.sin(a),0,Math.cos(a));
-      const speed=forward.length()*rate;
+      const speed=forward.length()*rate*activity;
       forward.normalize();
       uniforms.uWakePosDir.value[i].set(bx,bz,forward.x,forward.z);
       uniforms.uWakeParam.value[i].set(speed,swan?.24:.15,swan?3.4:2.1,speed*(swan?1.6:1.15));
-      const wave=sampleWaveCPU(WATER_PRESETS.lake,bx,bz,t,uniforms.uMacroAmpScale.value);
+      const wave=sampleWaveCPU(WATER_PRESETS.lake,bx,bz,waterTime,uniforms.uMacroAmpScale.value);
       bird.position.set(bx,lakeLevel+wave.dy,bz);
       up.set(wave.normalX,wave.normalY,wave.normalZ);
       right.crossVectors(forward,up).normalize();

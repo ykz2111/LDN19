@@ -3,7 +3,15 @@ import { canopyRib } from '../assets/meshes/city.js';
 import * as T from 'three';
 import { origin, gates, towers, trees, tiles, clocks, beltRate } from './wharfPlan.js';
 import { stepsPerLane, treadPitch, treadOffset, treadTop, handrail, railOffset, railSegments, advanceEscalators } from './wharfEscalator.js';
-import { streetTreePrototypes, createFoliageMaterial, createBarkMaterial } from './vegetation.js';
+import {
+  streetTreePrototypes,
+  shrubPrototypes,
+  createFoliageMaterial,
+  createBlossomMaterial,
+  createBarkMaterial,
+  createShrubBarkMaterial,
+  bindSeasonalTurfShader
+} from './vegetation.js';
 import { metricBoxes, groundContacts } from './surfaceBoxes.js';
 import { KitMeshWriter, emitCompiledArchitecture } from './proceduralArchitecture.js';
 import { WATER_PRESETS, createWaterMaterial, createPlanarReflector } from './waterOptics.js';
@@ -318,13 +326,13 @@ export function buildWharf(surfaces = null, renderer = null) {
   const benchWood = mat(0x594534, 0.48);
   const benchFrame = mat(0x34434a, 0.32, 0.72);
   const bark = createBarkMaterial();
+  const shrubBark = createShrubBarkMaterial();
+  const blossomMat = createBlossomMaterial();
   const foliage = {
     palmate: createFoliageMaterial('palmate'),
     ovate: createFoliageMaterial('ovate')
   };
-  const snowLeaf = foliage.palmate.clone();
-  snowLeaf.color.set(0xdce5e6);
-  snowLeaf.roughness = 0.9;
+  const bushPrototypes = shrubPrototypes(4);
 
   // Shared small primitive geometries for instanced architectural hardware.
   const unitBoxGeo = new T.BoxGeometry(1, 1, 1);
@@ -333,7 +341,10 @@ export function buildWharf(surfaces = null, renderer = null) {
   const smallRingGeo = new T.TorusGeometry(1, 0.16, 10, 28);
   const sphereGeo = new T.SphereGeometry(1, 14, 10);
   const grassBladeGeo = new T.ConeGeometry(0.14, 1.35, 6, 1);
-  const grassBladeMat = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.74 });
+  const grassBladeMat = bindSeasonalTurfShader(
+    new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.74, name: 'wharf-planter-grass' }),
+    { isBlades: true }
+  );
 
   // ------------------------------------------------ 1. Botanical London Planes (replacing dodecahedra)
   const treePrototypes = streetTreePrototypes(8);
@@ -362,7 +373,9 @@ export function buildWharf(surfaces = null, renderer = null) {
   }
   treeCollector.flush();
   for (const [proto, matrices] of treeBuckets) {
-    for (const [geo, material] of [[proto.woodGeo, bark], [proto.leafGeo, foliage[proto.foliage]]]) {
+    const pairs = [[proto.woodGeo, bark], [proto.leafGeo, foliage[proto.foliage]]];
+    if (proto.blossomGeo) pairs.push([proto.blossomGeo, blossomMat]);
+    for (const [geo, material] of pairs) {
       const batch = new T.InstancedMesh(geo, material, matrices.length);
       matrices.forEach((m, i) => batch.setMatrixAt(i, m));
       batch.instanceMatrix.setUsage(T.StaticDrawUsage);
@@ -652,16 +665,18 @@ export function buildWharf(surfaces = null, renderer = null) {
           plazaBatch.add(unitBoxGeo, planterMat, x + sx, 0.38, southFace + 3.2, 2.6, 0.74, 1.1, 0, 0, 0, null, true);
         }
         addContactRect(x + sx, southFace + 3.2, 2.6, 1.1);
-        for (let j = 0; j < 7; j++) {
-          plazaBatch.add(
-            sphereGeo,
-            leafMats[j % leafMats.length],
-            x + sx - 0.9 + j * 0.3,
-            1.02,
-            southFace + 3.2 + ((j % 3) - 1) * 0.24,
-            0.16, 0.34, 0.18,
-            0, 0, 0, null, false
-          );
+        for (let j = 0; j < 2; j++) {
+          const bush = bushPrototypes[(j + (sx > 0 ? 1 : 0)) % bushPrototypes.length];
+          const bx = x + sx + (j === 0 ? -0.62 : 0.62);
+          const bz = southFace + 3.2;
+          const sc = 0.66;
+          for (const [bGeo, bMat] of [
+            [bush.woodGeo, shrubBark],
+            [bush.leafGeo, foliage.ovate],
+            ...(bush.blossomGeo ? [[bush.blossomGeo, blossomMat]] : [])
+          ]) {
+            plazaBatch.add(bGeo, bMat, bx, 0.72, bz, sc, sc, sc, 0, j * 2.1 + sx, 0, null, true);
+          }
         }
         for (const ly of [1.4, 2.8]) {
           plazaBatch.add(unitBoxGeo, foyerLightMat, x + sx * 0.55, ly, porchOut + 0.05, 1.15, 0.05, 0.04, 0, 0, 0, null, false);
@@ -991,19 +1006,34 @@ export function buildWharf(surfaces = null, renderer = null) {
           const { x: cx, s: cz, w, d } = item;
           col.add(unitBoxGeo, planterMat, cx, 0.32, cz, w, 0.62, d, 0, 0, 0, null, true);
           col.add(unitBoxGeo, darkStone, cx, 0.66, cz, w - 1.3, 0.10, d - 1.3, 0, 0, 0, null, false);
-          for (let i = 0; i < 32; i++) {
+          // Multi-stem woody plaza shrubs seated in planter soil so winter leaves real bare wood
+          const shrubCount = Math.max(2, Math.round((w * d) / 6.5));
+          for (let k = 0; k < shrubCount; k++) {
+            const u = ((k + 0.5) / shrubCount - 0.5) * Math.max(0.4, w - 1.8);
+            const v = (((k * 37) % 11) / 10 - 0.5) * Math.max(0.3, d - 1.8);
+            const bush = bushPrototypes[(Math.abs(Math.round(cx + cz)) + k) % bushPrototypes.length];
+            const sc = 0.72 + (k % 3) * 0.08;
+            for (const [bGeo, bMat] of [
+              [bush.woodGeo, shrubBark],
+              [bush.leafGeo, foliage.ovate],
+              ...(bush.blossomGeo ? [[bush.blossomGeo, blossomMat]] : [])
+            ]) {
+              col.add(bGeo, bMat, cx + u, 0.68, cz + v, sc, sc, sc, 0, k * 2.39996, 0, null, true);
+            }
+          }
+          for (let i = 0; i < 18; i++) {
             const px = cx - w * 0.44 + (((i * 37) % 101) / 101) * w * 0.88;
             const pz = cz - d * 0.4 + (((i * 61) % 97) / 97) * d * 0.8;
-            for (let j = 0; j < 3; j++) {
-              const height = 0.55 + ((i * j) % 7) * 0.105;
+            for (let j = 0; j < 2; j++) {
+              const height = 0.45 + ((i * j) % 6) * 0.085;
               col.add(
                 grassBladeGeo,
                 grassBladeMat,
-                px + (j - 1) * 0.18,
-                0.76 + height * 0.45,
+                px + (j - 0.5) * 0.16,
+                0.70 + height * 0.45,
                 pz,
-                0.55, height, 0.55,
-                (j - 1) * 0.12, ((i * 7 + j * 3) % 11) * 0.4, (j - 1) * 0.3,
+                0.45, height, 0.45,
+                (j - 0.5) * 0.12, ((i * 7 + j * 3) % 11) * 0.4, (j - 0.5) * 0.25,
                 leafMats[(i + j) % leafMats.length].color.getHex(),
                 false
               );
@@ -1277,7 +1307,6 @@ export function buildWharf(surfaces = null, renderer = null) {
   const reflLook = new T.Vector3();
   let simTime = 0;
   let lastEnv = null;
-  let leafSnow = null;
 
   function updateEscalators(t) {
     let idx = 0;
@@ -1387,16 +1416,6 @@ export function buildWharf(surfaces = null, renderer = null) {
     for (const light of canopyLights) light.intensity = outside * canopyIntensity;
     for (const dMat of clockDialMats) dMat.emissiveIntensity = night ? 0.65 : 0.08;
 
-    const nowSnow = weather.snow > 0.06;
-    if (nowSnow !== leafSnow) {
-      leafSnow = nowSnow;
-      for (const child of details.children) {
-        if (child.isInstancedMesh) {
-          const tree = treePrototypes.find(p => p.leafGeo === child.geometry);
-          if (tree) child.material = nowSnow ? snowLeaf : foliage[tree.foliage];
-        }
-      }
-    }
     return weather;
   }
 

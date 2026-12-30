@@ -52,9 +52,10 @@ export const paths = [approach.slice(1),crossing,eastBank,westBank,york,northBan
   [[-410,1995],garden,[-365,1950]], [fork,[42,2199],[52,2138],[60,2087],[75,1988]]];
 
 // Estimated Regent’s Park rail line at the northern edge of the staged block.
-// The 12 m opening at x=68..80 preserves the existing Clarence Gate approach.
+// Openings at westBank (x = -73..-63) and Clarence Gate (x = 68..80) keep the
+// mapped lakeside and entrance approaches clear in both geometry and collision.
 export const PARK_BOUNDARY_RAILS = [
-  [[-148,2371.2],[68,2371.2]], [[80,2371.2],[140,2371.2]],
+  [[-148,2371.2],[-73,2371.2]], [[-63,2371.2],[68,2371.2]], [[80,2371.2],[140,2371.2]],
   [[-25.6,2372],[-88,2450]], [[-148,2450],[-88,2450]]
 ];
 

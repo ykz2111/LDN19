@@ -72,11 +72,14 @@ void main() {
   float dL = texture2D(tDepth, vUv - vec2(uTexel.x, 0.0)).x;
   float dU = texture2D(tDepth, vUv + vec2(0.0, uTexel.y)).x;
   float dD = texture2D(tDepth, vUv - vec2(0.0, uTexel.y)).x;
-  vec3 pR = dR < 0.99999 ? viewPos(vUv + vec2(uTexel.x, 0.0), dR) : P;
-  vec3 pL = dL < 0.99999 ? viewPos(vUv - vec2(uTexel.x, 0.0), dL) : P;
-  vec3 pU = dU < 0.99999 ? viewPos(vUv + vec2(0.0, uTexel.y), dU) : P;
-  vec3 pD = dD < 0.99999 ? viewPos(vUv - vec2(0.0, uTexel.y), dD) : P;
-  vec3 n = cross(pR - pL, pU - pD);
+  // Minimum-depth-difference derivative prevents edge-straddling normal flips & foreground halos.
+  vec3 dxP = abs(dR - depth0) < abs(depth0 - dL)
+    ? (dR < 0.99999 ? viewPos(vUv + vec2(uTexel.x, 0.0), dR) - P : P - viewPos(vUv - vec2(uTexel.x, 0.0), dL))
+    : (dL < 0.99999 ? P - viewPos(vUv - vec2(uTexel.x, 0.0), dL) : viewPos(vUv + vec2(uTexel.x, 0.0), dR) - P);
+  vec3 dyP = abs(dU - depth0) < abs(depth0 - dD)
+    ? (dU < 0.99999 ? viewPos(vUv + vec2(0.0, uTexel.y), dU) - P : P - viewPos(vUv - vec2(0.0, uTexel.y), dD))
+    : (dD < 0.99999 ? P - viewPos(vUv - vec2(0.0, uTexel.y), dD) : viewPos(vUv + vec2(0.0, uTexel.y), dU) - P);
+  vec3 n = cross(dxP, dyP);
   float nl = length(n);
   n = nl > 1e-7 ? n / nl : vec3(0.0, 0.0, 1.0);
   if (n.z < 0.0) n = -n;
@@ -84,11 +87,11 @@ void main() {
   float px = 1.0 / max(abs(uInverseProjection[0][0]), 1e-5);
   float py = 1.0 / max(abs(uInverseProjection[1][1]), 1e-5);
   vec2 radUV = vec2(px, py) * uRadius * 0.5 / dist;
-  float jitter = hash12(gl_FragCoord.xy) * 6.2831853 / 6.0;
+  float jitter = hash12(gl_FragCoord.xy) * 6.2831853 / 8.0;
   float occ = 0.0;
   vec3 bend = vec3(0.0);
-  for (int i = 0; i < 6; i++) {
-    float a = jitter + float(i) * 1.0471976;
+  for (int i = 0; i < 8; i++) {
+    float a = jitter + float(i) * 0.7853982;
     vec2 dir = vec2(cos(a), sin(a)) * radUV;
     float maxSin = 0.0;
     vec3 best = vec3(0.0);
@@ -101,10 +104,11 @@ void main() {
       vec3 S = viewPos(uv2, d2);
       vec3 delta = S - P;
       float len = length(delta);
-      if (len < 0.03 || len > uRadius * 1.6) continue;
+      if (len < 0.03 || len > uRadius * 1.5) continue;
       float sinEl = dot(delta, n) / len;
-      if (sinEl <= 0.015) continue;
-      float falloff = 1.0 - smoothstep(uRadius * 0.5, uRadius * 1.4, len);
+      if (sinEl <= 0.02) continue;
+      float thicknessWeight = exp(-max(0.0, abs(delta.z) - 0.85) * 0.55);
+      float falloff = (1.0 - smoothstep(uRadius * 0.45, uRadius * 1.35, len)) * thicknessWeight;
       float c = sinEl * falloff;
       if (c > maxSin) {
         maxSin = c;
@@ -116,7 +120,7 @@ void main() {
     occ += maxSin;
     bend += best * maxSin;
   }
-  float visibility = clamp(1.0 - (occ / 6.0) * uStrength, 0.0, 1.0);
+  float visibility = clamp(1.0 - (occ / 8.0) * uStrength, 0.0, 1.0);
   visibility = mix(1.0, visibility, 1.0 - smoothstep(uNearFade, uFarFade, dist));
   vec3 bent = n - bend * 0.8;
   bent.z = max(bent.z, 0.08);

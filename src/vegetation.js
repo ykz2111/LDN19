@@ -1,9 +1,11 @@
 import * as THREE from 'three';
+import { worldEcology } from './ecology.js';
 
-// Pipe-model street trees for the Avenue of Champions and Marylebone Road.
-// Growth is a queued hierarchy: clear stem, golden-angle scaffold, area-conserving
-// child radii, and 8–16 cm alpha-cut leaf cards on the outer twigs. London plane
-// bark is the mottled exfoliating cream/olive/grey, not oak furniture grain.
+// Pipe-model street/park trees and multi-stem deciduous shrubs for Wembley,
+// Marylebone Road, Regent's Park, Canary Wharf and residence courtyards.
+// Growth is a queued hierarchy: root flare, golden-angle scaffold, area-conserving
+// child radii, fine winter twigs, and petiole-anchored leaf/blossom cards driven
+// continuously by the multi-day seasonal phenology uniforms in worldEcology.
 
 const GOLDEN = 2.399963229728653;
 
@@ -18,7 +20,7 @@ function prng(seed) {
 function appendTube(acc, p0, p1, r0, r1, segs, v0, hint) {
   const dir = new THREE.Vector3().subVectors(p1, p0);
   const len = dir.length();
-  if (len < 0.015 || r1 < 0.004) return 0;
+  if (len < 0.012 || r1 < 0.0025) return 0;
   dir.multiplyScalar(1 / len);
   let tangent = hint ? hint.clone().cross(dir) : new THREE.Vector3();
   if (tangent.lengthSq() < 1e-6) {
@@ -51,7 +53,7 @@ function appendTube(acc, p0, p1, r0, r1, segs, v0, hint) {
     const b = a + 1;
     const c = a + stride;
     const d = b + stride;
-    acc.idx.push(a, c, b, b, c, d);
+    acc.idx.push(a, b, c, b, d, c);
   }
   return len;
 }
@@ -93,16 +95,16 @@ function sideAxis(dir, angle) {
   return t.multiplyScalar(Math.cos(angle)).addScaledVector(b, Math.sin(angle));
 }
 
-function leafTint(hex, rand) {
-  const color = new THREE.Color(hex);
+function leafValueShade(rand) {
+  // Neutral botanical value variation; seasonal pigments are driven dynamically
+  // by the phenology shader so every tree transitions across all four seasons.
   const roll = rand();
-  if (roll > 0.86) color.lerp(new THREE.Color(0xb7a15a), 0.42);
-  else if (roll < 0.14) color.multiplyScalar(0.7);
-  else color.multiplyScalar(0.86 + rand() * 0.22);
-  return color;
+  const v = roll > 0.86 ? 1.06 : roll < 0.14 ? 0.78 : 0.88 + rand() * 0.18;
+  const warm = 0.96 + (roll - 0.5) * 0.10;
+  return new THREE.Color(v * warm, v, v * (2 - warm));
 }
 
-function appendLeafCard(acc, petiole, normal, size, tintHex, rand, skip=false) {
+function appendLeafCard(acc, petiole, normal, size, exposure, rand, skip = false) {
   const n = normal.clone();
   if (n.lengthSq() < 1e-8) n.set(0, 1, 0);
   n.normalize();
@@ -112,11 +114,12 @@ function appendLeafCard(acc, petiole, normal, size, tintHex, rand, skip=false) {
   if (tip.lengthSq() < 1e-8) tip.set(1, 0, 0);
   tip.normalize();
   const side = new THREE.Vector3().crossVectors(n, tip).normalize();
-  const color = leafTint(tintHex, rand);
+  const color = leafValueShade(rand);
   const w = size * 0.46;
   const h = size;
   const curl = (rand() - 0.5) * size * 0.16;
-  if(skip)return; // Retain identical growth RNG for pruned cards.
+  const rank = THREE.MathUtils.clamp(exposure * 0.74 + rand() * 0.28, 0.02, 0.97);
+  if (skip) return; // Retain identical growth RNG for pruned far-tier cards.
   const corners = [
     [-w, 0, 0, 0, 0],
     [w, 0, 0, 1, 0],
@@ -133,26 +136,36 @@ function appendLeafCard(acc, petiole, normal, size, tintHex, rand, skip=false) {
     acc.norm.push(n.x, n.y, n.z);
     acc.uv.push(u, v);
     acc.col.push(color.r, color.g, color.b);
+    acc.anchor.push(petiole.x, petiole.y, petiole.z, rank);
   }
   acc.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
 }
 
 function scatterLeaves(acc, path, crownCenter, spec, rand, fromT = 0.22) {
   const stations = 4;
+  const invSpread = 1 / Math.max(0.6, spec.spread * 1.15);
   for (let i = 0; i < stations; i++) {
     const t = fromT + (i / (stations - 1)) * (0.98 - fromT);
     const sample = samplePath(path, t);
-    const outward = sample.p.clone().sub(crownCenter);
-    if (outward.lengthSq() < 0.01) outward.set(0, 1, 0);
-    else outward.normalize();
+    const outwardVec = sample.p.clone().sub(crownCenter);
+    const dist = outwardVec.length();
+    const outward = dist < 0.1 ? new THREE.Vector3(0, 1, 0) : outwardVec.multiplyScalar(1 / dist);
+    const exposure = THREE.MathUtils.clamp(0.32 * t + 0.68 * (dist * invSpread), 0.04, 0.98);
     const cards = i === stations - 1 ? 3 : 2;
     for (let c = 0; c < cards; c++) {
       const jitter = new THREE.Vector3(rand() - 0.5, rand() * 0.55 + 0.15, rand() - 0.5).normalize();
       const normal = jitter.lerp(outward, 0.48).normalize();
       const petiole = sample.p.clone().addScaledVector(normal, 0.015 + rand() * 0.02);
-      const size=spec.leaf * (1.96 + rand() * 0.72);
-      appendLeafCard(acc,petiole,normal,spec.far?size*2.35:size,spec.tint,rand,
-        spec.far && (i!==2 || c!==0));
+      const size = spec.leaf * (1.96 + rand() * 0.72);
+      appendLeafCard(
+        acc,
+        petiole,
+        normal,
+        spec.far ? size * 2.35 : size,
+        exposure,
+        rand,
+        spec.far && (i !== 2 || c !== 0)
+      );
     }
   }
 }
@@ -174,7 +187,7 @@ function extrudeBranch(wood, job, rand) {
       .add(new THREE.Vector3(0, lift, 0))
       .normalize();
     const next = p.clone().addScaledVector(dir, step);
-    const nextR = Math.max(0.008, rad * (0.6 + rand() * 0.08));
+    const nextR = Math.max(job.minR ?? 0.008, rad * (0.6 + rand() * 0.08));
     const segs = job.level === 1 ? 6 : 5;
     const grown = wood && appendTube(wood, p, next, rad, nextR, segs, v, hint);
     v += grown || step;
@@ -204,16 +217,18 @@ function toGeometry(acc, withColor) {
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(acc.norm, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(acc.uv, 2));
   if (withColor) geo.setAttribute('color', new THREE.Float32BufferAttribute(acc.col, 3));
+  if (acc.anchor?.length) geo.setAttribute('aLeafAnchor', new THREE.Float32BufferAttribute(acc.anchor, 4));
   geo.setIndex(acc.idx);
-  geo.computeBoundingSphere();
+  if (acc.pos.length) geo.computeBoundingSphere();
   return geo;
 }
 
 export function buildTreeVariantGeometries(variantIndex, seed = 17, options = {}) {
-  const spec = {...SPECIES[variantIndex % SPECIES.length],...options};
+  const spec = { ...SPECIES[variantIndex % SPECIES.length], ...options };
   const rand = prng((seed + variantIndex * 91) >>> 0);
   const wood = { pos: [], norm: [], uv: [], idx: [] };
-  const leaves = { pos: [], norm: [], uv: [], col: [], idx: [] };
+  const leaves = { pos: [], norm: [], uv: [], col: [], anchor: [], idx: [] };
+  const blossoms = { pos: [], norm: [], uv: [], col: [], anchor: [], idx: [] };
   const height = spec.height * (0.9 + rand() * 0.16);
   const lean = (rand() - 0.5) * 0.22;
   const leanZ = (rand() - 0.5) * 0.22;
@@ -270,21 +285,29 @@ export function buildTreeVariantGeometries(variantIndex, seed = 17, options = {}
     });
   }
 
+  const blossomRand = prng((seed * 13 + variantIndex * 53 + 7) >>> 0);
+  const flowering = spec.flowering ?? (spec.foliage === 'ovate');
+
   let guard = 0;
   while (queue.length && guard++ < 900) {
     const job = queue.shift();
     // Keep RNG consumption identical at both distances. The far tier
     // connects each scaffold with one taper and omits the fine twigs.
-    const twig=options.compactTwigs && job.level===3;
+    const twig = options.compactTwigs && job.level === 3;
     const path = extrudeBranch(options.far || twig ? null : wood, job, rand);
-    if(options.far && job.level<3){
-      appendTube(wood,job.p,path.at(-1).p,job.rad,path.at(-1).r,5,0);
+    if (options.far && job.level < 3) {
+      appendTube(wood, job.p, path.at(-1).p, job.rad, path.at(-1).r, 5, 0);
     }
-    if(twig && !options.far){
-      appendTube(wood,job.p,path.at(-1).p,job.rad,path.at(-1).r,4,0);
+    if (twig && !options.far) {
+      appendTube(wood, job.p, path.at(-1).p, job.rad, path.at(-1).r, 4, 0);
     }
     if (job.level >= 3) {
       scatterLeaves(leaves, path, crownCenter, spec, rand, 0.18);
+      if (flowering && !options.far && blossomRand() < 0.52) {
+        const s = samplePath(path, 0.58 + blossomRand() * 0.36);
+        const out = s.p.clone().sub(crownCenter).normalize();
+        appendLeafCard(blossoms, s.p, out, spec.leaf * (1.75 + blossomRand() * 0.65), 0.35 + blossomRand() * 0.5, blossomRand);
+      }
       continue;
     }
     const kids = job.level === 1 ? 3 : 2;
@@ -293,7 +316,7 @@ export function buildTreeVariantGeometries(variantIndex, seed = 17, options = {}
       const sample = samplePath(path, t);
       const side = sideAxis(sample.dir, k * GOLDEN + rand() * 0.4);
       const childDir = sample.dir.clone()
-        .addScaledVector(side, (spec.divergence ?? .48) + rand() * 0.32)
+        .addScaledVector(side, (spec.divergence ?? 0.48) + rand() * 0.32)
         .add(new THREE.Vector3(0, job.level === 1 ? 0.28 + rand() * 0.22 : 0.16 + rand() * 0.28, 0))
         .normalize();
       queue.push({
@@ -310,19 +333,111 @@ export function buildTreeVariantGeometries(variantIndex, seed = 17, options = {}
   return {
     woodGeo: toGeometry(wood, false),
     leafGeo: toGeometry(leaves, true),
+    blossomGeo: blossoms.idx.length ? toGeometry(blossoms, true) : null,
     foliage: spec.foliage,
     leafCount: leaves.idx.length / 6
   };
 }
 
-const prototypes=[];
+// Multi-stem deciduous British hedgerow/park shrubs (hawthorn, dogwood, hazel).
+// Many woody stems emerge from one root crown and fork into fine winter twigs
+// so when winter strips all leaves, bushes stand as authentic bare wood.
+const SHRUB_SPECIES = [
+  { stems: 8, height: 1.28, spread: 1.05, stemR: 0.026, leaf: 0.072, flowering: true },
+  { stems: 10, height: 1.05, spread: 1.18, stemR: 0.022, leaf: 0.065, flowering: false },
+  { stems: 7, height: 1.48, spread: 0.96, stemR: 0.028, leaf: 0.078, flowering: true },
+  { stems: 9, height: 1.16, spread: 1.10, stemR: 0.024, leaf: 0.068, flowering: true }
+];
+
+export function buildShrubVariantGeometries(variantIndex, seed = 211, options = {}) {
+  const spec = { ...SHRUB_SPECIES[variantIndex % SHRUB_SPECIES.length], ...options };
+  const rand = prng((seed + variantIndex * 131) >>> 0);
+  const wood = { pos: [], norm: [], uv: [], idx: [] };
+  const leaves = { pos: [], norm: [], uv: [], col: [], anchor: [], idx: [] };
+  const blossoms = { pos: [], norm: [], uv: [], col: [], anchor: [], idx: [] };
+  const crownCenter = new THREE.Vector3(0, spec.height * 0.42, 0);
+
+  const queue = [];
+  for (let i = 0; i < spec.stems; i++) {
+    const az = i * GOLDEN + (rand() - 0.5) * 0.35;
+    const radial = 0.03 + rand() * 0.07;
+    const pitch = 0.46 + rand() * 0.52;
+    const dir = new THREE.Vector3(
+      Math.cos(az) * Math.cos(pitch),
+      Math.sin(pitch),
+      Math.sin(az) * Math.cos(pitch)
+    ).normalize();
+    queue.push({
+      p: new THREE.Vector3(Math.cos(az) * radial, -0.035, Math.sin(az) * radial),
+      dir,
+      len: spec.height * (0.52 + rand() * 0.28),
+      rad: spec.stemR * (0.85 + rand() * 0.3),
+      minR: 0.0035,
+      level: 1
+    });
+  }
+
+  let guard = 0;
+  while (queue.length && guard++ < 420) {
+    const job = queue.shift();
+    const path = extrudeBranch(wood, job, rand);
+    if (job.level >= 3) {
+      scatterLeaves(leaves, path, crownCenter, spec, rand, 0.14);
+      if (spec.flowering && rand() < 0.46) {
+        const s = samplePath(path, 0.52 + rand() * 0.42);
+        const out = s.p.clone().sub(crownCenter);
+        if (out.lengthSq() < 1e-4) out.set(0, 1, 0);
+        else out.normalize();
+        appendLeafCard(blossoms, s.p, out, spec.leaf * (1.55 + rand() * 0.5), 0.3 + rand() * 0.55, rand);
+      }
+      continue;
+    }
+    const kids = job.level === 1 ? 3 : 2;
+    for (let k = 0; k < kids; k++) {
+      const t = 0.28 + (k / Math.max(1, kids - 1)) * 0.62;
+      const sample = samplePath(path, t);
+      const side = sideAxis(sample.dir, k * GOLDEN + rand() * 0.55);
+      const childDir = sample.dir.clone()
+        .addScaledVector(side, 0.52 + rand() * 0.34)
+        .add(new THREE.Vector3(0, job.level === 1 ? 0.12 + rand() * 0.18 : 0.04 + rand() * 0.16, 0))
+        .normalize();
+      queue.push({
+        p: sample.p.clone().addScaledVector(sample.dir, -sample.r * 0.35),
+        dir: childDir,
+        len: job.len * (job.level === 1 ? 0.56 + rand() * 0.18 : 0.48 + rand() * 0.18),
+        rad: Math.max(0.0045, sample.r * Math.sqrt(1 / kids) * 1.05),
+        minR: 0.0032,
+        level: job.level + 1
+      });
+    }
+    if (job.level === 2) scatterLeaves(leaves, path, crownCenter, spec, rand, 0.38);
+  }
+
+  return {
+    woodGeo: toGeometry(wood, false),
+    leafGeo: toGeometry(leaves, true),
+    blossomGeo: blossoms.idx.length ? toGeometry(blossoms, true) : null
+  };
+}
+
+const prototypes = [];
 export function streetTreePrototypes(count = 8) {
-  for (let i=prototypes.length;i<count;i++)
-    prototypes.push(buildTreeVariantGeometries(i % SPECIES.length,40+i*89));
-  return prototypes.slice(0,count);
+  for (let i = prototypes.length; i < count; i++) {
+    prototypes.push(buildTreeVariantGeometries(i % SPECIES.length, 40 + i * 89));
+  }
+  return prototypes.slice(0, count);
+}
+
+const shrubCache = [];
+export function shrubPrototypes(count = 4) {
+  for (let i = shrubCache.length; i < count; i++) {
+    shrubCache.push(buildShrubVariantGeometries(i % SHRUB_SPECIES.length, 211 + i * 97));
+  }
+  return shrubCache.slice(0, count);
 }
 
 function canvasMap(draw) {
+  if (typeof document === 'undefined') return null;
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 256;
@@ -335,15 +450,17 @@ function canvasMap(draw) {
   return map;
 }
 
+// Neutral luminance leaf silhouettes preserve vein relief while allowing the
+// seasonal fragment shader to blend smoothly across spring, summer, autumn and frost.
 function drawPalmate(g, w, h) {
   g.clearRect(0, 0, w, h);
   g.save();
   g.translate(w * 0.5, h * 0.9);
   g.scale(1, -1);
   const grad = g.createLinearGradient(0, 0, 0, 200);
-  grad.addColorStop(0, '#2c5524');
-  grad.addColorStop(0.4, '#5a8738');
-  grad.addColorStop(1, '#93b25c');
+  grad.addColorStop(0, '#969a8e');
+  grad.addColorStop(0.45, '#cfd2c6');
+  grad.addColorStop(1, '#f4f5ec');
   g.fillStyle = grad;
   const lobe = (angle, len, width) => {
     g.save();
@@ -360,8 +477,8 @@ function drawPalmate(g, w, h) {
   lobe(-0.58, 148, 26);
   lobe(1.12, 108, 20);
   lobe(-1.12, 108, 20);
-  g.strokeStyle = 'rgba(36, 62, 24, 0.7)';
-  g.lineWidth = 1.7;
+  g.strokeStyle = 'rgba(72, 74, 62, 0.72)';
+  g.lineWidth = 1.8;
   g.lineCap = 'round';
   for (const [angle, len] of [[0, 170], [0.58, 132], [-0.58, 132], [1.12, 92], [-1.12, 92]]) {
     g.beginPath();
@@ -369,7 +486,7 @@ function drawPalmate(g, w, h) {
     g.lineTo(Math.sin(angle) * len * 0.72, 22 + Math.cos(angle) * len * 0.72);
     g.stroke();
   }
-  g.strokeStyle = '#3c5c2c';
+  g.strokeStyle = '#7b7462';
   g.lineWidth = 3.2;
   g.beginPath();
   g.moveTo(0, 0);
@@ -384,17 +501,17 @@ function drawOvate(g, w, h) {
   g.translate(w * 0.5, h * 0.9);
   g.scale(1, -1);
   const grad = g.createLinearGradient(0, 0, 18, 190);
-  grad.addColorStop(0, '#24461e');
-  grad.addColorStop(0.55, '#4f7a34');
-  grad.addColorStop(1, '#86a84e');
+  grad.addColorStop(0, '#919589');
+  grad.addColorStop(0.52, '#cacdc1');
+  grad.addColorStop(1, '#f2f3ea');
   g.fillStyle = grad;
   g.beginPath();
   g.moveTo(0, 8);
   g.bezierCurveTo(54, 28, 46, 120, 0, 188);
   g.bezierCurveTo(-46, 120, -54, 28, 0, 8);
   g.fill();
-  g.strokeStyle = 'rgba(30, 58, 22, 0.65)';
-  g.lineWidth = 1.5;
+  g.strokeStyle = 'rgba(68, 70, 58, 0.68)';
+  g.lineWidth = 1.6;
   g.beginPath();
   g.moveTo(0, 18);
   g.lineTo(0, 176);
@@ -408,7 +525,7 @@ function drawOvate(g, w, h) {
     g.lineTo(-16 - i, y + 14);
     g.stroke();
   }
-  g.strokeStyle = '#3a5a2a';
+  g.strokeStyle = '#78715f';
   g.lineWidth = 3;
   g.beginPath();
   g.moveTo(0, 0);
@@ -417,128 +534,364 @@ function drawOvate(g, w, h) {
   g.restore();
 }
 
-const leafWind={value:new THREE.Vector2()};
-export function setLeafWind(time,strength){
-  leafWind.value.set(time,strength);
-}
-const foliageCache = new Map();
-export function createFoliageMaterial(kind = 'palmate', autumn = false) {
-  const key = (kind === 'ovate' ? 'ovate' : 'palmate')+(autumn?'-autumn':'');
-  if (foliageCache.has(key)) return foliageCache.get(key);
-  // A short spray occupies each card. Overlap the base of each leaf
-  // with the stem and retain coverage when distant mip levels merge.
-  const leaf=document.createElement('canvas');
-  leaf.width=leaf.height=256;
-  const draw=kind==='ovate'?drawOvate:drawPalmate;
-  draw(leaf.getContext('2d'),256,256);
-  if(autumn){
-    // Retain the vein relief but leave autumn pigmentation to vertex colours.
-    const ctx=leaf.getContext('2d');
-    ctx.globalCompositeOperation='source-atop';
-    ctx.fillStyle='rgba(255,251,238,.87)';
-    ctx.fillRect(0,0,256,256);
-  }
-  const map=canvasMap(g=>{
-    if(autumn)for(let i=0;i<16;i++){
-      const side=i%2?1:-1;
+function drawBlossomSpray(g, w, h) {
+  g.clearRect(0, 0, w, h);
+  const flower = (cx, cy, r, blush, alpha) => {
+    g.save();
+    g.globalAlpha = alpha;
+    g.translate(cx, cy);
+    for (let p = 0; p < 5; p++) {
       g.save();
-      g.translate(128+side*(i%4)*13,235-Math.floor(i/2)*19);
-      g.rotate(side*(.4+.88*Math.sin(i*2.4)**2));
-      g.drawImage(leaf,-64,-115,128,128);
+      g.rotate((p * Math.PI * 2) / 5 + 0.2);
+      const grad = g.createRadialGradient(0, r * 0.25, r * 0.08, 0, r * 0.55, r);
+      grad.addColorStop(0, blush ? '#f4b5c8' : '#fde5ec');
+      grad.addColorStop(0.65, blush ? '#fbdde7' : '#fff7fa');
+      grad.addColorStop(1, '#ffffff');
+      g.fillStyle = grad;
+      g.beginPath();
+      g.moveTo(0, r * 0.12);
+      g.bezierCurveTo(r * 0.52, r * 0.28, r * 0.48, r * 0.92, 0, r);
+      g.bezierCurveTo(-r * 0.48, r * 0.92, -r * 0.52, r * 0.28, 0, r * 0.12);
+      g.fill();
       g.restore();
     }
-    g.strokeStyle='#635828';
-    g.lineWidth=4;
-    g.beginPath(); g.moveTo(128,256); g.lineTo(128,74); g.stroke();
-    for(const [y,angle,size] of [[237,-.95,142],[210,.89,155],[177,-.78,154],
-      [155,.73,142],[121,-.41,134],[105,.38,120]]){
+    // Warm receptacle & stamen cluster
+    g.fillStyle = '#d97c8e';
+    g.beginPath();
+    g.arc(0, 0, r * 0.18, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#f3d16b';
+    for (let s = 0; s < 6; s++) {
+      const a = (s * Math.PI) / 3;
+      g.beginPath();
+      g.arc(Math.cos(a) * r * 0.22, Math.sin(a) * r * 0.22, r * 0.06, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.restore();
+  };
+  g.strokeStyle = '#5f463c';
+  g.lineWidth = 3.5;
+  g.beginPath();
+  g.moveTo(128, 250);
+  g.quadraticCurveTo(124, 155, 130, 68);
+  g.stroke();
+  flower(128, 198, 46, true, 0.99);
+  flower(88, 156, 42, false, 0.92);
+  flower(166, 148, 44, true, 0.86);
+  flower(106, 102, 40, true, 0.76);
+  flower(152, 92, 38, false, 0.68);
+  flower(128, 56, 34, true, 0.56);
+}
+
+const leafWind = { value: new THREE.Vector2() };
+export function setLeafWind(time, strength) {
+  leafWind.value.set(time, strength);
+}
+
+// Reusable shader binder for any MeshStandardMaterial representing deciduous
+// leaves, shrubs, living-wall foliage, spring blossoms or summer blooms.
+export function bindSeasonalFoliageShader(material, {
+  hasAnchor = false,
+  kind = 'leaf',
+  baseAlphaTest = 0.26,
+  autumnBias = 0.0
+} = {}) {
+  if (!material || material.userData.seasonalShaderBound) return material;
+  material.userData.seasonalShaderBound = true;
+  material.userData.seasonalHasAnchor = hasAnchor;
+  material.userData.seasonalWind = leafWind;
+  worldEcology.registerFoliageMaterial(material, { kind, baseAlphaTest });
+  const prevCompile = material.onBeforeCompile;
+  const prevKey = material.customProgramCacheKey;
+  const uEco = worldEcology.uniforms;
+
+  material.onBeforeCompile = function (shader, renderer) {
+    prevCompile?.call(this, shader, renderer);
+    shader.uniforms.leafWind = leafWind;
+    shader.uniforms.uEcoCanopy = uEco.uCanopy;
+    shader.uniforms.uEcoFreshness = uEco.uFreshness;
+    shader.uniforms.uEcoSenescence = uEco.uSenescence;
+    shader.uniforms.uEcoGrowing = uEco.uGrowing;
+    shader.uniforms.uEcoBlossom = uEco.uBlossom;
+    shader.uniforms.uEcoSummerBloom = uEco.uSummerBloom;
+
+    const headerVert = `
+      uniform vec2 leafWind;
+      uniform float uEcoCanopy, uEcoFreshness, uEcoSenescence, uEcoGrowing, uEcoBlossom, uEcoSummerBloom;
+      ${hasAnchor ? 'attribute vec4 aLeafAnchor;' : ''}
+      varying float vTreeSeed;
+      varying float vCardRank;
+    `;
+
+    shader.vertexShader = headerVert + '\n' + shader.vertexShader.replace('#include <begin_vertex>', `
+      #include <begin_vertex>
+      vec3 ecoOrigin = modelMatrix[3].xyz;
+      #ifdef USE_INSTANCING
+        ecoOrigin = (modelMatrix * instanceMatrix[3]).xyz;
+      #endif
+      vTreeSeed = fract(sin(dot(ecoOrigin.xz, vec2(12.9898, 78.233))) * 43758.5453);
+      ${hasAnchor
+        ? 'vec3 ecoAnchor = aLeafAnchor.xyz; float ecoRank = aLeafAnchor.w;'
+        : `vec3 ecoAnchor = vec3(0.0);
+           float ecoRank = 0.35;
+           #ifdef USE_INSTANCING
+             ecoRank = clamp(0.04 + 0.92 * fract(float(gl_InstanceID) * 0.61803399 + vTreeSeed * 0.37), 0.03, 0.96);
+           #endif`
+      }
+      vCardRank = ecoRank;
+      ${kind === 'blossom'
+        ? `float ecoCardScale = clamp((uEcoBlossom - ecoRank * 0.46) / 0.48, 0.0, 1.0);`
+        : kind === 'summerBloom'
+        ? `float ecoCardScale = clamp((uEcoSummerBloom - ecoRank * 0.44) / 0.48, 0.0, 1.0);`
+        : `float budScale = clamp((uEcoCanopy - ecoRank * 0.42) / 0.44, 0.0, 1.0);
+           float abscise = smoothstep(ecoRank - 0.03, ecoRank + 0.07, uEcoCanopy);
+           float witherCurl = 1.0 - 0.22 * uEcoSenescence * (1.0 - smoothstep(ecoRank, min(1.0, ecoRank + 0.28), uEcoCanopy));
+           float matureScale = abscise * witherCurl;
+           float ecoCardScale = mix(matureScale, budScale, uEcoGrowing);
+           transformed.y -= 0.038 * uEcoSenescence * (1.0 - uEcoGrowing) * (1.0 - ecoCardScale * 0.35) * max(0.0, transformed.y - ecoAnchor.y);`
+      }
+      transformed = mix(ecoAnchor, transformed, ecoCardScale);
+      if (leafWind.y > 0.0 && ecoCardScale > 0.01) {
+        float phase = position.x * 1.7 + position.z + position.y * 0.7 + ecoOrigin.x * 0.22 + ecoOrigin.z * 0.14;
+        float flex = ${hasAnchor ? 'uv.y' : 'clamp(length(transformed - ecoAnchor) * 2.5, 0.0, 1.0)'};
+        transformed.xz += vec2(0.014, 0.007) * leafWind.y * flex * ecoCardScale * sin(phase + leafWind.x * 3.2);
+      }
+    `);
+
+    const headerFrag = `
+      uniform float uEcoCanopy, uEcoFreshness, uEcoSenescence, uEcoBlossom, uEcoSummerBloom;
+      varying float vTreeSeed;
+      varying float vCardRank;
+    `;
+
+    const pigmentBody = kind === 'leaf' ? `
+      float speciesHue = fract(vTreeSeed + ${autumnBias.toFixed(3)} + vCardRank * 0.19);
+      vec3 summerPigment = mix(vec3(0.19, 0.38, 0.13), vec3(0.36, 0.54, 0.21), fract(vTreeSeed * 3.7 + vCardRank * 0.31));
+      vec3 springPigment = mix(vec3(0.42, 0.69, 0.22), vec3(0.60, 0.80, 0.30), fract(vCardRank * 2.3 + vTreeSeed));
+      vec3 autumnGold = vec3(0.83, 0.60, 0.20);
+      vec3 autumnCopper = vec3(0.79, 0.33, 0.14);
+      vec3 autumnOlive = vec3(0.58, 0.62, 0.24);
+      vec3 autumnRusset = vec3(0.60, 0.34, 0.16);
+      vec3 autumnPigment = speciesHue < 0.34
+        ? mix(autumnGold, autumnOlive, speciesHue / 0.34)
+        : speciesHue < 0.72
+        ? mix(autumnOlive, autumnCopper, (speciesHue - 0.34) / 0.38)
+        : mix(autumnCopper, autumnRusset, (speciesHue - 0.72) / 0.28);
+      vec3 frostDeadPigment = mix(vec3(0.37, 0.26, 0.16), vec3(0.46, 0.34, 0.21), vCardRank);
+      float deadBlend = smoothstep(0.52, 0.06, uEcoCanopy) * smoothstep(0.65, 0.98, uEcoSenescence);
+      vec3 seasonalPigment = mix(
+        mix(summerPigment, springPigment, uEcoFreshness),
+        mix(autumnPigment, frostDeadPigment, deadBlend),
+        smoothstep(0.04, 0.94, uEcoSenescence * (0.76 + 0.42 * vCardRank))
+      );
+      diffuseColor.rgb *= seasonalPigment * 1.42;
+    ` : '';
+
+    shader.fragmentShader = headerFrag + '\n'
+      + shader.fragmentShader
+        .replace('#include <map_fragment>', `#include <map_fragment>\n${pigmentBody}`)
+        .replace('#include <opaque_fragment>', `
+          if (!gl_FrontFacing) outgoingLight += diffuseColor.rgb * reflectedLight.indirectDiffuse * vec3(0.32, 0.50, 0.20);
+          #include <opaque_fragment>
+        `);
+  };
+
+  material.customProgramCacheKey = () =>
+    `${prevKey ? prevKey.call(material) : material.name}-eco-v2-${kind}-${hasAnchor ? 1 : 0}-${autumnBias.toFixed(2)}`;
+  material.needsUpdate = true;
+  return material;
+}
+
+// Reusable shader binder for grass tufts, reeds, and mowed park/courtyard lawns.
+export function bindSeasonalTurfShader(material, { isBlades = false } = {}) {
+  if (!material || material.userData.seasonalTurfBound) return material;
+  material.userData.seasonalTurfBound = true;
+  const prevCompile = material.onBeforeCompile;
+  const prevKey = material.customProgramCacheKey;
+  const uEco = worldEcology.uniforms;
+
+  material.onBeforeCompile = function (shader, renderer) {
+    prevCompile?.call(this, shader, renderer);
+    shader.uniforms.uEcoTurf = uEco.uTurf;
+    shader.uniforms.uEcoFreshness = uEco.uFreshness;
+    shader.uniforms.leafWind = leafWind;
+    if (isBlades) {
+      shader.vertexShader = 'uniform float uEcoTurf;\nuniform vec2 leafWind;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
+        #include <begin_vertex>
+        float herbHeightScale = 0.52 + 0.48 * smoothstep(0.05, 0.85, uEcoTurf);
+        transformed.y *= herbHeightScale;
+        if (leafWind.y > 0.0) {
+          float bend = max(0.0, transformed.y);
+          transformed.xz += vec2(0.018, 0.010) * leafWind.y * bend * bend * sin(leafWind.x * 2.6 + position.x * 3.1);
+        }
+      `);
+    }
+    shader.fragmentShader = 'uniform float uEcoTurf, uEcoFreshness;\n' + shader.fragmentShader.replace('#include <color_fragment>', `
+      #include <color_fragment>
+      vec3 dormantStraw = vec3(0.76, 0.70, 0.52);
+      vec3 autumnTurf = vec3(0.96, 0.94, 0.82);
+      vec3 summerTurf = vec3(0.86, 1.04, 0.82);
+      vec3 springTurf = vec3(0.98, 1.16, 0.84);
+      vec3 livelyTurf = mix(summerTurf, springTurf, uEcoFreshness);
+      vec3 turfTone = uEcoTurf < 0.48
+        ? mix(dormantStraw, autumnTurf, uEcoTurf / 0.48)
+        : mix(autumnTurf, livelyTurf, (uEcoTurf - 0.48) / 0.52);
+      diffuseColor.rgb *= turfTone;
+    `);
+  };
+  material.customProgramCacheKey = () =>
+    `${prevKey ? prevKey.call(material) : material.name}-eco-turf-v1-${isBlades ? 1 : 0}`;
+  material.needsUpdate = true;
+  return material;
+}
+
+const foliageCache = new Map();
+export function createFoliageMaterial(kind = 'palmate', autumn = false) {
+  const leafKind = kind === 'ovate' ? 'ovate' : 'palmate';
+  const key = leafKind + (autumn ? '-park' : '-street');
+  if (foliageCache.has(key)) return foliageCache.get(key);
+
+  const map = canvasMap((g) => {
+    const leaf = document.createElement('canvas');
+    leaf.width = leaf.height = 256;
+    const draw = leafKind === 'ovate' ? drawOvate : drawPalmate;
+    draw(leaf.getContext('2d'), 256, 256);
+
+    for (let i = 0; i < 10; i++) {
+      const side = i % 2 ? 1 : -1;
       g.save();
-      g.translate(128,y);
+      g.globalAlpha = 0.52 + (i / 10) * 0.36;
+      g.translate(128 + side * (i % 4) * 12, 234 - Math.floor(i / 2) * 24);
+      g.rotate(side * (0.38 + 0.82 * Math.sin(i * 2.4) ** 2));
+      g.drawImage(leaf, -58, -108, 116, 116);
+      g.restore();
+    }
+    g.globalAlpha = 1;
+    g.strokeStyle = '#6f6550';
+    g.lineWidth = 4;
+    g.beginPath();
+    g.moveTo(128, 256);
+    g.lineTo(128, 72);
+    g.stroke();
+    const placements = [
+      [237, -0.95, 142, 0.99],
+      [210, 0.89, 155, 0.94],
+      [177, -0.78, 154, 0.86],
+      [155, 0.73, 142, 0.78],
+      [121, -0.41, 134, 0.68],
+      [105, 0.38, 120, 0.56]
+    ];
+    for (const [y, angle, size, alpha] of placements) {
+      g.save();
+      g.globalAlpha = alpha;
+      g.translate(128, y);
       g.rotate(angle);
-      g.drawImage(leaf,-size*.5,-size*.9,size,size);
+      g.drawImage(leaf, -size * 0.5, -size * 0.9, size, size);
       g.restore();
     }
   });
+
   const material = new THREE.MeshStandardMaterial({
     map,
-    alphaTest: 0.29,
+    alphaTest: 0.26,
     side: THREE.DoubleSide,
-    roughness: 0.62,
+    roughness: 0.64,
     metalness: 0,
     vertexColors: true,
     color: 0xffffff,
     envMapIntensity: 0.38
   });
-  if(autumn){
-    material.emissive.setHex(0x190e03);
-    material.emissiveMap=map;
-    material.alphaTest=.23;
-  }
   material.name = `foliage-${key}`;
-  // Diffuse leaf transmission on the shaded underside.
-  material.onBeforeCompile = shader => {
-    shader.uniforms.leafWind=leafWind;
-    shader.vertexShader='uniform vec2 leafWind;\n'+shader.vertexShader.replace('#include <begin_vertex>', `
-      #include <begin_vertex>
-      // Card v=0 stays attached to the petiole. Phase follows the branch.
-      if(leafWind.y>0.0){
-        float phase=position.x*1.7+position.z+position.y*.7;
-        #ifdef USE_INSTANCING
-          phase+=instanceMatrix[3].x*.22+instanceMatrix[3].z*.14;
-        #endif
-        transformed.xz+=vec2(.014,.007)*leafWind.y*uv.y*sin(phase+leafWind.x*3.2);
-      }`);
-    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>',  `
-      if (!gl_FrontFacing) outgoingLight += diffuseColor.rgb * reflectedLight.indirectDiffuse * vec3(.32,.54,.19);
-      #include <opaque_fragment>`);
-  };
+  bindSeasonalFoliageShader(material, {
+    hasAnchor: true,
+    kind: 'leaf',
+    baseAlphaTest: 0.26,
+    autumnBias: autumn ? 0.14 : 0.0
+  });
   foliageCache.set(key, material);
   return material;
+}
+
+let blossomMaterial = null;
+export function createBlossomMaterial() {
+  if (blossomMaterial) return blossomMaterial;
+  const map = canvasMap(drawBlossomSpray);
+  blossomMaterial = new THREE.MeshStandardMaterial({
+    map,
+    alphaTest: 0.24,
+    side: THREE.DoubleSide,
+    roughness: 0.58,
+    metalness: 0,
+    vertexColors: true,
+    color: 0xffffff,
+    envMapIntensity: 0.42
+  });
+  blossomMaterial.name = 'foliage-blossom';
+  bindSeasonalFoliageShader(blossomMaterial, {
+    hasAnchor: true,
+    kind: 'blossom',
+    baseAlphaTest: 0.24
+  });
+  return blossomMaterial;
 }
 
 let barkMaterial = null;
 export function createBarkMaterial() {
   if (barkMaterial) return barkMaterial;
   const size = 512;
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
-  const g = canvas.getContext('2d');
-  const rand = prng(23);
-  g.fillStyle = '#8a7564';
-  g.fillRect(0, 0, size, size);
-  const patches = ['#e4d7c0', '#c5cba8', '#6a6158', '#b7a48c', '#d8cbb4', '#7d8a68', '#a89078'];
-  for (let i = 0; i < 70; i++) {
-    g.globalAlpha = 0.5 + rand() * 0.45;
-    g.fillStyle = patches[i % patches.length];
-    g.beginPath();
-    g.ellipse(rand() * size, rand() * size, 22 + rand() * 84, 16 + rand() * 58, rand() * 6.2, 0, Math.PI * 2);
-    g.fill();
-  }
-  g.globalAlpha = 0.4;
-  g.strokeStyle = '#3a3028';
-  g.lineWidth = 2;
-  for (let i = 0; i < 22; i++) {
-    g.beginPath();
-    let x = rand() * size;
-    g.moveTo(x, 0);
-    for (let y = 0; y <= size; y += 28) {
-      x += (rand() - 0.5) * 16;
-      g.lineTo(x, y);
+  let map = null;
+  if (typeof document !== 'undefined') {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = size;
+    const g = canvas.getContext('2d');
+    const rand = prng(23);
+    g.fillStyle = '#8a7564';
+    g.fillRect(0, 0, size, size);
+    const patches = ['#e4d7c0', '#c5cba8', '#6a6158', '#b7a48c', '#d8cbb4', '#7d8a68', '#a89078'];
+    for (let i = 0; i < 70; i++) {
+      g.globalAlpha = 0.5 + rand() * 0.45;
+      g.fillStyle = patches[i % patches.length];
+      g.beginPath();
+      g.ellipse(rand() * size, rand() * size, 22 + rand() * 84, 16 + rand() * 58, rand() * 6.2, 0, Math.PI * 2);
+      g.fill();
     }
-    g.stroke();
+    g.globalAlpha = 0.4;
+    g.strokeStyle = '#3a3028';
+    g.lineWidth = 2;
+    for (let i = 0; i < 22; i++) {
+      g.beginPath();
+      let x = rand() * size;
+      g.moveTo(x, 0);
+      for (let y = 0; y <= size; y += 28) {
+        x += (rand() - 0.5) * 16;
+        g.lineTo(x, y);
+      }
+      g.stroke();
+    }
+    g.globalAlpha = 1;
+    map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    map.anisotropy = 8;
   }
-  g.globalAlpha = 1;
-  const map = new THREE.CanvasTexture(canvas);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  map.anisotropy = 8;
   barkMaterial = new THREE.MeshStandardMaterial({
     map,
-    color: 0xffffff,
+    color: map ? 0xffffff : 0x8a7564,
     roughness: 0.94,
     metalness: 0,
     envMapIntensity: 0.28
   });
   barkMaterial.name = 'bark';
   return barkMaterial;
+}
+
+let shrubBarkMaterial = null;
+export function createShrubBarkMaterial() {
+  if (shrubBarkMaterial) return shrubBarkMaterial;
+  const base = createBarkMaterial();
+  shrubBarkMaterial = base.clone();
+  shrubBarkMaterial.color.setHex(0x6b5644);
+  shrubBarkMaterial.roughness = 0.95;
+  shrubBarkMaterial.name = 'bark-shrub';
+  return shrubBarkMaterial;
 }

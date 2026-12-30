@@ -119,6 +119,37 @@ export const WATER_PRESETS = {
     shoreFoamWidth: 0.35,
     baseRoughness: 0.012,
     reflDistort: 0.026
+  },
+  brook: {
+    // Shallow channelized London tributary (Wealdstone Brook): clear pebble/silt bed,
+    // lively capillary ripples advecting downstream, chromatic sun caustics in shallows.
+    macro: [
+      makeBand(-0.72, -0.69, 0.0085, 2.2, 0.22),
+      makeBand(0.45, -0.89, 0.0062, 1.45, 0.20),
+      makeBand(-0.92, 0.39, 0.0042, 0.95, 0.18),
+      makeBand(0.28, -0.96, 0.0030, 0.62, 0.16)
+    ],
+    micro: [
+      makeBand(-0.68, -0.73, 0.0038, 0.52, 0.16),
+      makeBand(0.55, -0.83, 0.0026, 0.34, 0.15),
+      makeBand(-0.91, -0.41, 0.0018, 0.22, 0.14),
+      makeBand(0.22, -0.97, 0.0012, 0.14, 0.12),
+      makeBand(-0.49, 0.87, 0.0008, 0.09, 0.10),
+      makeBand(0.84, -0.54, 0.0005, 0.06, 0.09)
+    ],
+    shoreFade: 0.75,
+    flow: [-0.46, -0.58],
+    bedDepthMin: 0.08,
+    bedDepthMax: 0.68,
+    bedShelf: 1.5,
+    absorption: [0.68, 0.42, 0.46],
+    scatter: [0.055, 0.096, 0.084],
+    bedTint: [0.25, 0.22, 0.16],
+    causticStrength: 1.05,
+    foamThreshold: 0.72,
+    shoreFoamWidth: 0.22,
+    baseRoughness: 0.015,
+    reflDistort: 0.022
   }
 };
 
@@ -573,15 +604,22 @@ void main() {
     }
   #endif
 
-  // Caustics derived from shared surface wave curvature, softened by the sun's
-  // angular radius (~0.265 deg = 0.004625 rad * depth) and masked strictly by bedShadow.
+  // Caustics derived from shared surface wave curvature with shallow chromatic RGB dispersion,
+  // softened by the sun's angular radius (~0.265 deg = 0.004625 rad * depth) and masked by bedShadow.
   float sunBlurRadius = 0.004625 * bedDepth;
   float causticBlur = 1.0 / (1.0 + sunBlurRadius * 18.0);
-  float focus = clamp(1.0 + curvature * 0.36 * causticBlur, 0.25, 2.8);
-  float causticPattern = pow(max(0.0, focus - 0.92), 1.6) * uCausticStrength;
+  float dispShift = 0.065 * causticBlur * smoothstep(2.6, 0.15, bedDepth);
+  float focusR = clamp(1.0 + (curvature + dispShift * 0.45) * 0.36 * causticBlur, 0.25, 2.8);
+  float focusG = clamp(1.0 + curvature * 0.36 * causticBlur, 0.25, 2.8);
+  float focusB = clamp(1.0 + (curvature - dispShift * 0.45) * 0.36 * causticBlur, 0.25, 2.8);
+  vec3 causticRGB = vec3(
+    pow(max(0.0, focusR - 0.92), 1.6),
+    pow(max(0.0, focusG - 0.92), 1.6),
+    pow(max(0.0, focusB - 0.92), 1.6)
+  ) * uCausticStrength;
   float causticDepthFade = exp(-bedDepth * 0.85) * (1.0 - smoothstep(45.0, 140.0, viewDist));
   float sunElev = max(uSunDir.y, 0.05);
-  vec3 bedDirect = uSunColor * (uSunIntensity * 0.24 * sunElev * bedShadow) * (1.0 + causticPattern * causticDepthFade * 2.2);
+  vec3 bedDirect = uSunColor * (uSunIntensity * 0.24 * sunElev * bedShadow) * (vec3(1.0) + causticRGB * causticDepthFade * 2.35);
   vec3 bedAmbient = mix(uSkyHorizon, uSkyZenith, 0.35) * 0.22;
   vec3 bedLit = bedAlbedo * (bedDirect + bedAmbient);
 
@@ -623,8 +661,9 @@ void main() {
     }
   }
 
-  // 7. Sun / Moon Beckmann glint with slope-variance widening (prevents distance aliasing).
-  float a2 = min(.95, max(1e-4, uBaseRoughness * uBaseRoughness + 0.92 * unresolvedVar + 0.25 * (dot(dFdx(N),dFdx(N)) + dot(dFdy(N),dFdy(N))) + uRain * 0.006));
+  // 7. Sun / Moon Beckmann glint with Cox-Munk & derivative slope-variance widening (prevents horizon aliasing).
+  float horizonVar = smoothstep(110.0, 620.0, viewDist) * 0.014;
+  float a2 = min(.95, max(1e-4, uBaseRoughness * uBaseRoughness + 0.92 * unresolvedVar + horizonVar + 0.25 * (dot(dFdx(N),dFdx(N)) + dot(dFdy(N),dFdy(N))) + uRain * 0.006));
   vec3 H = normalize(V + uSunDir);
   float nh = max(dot(N, H), 0.0);
   float nl = max(dot(N, uSunDir), 0.0);
@@ -635,14 +674,21 @@ void main() {
   float Fh = sideFresnel(max(dot(H, V), 0.0), eta);
   vec3 sunGlint = uSunColor * (uSunIntensity * 0.72 * surfaceShadow * min(D * vis * Fh * nl, 16.0));
 
-  // Energy-conserving Fresnel blend.
-  vec3 waterColor = mix(transmittedBody, reflectionColor, F) + sunGlint;
+  // Subsurface crest scatter under forward-lit wave crests.
+  vec3 sssHalf = normalize(-uSunDir + N * 0.48);
+  float crestScatter = pow(max(0.0, dot(V, sssHalf)), 3.2) * smoothstep(0.01, 0.14, macroSlopeEnergy + vMacroCrest * 0.25) * surfaceShadow;
+  vec3 crestGlow = uScatterColor * uSunColor * (uSunIntensity * 0.42 * crestScatter * (1.0 - smoothstep(120.0, 420.0, viewDist)));
 
-  // 8. Causal foam: derived from shared wave crest metric + shore/pier contact + boat wakes,
-  // broken up with bounded noise ONLY after the causal signal exists.
+  // Energy-conserving Fresnel blend.
+  vec3 waterColor = mix(transmittedBody, reflectionColor, F) + sunGlint + crestGlow;
+
+  // 8. Causal foam: derived from shared wave crest metric + shore/pier contact + boat wakes + flow windrows.
   float shoreBand = smoothstep(0.02, 0.14, edgeDist) * (1.0 - smoothstep(0.14, uShoreFoamWidth, edgeDist));
   float shoreContact = shoreBand * (0.22 + 0.55 * macroSlopeEnergy + 0.20 * uWind) * smoothstep(0.015, 0.045, uMacroWaves[0].z);
-  float crestMetric = macroSlopeEnergy * 1.15 + vMacroCrest * 0.45 + shoreContact + wakeFoam;
+  vec2 flowDirN = normalize(uFlow + vec2(1e-4, 0.0));
+  vec2 flowPerp = vec2(-flowDirN.y, flowDirN.x);
+  float windrow = smoothstep(0.58, 0.86, waterFbm(vec2(dot(xz, flowDirN) * 0.12 - uTime * 0.08, dot(xz, flowPerp) * 1.35))) * 0.16 * smoothstep(0.7, 1.4, uWind);
+  float crestMetric = macroSlopeEnergy * 1.15 + vMacroCrest * 0.45 + shoreContact + wakeFoam + windrow;
   float foamNoise = waterFbm(xz * 0.85 - uFlow * uTime * 0.65) * 0.65 + waterNoise(xz * 3.4 + uTime * 0.2) * 0.35;
   float foam = smoothstep(uFoamThreshold, uFoamThreshold + 0.42, crestMetric * (0.45 + 0.85 * foamNoise));
   foam *= (1.0 - smoothstep(180.0, 650.0, viewDist));

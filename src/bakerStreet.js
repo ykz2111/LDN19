@@ -8,7 +8,14 @@ import { districtWear } from './maryleboneFinishes.js';
 
 import * as THREE from 'three';
 import { isMetricSurface, metricBoxes, groundContacts } from './surfaceBoxes.js';
-import { streetTreePrototypes, createFoliageMaterial, createBarkMaterial } from './vegetation.js';
+import {
+  streetTreePrototypes,
+  shrubPrototypes,
+  createFoliageMaterial,
+  createBlossomMaterial,
+  createBarkMaterial,
+  createShrubBarkMaterial
+} from './vegetation.js';
 import {
   KitMeshWriter,
   createArchitecturePlan,
@@ -704,13 +711,16 @@ export function buildBakerStreetScene(scene, surfaces) {
   streetBlade(stationDoorX + 13.5, stationFront + 3.2, 'BAKER STREET', 'UNDERGROUND STATION · NW1', Math.PI);
   streetBlade(bakerX - 9.2, uniFront + 5.5, 'BAKER STREET', 'MARYLEBONE · W1', -Math.PI / 2);
 
-  // Mature branched London Plane trees in flush cast-iron Silva Cell grilles
+  // Mature branched London Plane & flowering ornamental trees in flush Silva Cell grilles
   const barkMat = createBarkMaterial();
+  const shrubBarkMat = createShrubBarkMaterial();
+  const blossomMat = createBlossomMaterial();
   const foliage = {
     palmate: createFoliageMaterial('palmate'),
     ovate: createFoliageMaterial('ovate')
   };
   const planeTrees = streetTreePrototypes(8);
+  const medianBushes = shrubPrototypes(4);
   const treeCoords = [
     [95.8, 2406], [95.8, 2456], [95.8, 2488], [72, 2456], [72, 2488],
     [52, 2376], [37, 2382], [25, 2375], [66, 2377], [92, 2377],
@@ -737,13 +747,52 @@ export function buildBakerStreetScene(scene, surfaces) {
   for (const { proto, matrices } of treeBuckets.values()) {
     const wood = new THREE.InstancedMesh(proto.woodGeo, barkMat, matrices.length);
     const leaf = new THREE.InstancedMesh(proto.leafGeo, foliage[proto.foliage] || foliage.palmate, matrices.length);
-    matrices.forEach((m, i) => { wood.setMatrixAt(i, m); leaf.setMatrixAt(i, m); });
-    for (const m of [wood, leaf]) {
+    const meshes = [wood, leaf];
+    if (proto.blossomGeo) meshes.push(new THREE.InstancedMesh(proto.blossomGeo, blossomMat, matrices.length));
+    matrices.forEach((m, i) => { for (const inst of meshes) inst.setMatrixAt(i, m); });
+    for (const m of meshes) {
       m.instanceMatrix.setUsage(THREE.StaticDrawUsage);
       m.castShadow = true;
       m.receiveShadow = true;
       m.computeBoundingSphere();
       group.add(m);
+    }
+  }
+
+  // Multi-stem deciduous shrubs along the raised Marylebone Road median islands
+  const bushBuckets = medianBushes.map((proto) => ({ proto, matrices: [] }));
+  let medianIdx = 0;
+  for (const [ix0, ix1] of [
+    [x0 + 12, uniDoorX - 8],
+    [uniDoorX + 8, stationDoorX - 8],
+    [stationDoorX + 8, bakerX - 16],
+    [bakerX + 16, x1 - 12]
+  ]) {
+    for (let bx = ix0; bx <= ix1; bx += 5.2) {
+      box(bx, 0.14, roadS, 2.2, 0.10, 1.18, 0x42362a, 'paint-matte');
+      const sc = 0.72 + (medianIdx % 4) * 0.07;
+      treePose.position.set(bx, 0.18, -roadS);
+      treePose.rotation.set(0, medianIdx * 2.39996, 0);
+      treePose.scale.setScalar(sc);
+      treePose.updateMatrix();
+      bushBuckets[medianIdx % bushBuckets.length].matrices.push(treePose.matrix.clone());
+      medianIdx++;
+    }
+  }
+  for (const { proto, matrices } of bushBuckets) {
+    if (!matrices.length) continue;
+    for (const [geo, mat] of [
+      [proto.woodGeo, shrubBarkMat],
+      [proto.leafGeo, foliage.ovate],
+      ...(proto.blossomGeo ? [[proto.blossomGeo, blossomMat]] : [])
+    ]) {
+      const inst = new THREE.InstancedMesh(geo, mat, matrices.length);
+      matrices.forEach((m, i) => inst.setMatrixAt(i, m));
+      inst.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+      inst.castShadow = true;
+      inst.receiveShadow = true;
+      inst.computeBoundingSphere();
+      group.add(inst);
     }
   }
 

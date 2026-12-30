@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { InteriorKit, canvasTexture, fitText } from './interiorKit.js';
 import { campusModel } from '../assets/meshes/campus.js';
 import { STYLE_FAMILIES } from './palette.js';
+import { bindSeasonalFoliageShader } from './vegetation.js';
 
 const campusFloor = () => transitFinish('concrete_floor_02', 0xaaa79c, 0xdce9ff, 2, .75);
 
@@ -28,8 +29,10 @@ export function podium(kit, spec, concrete, glass, group) {
   ],3));
   blade.setIndex([0,2,3,0,3,1,1,3,6,1,6,4,3,2,5,3,5,6,4,6,7,6,5,7]);
   blade.computeVertexNormals();
-  const leaves=new THREE.InstancedMesh(blade,new THREE.MeshStandardMaterial({
-    roughness:.74,side:THREE.DoubleSide}),4*5*8*12);
+  const shrubLeafMat = bindSeasonalFoliageShader(new THREE.MeshStandardMaterial({
+    roughness:.74,side:THREE.DoubleSide,name:'foliage-campus-shrub'
+  }), { hasAnchor: false, kind: 'leaf', baseAlphaTest: 0 });
+  const leaves=new THREE.InstancedMesh(blade,shrubLeafMat,4*5*8*12);
   const pose=new THREE.Object3D();
   let idx=0;
   function shrubs(x,s,scale) {
@@ -45,7 +48,7 @@ export function podium(kit, spec, concrete, glass, group) {
         pose.scale.set(.31*size,size,size);
         pose.updateMatrix();
         leaves.setMatrixAt(idx,pose.matrix);
-        leaves.setColorAt(idx++,new THREE.Color([0x325037,0x598042,0x668d3d,0x799957][(i+j)%4]));
+        leaves.setColorAt(idx++,new THREE.Color([0xd6ddd2,0xe5ece0,0xedf2e8,0xf6f8f2][(i+j)%4]));
       }
     }
   }

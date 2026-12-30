@@ -1,8 +1,17 @@
 import {litterBin} from '../assets/meshes/city.js';
 import * as THREE from 'three';
 import { terrainY } from './coords.js';
-import { revolve, cleanMesh, toGeometry } from './procedural-mesh.js';
-import { streetTreePrototypes, createFoliageMaterial, createBarkMaterial } from './vegetation.js';
+import { revolve, roundedBoxMesh, beveledPrismMesh, cleanMesh, smoothShade, toGeometry } from './procedural-mesh.js';
+import { createHeroProp } from './heroProps.js';
+import { postBoxPrototype } from './streetProps.js';
+import {
+  streetTreePrototypes,
+  shrubPrototypes,
+  createFoliageMaterial,
+  createBlossomMaterial,
+  createBarkMaterial,
+  createShrubBarkMaterial
+} from './vegetation.js';
 
 // Contemporary Olympic Way streetscape:
 //  - 48 Avenue of Champions branched temperate trees in flush Silva Cell grilles (no raised stone boxes)
@@ -152,11 +161,14 @@ export function buildFurniture(scene, surfaces) {
 
   // Eight grown prototypes so neighbouring avenue trees are not the same clone.
   const barkMat = createBarkMaterial();
+  const shrubBarkMat = createShrubBarkMaterial();
+  const blossomMat = createBlossomMaterial();
   const foliage = {
     palmate: createFoliageMaterial('palmate'),
     ovate: createFoliageMaterial('ovate')
   };
   const treePrototypes = streetTreePrototypes(8);
+  const bushPrototypes = shrubPrototypes(4);
   const finialMat = new THREE.MeshStandardMaterial({
     color: 0xd0d8e0, emissive: 0x3b82f6, emissiveIntensity: 0.15, roughness: 0.28, metalness: 0.2
   });
@@ -205,10 +217,11 @@ export function buildFurniture(scene, surfaces) {
     const armMidX = x + dir * (armLen * 0.48);
     const armY = y0 + 12.35;
     b.bodyBatch.add(BOX, S['metal'], trs(armMidX, armY, -s, armLen, 0.11, 0.13, 0, dir * -0.14));
-    // Dual luminaire optics head at arm tip
+    // Dual contoured luminaire optics head at arm tip
     const headX = x + dir * 4.25;
     const headY = y0 + 12.65;
-    b.bodyBatch.add(BOX, S['metal-bright'], trs(headX, headY, -s, 0.92, 0.12, 0.28));
+    b.bodyBatch.add(LUMINAIRE_HEAD, S['metal-bright'], trs(headX, headY, -s, 1, 1, 1));
+    b.detailBatch.add(LENS_PLATE, finialMat, trs(headX, headY - 0.055, -s, 0.72, 0.025, 0.2));
     // Top RGBW light-finial cylinder (13.5..14.25 m)
     b.bodyBatch.add(CYLINDER, finialMat, trs(x, y0 + 13.85, -s, 0.12, 0.72, 0.12));
     // Vertical street banner mounted along lower mast (y0 + 5.2..7.5)
@@ -238,22 +251,55 @@ export function buildFurniture(scene, surfaces) {
     const mtx = trs(x, y0, -s, sc, sc, sc, ry);
     b.bodyBatch.add(proto.woodGeo, barkMat, mtx);
     b.bodyBatch.add(proto.leafGeo, foliage[proto.foliage] || foliage.palmate, mtx);
+    if (proto.blossomGeo) b.bodyBatch.add(proto.blossomGeo, blossomMat, mtx);
     castShadow(s, x, y0, 8.2, 4.6);
     return [x - 0.28, x + 0.28, s - 0.28, s + 0.28];
   }
+
+  function shrubBed(s, x, width, length, seedBase, yBase = terrainY(x, s)) {
+    const b = block(s);
+    // Low granite planter kerb + dark soil bed + multi-stem deciduous bushes
+    b.bodyBatch.add(BOX, S.granite, trs(x, yBase + 0.19, -s, width, 0.38, length));
+    b.detailBatch.add(BOX, S['paint-matte'], trs(x, yBase + 0.385, -s, width - 0.26, 0.02, length - 0.26), 0x3b3126);
+    const count = Math.max(2, Math.round(length / 1.45));
+    for (let i = 0; i < count; i++) {
+      const t = count === 1 ? 0 : (i / (count - 1) - 0.5) * (length - 1.1);
+      const ox = ((i % 2) - 0.5) * Math.min(0.45, (width - 0.9) * 0.5);
+      const proto = bushPrototypes[(seedBase + i) % bushPrototypes.length];
+      const sc = 0.84 + ((seedBase * 7 + i * 13) % 7) * 0.05;
+      const ry = ((seedBase + i) * 2.39996) % (Math.PI * 2);
+      const mtx = trs(x + ox, yBase + 0.38, -(s + t), sc, sc, sc, ry);
+      b.bodyBatch.add(proto.woodGeo, shrubBarkMat, mtx);
+      b.bodyBatch.add(proto.leafGeo, foliage.ovate, mtx);
+      if (proto.blossomGeo) b.bodyBatch.add(proto.blossomGeo, blossomMat, mtx);
+    }
+    castShadow(s, x, yBase, 1.5, Math.max(width, length) * 1.1);
+  }
+
+  const BENCH_SLAT = toGeometry(cleanMesh(roundedBoxMesh([-0.065, -0.93, -0.026, 0.065, 0.93, 0.026], 0.012, 2)));
+  const BENCH_BACK = toGeometry(cleanMesh(roundedBoxMesh([-0.024, -0.90, -0.068, 0.024, 0.90, 0.068], 0.012, 2)));
+  const BENCH_LEG = toGeometry(cleanMesh(roundedBoxMesh([-0.26, -0.045, -0.21, 0.26, 0.045, 0.21], 0.018, 2)));
+  const LUMINAIRE_HEAD = toGeometry(cleanMesh(beveledPrismMesh([
+    [-0.48, -0.14], [0.48, -0.14], [0.44, 0.14], [-0.44, 0.14]
+  ], -0.055, 0.065, 0.022, 0.025, 2)));
+  const LENS_PLATE = toGeometry(cleanMesh(roundedBoxMesh([-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], 0.14, 1)));
+  const BIN_HOOD = toGeometry(cleanMesh(revolve([
+    [0, 0.96], [0.19, 0.96], [0.17, 1.03], [0.11, 1.07], [0, 1.08]
+  ], 18, { smooth: 42 })));
+  const SIGNAL_HEAD = toGeometry(cleanMesh(roundedBoxMesh([-0.16, -0.09, -0.39, 0.16, 0.09, 0.39], 0.028, 2)));
 
   function bench(s, x, facing) {
     const b = block(s);
     const y0 = terrainY(x, s);
     for (let i = 0; i < 4; i++) {
-      b.detailBatch.add(BOX, S.timber, trs(x + (i - 1.5) * 0.16, y0 + 0.46, -s, 0.13, 0.055, 1.86));
+      b.detailBatch.add(BENCH_SLAT, S.timber, trs(x + (i - 1.5) * 0.155, y0 + 0.46, -s, 1, 1, 1));
     }
     for (let i = 0; i < 3; i++) {
-      b.detailBatch.add(BOX, S.timber, trs(x + facing * (0.3 + i * 0.035), y0 + 0.66 + i * 0.15, -s, 0.05, 0.14, 1.8));
+      b.detailBatch.add(BENCH_BACK, S.timber, trs(x + facing * (0.30 + i * 0.036), y0 + 0.66 + i * 0.15, -s, 1, 1, 1, 0, facing * -0.12));
     }
     for (const end of [-0.85, 0.85]) {
       b.bodyBatch.add(BOX, S['metal-dark'], trs(x, y0 + 0.22, -s + end, 0.62, 0.13, 0.1));
-      b.bodyBatch.add(BOX, S['metal-dark'], trs(x, y0 + 0.42, -s + end, 0.52, 0.42, 0.09));
+      b.bodyBatch.add(BENCH_LEG, S['metal-dark'], trs(x, y0 + 0.22, -s + end, 1, 1, 1));
       b.bodyBatch.add(BOX, S['metal-dark'], trs(x + facing * 0.14, y0 + 0.6, -s + end, 0.1, 0.56, 0.09));
     }
     castShadow(s, x, y0, 0.95, 2.2);
@@ -263,11 +309,12 @@ export function buildFurniture(scene, surfaces) {
     const b = block(s);
     const y0 = terrainY(x, s);
     b.detailBatch.add(litterBin, S['metal-dark'], trs(x,y0,-s,1,1,1));
+    b.detailBatch.add(BIN_HOOD, S['metal-dark'], trs(x,y0,-s,1,1,1));
     castShadow(s, x, y0, 1.2, 0.7);
   }
 
-  // Two-instance trial of the generated SNOW-01 bollard profile. Retain the
-  // existing material, reflective band, one-metre height and collision bounds.
+  // Revolved SNOW-01 heritage bollard applied consistently across all Olympic Way
+  // and crossing barriers for crisp chamfered profiles at close & mid range.
   const trialBollard = toGeometry(cleanMesh(revolve([
     [0, 0], [.15, 0], [.15, .04], [.09, .08], [.09, .92],
     [.095, .96], [.09, 1.0], [0, 1.0]
@@ -276,11 +323,8 @@ export function buildFurniture(scene, surfaces) {
   function bollard(s, x) {
     const b = block(s);
     const y0 = terrainY(x, s);
-    const trial = s === 222 && (Math.abs(x - 14.5) < .001 || Math.abs(x - 16.9) < .001);
-    if (trial) b.bodyBatch.add(trialBollard, S['metal-dark'], trs(x, y0, -s, 1, 1, 1));
-    else b.bodyBatch.add(CYLINDER, S['metal-dark'], trs(x, y0 + 0.5, -s, 0.09, 1.0, 0.09));
+    b.bodyBatch.add(trialBollard, S['metal-dark'], trs(x, y0, -s, 1, 1, 1));
     b.bodyBatch.add(CYLINDER, S['metal-bright'], trs(x, y0 + 0.86, -s, 0.095, 0.05, 0.095));
-    if (!trial) b.bodyBatch.add(CYLINDER, S['metal-dark'], trs(x, y0 + 0.08, -s, 0.15, 0.16, 0.15));
     castShadow(s, x, y0, 1.0, 0.5);
     return [x - 0.14, x + 0.14, s - 0.14, s + 0.14];
   }
@@ -311,7 +355,7 @@ export function buildFurniture(scene, surfaces) {
     const b = block(s);
     const y0 = terrainY(x, s);
     b.bodyBatch.add(CYLINDER, S['metal-dark'], trs(x, y0 + 1.8, -s, 0.075, 3.6, 0.075));
-    b.bodyBatch.add(BOX, S['paint-matte'], trs(x, y0 + 3.1, -s + facing * 0.12, 0.32, 0.78, 0.18), 0x1b1f24);
+    b.bodyBatch.add(SIGNAL_HEAD, S['paint-matte'], trs(x, y0 + 3.1, -s + facing * 0.12, 1, 1, 1), 0x1b1f24);
     const lights = [[0xd8392b, 0.2], [0xe0a32b, 0], [0x35a55b, -0.2]];
     for (const [color, offset] of lights) {
       b.detailBatch.add(CYLINDER, S['paint-matte'], trs(x, y0 + 3.1 + offset, -s + facing * 0.22, 0.08, 0.05, 0.08, 0, Math.PI / 2), color);
@@ -340,9 +384,23 @@ export function buildFurniture(scene, surfaces) {
       walls.push(streetTree(treeS + (side > 0 ? 4 : -4), side * 13.8, i * 2 + (side > 0 ? 1 : 0)));
     }
   }
-  // Additional Arena Square / Civic plaza specimen trees
+  // Additional Arena Square / Civic plaza specimen trees & deciduous shrub planters
   for (const [sx, sPos] of [[104, 540], [104, 570], [176, 540], [176, 570], [260, 546]]) {
     walls.push(streetTree(sPos, sx, Math.round(sx + sPos)));
+  }
+  // Station stair flank shrub beds (outside the ±11.6 m stair copings, visible from spawn)
+  for (const side of [-1, 1]) {
+    shrubBed(10.5, side * 14.3, 2.3, 9.6, side > 0 ? 3 : 8);
+    // Samovar plaza outer shrub planters flanking the stadium approach
+    shrubBed(496, side * 28.5, 2.2, 6.2, side > 0 ? 11 : 17);
+    shrubBed(522, side * 28.5, 2.2, 6.2, side > 0 ? 23 : 29);
+    walls.push([side * 28.5 - 1.25, side * 28.5 + 1.25, 496 - 3.25, 496 + 3.25]);
+    walls.push([side * 28.5 - 1.25, side * 28.5 + 1.25, 522 - 3.25, 522 + 3.25]);
+  }
+  // Arena Square low granite shrub beds between specimen trees
+  for (const [sx, sPos, seed] of [[104, 555, 31], [176, 555, 37]]) {
+    shrubBed(sPos, sx, 2.2, 6.4, seed);
+    walls.push([sx - 1.25, sx + 1.25, sPos - 3.35, sPos + 3.35]);
   }
 
   for (let s = 74; s <= 520; s += 62) {
@@ -373,6 +431,36 @@ export function buildFurniture(scene, surfaces) {
   cycles(207, -15.6);
   cycles(462, 15.6);
   cycles(300, 15.2);
+
+  // Royal Mail Type K pillar boxes at Wembley Way / Station / Engineers Way corners
+  const postBox = postBoxPrototype();
+  for (const [px, ps, yaw] of [[-18.5, 38, Math.PI / 2], [14.2, 268, -Math.PI / 2], [72, 460, Math.PI]]) {
+    const b = block(ps);
+    b.bodyBatch.add(postBox.geometry, postBox.material, trs(px, terrainY(px, ps), -ps, 1, 1, 1, yaw));
+  }
+
+  // Curated CC0 Poly Haven cafe terrace seating, planters & metal bins (no-op fallback in Node)
+  for (const [cx, cs, yaw] of [[13.2, 262, -Math.PI / 2], [13.2, 278, -Math.PI / 2], [-13.2, 354, Math.PI / 2], [-13.2, 500, Math.PI / 2]]) {
+    const set = createHeroProp('cafeSet');
+    if (set) {
+      set.position.set(cx, terrainY(cx, cs), -cs);
+      set.rotation.y = yaw;
+      block(cs).detail.add(set);
+    }
+    const planter = createHeroProp('pottedPlant');
+    if (planter) {
+      planter.position.set(cx + (cx > 0 ? -1.4 : 1.4), terrainY(cx, cs), -(cs + 1.1));
+      block(cs).detail.add(planter);
+    }
+  }
+  for (const [tx, ts, yaw] of [[15.8, 250, -Math.PI / 2], [-15.8, 466, Math.PI / 2], [15.8, 236, 0]]) {
+    const binMesh = createHeroProp('trashCan');
+    if (binMesh) {
+      binMesh.position.set(tx, terrainY(tx, ts), -ts);
+      binMesh.rotation.y = yaw;
+      block(ts).detail.add(binMesh);
+    }
+  }
 
   for (const entry of blocks.values()) {
     entry.bodyBatch.flush(entry.body, true);

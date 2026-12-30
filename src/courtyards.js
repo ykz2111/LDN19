@@ -1,5 +1,14 @@
-import { rafflesGarden, feldaGarden } from './raffles.js';
+import { rafflesGarden, feldaGarden, realCourtyardTrees } from './raffles.js';
 import { buildRafflesCourtyardEntrances } from './rafflesBuilding.js';
+import { roomKit } from './roomKit.js';
+import {
+  shrubPrototypes,
+  createShrubBarkMaterial,
+  createFoliageMaterial,
+  createBlossomMaterial,
+  bindSeasonalFoliageShader,
+  bindSeasonalTurfShader
+} from './vegetation.js';
 import * as THREE from 'three';
 
 // Dimensions and placement are playable estimates. Layouts and visible
@@ -268,58 +277,40 @@ function addRectPlanter(batch, material, soilMat, x, s, w, h, d) {
 }
 
 function createPlanting(surfaces) {
-  const leaves = [], leafColors = [], flowers = [], flowerColors = [];
-  const trunks = { green: [], birch: [] };
-  function leaf(x, y, s, sx, sy, sz, color) {
-    leaves.push(new THREE.Matrix4().compose(
-      new THREE.Vector3(x, y, -s), new THREE.Quaternion(), new THREE.Vector3(sx, sy, sz)
-    ));
-    leafColors.push(color);
-  }
+  const shrubPlacements = [];
+  const treeLocations = [];
+  const flowers = [], flowerColors = [];
+  function leaf() {}
   function flower(x, y, s, scale, color) {
     flowers.push(new THREE.Matrix4().compose(
       new THREE.Vector3(x, y, -s), new THREE.Quaternion(), new THREE.Vector3(scale, scale * 0.85, scale)
     ));
     flowerColors.push(color);
   }
-  function tree(x, s, height, birch = false, colors = GREENS) {
-    trunks[birch ? 'birch' : 'green'].push({ x, s, height });
-    const u = height / 3.2, crownY = height * 0.72;
-    const clusters = [
-      [0, 0, 0, 0.72],
-      [-0.4, -0.12, 0.1, 0.5],
-      [0.4, -0.08, -0.1, 0.52],
-      [0.02, 0.34, 0.02, 0.46],
-      [-0.2, 0.22, -0.28, 0.4],
-      [0.23, 0.25, 0.27, 0.4]
-    ];
-    clusters.forEach(([dx, dy, ds, sc], i) => {
-      leaf(x + dx * u, crownY + dy * u, s + ds * u, sc * u, sc * u * 0.82, sc * u, colors[i % colors.length]);
-    });
+  function tree(x, s, height, birch = false) {
+    treeLocations.push([x, s, height, 0.58, birch ? 'birch' : 'green']);
   }
-  function scatterEllipse(cx, s, rx, ry, count, baseY, colors, min = 0.2, max = 0.4) {
-    for (let i = 0; i < count; i++) {
-      const a = i * 2.399963, r = Math.sqrt((i + 0.5) / count) * 0.82;
-      const sc = min + (max - min) * (((i * 37) % 17) / 16);
-      leaf(cx + Math.cos(a) * r * rx, baseY + sc * 0.3, s + Math.sin(a) * r * ry,
-        sc, sc * 0.85, sc, colors[i % colors.length]);
+  function scatterEllipse(cx, s, rx, ry, count, baseY) {
+    const n = Math.max(2, Math.round(count * 0.45));
+    for (let i = 0; i < n; i++) {
+      const a = i * 2.399963, r = Math.sqrt((i + 0.5) / n) * 0.72;
+      shrubPlacements.push([cx + Math.cos(a) * r * rx, baseY, s + Math.sin(a) * r * ry, 0.52 + (i % 3) * 0.08, i]);
     }
   }
-  function scatterRect(x, s, w, d, count, baseY, colors, min = 0.2, max = 0.4) {
-    for (let i = 0; i < count; i++) {
-      const ox = (((i * 37) % 101) / 100 - 0.5) * (w - 0.24);
-      const os = (((i * 53 + 17) % 101) / 100 - 0.5) * (d - 0.24);
-      const sc = min + (max - min) * (((i * 29) % 13) / 12);
-      leaf(x + ox, baseY + sc * 0.3, s + os, sc, sc * 0.85, sc, colors[i % colors.length]);
+  function scatterRect(x, s, w, d, count, baseY) {
+    const n = Math.max(2, Math.round(count * 0.45));
+    for (let i = 0; i < n; i++) {
+      const ox = (((i * 37) % 101) / 100 - 0.5) * Math.max(0.2, w - 0.4);
+      const os = (((i * 53 + 17) % 101) / 100 - 0.5) * Math.max(0.2, d - 0.4);
+      shrubPlacements.push([x + ox, baseY, s + os, 0.50 + (i % 3) * 0.08, i]);
     }
   }
-  function scatterArc(cx, s, r0, r1, a0, a1, count, baseY, colors, min = 0.2, max = 0.4) {
-    for (let i = 0; i < count; i++) {
-      const a = a0 + (a1 - a0) * ((i + 0.5) / count);
-      const r = r0 + (r1 - r0) * (0.5 + 0.5 * Math.sin(i * 1.7 + 0.4));
-      const sc = min + (max - min) * (((i * 31) % 11) / 10);
-      leaf(cx + Math.cos(a) * r, baseY + sc * 0.3, s + Math.sin(a) * r,
-        sc, sc * 0.85, sc, colors[i % colors.length]);
+  function scatterArc(cx, s, r0, r1, a0, a1, count, baseY) {
+    const n = Math.max(3, Math.round(count * 0.45));
+    for (let i = 0; i < n; i++) {
+      const a = a0 + (a1 - a0) * ((i + 0.5) / n);
+      const r = (r0 + r1) * 0.5;
+      shrubPlacements.push([cx + Math.cos(a) * r, baseY, s + Math.sin(a) * r, 0.54 + (i % 3) * 0.08, i]);
     }
   }
   function flowersInRect(x, s, w, d, count, baseY, colors = FLOWERS) {
@@ -330,22 +321,48 @@ function createPlanting(surfaces) {
     }
   }
   function flush(group) {
-    if (leaves.length) {
-      const material = surfaces.leaf.clone();
-      material.color.setHex(0xffffff);
-      material.roughness = 0.88;
-      const mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 2), material, leaves.length);
-      leaves.forEach((matrix, i) => {
-        mesh.setMatrixAt(i, matrix);
-        mesh.setColorAt(i, new THREE.Color(leafColors[i]));
-      });
-      mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
-      if (mesh.instanceColor) mesh.instanceColor.setUsage(THREE.StaticDrawUsage);
-      mesh.computeBoundingSphere();
-      group.add(mesh);
+    if (treeLocations.length) {
+      const k = roomKit({ origin: 0 }, { materials: surfaces });
+      realCourtyardTrees(group, k, treeLocations, 509);
+      const { group: woodGroup } = k.flush();
+      group.add(woodGroup);
+    }
+    if (shrubPlacements.length) {
+      const bushes = shrubPrototypes(4);
+      const shrubBark = createShrubBarkMaterial();
+      const shrubLeaf = createFoliageMaterial('ovate', true);
+      const shrubBlossom = createBlossomMaterial();
+      const buckets = bushes.map((proto) => ({ proto, matrices: [] }));
+      const pose = new THREE.Object3D();
+      for (const [bx, by, bs, sc, idx] of shrubPlacements) {
+        pose.position.set(bx, by, -bs);
+        pose.rotation.set(0, idx * 2.39996, 0);
+        pose.scale.setScalar(sc);
+        pose.updateMatrix();
+        buckets[idx % buckets.length].matrices.push(pose.matrix.clone());
+      }
+      for (const { proto, matrices } of buckets) {
+        if (!matrices.length) continue;
+        for (const [geo, mat] of [
+          [proto.woodGeo, shrubBark],
+          [proto.leafGeo, shrubLeaf],
+          ...(proto.blossomGeo ? [[proto.blossomGeo, shrubBlossom]] : [])
+        ]) {
+          const inst = new THREE.InstancedMesh(geo, mat, matrices.length);
+          matrices.forEach((m, i) => inst.setMatrixAt(i, m));
+          inst.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+          inst.castShadow = true;
+          inst.receiveShadow = true;
+          inst.computeBoundingSphere();
+          group.add(inst);
+        }
+      }
     }
     if (flowers.length) {
-      const material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82, metalness: 0 });
+      const material = bindSeasonalFoliageShader(
+        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82, metalness: 0, name: 'courtyard-flowers' }),
+        { hasAnchor: false, kind: 'summerBloom', baseAlphaTest: 0 }
+      );
       const mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), material, flowers.length);
       flowers.forEach((matrix, i) => {
         mesh.setMatrixAt(i, matrix);
@@ -356,23 +373,6 @@ function createPlanting(surfaces) {
       mesh.computeBoundingSphere();
       group.add(mesh);
     }
-    function addTrunks(list, geometry, material) {
-      if (!list.length) return;
-      const mesh = new THREE.InstancedMesh(geometry, material, list.length);
-      list.forEach(({ x, s, height }, i) => {
-        const u = height / 3.2;
-        mesh.setMatrixAt(i, new THREE.Matrix4().compose(
-          new THREE.Vector3(x, height / 2, -s), new THREE.Quaternion(), new THREE.Vector3(u, height, u)
-        ));
-      });
-      mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
-      mesh.computeBoundingSphere();
-      group.add(mesh);
-    }
-    addTrunks(trunks.green, new THREE.CylinderGeometry(0.075, 0.13, 1, 16),
-      new THREE.MeshStandardMaterial({ color: 0x5c4d3e, roughness: 0.9 }));
-    addTrunks(trunks.birch, new THREE.CylinderGeometry(0.045, 0.075, 1, 16),
-      new THREE.MeshStandardMaterial({ color: 0xcac4b6, roughness: 0.82 }));
   }
   return { leaf, flower, tree, scatterEllipse, scatterRect, scatterArc, flowersInRect, flush };
 }
@@ -448,11 +448,11 @@ function buildFeldaCourt(group, batch, obstacles, surfaces, profile, lobby, star
     }
   }
 
-  // Living wall at the far end, with a low stone base and modular vertical steel frame
-  // (Real curved leaf sprays are instanced onto it by feldaGarden — no blob spheres!)
-  const hedgeMat = tint(surfaces.leaf, 0xdbe8cf);
+  // Living wall at the far end: dark planter-felt backing + steel frame so
+  // when winter sheds all living-wall leaves, bare climbing woody vines remain.
+  const wallFeltMat = tint(surfaces['panel-grey'], 0x38342e);
   batch.box(tint(surfaces.stone, 0xa8a59c), 0, 0.2, end - 0.34, 9.4, 0.4, 0.5);
-  batch.box(hedgeMat, 0, 2.02, end - 0.16, 9.2, 3.45, 0.24);
+  batch.box(wallFeltMat, 0, 2.02, end - 0.16, 9.2, 3.45, 0.24);
   const trellis = tint(surfaces['metal-dark'], 0x2c3336);
   for (let x = -4.2; x <= 4.21; x += 1.4) {
     batch.box(trellis, x, 2.02, end - 0.3, 0.045, 3.35, 0.06);
@@ -641,8 +641,11 @@ function buildRafflesCourt(group, batch, obstacles, surfaces, profile, lobby, st
       }
     }
   }
-  const lawn = new THREE.Mesh(new THREE.PlaneGeometry(7.5,9.28),
-    new THREE.MeshStandardMaterial({map:lawnTexture(7.5,9.28),roughness:.96}));
+  const lawnMat = bindSeasonalTurfShader(
+    new THREE.MeshStandardMaterial({ map: lawnTexture(7.5, 9.28), roughness: 0.96, name: 'raffles-courtyard-lawn' }),
+    { isBlades: false }
+  );
+  const lawn = new THREE.Mesh(new THREE.PlaneGeometry(7.5, 9.28), lawnMat);
   lawn.rotation.x=-Math.PI/2;
   lawn.position.set(1.95,.022,-start-7.82);
   group.add(lawn);

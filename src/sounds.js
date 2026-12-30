@@ -739,6 +739,9 @@ function setPosition(panner, { x, y, z }) {
 }
 
 function loadBuffer(src, audio = context) {
+  if (src === 'undefined' || src == null) {
+    console.trace('[PROBE loadBuffer src=undefined]', src);
+  }
   if (!audio || audio !== context || audio.state === 'closed') return Promise.resolve(null);
   const hit = buffers.get(src);
   if (hit) {

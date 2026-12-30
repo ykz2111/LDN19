@@ -1,6 +1,6 @@
 // Curated CC0 Poly Haven hero props, loaded once into shared templates and
-// cloned into the Canary Wharf estate. Every fallback path stays procedural
-// when the GLBs are unavailable (for example in the Node geometry tests).
+// cloned into Canary Wharf, Wembley Park, Marylebone, and Wealdstone Brook.
+// Every fallback path stays procedural when the GLBs are unavailable (e.g. Node tests).
 import * as THREE from 'three';
 
 export const HERO_MODELS = {
@@ -13,6 +13,31 @@ export const HERO_MODELS = {
     url: 'assets/models/planter_box_02.glb',
     name: 'Planter Box 02',
     fitHeight: 0.74
+  },
+  streetLamp: {
+    url: 'assets/models/street_lamp_01.glb',
+    name: 'Street Lamp 01',
+    fitHeight: 3.9
+  },
+  cafeSet: {
+    url: 'assets/models/outdoor_table_chair_set_01.glb',
+    name: 'Outdoor Table Chair Set 01',
+    fitHeight: 0.86
+  },
+  trashCan: {
+    url: 'assets/models/metal_trash_can.glb',
+    name: 'Metal Trash Can',
+    fitHeight: 0.92
+  },
+  boulder: {
+    url: 'assets/models/rock_09.glb',
+    name: 'Rock 09',
+    fitHeight: 0.85
+  },
+  pottedPlant: {
+    url: 'assets/models/potted_plant_04.glb',
+    name: 'Potted Plant 04',
+    fitHeight: 0.56
   }
 };
 

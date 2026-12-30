@@ -1,5 +1,6 @@
 import {face,jacket} from '../assets/meshes/city.js';
 import * as THREE from 'three';
+import { beveledPrismMesh, cleanMesh, roundedBoxMesh, smoothShade, toGeometry } from './procedural-mesh.js';
 
 // Shared geometry and material caches so 100+ characters & pets stay lightweight.
 const geoCache = new Map();
@@ -14,6 +15,28 @@ function boxGeo(w, h, d) {
 function cylGeo(rt, rb, h, seg = 8) {
   const key = `c:${rt}:${rb}:${h}:${seg}`;
   if (!geoCache.has(key)) geoCache.set(key, new THREE.CylinderGeometry(rt, rb, h, seg));
+  return geoCache.get(key);
+}
+
+function shoeMeshGeo() {
+  const key = 'sculpt-shoe';
+  if (!geoCache.has(key)) {
+    const m = cleanMesh(beveledPrismMesh([
+      [-0.044, -0.095], [0.044, -0.095], [0.052, 0.045], [0.036, 0.135], [-0.036, 0.135], [-0.052, 0.045]
+    ], -0.032, 0.046, 0.018, 0.018, 2));
+    smoothShade(m, 44);
+    geoCache.set(key, toGeometry(m));
+  }
+  return geoCache.get(key);
+}
+
+function roundedPartGeo(name, w, h, d, r = 0.016) {
+  const key = `rb:${name}:${w}:${h}:${d}:${r}`;
+  if (!geoCache.has(key)) {
+    const m = cleanMesh(roundedBoxMesh([-w / 2, -d / 2, -h / 2, w / 2, d / 2, h / 2], r, 2));
+    smoothShade(m, 42);
+    geoCache.set(key, toGeometry(m));
+  }
   return geoCache.get(key);
 }
 
@@ -97,7 +120,7 @@ export function createCharacter(role = 'student', rng = Math.random, opts = {}) 
 
   // Legs (pivoted at hipY)
   const legGeo = cylGeo(0.068, 0.055, 0.78, 8);
-  const shoeGeo = sphGeo(.074);
+  const shoeGeo = shoeMeshGeo();
 
   function makeLeg(xOffset) {
     const pivot = new THREE.Bone();
@@ -110,9 +133,9 @@ export function createCharacter(role = 'student', rng = Math.random, opts = {}) 
       pivot.add(leg);
     }
 
-    const shoe = new THREE.Mesh(shoeGeo, mat(shoeColor, 0.7));
-    shoe.position.set(0, -0.804, 0.046);
-    shoe.scale.set(.84,.72,1.82);
+    const shoe = new THREE.Mesh(shoeGeo, mat(shoeColor, 0.65));
+    shoe.position.set(0, -0.808, 0.042);
+    shoe.scale.set(.96, 1.0, 1.04);
     shoe.castShadow = true;
     pivot.add(shoe);
     if (articulated) {
@@ -128,8 +151,8 @@ export function createCharacter(role = 'student', rng = Math.random, opts = {}) 
       ankle.position.y = -.402;
       knee.add(ankle);
       ankle.add(shoe);
-      shoe.position.set(0,0,.046);
-      oval(ankle,0xb6b8b2,0,-.034,.046,.062,.022,.132,23);
+      shoe.position.set(0, -0.008, .042);
+      oval(ankle,0xb6b8b2,0,-.034,.042,.056,.016,.122,23);
       if (opts.seated) {
         pivot.position.y = 0;
         pivot.rotation.x = -Math.PI/2;
@@ -218,7 +241,11 @@ export function createCharacter(role = 'student', rng = Math.random, opts = {}) 
   if (style%4===2 && !isChild) {
     oval(head,hair,0,.038,.053,.077,.053,.056,20);
   }
-  if (role==='steward') block(head,0x213040,0,.162,.113,.191,.012,.128);
+  if (role==='steward') {
+    const visor = new THREE.Mesh(roundedPartGeo('visor', .195, .016, .135, .006), mat(0x213040, .72));
+    visor.position.set(0, .162, .105);
+    head.add(visor);
+  }
   function feature(x,y,z,w,h,d,color,range=18) {
     const detail=new THREE.Mesh(sphGeo(.01,7,5),mat(color,.74));
     detail.userData.range=range;
@@ -283,15 +310,18 @@ export function createCharacter(role = 'student', rng = Math.random, opts = {}) 
   let camera, cup, phone, umbrella, winter, purchase, model, scarfTail;
   // Role-specific props
   if (role === 'student' && !isChild) {
-    // Backpack
-    const pack = new THREE.Mesh(boxGeo(0.26, 0.34, 0.14), mat(pick([0x1e293b, 0x991b1b, 0x1d4ed8, 0x3f6212], rng), 0.85));
+    // Contoured beveled backpack + zipped front pouch
+    const packColor = pick([0x1e293b, 0x991b1b, 0x1d4ed8, 0x3f6212], rng);
+    const pack = new THREE.Mesh(roundedPartGeo('pack', 0.26, 0.34, 0.14, 0.035), mat(packColor, 0.84));
     pack.position.set(0, 0.28, -0.16);
     pack.castShadow = true;
     torso.add(pack);
+    const pocket = new THREE.Mesh(roundedPartGeo('pack-pocket', 0.20, 0.16, 0.045, 0.014), mat(packColor, 0.86));
+    pocket.position.set(0, 0.20, -0.235);
+    torso.add(pocket);
     for (const side of [-1,1]) {
       block(torso,0x2d3442,.117*side,.353,.096,.033,.345,.034).rotation.z=side*.12;
     }
-    block(torso,0x30373f,0,.196,-.237,.23,.112,.033);
     if (opts.model) {
       model=new THREE.Group();
       torso.add(model);
@@ -310,27 +340,27 @@ export function createCharacter(role = 'student', rng = Math.random, opts = {}) 
       taper(cup,0x423e37,0,.055,0,.039,.013,.039);
     }
   } else if (role === 'tourist') {
-    camera = new THREE.Mesh(boxGeo(0.17, 0.11, 0.07), mat(0x242729, 0.5));
+    camera = new THREE.Mesh(roundedPartGeo('cam', 0.17, 0.11, 0.07, 0.015), mat(0x242729, 0.48));
     camera.position.set(0, 0.28, 0.17);
-    const lens = new THREE.Mesh(cylGeo(0.045, 0.045, 0.06, 10), mat(0x435768, 0.2));
+    const lens = new THREE.Mesh(cylGeo(0.045, 0.045, 0.06, 12), mat(0x435768, 0.2, 0.4));
     lens.rotation.x = Math.PI / 2;
     lens.position.z = 0.05;
     camera.add(lens);
     torso.add(camera);
   } else if (role === 'employee') {
-    // Briefcase or tote in right hand
-    const bag = new THREE.Mesh(boxGeo(0.08, 0.24, 0.32), mat(0x27272a, 0.6));
+    // Contoured leather briefcase in right hand
+    const bag = new THREE.Mesh(roundedPartGeo('briefcase', 0.08, 0.24, 0.32, 0.02), mat(0x27272a, 0.56));
     bag.position.set(0.02, -.39, 0.02);
     bag.castShadow = true;
     rightArm.elbow.add(bag);
   } else if (role === 'teacher') {
-    // Satchel / book under left arm
-    const book = new THREE.Mesh(boxGeo(0.06, 0.22, 0.18), mat(0x7c2d12, 0.75));
+    // Folio book under left arm
+    const book = new THREE.Mesh(roundedPartGeo('book', 0.06, 0.22, 0.18, 0.01), mat(0x7c2d12, 0.72));
     book.position.set(-0.02, -0.34, 0.06);
     leftArm.add(book);
   } else if (role==='shopper' || (role === 'parent' && !isChild && rng() > 0.5)) {
-    // Shopping bag
-    const bag = new THREE.Mesh(boxGeo(0.12, 0.26, 0.24), mat(pick([0xd97706, 0x2563eb, 0x16a34a], rng), 0.8));
+    // Beveled shopping bag
+    const bag = new THREE.Mesh(roundedPartGeo('tote', 0.12, 0.26, 0.24, 0.018), mat(pick([0xd97706, 0x2563eb, 0x16a34a], rng), 0.78));
     bag.position.set(0.055, -.46, 0.02);
     const parcel=new THREE.Group();
     parcel.add(bag);

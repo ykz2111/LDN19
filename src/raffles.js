@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { roomKit } from './roomKit.js';
 import { cloth, pillow } from './tourDetails.js';
 import { loungeChair, downlight } from './hospitality.js';
+import { bindSeasonalFoliageShader, bindSeasonalTurfShader } from './vegetation.js';
 
 // Current Sterling Court gallery. The room and court share a local frame,
 // with the glass doors beside the sofa as the connection to the podium.
@@ -158,11 +159,22 @@ export function realCourtyardTrees(group, k, locations, seedStart = 77) {
   }
   leaf.computeVertexNormals();
   const branchCount = 26, leavesPerBranch = 68;
-  const leaves = new THREE.InstancedMesh(leaf, new THREE.MeshStandardMaterial({
-    roughness: .78, side: THREE.DoubleSide
-  }), locations.length * branchCount * leavesPerBranch);
+  const leafMat = bindSeasonalFoliageShader(new THREE.MeshStandardMaterial({
+    roughness: 0.78, side: THREE.DoubleSide, name: 'foliage-courtyard-tree'
+  }), { hasAnchor: false, kind: 'leaf', baseAlphaTest: 0 });
+  const leaves = new THREE.InstancedMesh(leaf, leafMat, locations.length * branchCount * leavesPerBranch);
+  const cherryCount = locations.filter((loc) => (loc[4] ?? (loc[2] < 3 ? 'cherry' : 'green')) === 'cherry').length;
+  const blossoms = cherryCount
+    ? new THREE.InstancedMesh(
+        leaf,
+        bindSeasonalFoliageShader(new THREE.MeshStandardMaterial({
+          roughness: 0.65, side: THREE.DoubleSide, name: 'foliage-courtyard-blossom'
+        }), { hasAnchor: false, kind: 'blossom', baseAlphaTest: 0 }),
+        cherryCount * branchCount * 28
+      )
+    : null;
   const o = new THREE.Object3D(), tint = new THREE.Color();
-  let index = 0, seed = seedStart;
+  let index = 0, blossomIdx = 0, seed = seedStart;
   const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   for (const [x, s, h, baseY = 0.31, kind = h < 3 ? 'cherry' : 'green'] of locations) {
     const isBirch = kind === 'birch', isCherry = kind === 'cherry';
@@ -180,6 +192,9 @@ export function realCourtyardTrees(group, k, locations, seedStart = 77) {
       const px = x + Math.sin(a) * r, z = s + Math.cos(a) * r, y = baseY + h * (0.48 + 0.42 * frac);
       const attachY = Math.max(baseY + h * 0.36, y - h * 0.22);
       k.rod(barkSub, x, attachY, s, px, y, z, 0.010 * h, 0.004 * h, 8);
+      // Secondary bare winter twig spurs on every courtyard branch
+      const tx = px + Math.sin(a + 0.9) * h * 0.08, tz = z + Math.cos(a + 0.9) * h * 0.08;
+      k.rod(barkSub, px, y, z, tx, y + h * 0.06, tz, 0.0045 * h, 0.002 * h, 6);
       for (let j = 0; j < leavesPerBranch; j++) {
         o.position.set(
           px + (random() - 0.5) * h * 0.22,
@@ -191,10 +206,25 @@ export function realCourtyardTrees(group, k, locations, seedStart = 77) {
         o.scale.set(scale * (isBirch ? 0.65 : 0.56), scale, scale);
         o.updateMatrix();
         leaves.setMatrixAt(index, o.matrix);
-        if (isCherry) tint.setHSL(0.955 + 0.035 * random(), 0.52 + random() * 0.15, 0.52 + random() * 0.26);
-        else if (isBirch) tint.setHSL(0.24 + 0.06 * random(), 0.48, 0.22 + random() * 0.22);
-        else tint.setHSL(0.225 + 0.065 * random(), 0.54, 0.15 + random() * 0.24);
+        const val = 0.76 + random() * 0.28;
+        tint.setRGB(val, val * 1.02, val * 0.96);
         leaves.setColorAt(index++, tint);
+      }
+      if (isCherry && blossoms) {
+        for (let b = 0; b < 28; b++) {
+          o.position.set(
+            px + (random() - 0.5) * h * 0.24,
+            y + (random() - 0.5) * h * 0.18,
+            -(z + (random() - 0.5) * h * 0.24)
+          );
+          o.rotation.set(random() * 3.14, random() * 6.28, random() * 6.28);
+          const bs = h * (0.042 + 0.024 * random());
+          o.scale.set(bs * 0.82, bs, bs);
+          o.updateMatrix();
+          blossoms.setMatrixAt(blossomIdx, o.matrix);
+          tint.setHSL(0.955 + 0.035 * random(), 0.48 + random() * 0.18, 0.72 + random() * 0.22);
+          blossoms.setColorAt(blossomIdx++, tint);
+        }
       }
     }
   }
@@ -203,6 +233,14 @@ export function realCourtyardTrees(group, k, locations, seedStart = 77) {
   leaves.castShadow = true;
   leaves.receiveShadow = true;
   group.add(leaves);
+  if (blossoms) {
+    blossoms.count = blossomIdx;
+    blossoms.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+    if (blossoms.instanceColor) blossoms.instanceColor.setUsage(THREE.StaticDrawUsage);
+    blossoms.castShadow = true;
+    blossoms.receiveShadow = true;
+    group.add(blossoms);
+  }
 }
 
 export function planterBotanicals(group, beds, seedStart = 313) {
@@ -214,27 +252,52 @@ export function planterBotanicals(group, beds, seedStart = 313) {
     bp.setXYZ(i, bp.getX(i) * (1 - 0.85 * t * t), y, t * t * 0.14);
   }
   blade.computeVertexNormals();
-  let totalBlades = 0, totalBlooms = 0;
-  for (const b of beds) { totalBlades += b.tufts * 11; totalBlooms += b.blooms || 0; }
-  const grassMesh = new THREE.InstancedMesh(blade, new THREE.MeshStandardMaterial({
-    roughness: 0.78, side: THREE.DoubleSide
-  }), Math.max(1, totalBlades));
+  let totalBlades = 0, totalBlooms = 0, totalTwigs = 0;
+  for (const b of beds) {
+    totalBlades += b.tufts * 11;
+    totalBlooms += b.blooms || 0;
+    totalTwigs += Math.max(4, Math.round(b.tufts * 0.8));
+  }
+  const grassMesh = new THREE.InstancedMesh(blade, bindSeasonalTurfShader(new THREE.MeshStandardMaterial({
+    roughness: 0.78, side: THREE.DoubleSide, name: 'courtyard-bed-grass'
+  }), { isBlades: true }), Math.max(1, totalBlades));
   const stemGeo = new THREE.CylinderGeometry(0.006, 0.008, 0.34, 6);
+  const woodyTwigGeo = new THREE.CylinderGeometry(0.004, 0.011, 0.52, 6);
+  woodyTwigGeo.translate(0, 0.26, 0);
+  const woodyTwigs = new THREE.InstancedMesh(woodyTwigGeo, new THREE.MeshStandardMaterial({
+    color: 0x5c4736, roughness: 0.92, name: 'bark-bed-twig'
+  }), Math.max(1, totalTwigs));
   const bloomGeo = new THREE.CircleGeometry(0.048, 7);
-  const stems = totalBlooms ? new THREE.InstancedMesh(stemGeo, new THREE.MeshStandardMaterial({
-    color: 0x3b6136, roughness: 0.85
-  }), totalBlooms) : null;
-  const blooms = totalBlooms ? new THREE.InstancedMesh(bloomGeo, new THREE.MeshStandardMaterial({
-    roughness: 0.65, side: THREE.DoubleSide
-  }), totalBlooms) : null;
+  const stems = totalBlooms ? new THREE.InstancedMesh(stemGeo, bindSeasonalFoliageShader(new THREE.MeshStandardMaterial({
+    color: 0x3b6136, roughness: 0.85, name: 'courtyard-flower-stems'
+  }), { hasAnchor: false, kind: 'summerBloom', baseAlphaTest: 0 }), totalBlooms) : null;
+  const blooms = totalBlooms ? new THREE.InstancedMesh(bloomGeo, bindSeasonalFoliageShader(new THREE.MeshStandardMaterial({
+    roughness: 0.65, side: THREE.DoubleSide, name: 'courtyard-flower-heads'
+  }), { hasAnchor: false, kind: 'summerBloom', baseAlphaTest: 0 }), totalBlooms) : null;
 
-  let seed = seedStart, gi = 0, bi = 0;
+  let seed = seedStart, gi = 0, bi = 0, ti = 0;
   const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   const dummy = new THREE.Object3D(), col = new THREE.Color();
   const palette = [0xd95f90, 0xf0bdd3, 0xe88fb0, 0xf5f1eb, 0xb896d4];
 
   for (const b of beds) {
     const { cx, cs, w, d, y, tufts, blooms: nBlooms = 0, round = false, radius = 0.8 } = b;
+    const nTwigs = Math.max(4, Math.round(tufts * 0.8));
+    for (let tw = 0; tw < nTwigs; tw++) {
+      let px, ps;
+      if (round) {
+        const a = tw * 2.39996 + 0.3, r = Math.sqrt((tw + 0.5) / nTwigs) * radius * 0.88;
+        px = cx + Math.cos(a) * r; ps = cs + Math.sin(a) * r;
+      } else {
+        px = cx + (rand() - 0.5) * Math.max(0.15, w - 0.28);
+        ps = cs + (rand() - 0.5) * Math.max(0.15, d - 0.28);
+      }
+      dummy.position.set(px, y - 0.02, -ps);
+      dummy.rotation.set((rand() - 0.5) * 0.72, rand() * Math.PI * 2, (rand() - 0.5) * 0.72);
+      dummy.scale.setScalar(0.7 + rand() * 0.65);
+      dummy.updateMatrix();
+      woodyTwigs.setMatrixAt(ti++, dummy.matrix);
+    }
     for (let t = 0; t < tufts; t++) {
       let px, ps;
       if (round) {
@@ -284,7 +347,11 @@ export function planterBotanicals(group, beds, seedStart = 313) {
   if (grassMesh.instanceColor) grassMesh.instanceColor.setUsage(THREE.StaticDrawUsage);
   grassMesh.castShadow = true;
   grassMesh.receiveShadow = true;
-  group.add(grassMesh);
+  woodyTwigs.count = ti;
+  woodyTwigs.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+  woodyTwigs.castShadow = true;
+  woodyTwigs.receiveShadow = true;
+  group.add(grassMesh, woodyTwigs);
   if (stems && blooms) {
     stems.instanceMatrix.setUsage(THREE.StaticDrawUsage);
     blooms.instanceMatrix.setUsage(THREE.StaticDrawUsage);
@@ -440,10 +507,19 @@ export function feldaGarden(group, S, obstacles, start, end, halfW) {
     lp.setXYZ(i, lp.getX(i) * (1 - 0.55 * Math.abs(y) / 0.12), y, 0.04 * (1 - Math.abs(y) / 0.12));
   }
   lwLeaf.computeVertexNormals();
+  // Climbing woody vine stems across the Felda living wall so bare winter
+  // reveals authentic woody climbers on the trellis.
+  for (let v = 0; v < 18; v++) {
+    const vx0 = -4.2 + (v / 17) * 8.4;
+    const vx1 = vx0 + Math.sin(v * 1.9) * 0.48;
+    const vx2 = vx1 + Math.cos(v * 2.7) * 0.52;
+    rod(0x574434, vx0, 0.42, end - 0.31, vx1, 2.05, end - 0.31, 0.018, 0.011, 8);
+    rod(0x574434, vx1, 2.02, end - 0.31, vx2, 3.55, end - 0.31, 0.011, 0.005, 6);
+  }
   const lwCount = 1400;
-  const lwMesh = new THREE.InstancedMesh(lwLeaf, new THREE.MeshStandardMaterial({
-    roughness: 0.78, side: THREE.DoubleSide
-  }), lwCount);
+  const lwMesh = new THREE.InstancedMesh(lwLeaf, bindSeasonalFoliageShader(new THREE.MeshStandardMaterial({
+    roughness: 0.78, side: THREE.DoubleSide, name: 'foliage-living-wall'
+  }), { hasAnchor: false, kind: 'leaf', baseAlphaTest: 0 }), lwCount);
   const lo = new THREE.Object3D(), lc = new THREE.Color();
   let lseed = 907;
   const lrand = () => (lseed = lseed * 16807 % 2147483647) / 2147483647;
@@ -457,7 +533,8 @@ export function feldaGarden(group, S, obstacles, start, end, halfW) {
     lo.scale.set(sc, sc, sc);
     lo.updateMatrix();
     lwMesh.setMatrixAt(i, lo.matrix);
-    lc.setHSL(0.22 + lrand() * 0.11, 0.40 + lrand() * 0.22, 0.14 + lrand() * 0.24);
+    const lv = 0.74 + lrand() * 0.30;
+    lc.setRGB(lv, lv * 1.02, lv * 0.95);
     lwMesh.setColorAt(i, lc);
   }
   lwMesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);

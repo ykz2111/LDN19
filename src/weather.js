@@ -1,6 +1,7 @@
 import { createGroundWeather } from './groundWeather.js';
 import { createOutdoorFinish } from './outdoorFinish.js';
 import { createSky } from './atmosphere.js';
+import { worldEcology } from './ecology.js';
 import * as THREE from 'three';
 
 export const forecasts = [
@@ -187,8 +188,9 @@ export function createWeather(scene, surfaces, shadows) {
     history.advance(dt,mode,evening,winter);
     rainActive.value=outdoors&&mode.wet?1:0;
     finish.update(outdoors,shelter,coverHeight);
-    // Shader puddle ripples replace flat-plane rain ring quads; keep autumn leaves.
-    motion.visible=place==='street'&&!mode.snow&&!mode.wet&&Math.abs(ground)<6.5;
+    // Shader puddle ripples replace flat-plane rain ring quads; wind-blown ground
+    // leaves follow active ecological leaf-shedding rather than appearing in summer or bare winter.
+    motion.visible=place==='street'&&!mode.snow&&!mode.wet&&Math.abs(ground)<6.5&&worldEcology.state.leafFall>0.04;
     motion.material.uniforms.evening.value=evening;
     motion.material.uniforms.groundY.value=ground;
     clock.value+=dt;

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { jacket } from '../assets/meshes/city.js';
-import { textileMap } from '../assets/meshes/textiles.js';
+import { textileMap, textileRelief } from '../assets/meshes/textiles.js';
 
 // Metres in each limb's upper-joint frame. The rings straddling a joint are
 // shared by both segments; there is no rigid cap between thigh and shin.
@@ -85,7 +85,13 @@ export function crowdSkin(root, rigs) {
   const index = new THREE.BufferAttribute(new Index(indices * rigs.length), 1).setUsage(THREE.DynamicDrawUsage);
   geometry.setIndex(index);
   geometry.setDrawRange(0, 0);
-  const surface = new THREE.MeshStandardMaterial({ map: pattern(leg, 'twill').map, vertexColors: true, roughness: .82 });
+  const surface = new THREE.MeshStandardMaterial({
+    map: pattern(leg, 'twill').map,
+    bumpMap: textileRelief(),
+    bumpScale: 0.014,
+    vertexColors: true,
+    roughness: .82
+  });
   const mesh = new THREE.SkinnedMesh(geometry, surface);
   mesh.name = 'Crowd · tailored garments';
   mesh.userData.ownsGeometry = true;
