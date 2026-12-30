@@ -181,11 +181,19 @@ export const STATION_META = {
   },
   [BOND_INDEX]: {
     sub: 'Jubilee   ·   Central line',
+    exitLabel: 'Oxford Street  /  New Bond Street',
+    exitAction: 'Exit to Oxford Street',
+    district: 'bond-street',
+    escalator: true,
     accent: 0xc27b2b,
     interchangeLine: 'Central line'
   },
   [GREEN_PARK_INDEX]: {
     sub: 'Jubilee   ·   Piccadilly   /   Victoria',
+    exitLabel: 'Piccadilly  /  Green Park',
+    exitAction: 'Exit to Piccadilly',
+    district: 'green-park',
+    escalator: true,
     accent: 0x3b7a57,
     interchangeLine: 'Piccadilly / Victoria'
   },
@@ -231,11 +239,19 @@ export const STATION_META = {
   },
   [BERMONDSEY_INDEX]: {
     sub: 'Jubilee   ·   Daylight concrete hall',
+    exitLabel: 'Jamaica Road  /  Bermondsey',
+    exitAction: 'Exit to Jamaica Road',
+    district: 'bermondsey',
+    escalator: true,
     accent: 0x6f7c82,
     jleStyle: 'bermondsey'
   },
   [CANADA_WATER_INDEX]: {
     sub: 'Jubilee   ·   London Overground',
+    exitLabel: 'Surrey Quays Road  /  Canada Water',
+    exitAction: 'Exit to Surrey Quays Road',
+    district: 'canada-water',
+    escalator: true,
     accent: 0xd96b27,
     jleStyle: 'canada-water',
     interchangeLine: 'London Overground'

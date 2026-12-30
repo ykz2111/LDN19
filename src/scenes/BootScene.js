@@ -313,7 +313,7 @@ export class BootScene extends Scene {
     {id:'street-arena',group:'STREET & LANDMARKS',kind:'Landmark',name:'Arena Square · The SSE Arena, Wembley',type:'street',x:224,s:562,yaw:Math.atan2(SURVEY.ovoArena.x-224,538-562)},
     {id:'street-ldo',group:'STREET & LANDMARKS',kind:'Retail',name:'London Designer Outlet',type:'street',x:365,s:663,yaw:Math.PI},
     ...surfaceStops.map(point=>({...point,type:'street',group:'CANARY WHARF',kind:'Isle of Dogs'})),
-    ...riverStops.map(stop=>({...stop,group:'THAMES WALK',kind:stop.type==='station'?'Station entrance':'Landmark',type:'street'})),
+    ...riverStops.map(stop=>({...stop,group:stop.type==='station'?'JUBILEE · STREET ENTRANCES':'THAMES WALK',kind:stop.type==='station'?'Station entrance':'Landmark',type:'street'})),
     ...BAKER_STOPS.slice(0,-2).map(({id,name,x,s},i)=>({
       id:i===0?'street-baker':i===1?'street-westminster':'street-'+id,
       group:'MARYLEBONE & BAKER STREET',kind:i===0?'Station':i===1?'Campus':'Landmark',

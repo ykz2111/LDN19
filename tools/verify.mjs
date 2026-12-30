@@ -640,6 +640,12 @@ async function main() {
   fs.mkdirSync(opts.out, { recursive: true });
 
   const staticChecks = runStaticChecks();
+  if(process.argv.includes('--static-only')){
+    const failed=staticChecks.filter(c=>c.status==='fail');
+    console.log(`${staticChecks.length} static checks`,failed);
+    if(failed.length)process.exitCode=1;
+    return;
+  }
   const chromePath = findChrome(opts.chrome);
   const { server, url } = await startStaticServer(ROOT);
   const browser = await launchBrowser(chromePath, opts.width, opts.height, opts.metal);
@@ -1313,7 +1319,17 @@ async function main() {
       }
       // Verify functioning station exits & re-entries across all new districts.
       {
+        const {nearbyStation}=await import('./src/tube.js');
         const exitsOk = [
+          ...[10,11,16,17].map(idx=>[idx,()=>{
+            const x=s.x,dir=idx===17?1:-1;
+            if(nearbyStation(s)!==idx)return false;
+            for(let step=1;step<=32;step++){
+              s.x=x+dir*Math.min(step,32-step);
+              if(!s.allowed(s.x,s.s) || (step===16 && nearbyStation(s)!==null))return false;
+            }
+            return nearbyStation(s)===idx;
+          }]),
           [12, () => s.x < -10000 && s.allowed(s.x, s.s)], // Westminster
           [13, () => s.x < -10000 && s.allowed(s.x, s.s)], // Waterloo
           [14, () => s.x < -10000 && s.allowed(s.x, s.s)], // Southwark
@@ -1340,21 +1356,19 @@ async function main() {
           'Functioning exits and re-entries at Westminster, Waterloo, Southwark, London Bridge, Canary Wharf and The O2 (North Greenwich).');
       }
       for(const back of [false,true]) {
-        s.teleportTo(back?'street-baker':'street-station');
-        tube.act(0);
-        if (!tube.met) tube.act(1);
+        tube.enterAt(back?7:0,{met:!back,back});
         depart(); tube.update(19,0,0);
         tube.act(1); tube.update(2.1,0,0);
         const island=tube.x, from=tube.car;
         tube.act(1);
         tube.update(0,0,0);
-        const across=tube.stop===6 && !tube.met && tube.back===back && tube.x===island &&
-          from.visible && tube.car.visible && Math.abs(from.position.x-tube.car.position.x)===8 && tube.nextStationIndex===(back?5:7);
+        const across=tube.stop===6 && tube.met===back && tube.back===back && tube.x===island &&
+          from.visible && tube.car.visible && Math.abs(from.position.x-tube.car.position.x)===8 && tube.nextStationIndex===(back?0:7);
         tube.act(1);
-        const reverseChange=tube.met && tube.back===back && tube.nextStationIndex===(back?0:9);
+        const reverseChange=tube.met!==back && tube.back===back && tube.nextStationIndex===(back?5:9);
         tube.act(1);
         depart(); tube.update(19,0,0);
-        check('finchley-'+(back?'north':'south'),across && reverseChange && tube.stop===(back?5:7),
+        check('finchley-'+(back?'north':'south'),across && reverseChange && tube.stop===(back?0:7),
           'Alight, change line across the island and continue in the same direction.');
         tube.exitToStreet();
       }
@@ -1576,8 +1590,8 @@ async function main() {
       });
       const stationPins=s.localMap.destinations.filter(p=>p.type==='station');
       const {nearbyStation}=await import('./src/tube.js');
-      check('thames-stops',connected && s.localMap.destinations.length===18 &&
-        stationPins.map(p=>nearbyStation(p)).sort((a,b)=>a-b).join(',')==='12,13,14,15',
+      check('thames-stops',connected && s.localMap.destinations.length===22 &&
+        stationPins.map(p=>nearbyStation(p)).sort((a,b)=>a-b).join(',')==='10,11,12,13,14,15,16,17',
         'River landmarks, approaches and Jubilee entrances are routable and walkable.');
       s.localMap.selectDestination('river-engines');
       check('thames-route',s.localMap.zone==='river' && s.localMap.route?.distance>3500,

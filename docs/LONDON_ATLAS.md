@@ -75,3 +75,8 @@ These external photographs document pedestrian perspectives. Existing project PN
 | [Shop threshold](https://commons.wikimedia.org/wiki/File:Amazon_Fresh_Exterior,_Canary_Wharf.jpg) | 2021-08-22 © Y.ssk / Wikimedia Commons | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | Approximate 2–3 m entrance with recessed glass. Exterior analogue only for the B1 florist. |
 
 For photo reuse retain attribution, source and licence links, indicate changes and observe share-alike where applicable. Later images inform proportions only. They provide no evidence for 2019 tenants or permission to reuse branding.
+
+
+## Jubilee street approaches
+
+[TfL Unified API StopPoint references](https://api.tfl.gov.uk/StopPoint/940GZZLUBND,940GZZLUGPK,940GZZLUBMY,940GZZLUCWR) (latitude, longitude): Bond Street (51.513362, −0.148795), Green Park (51.506947, −0.142787), Bermondsey (51.497750, −0.063993), Canada Water (51.498053, −0.049667). These station centres use the Westminster-relative projection, not surveyed doors. Oxford Street through Piccadilly and St James’s Park to Parliament Square, and Tower Bridge Road via Jamaica Road to Surrey Quays Road, are estimated pedestrian links. Bends, widths, façades and junctions are schematic, not full neighbourhoods.

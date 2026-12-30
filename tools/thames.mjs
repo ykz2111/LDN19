@@ -16,7 +16,11 @@ function sample(points,upper=false){
  }
  return length;
 }
-const lengths=walks.map(w=>sample(w.points));
+const lengths=walks.map(({points})=>{
+ for(const [x,s] of points)assert.ok(riverside(x,s),`Outside district: ${x},${s}`);
+ sample([...points].reverse());
+ return sample(points);
+});
 for(const {x,s} of stops)assert.ok(riverside(x,s)&&floor(x,s)!==null);
 for(const x of [-14584,-14576]){
  sample([[x,5989],[x,6051]],true);

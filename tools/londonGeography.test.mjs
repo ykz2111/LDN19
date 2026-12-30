@@ -9,7 +9,10 @@ const stop = id => stops.find(s => s.id === 'river-'+id);
 
 test('Jubilee exits are station destinations, not Tube entrances on the Eye and Tate forecourts', () => {
   const origin=stop('westminster');
-  for (const [id,east,southMetres] of [['waterloo',700,-220], ['southwark',1355,-328], ['london',2498,-490]]) {
+  for (const [id,east,southMetres] of [
+    ['bond',-1661,-1340], ['green-park',-1244,-626],
+    ['bermondsey',4224,397], ['canada-water',5218,363],
+    ['waterloo',700,-220], ['southwark',1355,-328], ['london',2498,-490]]) {
     const s=stop(id);
     assert.equal(s?.type,'station',id);
     assert.ok(Math.hypot(s.x-origin.x+east,s.s-origin.s-southMetres)<2, id+' offset from Westminster');

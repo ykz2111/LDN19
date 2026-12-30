@@ -92,7 +92,10 @@ for (const idx of [
   assert.ok(stationExit(idx), `Expected playable exit at ${JUB_STOPS[idx]}`);
 }
 assert.equal(stationExit(FINCHLEY), null);
-assert.equal(stationExit(BERMONDSEY_INDEX), null);
+for(const idx of [BOND_INDEX,GREEN_PARK_INDEX,BERMONDSEY_INDEX,CANADA_WATER_INDEX]){
+  const exit=stationExit(idx);
+  assert.ok(exit?.escalator && exit.exitAction && exit.exitLabel,JUB_STOPS[idx]);
+}
 
 // 5. Announcements routing + every clip file exists on disk
 const audioDir = path.resolve(fileURLToPath(new URL('../assets/audio/tube', import.meta.url)));
