@@ -255,7 +255,7 @@ export function spanishStepsY(x) {
 export function inStadiumPodium(x, s) {
   // Olympic Landing + Level 1 concourse apron wrapping around the north/west/east of the bowl
   if (s >= OLYMPIC_STEPS.sEnd && s <= 665 && x >= -72 && x <= 72) return true;
-  if (s >= 592 && s <= 630 && x >= -24 && x <= 48) return true;
+  if (s >= 592 && s <= 630 && x >= 21.8 && x <= 48) return true;
   const norm = ((x - STADIUM_CX) / (STADIUM_RX + 24)) ** 2 + ((s - STADIUM_CS) / (STADIUM_RS + 24)) ** 2;
   return norm <= 1.0 && s >= 624;
 }
@@ -271,7 +271,8 @@ export function groundAt(x, s) {
   if (parkAt(x,s)) return parkFloor(x,s) ?? .055;
   if (onPitch(x,s)) return -3.98;
   // Station upper terrace & grand stairs + Bridge Road (A4089) overbridge deck
-  if (s >= -26.5 && s <= 0 && Math.abs(x) <= 178) {
+  if ((s >= -26.5 && s <= 0 && Math.abs(x) <= 178) ||
+      (s > 0 && s <= 2.2 && Math.abs(x) >= 24.1 && Math.abs(x) <= 29.5)) {
     return 5.0;
   }
   if (s >= 0 && s <= STATION_STEPS_END && Math.abs(x) <= 11.2) {

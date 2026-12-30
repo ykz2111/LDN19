@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import { attachRelief, configurePhotoAnisotropy, photoFinish } from './photoSurfaces.js';
 import { setCanvasAnisotropy } from './interiorKit.js';
+import { readPreference } from './quality.js';
+
+export const promenadeTextureSize = (mobile, preference, maxSize) =>
+  mobile ? 512 : preference === 'cinematic' && maxSize >= 4096 ? 4096 : 1024;
 
 // Surfaces for the city.
 //
@@ -266,8 +270,8 @@ function pavingTexture(columns = 6, rows = 4) {
 
 /// Ketley Staffordshire blue clay pavers (200 x 100 mm in 45-deg herringbone)
 /// as laid along Olympic Way from the station ramp to Samovar Space.
-function ketleyPavingTexture() {
-  const size = tile(1024), { albedo, height, a, h } = surface(size);
+function ketleyPavingTexture(size) {
+  const { albedo, height, a, h } = surface(size);
   const metres = 2.4;
   // Rotating the grid by 45° sends each 2.4 m tile translation to
   // (16, ±16) half bricks. The two-unit by one-unit bond stays periodic.
@@ -1056,8 +1060,9 @@ export function createSurfaces(renderer) {
   scanned('paving-floor', pavingData, { normal: 2.8 }, {
     color: 0xe4e7ea, roughness: .9, metalness: 0, envMapIntensity: .62
   });
+  const ketleySize = promenadeTextureSize(lite, readPreference('quality'), renderer.capabilities?.maxTextureSize ?? 0);
   register('ketley-paving', {
-    ...pair(ketleyPavingTexture(), { normal: 2.8, anisotropyScale: 1 }),
+    ...pair(ketleyPavingTexture(ketleySize), { normal: 2.8, anisotropyScale: 1 }),
     color: 0xffffff, roughness: 0.78, metalness: 0.04, envMapIntensity: 0.75
   });
 

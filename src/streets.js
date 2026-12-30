@@ -8,8 +8,13 @@ const quadrant=groceryDoors.find(door=>door.id==='quadrant');
 
 const roads = [
   ['Bridge Road', 10, [[-180, -17.5], [-32, -17.5], [0, -17.5], [32, -17.5], [180, -17.5]], 9.0],
-  ['Bridge Road', 0, [[-26.8, -12.4], [-26.8, 1.5], [-19.5, 6]], 4.0],
-  ['Bridge Road', 0, [[26.8, -12.4], [26.8, 1.5], [19.5, 6]], 4.0],
+  // Bridge Road side pavements stop at the south end of the overbridge deck
+  // (5.4 m wide at x = ±26.8 m, s = -12.6..2.2 m). The old diagonal tails ran
+  // past the paving into unbounded terrain, so collision stopped a walker on
+  // open-looking ground. Radius 2.7 m matches the kerb-to-rail pavement and
+  // the endpoint sits one radius north of the visible end balustrade (s=2.2).
+  ['Bridge Road', 0, [[-26.8, -12.4], [-26.8, -0.5]], 2.7],
+  ['Bridge Road', 0, [[26.8, -12.4], [26.8, -0.5]], 2.7],
   // Wembley Park Drive (A4089) runs south-west past the Stadium Retail Park and
   // McDonald's; the surveyed polyline follows OSM ways 43307988 / 326748223-6.
   ['Wembley Park Drive', 10, [[49.5, 50.0], [78.2, 71.5], [94.6, 83.5], [106.6, 91.5], [151.7, 101.3], [293.7, 112.9], [390.0, 122.1]], 10.6],
@@ -74,6 +79,8 @@ export function streetAt(x, s) {
 // granite plazas follow Bridge Rd, Fulton trough and Samovar rises seamlessly.
 export function streets({ face, flush }) {
   for (const e of segments) {
+    // The station builder already supplies the raised Bridge Road side slabs.
+    if (e.name === 'Bridge Road' && !e.width) continue;
     const steps = Math.max(1, Math.ceil(e.len / 10));
     const stepLen = e.len / steps;
     const w = e.width;

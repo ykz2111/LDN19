@@ -26,7 +26,9 @@ const MAP_PATHS = [
   ...retailPaths,
   ...MAP_ROADS.map(([name, width, points]) => ({ name, width, points })),
   // Olympic Way is the 33 m pedestrian spine from the station to the Stadium steps.
-  { name: 'Olympic Way', width: 28, points: [[0, -3], [0, 230], [0, 474], [0, 574]] },
+  // The spine starts at the station door landing (s = -1.3), outside the
+  // ticket-hall collision box (-11..-2), not inside its wall at s = -3.
+  { name: 'Olympic Way', width: 28, points: [[0, -1.3], [0, 230], [0, 474], [0, 574]] },
   { name: 'Olympic Steps', width: 32, points: [[0, 574], [0, 624]] },
   { name: 'Spanish Steps', width: 14, points: [[0, 624], [5.5, 624], [24, 624], [48, 604], [78, 604]] }
 ];
@@ -36,7 +38,9 @@ const MAP_PATHS = [
 const ROUTE_PATHS = [
   stationWalk, theatrePath, ...retailPaths,
   ...MAP_ROADS.map(([name, width, points]) => ({ name, width, points })),
-  { name: 'Olympic Way', width: 28, points: [[0, -3], [0, 230], [0, 474], [0, 574]] },
+  // The spine starts at the station door landing (s = -1.3), outside the
+  // ticket-hall collision box (-11..-2), not inside its wall at s = -3.
+  { name: 'Olympic Way', width: 28, points: [[0, -1.3], [0, 230], [0, 474], [0, 574]] },
   { name: 'Olympic Steps East Stair', width: 10, points: [[0, 574], [-5.5, 574], [-5.5, 624], [0, 624]] },
   { name: 'Olympic Steps West Stair', width: 10, points: [[0, 574], [5.5, 574], [5.5, 624], [0, 624]] },
   // Join the Spanish Steps beyond the upper flight. A diagonal from the
@@ -52,8 +56,12 @@ const MAP = {
   north: -20
 };
 
-// Wider schematic projection keeps the station approaches distinct on phones.
-const ZONE_MAP = { left: 25, top: 20, scale: 1.2, scaleX: 1.5, west: 150, north: 1890 };
+// Uniform-scale Zone 1 plan (1.2 px per metre on both axes). The earlier
+// scaleX 1.5 stretched Marylebone east–west by 25 %, so map distances and
+// bearings disagreed with the walking graph.
+const ZONE_MAP = { left: 25, top: 20, scale: 1.2, west: 150, north: 1890 };
+// Regent's Park lawn outline from the same authored plan as the lake and paths.
+const PARK_LAWN = [[-700,1500],[350,1500],[350,2370],[40,2370],[-56,2470],[-700,2470]];
 const ZONE_ROADS = [
   ...roads.map(points=>({points,width:12})), ...paths.map(points=>({points,width:0})),
   { width: 28, points: [[BAKER.x0,2568],[BAKER.x1,2568]] },
@@ -62,9 +70,10 @@ const ZONE_ROADS = [
   ...[36,-82,-114].map(x => ({ width: 12, points: [[x,2583],[x,2690]] }))
 ];
 const ZONE_LABELS = [
-  ['REGENT’S PARK',-192,2010], ['221B',117,2360], ['BAKER ST',24,2450],
-  ['BOATING LAKE',-112,2298], ['MADAME TUSSAUDS',-123,2506],
-  ['MARYLEBONE ROAD',-192,2570], ['WESTMINSTER',-24,2625]
+  ['REGENT’S PARK',-150,2000], ['221B',105,2385], ['BAKER ST',84,2445],
+  ['BOATING LAKE',-112,2298], ['MADAME TUSSAUDS',-123,2518],
+  ['MARYLEBONE ROAD',-192,2568], ['WESTMINSTER',-24,2625],
+  ['CHILTERN COURT',44,2522], ['BAKER STREET STATION',18,2502]
 ];
 
 function mapPoint(x, s, map = MAP) {
@@ -257,8 +266,9 @@ function streetSvg(paths, map) {
 
 const STREET_LABELS = [
   ['BRIDGE RD', -70, -14],
+  ['WEMBLEY PARK STATION', 0, 8], ['TROUBADOUR', 150, 210], ['BOXPARK', 45, 262],
   ['NORTH END ROAD', -132, 118], ['FULTON ROAD', -65, 224],
-  ['EMPIRE WAY', 258, 254], ['OLYMPIC WAY', 0, 395],
+  ['EMPIRE WAY', 258, 254], ['OLYMPIC WAY', 0, 395], ['OLYMPIC STEPS', 0, 598],
   ['EXHIBITION WAY', 112, 420], ['ENGINEERS WAY', 45, 466],
   ['ARENA SQUARE', 225, 558], ['LAKESIDE WAY', 278, 578],
   ['WEMBLEY PARK BLVD', 350, 622], ['LONDON DESIGNER OUTLET', 380, 682],
@@ -269,6 +279,7 @@ const STREET_LABELS = [
 export class LocalMap {
   constructor(bicycle, onToggle, touch, walls = []) {
     this.onToggle = onToggle;
+    this.walls = walls;
     this.isOpen = false;
     this.player = { x: 0, s: 0, yaw: 0 };
     this.destination = null;
@@ -281,6 +292,9 @@ export class LocalMap {
     const shops = DOORS.filter(door => door.shop);
     this.destinations = [
       { id: 'station', name: 'Wembley Park station', type: 'station', x: station.x, s: station.s },
+      { id: 'olympic-steps', name: 'Olympic Steps & Samovar Space', type: 'podium', x: 0, s: 574 },
+      { id: 'fulton-crossing', name: 'Fulton Road crossing · Olympic Way', type: 'shop', x: 0, s: 230 },
+      { id: 'retail-park', name: 'Stadium Retail Park (Lidl, JD Sports, Currys)', type: 'shop', x: 60, s: 163.4 },
       { id: 'bike-rack', name: 'Olympic Way bike rack', type: 'bike', x: bicycle.rackX, s: bicycle.rackS },
       ...DOORS.filter(door => door.theatre).map(door => ({ id: door.id, name: door.label, type: 'theatre', x: door.x, s: door.s })),
       ...DOORS.filter(door=>door.stationBridge).map(door=>({id:door.id,name:door.label,type:'station',x:door.x,s:door.s})),
@@ -330,18 +344,39 @@ export class LocalMap {
     const estate=zone==='estate'||zone==='mall';
     this.destination = this.route = this.routeOrigin = null;
     this.destinations = zone==='mall' ? mallStops : estate ? surfaceStops : river ? riverStops : zone ? BAKER_STOPS : this.wembleyStops;
-    const map = this.map = estate ? {left:20,top:15,west:180,north:3840,scale:1.85,scaleX:2.6} : river ? {left:32,top:50,west:-10700,north:5550,scale:.235} : zone ? ZONE_MAP : MAP;
+    const map = this.map = estate ? {left:65,top:15,west:180,north:3840,scale:2.2} : river ? {left:32,top:50,west:-10700,north:5550,scale:.235} : zone ? ZONE_MAP : MAP;
     const streets = estate ? (zone==='mall'?mallPaths:estatePaths) : river ? walks : zone ? ZONE_ROADS : MAP_PATHS;
     const water = river ? [...walks[0].points,...walks[1].points.slice().reverse()] : zone===true ? lake : null;
     this.minimap.district(zone,streets,water,this.destinations);
     const touch = this.touch;
     const district = estate ? 'Canary Wharf · '+(zone==='mall'?'B1':'E14') : river ? 'Thames Walk' : zone ? 'Marylebone · Zone 1' : 'Wembley Park · HA9';
+    const view = river ? { w: 1000, h: 430 } : zone ? { w: 1000, h: 1000 } : { w: 548, h: 650 };
+    const sx = map.scaleX ?? map.scale;
+    const inv = (px, py) => ({ x: map.west - (px - map.left) / sx, s: map.north + (py - map.top) / map.scale });
+    const tl = inv(0, 0), br = inv(view.w, view.h);
+    const minX = Math.min(tl.x, br.x), maxX = Math.max(tl.x, br.x);
+    const minS = Math.min(tl.s, br.s), maxS = Math.max(tl.s, br.s);
+    // Building footprints come from the same wall rectangles the walker collides
+    // with, so the map shows real urban grain rather than roads on blank paper.
+    const buildingRects = (!zone || zone === true) ? this.walls
+      .filter(([a, b, c, d]) => b - a >= 4 && d - c >= 4 && b > minX && a < maxX && d > minS && c < maxS)
+      .slice(0, 600)
+      .map(([a, b, c, d]) => {
+        const p0 = mapPoint(b, c, map), p1 = mapPoint(a, d, map);
+        return `<rect x="${Math.min(p0.x, p1.x).toFixed(1)}" y="${Math.min(p0.y, p1.y).toFixed(1)}" width="${Math.abs(p1.x - p0.x).toFixed(1)}" height="${Math.abs(p1.y - p0.y).toFixed(1)}"/>`;
+      }).join('') : '';
+    const scaleMetres = river ? 500 : 50;
+    const scalePx = scaleMetres * sx;
+    const compassX = view.w - (zone || river ? 46 : 34), compassY = 46;
+    const barX = river ? 30 : 26, barY = view.h - (river ? 28 : 32);
     this.panel.innerHTML = `<div class="local-map-card">
       <header class="local-map-head"><div><div class="local-map-kicker">${district.toUpperCase()}</div><h2>Local street map</h2></div></header>
       <div class="local-map-layout">
         <div class="local-map-stage">
           <svg class="local-map-svg ${zone ? 'zone-map'+(zone===true?' zone-map--baker':'') : ''}" viewBox="${river ? '0 0 1000 430' : zone ? '0 0 1000 1000' : '0 0 548 650'}" role="img" aria-label="Local street map of ${district} with your heading and destination markers">
             <rect class="local-map-canvas" x="0" y="0" width="100%" height="100%" rx="12"/>
+            ${buildingRects ? `<g class="map-buildings" aria-hidden="true">${buildingRects}</g>` : ''}
+            ${zone === true ? `<path class="map-park" d="${pathData(PARK_LAWN.map(([x,s])=>({x,s})),map)}Z"/>` : ''}
             ${estate ? '' : river ? `<path fill="#316681" d="${pathData([...walks[0].points,...walks[1].points.slice().reverse()].map(([x,s])=>({x,s})),map)}Z"/>` : zone ? `<path fill="#316681" d="${pathData(lake.map(([x,s])=>({x,s})),map)}Z"/>` : `<ellipse cx="${mapPoint(-1.4, 786.6).x.toFixed(1)}" cy="${mapPoint(-1.4, 786.6).y.toFixed(1)}" rx="${(151 * MAP.scale).toFixed(1)}" ry="${(128 * MAP.scale).toFixed(1)}" fill="rgba(166,29,36,0.12)" stroke="rgba(230,234,239,0.42)" stroke-width="2" aria-hidden="true"/>`}
             <g aria-hidden="true">${streetSvg(streets, map)}</g>
             <g class="map-street-names" aria-hidden="true">${(estate ? [] : river ? [['THAMES',-13000,5820]] : zone ? ZONE_LABELS : STREET_LABELS).map(([name, x, s]) => {
@@ -361,6 +396,8 @@ export class LocalMap {
               const key = index < 9 ? index + 1 : index === 9 ? 0 : index + 1;
               return `<g class="map-marker map-marker--${destination.type}" data-destination="${destination.id}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})"><circle class="map-marker-halo" r="${baker ? 20 : zone ? 15 : small ? 6.4 : 10}"/><circle class="map-marker-dot" r="${baker ? 18 : zone ? 13 : small ? 5 : 8}"/><text class="map-marker-index" y=".5">${key}</text></g>`;
             }).join('')}</g>
+            <g class="map-compass" transform="translate(${compassX} ${compassY})" aria-hidden="true"><circle class="map-compass-ring" r="16"/><path class="map-compass-needle" d="M0 -10 L5 6 L0 3 L-5 6 Z"/><text class="map-compass-letter" y="-20">N</text></g>
+            <g class="map-scale" transform="translate(${barX} ${barY})" aria-hidden="true"><rect class="map-scale-bg" x="-6" y="-14" width="${(scalePx + 26).toFixed(1)}" height="12" rx="6"/><path class="map-scale-line" d="M0 0 H${scalePx.toFixed(1)} M0 -4 V2 M${scalePx.toFixed(1)} -4 V2"/><text class="map-scale-text" x="${(scalePx + 7).toFixed(1)}" y="1">${scaleMetres} m</text></g>
             <g id="local-map-player" transform="translate(0 0) rotate(180)"><circle class="map-user-ring" r="9"/><path class="map-user-arrow" d="M0 -7 L4.8 5.5 L0 3.3 L-4.8 5.5 Z"/></g>
           </svg>
           <div class="local-map-legend" aria-hidden="true"><span><i></i>Station</span>${zone ? '<span><i class="legend-theatre"></i>Landmark</span>'+ (river?'':'<span><i class="legend-podium"></i>Campus</span>') : `<span><i class="legend-bike"></i>Bike rack</span><span><i class="legend-home"></i>Residence</span><span><i class="legend-outlet"></i>Outlet</span><span><i class="legend-shop"></i>Shop &amp; market</span><span><i class="legend-theatre"></i>Theatre</span><span><i class="legend-podium"></i>Podium</span>`}</div>

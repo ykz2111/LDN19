@@ -362,6 +362,30 @@ export function build(scene, renderer) {
   for (const sx of [-26.8, 26.8]) {
     box(sx, 5.03, -5.2, 5.4, 0.10, 14.8, 0xcacdd2, 'paving');
   }
+  // Visible boundaries for the raised overbridge: a low brick parapet along
+  // the southern deck edge outside the station frontage and side openings,
+  // plus steel balustrades at the south end and cutting edge of both side
+  // pavements. Previously the walkable limit sat on open-looking ground.
+  for (const [a, b] of [[-165, -29.5], [29.5, 165]]) {
+    box((a + b) / 2, 5.58, -10.18, b - a, 1.10, 0.16, 0x8d4e3f, 'brick-red');
+    box((a + b) / 2, 6.20, -10.18, b - a + 0.12, 0.14, 0.44, 0xdad4c7, 'stone');
+    beam(V(a, 6.44, -10.18), V(b, 6.44, -10.18), 0.05, 0x9aa3ab, 'metal-bright');
+    walls.push([a, b, -10.34, -10.02]);
+  }
+  for (const side of [-1, 1]) {
+    const sx = side * 26.8;
+    // South end of the side pavement (s = 2.2): balustrade across the walk.
+    box(sx, 5.58, 2.22, 5.44, 1.06, 0.10, 0x3a4955, 'metal-dark');
+    box(sx, 6.14, 2.22, 5.44, 0.08, 0.14, 0xb8c1c7, 'metal-bright');
+    walls.push([Math.min(side * 24.1, side * 29.5), Math.max(side * 24.1, side * 29.5), 2.12, 2.34]);
+    // Cutting-side rail along the outer edge and the short inner rail beside
+    // the stair void south of the station facade.
+    box(side * 29.56, 5.58, -5.2, 0.09, 1.04, 14.8, 0x3a4955, 'metal-dark');
+    box(side * 29.56, 6.12, -5.2, 0.13, 0.07, 14.8, 0xb8c1c7, 'metal-bright');
+    walls.push([Math.min(side * 29.5, side * 29.7), Math.max(side * 29.5, side * 29.7), -12.6, 2.2]);
+    box(side * 24.16, 5.58, -0.4, 0.09, 1.04, 5.2, 0x3a4955, 'metal-dark');
+    walls.push([Math.min(side * 24.1, side * 24.3), Math.max(side * 24.1, side * 24.3), -3.0, 2.2]);
+  }
 
   // Main Bridge Road (A4089) Step-Free Station Frontage (north face at s = -11.0, facing -s)
   // Iconic red-brick & Portland-stone Charles Holden / 2006 booking-hall facade
@@ -564,6 +588,17 @@ export function build(scene, renderer) {
       box(0, (landingLevel + base) * 0.5, landingStart + STATION_LANDING / 2, stairWidth, landingLevel - base, STATION_LANDING + 0.04, 0xc8c7c1, 'granite');
       box(0, landingLevel + 0.025, landingStart + STATION_LANDING - 0.14, stairWidth - 0.3, 0.035, 0.08, 0xd5cdb7, 'stone');
     }
+  }
+  // Stone copings give the stair's existing walkable width a visible edge.
+  for (const side of [-1, 1]) {
+    for (let s0 = 0; s0 < STATION_STEPS_END; s0 += 1.9) {
+      const s1 = Math.min(STATION_STEPS_END, s0 + 1.9), sMid = (s0 + s1) / 2;
+      const yTop = stationStairsY(sMid) + 0.92;
+      const yBase = Math.max(0, terrainY(side * 12.2, sMid) - 0.35);
+      box(side * 11.42, (yTop + yBase) / 2, sMid, 0.34, Math.max(0.3, yTop - yBase), s1 - s0 + 0.02, 0xc8c7c1, 'granite');
+      box(side * 11.42, yTop + 0.04, sMid, 0.5, 0.1, s1 - s0 + 0.04, 0xdad4c7, 'stone');
+    }
+    walls.push([Math.min(side * 11.2, side * 11.6), Math.max(side * 11.2, side * 11.6), 0, STATION_STEPS_END]);
   }
 
   // ------------------------------------------------ Street Furniture, Baker Street & Night Lamps

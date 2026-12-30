@@ -1,0 +1,22 @@
+name: Verification suite
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Node geometry, physics, weather, park, Thames, Wharf, Tube and photo checks
+        run: |
+          for f in tools/ai.mjs tools/physics.mjs tools/weather.mjs tools/flats.mjs tools/regents.mjs tools/thames.mjs tools/wharf.mjs tools/tube.mjs tools/photoSurfaces.mjs; do
+            echo "=== $f ==="
+            node "$f"
+          done
+      - name: Node unit suites
+        run: node --test tools/districtCells.test.mjs tools/visual.test.mjs tools/publicAccess.test.mjs tools/bobbyMooreBridge.test.mjs tools/suiteReturn.test.mjs tools/mapFixes.test.mjs

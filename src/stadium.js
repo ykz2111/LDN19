@@ -255,7 +255,8 @@ export function addStadium({ root, textures, registerNight }) {
   // North Olympic Landing elevated deck (s = 624..665, x = -72..+72, slab y = 10.1..10.9)
   pushBox(granMatrices, 0, PODIUM_TOP_Y - 0.85, 644.5, 144, 0.85, 41);
   // West Podium Apron connecting cleanly to Spanish Steps top (x = 48)
-  pushBox(granMatrices, 12, PODIUM_TOP_Y - 0.85, 611, 72, 0.85, 38);
+  // Start west of the stair flight and its cheek wall, not over the treads.
+  pushBox(granMatrices, 34.9, PODIUM_TOP_Y - 0.85, 611, 26.2, 0.85, 38);
   // Undercroft flank decks & structural colonnade piers along s = 612..662
   for (let px = -66; px <= 66; px += 16.5) {
     for (const ps of [624, 639, 654]) {

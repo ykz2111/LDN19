@@ -47,7 +47,7 @@ export class Minimap {
     ctx.setTransform(1,0,0,1,0,0);
     ctx.fillStyle='#28343e';ctx.fillRect(0,0,this.tile.width,this.tile.height);
     ctx.setTransform(k,0,0,k,this.tile.width/2-x*k,this.tile.height/2-s*k);
-    if(this.zone===true){ctx.fillStyle='#264b43';ctx.fillRect(-600,1800,800,540);}
+    if(this.zone===true){ctx.fillStyle='#2c493d';ctx.fillRect(-700,1830,1050,680);}
     if(this.water){ctx.fillStyle='#235783';ctx.fill(this.water);}
     if(this.zone==='estate'){
       ctx.fillStyle='#235783';ctx.fillRect(-180,origin-134,360,24);ctx.fillRect(-180,origin+112,360,200);
@@ -107,6 +107,11 @@ export class Minimap {
       disc(ctx,dx,dy,stop.type==='station'?5.5:3.9,colours[stop.type]??'#f1f5f9');
     }
     ctx.restore();
+    // The map is heading-up: a soft forward wedge makes the view direction
+    // legible without adding another label over the street canvas.
+    const cone=ctx.createRadialGradient(0,0,10,0,0,58);
+    cone.addColorStop(0,'rgba(122,206,255,.20)');cone.addColorStop(0.55,'rgba(122,206,255,.09)');cone.addColorStop(1,'rgba(122,206,255,0)');
+    ctx.fillStyle=cone;ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,58,-Math.PI/2-.52,-Math.PI/2+.52);ctx.closePath();ctx.fill();
     const target=points?.at(-1)??checkpoint;
     if(target){
       const a=(target.x-x)*z,b=(s-target.s)*z, dx=c*a+sn*b,dy=c*b-sn*a;
