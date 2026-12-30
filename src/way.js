@@ -206,7 +206,7 @@ export function build(scene, renderer) {
   const arenaX=SURVEY.ovoArena.x, arenaY=terrainY(arenaX,534);
   walls.push([arenaX-36.5,arenaX+36.5,447.5,536.1]);
   for(let i=-3;i<=3;i++)walls.push([arenaX+i*7.2-1,arenaX+i*7.2+1,534.8,537.5]);
-  sign(arenaX,arenaY+6.97,541.12,23,.72,'WEMBLEY ARENA   ·   ARENA SQUARE','#7f2332',true);
+  sign(arenaX,arenaY+6.97,541.12,23,.72,'THE SSE ARENA, WEMBLEY','#7f2332',true);
   sign(arenaX+3.6,arenaY+3.15,536.14,5.3,.57,'FOYER   /   BOX OFFICE','#142847',true);
   const district=addDistrictBuildings({ root: scene, textures: surfaces, registerNight });
 

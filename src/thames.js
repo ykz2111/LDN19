@@ -1,5 +1,6 @@
 import * as T from 'three';
-import {south,north,spans,lifts,deck,landing} from './thamesPlan.js';
+import {south,north,spans,bridges,lifts,deck,landing,streets,stations,shardSite} from './thamesPlan.js';
+import {JUB_STOPS} from './railPlan.js';
 import {
   WATER_PRESETS,
   sampleWaveCPU,
@@ -104,7 +105,7 @@ function buildShardGeometry() {
     [[-23, 0, -18], [23, 0, -18], [23, 0, 18], [-23, 0, 18]],
     [[-18, 138, -14], [19, 143, -14], [16, 140, 15], [-17, 136, 15]],
     [[-11, 225, -9], [13, 220, -8], [10, 229, 9], [-12, 223, 10]],
-    [[-3, 306, -2], [4, 291, -3], [6, 304, 3], [-5, 296, 4]]
+    [[-3, 308.6, -2], [4, 291, -3], [6, 304, 3], [-5, 296, 4]]
   ];
   const positions = [], uvs = [], indices = [];
   for (let level = 0; level < levels.length - 1; level++) {
@@ -291,13 +292,17 @@ export function buildThames(root, renderer = null){
    const count=Math.ceil(Math.hypot(u-x,v-z)/3);
    for(let j=0;j<count;j++){
     const a=x+(u-x)*j/count,b=z+(v-z)*j/count;
-    if(spans.some(k=>Math.hypot(a-bank[k][0],b-bank[k][1])<17))continue;
+    if(spans.some(k=>Math.hypot(a-bank[k][0],b-bank[k][1])<bridges[k].width/2+13))continue;
     box(a,5.7,b,.12,1.3,.12,iron);
     beam([a,6.25,b],[a+(u-x)/count,6.25,b+(v-z)/count],.09,.09,iron);
    }
    for(let j=0;j<4;j++){
     const a=x+(u-x)*j/4,b=z+(v-z)*j/4,h=17+((i*37+j*17)%32);
-    facade(a+(i<6?side*175:0),b+side*(i<6?90:180),48,h,42,j%2?brick:stone);
+    const fx=a+(i<6?side*175:0),fz=b+side*(i<6?90:180);
+    // The old waterfront backdrop cut straight through the inland station walks.
+    if(side>0 && streets.some(({points})=>points.slice(1).some(([u,v],k)=>
+      distToSegmentSq(fx,fz,...points[k],u,v)<48*48)))continue;
+    facade(fx,fz,48,h,42,j%2?brick:stone);
    }
   }
  }
@@ -312,36 +317,50 @@ export function buildThames(root, renderer = null){
  const pierBoxes=[],pierAxis=[];
  for(const i of spans){
   const [x,z]=north[i],dx=south[i][0]-x,dz=south[i][1]-z,L=Math.hypot(dx,dz);
-  const w=i===8?8:18,c=i===0?0x548973:i===17?blue:iron;
+  const {width:w,piers,arch}=bridges[i];
+  const c=arch??(i===17?blue:iron);
   const p=(t,r,h)=>[x+t*dx+r*dz/L,deck(i,L,t)+h,z+t*dz-r*dx/L];
-  const ts=i===0?[landing/L,...Array.from({length:6},(_,j)=>(j+1)/7),1-landing/L]:[landing/L,1/3.25,1-1/3.25,1-landing/L];
+  // Piers set the arch bays, not the walking gradient. Split the deck at
+  // the actual slope changes in deck() and leave the two quays unobstructed.
+  const ts=[0,landing/L,1/3.25,1-1/3.25,1-landing/L,1];
   for(let k=1;k<ts.length;k++){
    const a=ts[k-1],b=ts[k];
-   beam(p(a,0,-.5),p(b,0,-.5),w,1,0x797b7a);
-   if(k!==2)beam(p(k===1?0:b,0,-.51),p(k===1?a:1,0,-.51),w,1,0x797b7a);
+   beam(p(a,0,-.5),p(b,0,-.5),w,1,i===8?0xadb7bc:0x797b7a);
+   if(k===1||k===ts.length-1)continue;
+   if(i!==8&&i!==17){
+    for(const sign of [-1,1])beam(p(a,sign*(w/2-2.6),.015),p(b,sign*(w/2-2.6),.015),.15,.025,white);
+    for(let d=a*L;d+3<b*L;d+=8)beam(p(d/L,0,.014),p((d+3)/L,0,.014),.13,.025,white);
+   }
    for(const r of [-w/2,w/2]){
     beam(p(a,r,1.2),p(b,r,1.2),.16,.16,c);
     beam(p(a,r,-.3),p(b,r,-.3),.4,.85,c);
     const count=Math.ceil((b-a)*L/2);
     for(let j=0;j<count;j++)box(...p(a+(b-a)*j/count,r,.6),.11,1.2,.11,c);
    }
-   if(i===0){
-    for(const r of [-w*.42,0,w*.42]){
-     let previous=null;
-     for(let j=0;j<=8;j++){
-      const u=j/8,t=a+(b-a)*u,deckY=deck(i,L,t);
-      const archY=Math.max(.45,deckY-5.3+4.4*Math.sin(Math.PI*u));
-      const current=p(t,r,archY-deckY);
-      if(previous)beam(previous,current,.28,.36,0x446e65);
-      previous=current;
-     }
+  }
+  const bays=[landing/L,...piers,1-landing/L];
+  if(arch||i===8)for(let k=1;k<bays.length;k++){
+   const a=bays[k-1],b=bays[k];
+   for(const r of [-w/2,w/2]){
+    let previous;
+    for(let j=0;j<=10;j++){
+     const u=j/10,t=a+(b-a)*u,curve=Math.sin(Math.PI*u);
+     const h=i===8 ? .35-2.35*curve : Math.max(.45-deck(i,L,t),-5.3+4.4*curve);
+     const current=p(t,r,h);
+     if(previous)beam(previous,current,i===8 ? .14 : .55,i===8 ? .14 : 1.04,c);
+     if(j%2===1&&i!==8)beam(current,p(t,r,-.44),.23,.25,c);
+     previous=current;
     }
    }
   }
   const ry=Math.atan2(dx,dz);
-  for(const t of i===0?Array.from({length:6},(_,j)=>(j+1)/7):i===17?[.376,.624]:[.16,.34,.66,.84]){
+  for(const t of piers){
    const [a,y,b]=p(t,0,-1);
    box(a,y/2-1,b,w+1,y+2,5,stone,ry);
+   if(i===7||i===10)for(const r of [-w/2,w/2]){
+    box(...p(t,r,-2),1.6,5.6,2.6,c,ry);
+    box(...p(t,r,.86),1.9,.26,2.9,i===10?gold:stone,ry);
+   }
    pierBoxes.push(new T.Vector4(-11000-a,-6800-b,(w+1)*.5,2.5));
    pierAxis.push(new T.Vector2(Math.cos(ry),Math.sin(ry)));
   }
@@ -475,7 +494,40 @@ export function buildThames(root, renderer = null){
   hourBatch.instanceMatrix.needsUpdate=true;minuteBatch.instanceMatrix.needsUpdate=true;
  }
  updateClockHands(16*3600+45*60);
- facade(-55,-27,46,20,26,stone);panel(-55,9,-13.6,'WESTMINSTER',0,14);
+ // Mark the inland approaches with paving, kerbs, side streets and building
+ // fronts. The route and walking surface share the same street centre lines.
+ for(const {points} of streets)for(let k=1;k<points.length;k++){
+  const [x,z]=points[k-1],[u,v]=points[k];
+  const dx=u-x,dz=v-z,L=Math.hypot(dx,dz),ry=Math.atan2(dx,dz);
+  const at=(d,r,y)=>[x+(dx*d+dz*r)/L,y,z+(dz*d-dx*r)/L];
+  beam(at(0,0,4.96),at(L,0,4.96),13,.105,0x93938d);
+  for(const sign of [-1,1]){
+   beam(at(0,sign*6.2,5.02),at(L,sign*6.2,5.02),.38,.05,stone);
+   for(let d=38;d<L-34;d+=40){
+    const [a,,b]=at(d,sign*22,0);
+    if(streets.some(({points:other})=>other!==points && other.slice(1).some(([p,q],j)=>
+     distToSegmentSq(a,b,...other[j],p,q)<28*28)))continue;
+    const h=14+((k+Math.floor(d/40)+(sign>0?2:0))%4)*4;
+    box(a,5+h/2,b,24,h,39.7,h>19?brick:stone,ry);
+    box(a,5+h,b,24.5,.65,40,stone,ry);
+    box(...at(d,sign*9.9,7),.4,3.8,38,iron,ry);
+    for(let y=10;y<h+4;y+=3.8)box(...at(d,sign*9.9,y),.25,1.9,37,0x435768,ry);
+    for(let j=-17;j<=17;j+=4)box(...at(d+j,sign*9.65,5+h/2),.38,h,.48,stone,ry);
+   }
+  }
+ }
+ // The four Tube doors use exactly the same forecourts as travel and routing.
+ for(const {id,site:[x,s],stop} of stations){
+  const side=id==='westminster'?1:-1,z=s-8*side,angle=side===1?0:Math.PI;
+  const w=id==='london'?76:46;
+  facade(x,z-13*side,w,id==='waterloo'?22:17,26,id==='southwark'?iron:stone);
+  box(x,6.6,z+.23*side,10,3.2,.25,0x102333);
+  for(const a of [-5,-2.5,0,2.5,5])box(x+a,6.6,z+.44*side,.22,3.2,.23,white);
+  box(x,8.2,z+1.5*side,12,.18,3.1,iron);
+  mesh(new T.TorusGeometry(1.05,.25,8,36),x,11.3,z+.8*side,0xd22939);
+  panel(x,11.3,z+1.15*side,'UNDERGROUND',angle,3.7);
+  panel(x,9.1,z+.8*side,JUB_STOPS[stop].toUpperCase(),angle,10);
+ }
  box(-170,5.04,-35,115,.08,72,0x658153);
  facade(445,-95,65,27,135,stone);
  const eyeX=380,eyeZ=-290,eyeRadius=67.5;
@@ -496,38 +548,28 @@ export function buildThames(root, renderer = null){
  district.add(eyePods,eyeLights);
  for(const z of [-320,-260])beam([437,4,z],[eyeX,eyeRadius,eyeZ],3,3,white);
  facade(695,-544,110,24,80,0xb4aea2);
- for(let i=0;i<9;i++){
-  const x=620+i*5,z=-607-i*3;
+ // Eight book stalls under the Waterloo approach, clear of the riverside path.
+ box(638,10.3,-617,48,1.3,25,0xd9d3c3);
+ for(const x of [617,659])for(const z of [-607,-626])box(x,7.3,z,1.4,4.6,1.4,stone);
+ for(let i=0;i<8;i++){
+  const x=621+i*4.8,z=-608-i*2.7;
   box(x,5.55,z,4,1,1.5,brick);
   for(let j=0;j<12;j++)box(x-1.8+j*.32,6.15,z,.29,.2,1.1,[gold,iron,white,brick][j%4]);
  }
- panel(640,8,-621,'SOUTHBANK BOOK MARKET',Math.PI,12);
+ panel(640,8.4,-629.6,'SOUTH BANK BOOK MARKET',Math.PI,12);
  facade(1780,-814,155,37,96,0x947460);facade(1780,-851,13,99,14,0x87674e);
  panel(1762,12,-862.5,'TATE MODERN',Math.PI,16);
  round(2050,12,-788,21,16,white);round(2050,22,-788,24,5,0xb38a51,17);
  for(let j=0;j<20;j++)box(2050+21*Math.sin(j*Math.PI/10),12,-788+21*Math.cos(j*Math.PI/10),.5,16,.5,iron);
- facade(2660,-764,26,41,40,stone);
+ // Borough Market and Southwark Cathedral are west of the station.
+ facade(2350,-627,26,41,40,stone);
  for(let i=0;i<8;i++){
-  box(2590+i*6,10,-744,5.8,1,32,i%2?white:0x38724f);
-  for(const z of [-730,-758])box(2590+i*6,7.5,z,.35,5,.35,iron);
+  box(2249+i*6,10,-556,5.8,1,32,i%2?white:0x38724f);
+  for(const z of [-542,-570])box(2249+i*6,7.5,z,.35,5,.35,iron);
  }
- panel(2610,10,-761,'BOROUGH MARKET',Math.PI,16);
- facade(2835,-787,110,15,42,iron);panel(2810,10,-808.4,'LONDON BRIDGE',Math.PI,18);
- for(const [x,z,side] of [[-55,-14,1],[2810,-808,-1]]){
-  box(x,6.6,z+.23*side,10,3.2,.25,0x102333);
-  for(const a of [-5,-2.5,0,2.5,5])box(x+a,6.6,z+.44*side,.22,3.2,.23,white);
-  box(x,8.2,z+1.5*side,12,.18,3.1,iron);
-  mesh(new T.TorusGeometry(1.05,.25,8,36),x,11.3,z+.8*side,0xd22939);
-  panel(x,11.3,z+1.15*side,'UNDERGROUND',side===1?0:Math.PI,3.7);
- }
- // Waterloo (Southbank) & Southwark (Bankside) Jubilee line entrance totems beside the promenade.
- for(const [x,z,label,ry] of [[427,-290,'WATERLOO · JUBILEE',-Math.PI/2],[1790,-898,'SOUTHWARK · JUBILEE',Math.PI]]){
-  box(x,7.2,z,.24,4.4,.24,iron);
-  mesh(new T.TorusGeometry(.78,.18,8,32),x,9.9,z,0xd22939).rotation.y=ry;
-  panel(x+Math.sin(ry)*.26,9.9,z+Math.cos(ry)*.26,label,ry,4.6);
- }
+ panel(2270,10,-573,'BOROUGH MARKET',Math.PI,16);
  // London Bridge: the Shard's broken, tapering glass planes own the skyline; shorter office blocks sit behind it.
- const shardX=2810,shardZ=-850,shardTexture=makeShardGlassTexture();
+ const [shardX,shardZ]=shardSite,shardTexture=makeShardGlassTexture();
  box(shardX,5.5,shardZ,54,1,44,0x596a70);
  const shard=new T.Mesh(buildShardGeometry(),new T.MeshStandardMaterial({
   map:shardTexture,color:0xd9e4e6,roughness:.2,metalness:.42,side:T.DoubleSide,name:'shard-faceted-glass'
@@ -638,10 +680,26 @@ export function buildThames(root, renderer = null){
  const reflector=createPlanarReflector(renderer,{waterY:0,maxSize:768});
  const water=createWaterMaterial(WATER_PRESETS.thames,{
   waterY:0,
-  pierCount:pierBoxes.length,
+  pierCount:Math.min(16,pierBoxes.length),
   pierBoxes,
   pierAxis
  });
+ // Preserve the fixed water budget: the shader handles 16 local pier wakes.
+ // Refresh its window only when the camera moves into another river section.
+ const pierOrder=pierBoxes.map((_,i)=>i);
+ let pierCell;
+ function syncPiers(camera){
+  const cell=Math.floor(camera.position.x/80);
+  if(cell===pierCell)return;
+  pierCell=cell;
+  const x=(cell+.5)*80;
+  pierOrder.sort((a,b)=>Math.abs(pierBoxes[a].x-x)-Math.abs(pierBoxes[b].x-x));
+  const u=water.uniforms;
+  for(let i=0;i<u.uPierCount.value;i++){
+   u.uPierBoxes.value[i]=pierBoxes[pierOrder[i]];
+   u.uPierAxis.value[i]=pierAxis[pierOrder[i]];
+  }
+ }
  water.name='thames-water';
  const waterMesh=mesh(buildRiverGeometry(northLine,southLine),0,0,0,water);
  waterMesh.name='ThamesWater';
@@ -717,6 +775,7 @@ export function buildThames(root, renderer = null){
    water.userData.sync(time.value,lastEnv,reflector);
   },
   renderReflection(scene,camera,hiddenObjects,quality){
+   syncPiers(camera);
    if(!reflector||!district.visible)return;
    reflector.render(scene,camera,waterMesh,hiddenObjects,quality);
    water.userData.sync(time.value,lastEnv,reflector);

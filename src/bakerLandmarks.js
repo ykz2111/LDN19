@@ -9,6 +9,7 @@
 // consulted as photographs, never redistributed as textures.
 
 import * as THREE from 'three';
+import { BAKER } from './bakerPlan.js';
 import { isMetricSurface, metricBoxes } from './surfaceBoxes.js';
 import { STYLE_FAMILIES, PALETTE } from './palette.js';
 
@@ -145,102 +146,21 @@ export function addBakerLandmarks(scene, S, walls) {
     if (opts.warm) box(at(0.09), y, s, 0.02, h * 0.86, w * 0.9, 0xffffff, 'window-warm');
   }
 
-  // ------------------------------------------------ 1. 221B Baker Street row
-  // Three narrow Georgian townhouses fronting the north arm across x = 88, set
-  // between the Marylebone Road corner and the station's north block. Numbers
-  // rise northwards in reality, so the museum sits at the northern end of the row.
-  const row = { face: 88, back: 104, s0: 2482, s1: 2508, unit: 8.6 };
-  box(86.2, 0.04, 2517.5, 3.6, 0.05, 71, 0xffffff, 'paving');
-  for (let unit = 0; unit < 3; unit++) {
-    const s0 = row.s0 + unit * row.unit;
-    const s1 = s0 + row.unit;
-    const mid = (s0 + s1) / 2;
-    const museum = unit === 0;
-    box(row.face + 8, 8.2, mid, 16, 16.4, row.unit, 0x7d5744, 'brick-red');
-    // Dark painted ground storey, and the stone band that separates it from
-    // the brick above.
-    box(row.face + 8, 2.1, mid, 16.3, 4.2, row.unit + 0.04, museum ? 0x231b16 : 0x2c231d, 'paint-matte');
-    box(row.face + 8, 4.35, mid, 16.36, 0.34, row.unit + 0.08, GEORGIAN.stone, 'stone');
-    // Cornice, parapet and chimney stacks behind it.
-    box(row.face + 8, 16.5, mid, 16.36, 0.3, row.unit + 0.06, GEORGIAN.stone, 'stone');
-    box(row.face + 8, 16.95, mid, 16.2, 0.62, row.unit + 0.02, 0x76503f, 'brick-red');
-    box(row.face + 9.4, 17.55, mid - 1.6, 1.5, 1.7, 1.15, 0x6b4a3a, 'brick-red');
-    box(row.face + 9.4, 17.55, mid + 2.1, 1.5, 1.7, 1.15, 0x6b4a3a, 'brick-red');
-    // Ground-floor shopfront glazing, then the four upper floors.
-    box(87.82, 2.5, mid, 0.05, 2.5, row.unit - 2.6, 0x25404d, 'glass-dark');
-    if (museum) box(87.775, 2.2, mid + 1.7, 0.01, 1.9, 1.5, 0xffffff, 'window-warm');
-    const floors = [
-      { y: 5.95, h: 1.95, w: 1.22 },
-      { y: 9.35, h: 1.85, w: 1.18 },
-      { y: 12.75, h: 1.7, w: 1.14 },
-      { y: 15.45, h: 1.25, w: 1.05 }
-    ];
-    for (const floor of floors) {
-      for (const side of [-1, 1]) {
-        sash(row.face, -1, floor.y, mid + side * 2.15, floor.w, floor.h, {
-          warm: museum && side === 1
-        });
-      }
-    }
-    // Ground-floor doorway and its stone step.
-    box(87.81, 1.32, mid - (museum ? 2.2 : 0), 0.06, 2.64, 1.35, museum ? 0x120f0d : 0x2b2119, 'paint-matte');
-    box(row.face - 0.22, 0.08, mid - (museum ? 2.2 : 0), 0.5, 0.16, 1.8, GEORGIAN.stone, 'stone');
-    if (museum) {
-      // Black iron railings across the lightwell, stopping at the door steps.
-      const railS = (t) => mid - 1.35 + t;
-      for (let t = -3.9; t <= 3.9; t += 0.19) {
-        if (Math.abs(t - -0.85) < 0.9) continue;
-        box(row.face - 0.86, 0.62, railS(t), 0.035, 1.24, 0.035, GEORGIAN.iron, 'metal-dark');
-      }
-      box(row.face - 0.86, 1.22, mid, 0.05, 0.06, row.unit - 0.6, GEORGIAN.iron, 'metal-dark');
-      box(row.face - 0.86, 0.18, mid, 0.05, 0.05, row.unit - 0.6, GEORGIAN.iron, 'metal-dark');
-      // Entrance hood, so the door reads as a small projecting porch.
-      box(row.face - 0.62, 2.95, mid - 2.2, 1.1, 0.16, 2.15, 0x241d18, 'paint-matte');
-      for (const side of [-1, 1]) {
-        box(row.face - 1.1, 1.45, mid - 2.2 + side * 1.0, 0.1, 2.9, 0.1, 0x241d18, 'metal-dark');
-      }
-      // Museum fascia in black with a gilt line, as the frontage carries it.
-      const fascia = makeCanvas(1024, 128, (g, w, h) => {
-        g.fillStyle = '#161412';
-        g.fillRect(0, 0, w, h);
-        g.fillStyle = '#b9965c';
-        g.fillRect(0, h - 7, w, 7);
-        fitText(g, 'SHERLOCK HOLMES MUSEUM', w / 2, h * 0.44, w - 80, 54, '#d9c08a', 700, 'Georgia');
-      });
-      box(87.8, 3.62, mid - 2.2, 0.1, 0.62, 6.2, 0x161412, 'paint-matte');
-      signPlane(fascia, 87.73, 3.62, mid - 2.2, 6.05, 0.56, -Math.PI / 2);
-      const plaque = makeCanvas(256, 128, (g, w, h) => {
-        g.fillStyle = '#f1ece0';
-        g.fillRect(0, 0, w, h);
-        g.strokeStyle = '#2a2723';
-        g.lineWidth = 5;
-        g.strokeRect(6, 6, w - 12, h - 12);
-        fitText(g, '221B', w / 2, h * 0.52, w - 30, 62, '#191715', 800, 'Georgia');
-      });
-      signPlane(plaque, 87.72, 2.98, mid - 2.2, 0.92, 0.46, -Math.PI / 2);
-      // The blue lamp that marks a Grade II listed townhouse.
-      const lampGlass = new THREE.Mesh(
-        new THREE.SphereGeometry(0.15, 28, 20),
-        new THREE.MeshStandardMaterial({
-          color: 0x27509c,
-          emissive: 0x1d4bb0,
-          emissiveIntensity: 1.6,
-          roughness: 0.25,
-          metalness: 0.1
-        })
-      );
-      lampGlass.position.set(row.face - 0.38, 3.15, -(mid + 0.6));
-      group.add(lampGlass);
-      box(row.face - 0.25, 3.15, mid + 0.6, 0.3, 0.1, 0.1, 0x1b1b1b, 'metal-dark');
-    }
+  // 221B is built once on the x=98 terrace by addMaryleboneDetails. Keep
+  // the existing lights and ironwork at that address, clear of the x=94 walk.
+  for (const side of [-1,1]) {
+    const s = 2393 + side * 3.4;
+    for (let i=-10;i<=10;i++) box(96.8, .62, s+i*.2, .035, 1.24, .035, GEORGIAN.iron, 'metal-dark');
+    for (const y of [.18,1.22]) box(96.8,y,s,.05,.06,4.05,GEORGIAN.iron,'metal-dark');
+    box(97.02,3.15,2393+side*1.1,.4,.1,.1,0x1b1b1b,'metal-dark');
+    box(96.83,3.24,2393+side*1.1,.18,.24,.18,0x27509c,'paint');
   }
-  walls.push([row.face, row.back, row.s0, row.s1]);
 
   // ------------------------------------------------ 2. Madame Tussauds
   // On the north side of Marylebone Road, east of Baker Street, facing the
   // University of Westminster across the crossing. Black-and-gold fascia,
   // glazed portal and the canopy over the pavement.
-  const tussauds = { x: 110, s: 2540.4, w: 21 };
+  const tussauds = { x: BAKER.waxX, s: 2540.4, w: 21 };
   box(tussauds.x, 2.75, 2540.45, tussauds.w, 5.5, 0.22, 0x1c1216, 'paint-matte');
   for (let i = -2; i <= 2; i++) {
     const bx = tussauds.x + i * 3.7;
@@ -393,7 +313,7 @@ export function addBakerLandmarks(scene, S, walls) {
   // On the pavement outside the station's Marylebone Road entrance, on its
   // plinth, cast bronze and facing the road. Lathe and sphere profiles at high
   // tessellation, since no scanned statue mesh is available to the project.
-  const statue = { x: 32, s: 2546.6 };
+  const statue = { x: 8, s: 2545 };
   box(statue.x, 0.08, statue.s, 1.9, 0.16, 1.9, PORTLAND.stone, 'stone', true);
   box(statue.x, 0.75, statue.s, 1.32, 1.42, 1.32, 0xd3cdbf, 'stone');
   box(statue.x, 1.5, statue.s, 1.5, 0.14, 1.5, 0xbdb7a8, 'stone');
@@ -404,9 +324,9 @@ export function addBakerLandmarks(scene, S, walls) {
     g.lineWidth = 5;
     g.strokeRect(8, 8, w - 16, h - 16);
     fitText(g, 'SHERLOCK HOLMES', w / 2, h * 0.42, w - 26, 27, '#d6cfa4', 700, 'Georgia');
-    fitText(g, '1854 — 1891', w / 2, h * 0.72, w - 40, 20, '#bfc39a', 600, 'Georgia');
+    fitText(g, '1999', w / 2, h * 0.72, w - 40, 20, '#bfc39a', 600, 'Georgia');
   });
-  signPlane(plaqueTex, statue.x, 0.95, statue.s - 0.69, 0.9, 0.45, Math.PI);
+  signPlane(plaqueTex, statue.x, 0.95, statue.s + 0.69, 0.9, 0.45, Math.PI);
 
   const bronze = new THREE.MeshStandardMaterial({
     color: PALETTE.bronzeDark,
@@ -485,14 +405,14 @@ export function addBakerLandmarks(scene, S, walls) {
   }
   group.add(figure);
 
-  // ------------------------------------------------ 6. Marylebone Circus blade
+  // ------------------------------------------------ 6. Marylebone Road blade
   const circusTex = makeCanvas(512, 160, (g, w, h) => {
     g.fillStyle = '#f6f5f0';
     g.fillRect(0, 0, w, h);
     g.strokeStyle = '#1d242c';
     g.lineWidth = 8;
     g.strokeRect(6, 6, w - 12, h - 12);
-    fitText(g, 'MARYLEBONE CIRCUS', w / 2, h * 0.38, w - 44, 42, '#14181d', 900);
+    fitText(g, 'MARYLEBONE ROAD', w / 2, h * 0.38, w - 44, 42, '#14181d', 900);
     fitText(g, 'BAKER STREET · NW1', w / 2, h * 0.76, w - 52, 28, '#c9261d', 800);
   });
   box(90, 1.68, 2549, 0.11, 3.36, 0.11, 0x232b34, 'metal-dark', true);

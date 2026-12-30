@@ -11,7 +11,7 @@ export const LEVEL_GROUPS = {
     {id:'campus-4',code:'4F',name:'Architecture studios',target:'westminster-studio',travelId:'westminster-studio-interior',arrivalS:1.6,hint:'Gallery stairs left · Fabrication lab right',accent:'#ffda56'},
     {id:'campus-5',code:'5F',name:'Computer gallery',target:'westminster-studio',arrivalS:14,arrivalFloor:3.6,arrivalYaw:Math.PI,hint:'Above the studio · Lift at the centre',accent:'#ffda56'}
   ].map(stop=>({...stop,label:`${stop.code} · ${stop.name}`,tag:`${stop.code} · MARYLEBONE CAMPUS · EST.`}))},
-  arena: { title:'Wembley Arena', stops:[
+  arena: { title:'The SSE Arena, Wembley', stops:[
     {id:'arena-foyer',label:'G · Entrance foyer',target:'wembley-arena'},
     {id:'arena-floor',label:'G · Auditorium floor',target:'wembley-arena-bowl'}
   ]},
@@ -58,8 +58,8 @@ export const PUBLIC_ROOMS = {
   'westminster-library':publicRoom('Library & quiet study',14200,32,30,'library','campus'),
   'westminster-food':publicRoom('Food & student space',14400,28,26,'food','campus'),
   'westminster-teaching':publicRoom('Teaching & seminar rooms',14600,36,32,'teaching','campus'),
-  'wembley-arena':publicRoom('Wembley Arena · Foyer',14800,36,18,'foyer','arena',6),
-  'wembley-arena-bowl':publicRoom('Wembley Arena · Auditorium',15000,64,76,'arena','arena',20),
+  'wembley-arena':publicRoom('The SSE Arena, Wembley · Foyer',14800,36,18,'foyer','arena',6),
+  'wembley-arena-bowl':publicRoom('The SSE Arena, Wembley · Auditorium',15000,64,76,'arena','arena',20),
   'outlet-arcade':publicRoom('London Designer Outlet · Arcade',15200,30,44,'shops','outlet',9.4),
   'outlet-gallery':publicRoom('London Designer Outlet · Upper gallery',15400,30,44,'shops','outlet',9.4),
   'outlet-dining':publicRoom('London Designer Outlet · Dining terrace',15600,30,44,'food','outlet',9.4),

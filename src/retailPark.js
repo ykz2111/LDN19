@@ -71,7 +71,7 @@ function currysFascia() {
   return tex(1024, 256, (g, w, h) => {
     g.fillStyle = '#f5f5f2'; g.fillRect(0, 0, w, h);
     g.fillStyle = '#0b3d91'; g.fillRect(0, 0, w, 20);
-    fitText(g, 'CURYS', w * 0.29, h / 2 + 6, w * 0.42, 148, '#0b3d91', 900);
+    fitText(g, UNITS.currys.sign.split(' ')[0], w * 0.29, h / 2 + 6, w * 0.42, 148, '#0b3d91', 900);
     fitText(g, 'PC WORLD', w * 0.73, h / 2 + 6, w * 0.44, 122, '#1763b6', 800);
   });
 }
@@ -104,7 +104,7 @@ function parkTotem() {
     const rows = [
       ['LIDL', '#0b4ea2', '#ffd400'],
       ['JD SPORTS', '#111214', '#f7d117'],
-      ['CURYS PC WORLD', '#0b3d91', '#ffffff'],
+      [UNITS.currys.sign, '#0b3d91', '#ffffff'],
       ["McDONALD'S", '#b3201d', '#ffc72c']
     ];
     rows.forEach((r, i) => {
@@ -457,7 +457,7 @@ export function buildRetailPark(root, surfaces, walls) {
         k.ibox('satin', 0xe8ebee, sx, Y0 + 0.86, front + 1.15, 0.72, 1.52, 0.7);
         k.icyl('gloss', 0x2c3a45, sx, Y0 + 0.86, front + 0.78, 0.22, 0.05, Math.PI / 2);
       }
-      k.sign(plate(512, 192, '#0b3d91', [['CURYS PC WORLD', 66, 52, '#ffffff', 800], ['LAPTOPS · TV · APPLIANCES', 140, 34, '#ffd400', 700]]),
+      k.sign(plate(512, 192, '#0b3d91', [[UNITS.currys.sign, 66, 52, '#ffffff', 800], ['LAPTOPS · TV · APPLIANCES', 140, 34, '#ffd400', 700]]),
         spec.doorX - 0.2, Y0 + 2.62, front + 0.55, 5.4, 0.72, 0);
     } else if (kind === 'lidl') {
       for (let i = 0; i < 7; i++) trolley(x0 + 2.3 + i * 0.28, front + 1.15, 0);

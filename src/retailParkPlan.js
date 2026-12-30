@@ -43,7 +43,7 @@ export const UNITS = {
   currys: {
     id: 'currys', name: 'Currys PC World', unit: 'Unit 1A',
     address: 'Unit 1A · Stadium Retail Park · HA9 8TS',
-    x0: 27.3, x1: 50.4, front: 165.1, back: 167.1, sign: 'CURYS PC WORLD',
+    x0: 27.3, x1: 50.4, front: 165.1, back: 167.1, sign: 'CURRYS PC WORLD',
     doorX: 38.85, walkIn: false
   },
   jdsports: {
@@ -224,11 +224,11 @@ export function retailParkPlace(x, s) {
 // src/interiors.js).
 export const RETAIL_PARK_DOORS = [
   {
-    id: 'lidl', x: UNITS.lidl.doorX, s: UNITS.lidl.front + 0.15, radius: 3.0,
+    id: 'lidl', x: UNITS.lidl.doorX, s: UNITS.lidl.front - 1.5, radius: 3.0,
     label: 'Lidl', address: 'Unit 3 · Stadium Retail Park · HA9 8TS', shop: true
   },
   {
-    id: 'mcdonalds', x: MCD.doorX, s: MCD.doorS + 0.05, radius: 2.8,
+    id: 'mcdonalds', x: MCD.doorX, s: MCD.doorS - 1.4, radius: 2.8,
     label: "McDonald's", address: 'Stadium Retail Park · Wembley Park Drive · HA9 8TS', shop: true
   }
 ];

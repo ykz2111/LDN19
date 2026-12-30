@@ -22,7 +22,7 @@ export const DIGITAL_BILLBOARDS = [
   { kicker: 'LIVE AT THE O₂ · NORTH GREENWICH', title: 'AUTUMN ARENA SEASON · DOORS 18:30', sub: 'DIRECT ON THE JUBILEE LINE · EVERY 3 MINS', bg: '#0a1936', bar: '#19b6e6', ink: '#ffffff', gold: '#ffda78' },
   { kicker: 'POEMS ON THE UNDERGROUND · 2019', title: '“Silver doors part beneath the Thames—a lantern city hums above.”', sub: 'NEW AUTUMN ANTHOLOGY ON BOARD EVERY TRAIN', bg: '#f6efe0', bar: '#132c54', ink: '#16263d', gold: '#9b0058' },
   { kicker: 'CANARY WHARF · JUBILEE PLACE & CABOT SQUARE', title: 'EVENING DINING, BOOKS & PUBLIC ART', sub: 'ALIGHT AT CANARY WHARF · ESCALATORS TO REUTERS PLAZA', bg: '#102937', bar: '#00a4a7', ink: '#f6f2e9', gold: '#f3cf7a' },
-  { kicker: 'THAMES WALK · WESTMINSTER TO TOWER BRIDGE', title: 'FOUR BRIDGES, TWO BANKS, ONE CONTINUOUS WALK', sub: 'EXIT AT WESTMINSTER, WATERLOO, SOUTHWARK OR LONDON BRIDGE', bg: '#1a2436', bar: '#d4503a', ink: '#ffffff', gold: '#ffd67a' }
+  { kicker: 'THAMES WALK · WESTMINSTER TO TOWER BRIDGE', title: 'SEVEN BRIDGES, TWO BANKS, ONE CONTINUOUS WALK', sub: 'EXIT AT WESTMINSTER, WATERLOO, SOUTHWARK OR LONDON BRIDGE', bg: '#1a2436', bar: '#d4503a', ink: '#ffffff', gold: '#ffd67a' }
 ];
 
 function drawMotif(g, p, w, h) {

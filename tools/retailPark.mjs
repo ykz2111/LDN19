@@ -24,9 +24,10 @@ const walls = [
   })
 ];
 
-// Every door sits on walkable ground, clear of the site's walls on the
-// approach side (the door markers themselves sit on the facade line).
+// The point itself is also the street return after a visit by fast travel.
 for (const door of RETAIL_PARK_DOORS) {
+  assert(retailParkWalk(door.x,door.s), `${door.id} returns outside the walkable pavement`);
+  assert(!blockedByWall(door.x,door.s,walls), `${door.id} returns inside the building`);
   assert(retailParkWalk(door.x, door.s - 0.9), `${door.id} doorstep must be walkable`);
   assert(!blockedByWall(door.x, door.s - 0.9, SHED_WALLS.concat([[MCD.x0, MCD.x1, MCD.s0, MCD.s1]])),
     `${door.id} doorstep is inside a wall`);

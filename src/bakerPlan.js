@@ -16,6 +16,8 @@ export const BAKER = {
   // North pavement: Baker Street Underground station & Chiltern Court frontage (west to Allsop Pl).
   stationFront: 2540,
   stationDoorX: 18,
+  // The former planetarium is the west wing, nearest the station.
+  domeX: -23, waxX: -67, waxBlockX: -68,
   // Baker Street (A41): north-south carriageway west of Chiltern Court (+x is west).
   bakerX: 84,
   chilternStX: 36,
@@ -44,8 +46,8 @@ export function nearBakerEntry(x, s) {
 export const BAKER_STOPS = [
   BAKER_ENTRIES[0],
   { id: 'campus', name: 'University of Westminster', x: BAKER.uniDoorX, s: BAKER.uniFront - 4, type: 'podium' },
-  { id: 'wax', name: 'Madame Tussauds', x: -47, s: 2546, type: 'theatre' },
-  { id: 'dome', name: 'Planetarium', x: -84, s: 2546, type: 'theatre' },
+  { id: 'wax', name: 'Madame Tussauds', x: BAKER.waxX, s: 2546, type: 'theatre' },
+  { id: 'dome', name: '4D cinema · Former London Planetarium', x: BAKER.domeX, s: 2546, type: 'theatre' },
   { id: 'holmes', name: 'Sherlock Holmes statue', x: 8, s: 2548, type: 'theatre' },
   { id: 'museum', name: '221B Baker Street', x: 94, s: 2393, type: 'theatre' },
   ...parkStops,

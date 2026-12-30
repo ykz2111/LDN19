@@ -45,7 +45,7 @@ export const DOORS = [
   ...groceryDoors,
   // Stadium Retail Park: Lidl Unit 3 and McDonald's (STADIUM_RETAIL_PARK.md).
   ...RETAIL_PARK_DOORS,
-  {id:'wembley-arena',x:SURVEY.ovoArena.x+3.6,s:538,radius:2.7,label:'Wembley Arena',address:'Arena Square · Public foyer',theatre:true},
+  {id:'wembley-arena',x:SURVEY.ovoArena.x+3.6,s:538,radius:2.7,label:'The SSE Arena, Wembley',address:'Arena Square · Public foyer',theatre:true},
   {id:'outlet-arcade',x:OUTLET_PORTAL.x,s:OUTLET_FRONT-1.1,radius:2.7,label:'London Designer Outlet',address:'Main arcade · Cinema',outlet:true},
   // London Designer Outlet's late-2019 first row. Each door stands on the
   // forecourt just in front of its own modelled shopfront (see OUTLET.md).

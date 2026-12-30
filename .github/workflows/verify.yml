@@ -14,7 +14,7 @@ jobs:
           node-version: 24
       - name: Node geometry, physics, weather, park, Thames, Wharf, Tube and photo checks
         run: |
-          for f in tools/ai.mjs tools/physics.mjs tools/weather.mjs tools/flats.mjs tools/regents.mjs tools/thames.mjs tools/wharf.mjs tools/tube.mjs tools/photoSurfaces.mjs; do
+          for f in tools/ai.mjs tools/physics.mjs tools/weather.mjs tools/flats.mjs tools/retailPark.mjs tools/regents.mjs tools/thames.mjs tools/wharf.mjs tools/tube.mjs tools/photoSurfaces.mjs; do
             echo "=== $f ==="
             node "$f"
           done

@@ -537,7 +537,7 @@ const VIEWS = [
   { id:'night-station', type:'street', x:6, s:2550, yaw:Math.PI-.39, pitch:.1, evening:true },
   { id: 'bollard-pair', label: 'Olympic Way crossing bollard pair', type: 'street', x: 15.7, s: 227, yaw: Math.PI, pitch: -.18 },
   { id: 'asset-trial', label: 'Two generated figures at Baker Street', type: 'street', x: -47, s: 2550, yaw: Math.PI, pitch: -.08 },
-  { id: 'marylebone', label: 'Tussauds and Planetarium', type: 'street', x: -40, s: 2589, yaw: Math.PI+0.46, pitch: 0.2 },
+  { id: 'marylebone', label: 'Tussauds and former planetarium', type: 'street', x: -40, s: 2589, yaw: Math.PI+0.46, pitch: 0.2 },
   { id: 'holmes', label: 'Station forecourt', type: 'street', x: 6, s: 2550, yaw: Math.PI-0.39, pitch: 0.12 },
   { id: 'museum', label: '221B Baker Street', type: 'street', x: 83, s: 2393, yaw: Math.PI/2, pitch: 0.26 },
   { id:'gate',type:'street',x:56,s:2300,yaw:-2.75,pitch:.055,compare:true },
@@ -1516,7 +1516,11 @@ async function main() {
         s.localMap.selectDestination(stop.id);
         return s.allowed(stop.x,stop.s) && Number.isFinite(s.localMap.route?.distance);
       });
-      check('thames-stops',connected && s.localMap.destinations.length===15,'All riverside destinations are routable and walkable.');
+      const stationPins=s.localMap.destinations.filter(p=>p.type==='station');
+      const {nearbyStation}=await import('./src/tube.js');
+      check('thames-stops',connected && s.localMap.destinations.length===18 &&
+        stationPins.map(p=>nearbyStation(p)).sort((a,b)=>a-b).join(',')==='12,13,14,15',
+        'River landmarks, approaches and Jubilee entrances are routable and walkable.');
       s.localMap.selectDestination('river-engines');
       check('thames-route',s.localMap.zone==='river' && s.localMap.route?.distance>3500,
         'Route from Westminster to the Engine Rooms using the bank and bridge network.');

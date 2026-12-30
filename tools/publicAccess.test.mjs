@@ -297,3 +297,28 @@ test('all campus travel rows enter a supported destination and leave at M35',asy
   assert.equal(new Set(routes.map(r=>r.id)).size,9);
   assert.deepEqual([...seen].sort(),['1F','2F','3F','4F','5F','G','P1','P3']);
 });
+
+
+
+test('Stadium Retail Park routes join Olympic Way to both shop doors without a wall crossing', async () => {
+  const { RETAIL_PARK_DOORS, retailParkWalk, SHED_WALLS, MCD, PARKED_CARS, DRIVE_CARS } = await import('../src/retailParkPlan.js');
+  const walls = [...SHED_WALLS, [MCD.x0,MCD.x1,MCD.s0,MCD.s1]];
+  for (const {x,s,yaw} of [...PARKED_CARS,...DRIVE_CARS]) {
+    const [w,d] = Math.abs(Math.cos(yaw)) > .5 ? [1.08,2.42] : [2.42,1.08];
+    walls.push([x-w,x+w,s-d,s+d]);
+  }
+  for (const door of RETAIL_PARK_DOORS) {
+    const map = Object.assign(Object.create(LocalMap.prototype), {zone:false,player:{},destination:door});
+    map.update(0, 230, 0);
+    assert.ok(map.route && !map.route.transfer, `No direct walk to ${door.id}`);
+    const points = map.route.points;
+    for (let i=1;i<points.length;i++) {
+      const a=points[i-1], b=points[i], steps=Math.ceil(Math.hypot(a.x-b.x,a.s-b.s)*4);
+      for(let j=0;j<=steps;j++) {
+        const x=a.x+(b.x-a.x)*j/steps,s=a.s+(b.s-a.s)*j/steps;
+        assert.ok(x<=16.5 || retailParkWalk(x,s),`Pavement gap at ${x}, ${s}`);
+        assert.ok(!walls.some(([l,r,t,u])=>x>l&&x<r&&s>t&&s<u),`Obstruction at ${x}, ${s}`);
+      }
+    }
+  }
+});

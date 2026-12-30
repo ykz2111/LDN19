@@ -1,7 +1,7 @@
 import { Minimap } from './minimap.js';
 import { lake, paths, roads } from './regentsPlan.js';
 import {riverside, walks, stops as riverStops} from './thamesPlan.js';
-import {atWharf,mallStops,surfaceStops,paths as estatePaths,mallPaths} from './wharfPlan.js';
+import {atWharf,mallStops,surfaceStops,paths as estatePaths,mallPaths,origin,towers} from './wharfPlan.js';
 import { BAKER, BAKER_STOPS, BAKER_WALKS, bakerStreetAt } from './bakerPlan.js';
 import { bakerBlocked } from './bakerStreet.js';
 import { addButton, addText, setDirectoryOpen } from './hud.js';
@@ -17,8 +17,8 @@ const stationWalk={name:'Bridge Road entrance',width:0,points:[[0,-17.5],[0,-12.
 // Stadium Retail Park: from Olympic Way into the east strip, the shop footway
 // and the car park / McDonald's forecourt.
 const retailPaths = [
-  { name: 'Stadium Retail Park footway', width: 0, points: [[0, 196], [19.5, 196], [19.5, 163], [96, 163]] },
-  { name: 'Stadium Retail Park car park', width: 0, points: [[99.2, 163], [99.6, 128], [104, 122], [117.5, 124.6]] }
+  { name: 'Stadium Retail Park footway', width: 0, points: [[0, 219], [20, 219], [20, 163.5], [100.8, 163.5]] },
+  { name: 'Stadium Retail Park car park', width: 0, points: [[100.8, 163.5], [100.8, 126.5], [106, 121], [117.5, 125.4]] }
 ];
 const MAP_PATHS = [
   stationWalk,
@@ -71,7 +71,7 @@ const ZONE_ROADS = [
 ];
 const ZONE_LABELS = [
   ['REGENT’S PARK',-150,2000], ['221B',105,2385], ['BAKER ST',84,2445],
-  ['BOATING LAKE',-112,2298], ['MADAME TUSSAUDS',-123,2518],
+  ['BOATING LAKE',-112,2298], ['MADAME TUSSAUDS',BAKER.waxBlockX,2518],
   ['MARYLEBONE ROAD',-192,2568], ['WESTMINSTER',-24,2625],
   ['CHILTERN COURT',44,2522], ['BAKER STREET STATION',18,2502]
 ];
@@ -270,7 +270,7 @@ const STREET_LABELS = [
   ['NORTH END ROAD', -132, 118], ['FULTON ROAD', -65, 224],
   ['EMPIRE WAY', 258, 254], ['OLYMPIC WAY', 0, 395], ['OLYMPIC STEPS', 0, 598],
   ['EXHIBITION WAY', 112, 420], ['ENGINEERS WAY', 45, 466],
-  ['ARENA SQUARE', 225, 558], ['LAKESIDE WAY', 278, 578],
+  ['SSE ARENA', 238, 494], ['ARENA SQUARE', 225, 558], ['LAKESIDE WAY', 278, 578],
   ['WEMBLEY PARK BLVD', 350, 622], ['LONDON DESIGNER OUTLET', 380, 682],
   ['WEMBLEY PARK DRIVE', 172, 86], ['STADIUM RETAIL PARK', 66, 146],
   ['WEMBLEY STADIUM', -1.4, 786.6]
@@ -344,9 +344,13 @@ export class LocalMap {
     const estate=zone==='estate'||zone==='mall';
     this.destination = this.route = this.routeOrigin = null;
     this.destinations = zone==='mall' ? mallStops : estate ? surfaceStops : river ? riverStops : zone ? BAKER_STOPS : this.wembleyStops;
-    const map = this.map = estate ? {left:65,top:15,west:180,north:3840,scale:2.2} : river ? {left:32,top:50,west:-10700,north:5550,scale:.235} : zone ? ZONE_MAP : MAP;
+    const map = this.map = estate ? {left:104,top:144,west:180,north:3840,scale:2.2} : river ? {left:32,top:50,west:-10700,north:5550,scale:.235} : zone ? ZONE_MAP : MAP;
     const streets = estate ? (zone==='mall'?mallPaths:estatePaths) : river ? walks : zone ? ZONE_ROADS : MAP_PATHS;
     const water = river ? [...walks[0].points,...walks[1].points.slice().reverse()] : zone===true ? lake : null;
+    const dockPlan = zone==='estate' ? [[-180,origin-134,360,24],[-180,origin+112,360,60]].map(([x,s,w,d])=>{
+      const p=mapPoint(x+w,s,map);
+      return `<rect x="${p.x}" y="${p.y}" width="${w*map.scale}" height="${d*map.scale}" fill="#235783"/>`;
+    }).join('') : '';
     this.minimap.district(zone,streets,water,this.destinations);
     const touch = this.touch;
     const district = estate ? 'Canary Wharf · '+(zone==='mall'?'B1':'E14') : river ? 'Thames Walk' : zone ? 'Marylebone · Zone 1' : 'Wembley Park · HA9';
@@ -358,7 +362,10 @@ export class LocalMap {
     const minS = Math.min(tl.s, br.s), maxS = Math.max(tl.s, br.s);
     // Building footprints come from the same wall rectangles the walker collides
     // with, so the map shows real urban grain rather than roads on blank paper.
-    const buildingRects = (!zone || zone === true) ? this.walls
+    const buildingRects = zone==='estate' ? towers.map(([x,z,w,d])=>{
+      const p=mapPoint(x+w/2,origin+z-d/2,map);
+      return `<rect x="${p.x}" y="${p.y}" width="${w*sx}" height="${d*sx}"/>`;
+    }).join('') : (!zone || zone === true) ? this.walls
       .filter(([a, b, c, d]) => b - a >= 4 && d - c >= 4 && b > minX && a < maxX && d > minS && c < maxS)
       .slice(0, 600)
       .map(([a, b, c, d]) => {
@@ -375,11 +382,12 @@ export class LocalMap {
         <div class="local-map-stage">
           <svg class="local-map-svg ${zone ? 'zone-map'+(zone===true?' zone-map--baker':'') : ''}" viewBox="${river ? '0 0 1000 430' : zone ? '0 0 1000 1000' : '0 0 548 650'}" role="img" aria-label="Local street map of ${district} with your heading and destination markers">
             <rect class="local-map-canvas" x="0" y="0" width="100%" height="100%" rx="12"/>
+            ${dockPlan}
             ${buildingRects ? `<g class="map-buildings" aria-hidden="true">${buildingRects}</g>` : ''}
             ${zone === true ? `<path class="map-park" d="${pathData(PARK_LAWN.map(([x,s])=>({x,s})),map)}Z"/>` : ''}
             ${estate ? '' : river ? `<path fill="#316681" d="${pathData([...walks[0].points,...walks[1].points.slice().reverse()].map(([x,s])=>({x,s})),map)}Z"/>` : zone ? `<path fill="#316681" d="${pathData(lake.map(([x,s])=>({x,s})),map)}Z"/>` : `<ellipse cx="${mapPoint(-1.4, 786.6).x.toFixed(1)}" cy="${mapPoint(-1.4, 786.6).y.toFixed(1)}" rx="${(151 * MAP.scale).toFixed(1)}" ry="${(128 * MAP.scale).toFixed(1)}" fill="rgba(166,29,36,0.12)" stroke="rgba(230,234,239,0.42)" stroke-width="2" aria-hidden="true"/>`}
             <g aria-hidden="true">${streetSvg(streets, map)}</g>
-            <g class="map-street-names" aria-hidden="true">${(estate ? [] : river ? [['THAMES',-13000,5820]] : zone ? ZONE_LABELS : STREET_LABELS).map(([name, x, s]) => {
+            <g class="map-street-names" aria-hidden="true">${(zone==='estate' ? [['NORTH DOCK',29,3878],['SOUTH DOCK',-94,4132],['CABOT SQUARE',91,3937],['JUBILEE PARK',-111,4035]] : estate ? [] : river ? [['THAMES',-13000,5820],['SOUTH BANK',-11840,6380],['BANKSIDE',-12840,6100],['CITY OF LONDON',-13240,5620]] : zone ? ZONE_LABELS : STREET_LABELS).map(([name, x, s]) => {
               const p = mapPoint(x, s, this.map);
               return `<text class="map-street-label" x="${p.x.toFixed(1)}" y="${p.y.toFixed(1)}">${name}</text>`;
             }).join('')}</g>

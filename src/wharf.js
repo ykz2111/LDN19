@@ -513,11 +513,12 @@ export function buildWharf(surfaces = null, renderer = null) {
     { core: 0x899ca6, podium: 'granite', trim: 'metal-bright', bay: 5.2, lobbyH: 6.4 }, // One Canada Square
     { core: 0x3b6379, podium: 'granite', trim: 'metal-bright', bay: 4.8, lobbyH: 6.0 }, // 8 Canada Square
     { core: 0x335a72, podium: 'stone', trim: 'metal', bay: 4.6, lobbyH: 6.0 },          // 25 Canada Square
-    { core: 0x456b7d, podium: 'granite', trim: 'metal-bright', bay: 4.8, lobbyH: 5.8 }, // 10 Upper Bank St
+    { core: 0x456b7d, podium: 'granite', trim: 'metal-bright', bay: 4.8, lobbyH: 5.8 }, // 25 Bank Street
     { core: 0x627782, podium: 'stone', trim: 'metal-dark', bay: 4.5, lobbyH: 5.8 },     // Cabot Square
     { core: 0x556c78, podium: 'stone', trim: 'metal-dark', bay: 4.8, lobbyH: 5.6 },     // North Colonnade
     { core: 0x4b6372, podium: 'granite', trim: 'metal', bay: 5.0, lobbyH: 5.6 },        // Churchill Place
-    { core: 0x526b7a, podium: 'stone', trim: 'metal-bright', bay: 4.6, lobbyH: 5.6 }    // Westferry Circus
+    { core: 0x526b7a, podium: 'stone', trim: 'metal-bright', bay: 4.6, lobbyH: 5.6 },   // Westferry Circus
+    { core: 0x3e6475, podium: 'granite', trim: 'metal', bay: 4.8, lobbyH: 5.8 }          // 10 Upper Bank Street
   ];
 
   // Helper to emit local boxes into KitMeshWriter in estate local (x, y, s) coordinates

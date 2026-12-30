@@ -2,7 +2,7 @@
 
 ## World overview · November 2019
 
-Start in [Wembley Park](../worldbuilding/locations/wembley-park.md), walk through Arena Square to the outlet or Quadrant Court, or take the Metropolitan or Jubilee to Baker Street for [Marylebone campus](../worldbuilding/locations/marylebone-campus.md). The Jubilee continues to North Greenwich. The older checks below are historical. The playable river portals at Westminster, Waterloo, Southwark and London Bridge use compressed approaches; the latter three do not imply measured real-world station footprints. Canary Wharf has a rail connection at B1 and street level.
+Start in [Wembley Park](../worldbuilding/locations/wembley-park.md), walk through Arena Square to the outlet or Quadrant Court, or take the Metropolitan or Jubilee to Baker Street for [Marylebone campus](../worldbuilding/locations/marylebone-campus.md). The Jubilee continues to North Greenwich. The older checks below are historical. The [area comparison and corrections](MAP_FIDELITY_PASS.md#real-world-comparison) use TfL station reference points for Westminster, Waterloo, Southwark and London Bridge. The connecting streets are simplified, not measured station footprints. Canary Wharf has a rail connection at B1 and street level.
 
 [Tesco’s store record](https://www.tesco.com/store-locator/wembley/quadrant-court) distinguishes the Empire Way shop from Wembley Stadium Express. The address is confirmed; the assumed period fit-out, exact threshold, walking distances and historical tenancy dates are not independently verified. Public interiors, stair landings and canopy placement are representative. The arcade display windows do not give access to independent shops; use the four existing outside shop doors.
 

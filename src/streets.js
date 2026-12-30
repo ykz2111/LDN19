@@ -186,7 +186,7 @@ export function streets({ face, flush }) {
   blade(-17.8, 232, 'FULTON ROAD', '‹   Scape Wembley');
   blade(18.0, 482, 'ENGINEERS WAY', 'Civic Centre  ·  Arena  ›');
   blade(71, 463, 'EXHIBITION WAY', "Sainsbury’s Local", true);
-  blade(160, 566, 'ARENA SQUARE', 'Wembley Arena  ·  LDO  ›');
+  blade(160, 566, 'ARENA SQUARE', 'SSE Arena  ·  LDO  ›');
   blade(334,582,'LAKESIDE WAY','Quadrant Court  ·  Outlet  ›');
   blade(390,634,'QUADRANT COURT','Tesco Express  ›');
   for (const [x, s, text] of [[-156, 223, 'ALBION WAY'], [-158, 158, 'NORTH END ROAD'], [219, 219, 'EMPIRE WAY'], [179, 236, 'HARBUTT ROAD'], [205, 565, 'ARENA SQUARE']]) {

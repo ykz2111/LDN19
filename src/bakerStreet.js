@@ -62,7 +62,7 @@ export function bakerBlocked(x, s) {
   if (parkAt(x,s) && parkBlocked(x,s)) return true;
   if (x > 98 && x < 120 && s > 2345 && s < 2508) return true;
   if (x > 47 && x < 71 && s > 2325 && s < 2506) return true;
-  if (x < -68 && x > -132 && s > 2508 && s < stationFront) return true;
+  if (x < -38 && x > -132 && s > 2508 && s < stationFront) return true;
   if (x < -119 && s > 2596 && s < 2670) return true;
   // University of Westminster (35 Marylebone Rd): four building bars around a covered courtyard.
   // Positioned east of Baker Street & Chiltern Street (x = -76..28), clear of road carriageways.
@@ -83,8 +83,8 @@ export function bakerBlocked(x, s) {
   }
   // Chiltern Court mansion block at the Baker Street / Marylebone Road corner (x = 44..71).
   if (x >= 44 && x < 71 && s < stationFront - 0.35 && s > stationFront - 34) return true;
-  // North Marylebone block east of Allsop Place (opposite 35 Marylebone Rd).
-  if (x < -8 && x > -68 && s < stationFront - 0.35 && s > stationFront - 32) return true;
+  // The cinema drum has curved walls rather than the old rectangular footprint.
+  if (Math.hypot(x-BAKER.domeX,s-2525)<15.2) return true;
   // NW Baker Street corner mansion block, west of Baker Street north arm (+x is west).
   if (x > 98 && x < 138 && s < stationFront - 0.35 && s > stationFront - 32) return true;
   // SW Baker Street brick terrace, west of Baker Street south arm (+x is west).
@@ -388,7 +388,7 @@ export function buildBakerStreetScene(scene, surfaces) {
   // D. North Marylebone Block east of Allsop Place (Madame Tussauds frontage, opposite 35 Marylebone Rd)
   addBakerBuilding({
     seed: 3504,
-    x: -38,
+    x: BAKER.waxBlockX,
     s: stationFront - 16,
     width: 60,
     depth: 32,

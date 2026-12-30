@@ -308,7 +308,7 @@ export function buildPublicRoom(id,surfaces,spec){
     }else{
       for(const x of [-16,16])k.ibox('metal',0x272d32,x,9,d-10,.5,18,.5);
       k.ibox('metal',0x272d32,0,18,d-10,32,.5,.5);
-      plaque(k,'WEMBLEY ARENA',0,10,d-.3,24);
+      plaque(k,'THE SSE ARENA, WEMBLEY',0,10,d-.3,24);
       for(let s=10;s<d;s+=10)k.ibox('matte',0xbcbab1,0,h-.6,s,w,.8,.6);
     }
     for(const side of [-1,1])plaque(k,'EXIT · FOYER',side*(w/2-3),2.5,2,4,Math.PI);

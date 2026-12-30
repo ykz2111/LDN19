@@ -89,7 +89,7 @@ const ZONES = {
   bakerAndWestminster: {
     center: [0, 2568],
     loops: [
-      [[-54, 2549], [66, 2549], [66, 2546], [-54, 2546]], // North pavement (Station / Chiltern Ct / Tussauds)
+      [[-74, 2549], [66, 2549], [66, 2546], [-74, 2546]], // North pavement (Station / Chiltern Ct / Tussauds)
       [[-64, 2589], [22, 2589], [22, 2586], [-64, 2586]], // South pavement (35 Marylebone Rd)
       [[-24, 2549], [-24, 2589], [18, 2589], [18, 2549]]  // Pedestrian crossings & Marylebone pavements
     ],
@@ -461,7 +461,7 @@ export class WorldPopulation {
     ]) {
       for (let i = 0; i < 4; i++) this._spawnWalker('tourist', loop, 1.08);
     }
-    for (const spot of [[96,2391],[96,2395],[-45,2544],[-49,2544],[10,2545]]) {
+    for (const spot of [[96,2391],[96,2395],[-65,2544],[-69,2544],[10,2545]]) {
       this._spawnIdle('tourist', spot);
     }
     for (const spot of ZONES.bakerAndWestminster.spots) {
