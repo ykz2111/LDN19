@@ -27,6 +27,7 @@ import {
   terrainY
 } from './coords.js';
 import { addTerrain } from './terrain.js';
+import { addWealdstoneBrook } from './brook.js';
 import { addStadium } from './stadium.js';
 import { addWestPrecinct } from './westPrecinct.js';
 import { addDistrictBuildings } from './buildings.js';
@@ -201,6 +202,7 @@ export function build(scene, renderer) {
 
   // ------------------------------------------------ Major World Layers
   addTerrain({ root: scene, textures: surfaces });
+  addWealdstoneBrook({ root: wembleyStatic, surfaces });
   const stadium=addStadium({ root: scene, textures: surfaces, registerNight });
   addWestPrecinct({ root: wembleyStatic, textures: surfaces, registerNight });
   const arenaX=SURVEY.ovoArena.x, arenaY=terrainY(arenaX,534);

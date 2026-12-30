@@ -168,6 +168,9 @@
 .map-street-outline {stroke:#172330}
 .map-street {stroke:#b7c8ce}
 .map-street-walk {stroke:#92aab5}
+.map-watercourse {stroke:#57a7c2}
+.map-buried-water {stroke:#93a8ac}
+.map-park-edge {stroke:#b8a57c}
 .local-map-svg .map-street-label {fill:#fff;stroke:var(--ink);stroke-width:2px;paint-order:stroke;letter-spacing:.2px}
 .zone-map .map-street-label {stroke-width:4px}
 .map-marker {cursor:pointer}

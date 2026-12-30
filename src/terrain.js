@@ -103,6 +103,58 @@ export function addTerrain({ root, textures }) {
   terrainMesh.receiveShadow = true;
   group.add(terrainMesh);
 
+  // Continue the heightfield north of the playable Wembley basin so Barn Hill
+  // reads as a distant skyline rather than an expansion of the walkable district.
+  const northRows = 32;
+  const northReach = 720;
+  const northCount = (N + 1) * (northRows + 1);
+  const northPos = new Float32Array(northCount * 3);
+  const northUv = new Float32Array(northCount * 2);
+  const northCol = new Float32Array(northCount * 3);
+  for (let j = 0; j <= northRows; j++) {
+    const s = centerS - halfSpan - northReach + (j / northRows) * northReach;
+    for (let i = 0; i <= N; i++) {
+      const u = (i / N) * 2 - 1;
+      const x = centerX + warpCoord(u, halfSpan, 0.26);
+      const y = terrainY(x, s);
+      const idx = j * (N + 1) + i;
+      northPos[idx * 3] = x;
+      northPos[idx * 3 + 1] = y;
+      northPos[idx * 3 + 2] = -s;
+      northUv[idx * 2] = x * 0.04;
+      northUv[idx * 2 + 1] = s * 0.04;
+
+      const dist = Math.hypot(x - 40, s - 420);
+      const dp = (dist - 880) / 360;
+      const inPark = Math.exp(-(dp * dp));
+      const hillMix = Math.min(1, Math.max(0, (y - 6) / 28));
+      const greenMix = Math.min(1, (dist - 490) / 320);
+      cTmp.copy(urbanDark).lerp(parkGrass, greenMix * (0.55 + 0.35 * inPark)).lerp(hillGrass, hillMix * 0.7);
+      northCol[idx * 3] = cTmp.r;
+      northCol[idx * 3 + 1] = cTmp.g;
+      northCol[idx * 3 + 2] = cTmp.b;
+    }
+  }
+  const northIndices = new Uint32Array(N * northRows * 6);
+  let northK = 0;
+  for (let j = 0; j < northRows; j++) {
+    for (let i = 0; i < N; i++) {
+      const a = j * (N + 1) + i, b = a + 1, c = a + N + 1, d = c + 1;
+      northIndices[northK++] = a; northIndices[northK++] = b; northIndices[northK++] = c;
+      northIndices[northK++] = b; northIndices[northK++] = d; northIndices[northK++] = c;
+    }
+  }
+  const northGeo = new THREE.BufferGeometry();
+  northGeo.setAttribute('position', new THREE.BufferAttribute(northPos, 3));
+  northGeo.setAttribute('uv', new THREE.BufferAttribute(northUv, 2));
+  northGeo.setAttribute('color', new THREE.BufferAttribute(northCol, 3));
+  northGeo.setIndex(new THREE.BufferAttribute(northIndices, 1));
+  northGeo.computeVertexNormals();
+  const northMesh = new THREE.Mesh(northGeo, groundMat);
+  northMesh.name = 'northern hill backdrop';
+  northMesh.receiveShadow = true;
+  group.add(northMesh);
+
   // ----------------------------- Railway cutting brick retaining walls (north of Bridge Rd)
   const wallMap = textures?.materials?.['brick-grey']?.map?.clone();
   wallMap?.repeat.set(80, 3);

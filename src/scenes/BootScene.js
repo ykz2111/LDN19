@@ -39,6 +39,7 @@ import {TeleportMenu} from '../teleport.js';
 import {marketWalk} from '../olympic2019.js';
 import {retailParkWalk,inRetailPark,retailParkPlace,RETAIL_LABEL} from '../retailParkPlan.js';
 import {BAKER,bakerStreetAt,bakerPlace,bakerBlocked} from '../bakerStreet.js';
+import {brookBlockedAt} from '../brookPlan.js';
 import {soundDispose, sound, soundUnlock, soundAttachListener, soundTick, soundPosition, soundAmbient} from '../sounds.js';
 import {radioLocation, radioPlayback, radioUnlock, radioTick, radioDispose} from '../radio.js';
 import {haptic} from '../haptics.js';
@@ -787,6 +788,7 @@ export class BootScene extends Scene {
  }
  allowed(x,s){
   if(this.festive?.blocks(this.world.festiveWorld,x,s,this.x,this.s))return false;
+  if(brookBlockedAt(x,s))return false;
   if(riverside(x,s))return riverFloor(x,s,this.upperBridge)!==null;
   if(atWharf(s))return walkable(x,s,this.y);
   if(bakerStreetAt(x,s)){

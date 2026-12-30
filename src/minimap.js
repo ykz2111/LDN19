@@ -35,7 +35,7 @@ export class Minimap {
   district(zone,streets,water,stops){
     this.zone=zone;
     this.zoom=zone==='river' ? .42 : zone==='mall' ? 1.25 : .84;
-    this.roads=streets.map(({points,width})=>({line:path(points),size:width?Math.max(6,width*.63):4.5}));
+    this.roads=streets.map(({points,width,name})=>({line:path(points),name,size:width?Math.max(6,width*.63):4.5}));
     this.water=water && path(water);
     this.stops=stops;
     this.tileX=null;
@@ -68,8 +68,8 @@ export class Minimap {
     }
     ctx.lineJoin=ctx.lineCap='round';
     for(const outline of [true,false]){
-      for(const {line,size} of this.roads){
-        ctx.strokeStyle=outline?'#18232b':size<5?'#90a4ae':'#ced7d9';
+      for(const {line,size,name} of this.roads){
+        ctx.strokeStyle=outline?'#18232b':name==='Wealdstone Brook'?'#55a6bd':name==='Regent’s Park rail edge'?'#d3c69f':name==='Buried Tyburn · estimated'?'#82969a':size<5?'#90a4ae':'#ced7d9';
         ctx.lineWidth=(size+(outline?3:0))/this.zoom;ctx.stroke(line);
       }
     }

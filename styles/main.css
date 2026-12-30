@@ -185,6 +185,9 @@ html, body {
 .map-street-outline{fill:none;stroke:#c9c8c2;stroke-linecap:round;stroke-linejoin:round}
 .map-street{fill:none;stroke:#fffefa;stroke-linecap:round;stroke-linejoin:round}
 .map-street-walk{fill:none;stroke:#d8d1c4;stroke-linecap:round;stroke-linejoin:round}
+.map-watercourse{fill:none;stroke:#4b91a8;stroke-linecap:round;stroke-linejoin:round}
+.map-buried-water{fill:none;stroke:#789196;stroke-dasharray:5 5;stroke-linecap:round;stroke-linejoin:round}
+.map-park-edge{fill:none;stroke:#877a5a;stroke-linecap:round;stroke-linejoin:round}
 .map-street-label{fill:#707773;font:700 7px -apple-system,system-ui,sans-serif;letter-spacing:.8px;text-anchor:middle}
 .map-route{fill:none;stroke:#d84b42;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 1px #7a302b55)}
 .map-route.is-drawing{stroke-dasharray:1;stroke-dashoffset:1;animation:map-route-draw .7s cubic-bezier(.22,1,.36,1) forwards}

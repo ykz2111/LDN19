@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {waterfowl} from './parkBirds.js';
 import {plantTree,plantRushes,roseBush} from './parkPlants.js';
-import { lakeLevel, lake, paths, roads, approach, spans, deckHeight, props, fences, garden, inLake } from './regentsPlan.js';
+import { lakeLevel, lake, paths, roads, approach, spans, deckHeight, props, fences, garden, inLake, PARK_BOUNDARY_RAILS, parkRailSections } from './regentsPlan.js';
 import { createCellStreamer } from './districtCells.js';
 import {
   WATER_PRESETS,
@@ -512,6 +512,18 @@ export function buildPark(root,lamps,renderer=null){
     fixed.box(p.x,.059,-p.z,3.8,.008,.37,0xf5ebcf,yaw);
   }
   bridges(fixed);
+  for(const line of PARK_BOUNDARY_RAILS){
+    for(const [a,b] of parkRailSections(line)){
+      const start=point(a),end=point(b),length=start.distanceTo(end);
+      const count=Math.max(1,Math.ceil(length/2.4));
+      for(let j=0;j<=count;j++){
+        const p=start.clone().lerp(end,j/count);
+        fixed.box(p.x,.56,-p.z,.075,1.12,.075,iron);
+      }
+      fixed.beam(point(a,.32),point(b,.32),.055,.055,iron);
+      fixed.beam(point(a,1.02),point(b,1.02),.075,.075,iron);
+    }
+  }
   gates(fixed);
   fixed.finish();
   const cellStreamer=stream(root,lamps), swim=waterfowl(root,waterMat.uniforms);

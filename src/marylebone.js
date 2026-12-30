@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BAKER } from './bakerPlan.js';
+import { addMaryleboneGrid } from './maryleboneGrid.js';
 
 // The northern blocks meet the Park Road fork. All box
 // details feed the street's existing material batches, including the railings.
@@ -140,6 +141,7 @@ export function addMaryleboneDetails({ group, box, addBakerBuilding, signPlane, 
   box(waxBlockX, 12.86, 2540.32, 60, 0.58, 1.38, cream, 'stone');
   // The ticket kiosk, entrance and canopy are fitted once by bakerLandmarks.
 
+  addMaryleboneGrid({ box });
   addStreetFurniture({ box, label });
 }
 

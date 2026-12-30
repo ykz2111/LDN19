@@ -2,6 +2,7 @@ import { riverside, floor as riverFloor } from './thamesPlan.js';
 import { atWharf } from './wharfPlan.js';
 import { parkAt, parkFloor } from './regentsPlan.js';
 import { m35Floor } from './bakerPlan.js';
+import { WEALDSTONE_BROOK, WEMBLEY_HILLS, brookCrossingAt, distanceToPolyline } from './brookPlan.js';
 
 // Authoritative WGS84-to-local projection and surveyed terrain elevations for
 // Wembley Park (contemporary real-world baseline).
@@ -189,6 +190,31 @@ export function terrainY(x, s) {
     const barnHill = 32 * Math.exp(-sq((x + 1100) / 520) - sq((s + 680) / 480));
     const gentleHills = 16 * Math.sin(x * 0.0021) * Math.cos(s * 0.0018) + 10;
     y += farBlend * (harrow + barnHill + Math.max(0, gentleHills) * 0.4);
+  }
+
+  // Estimated northern skyline relief. Barn Hill's 86 m figure is official;
+  // its local placement and rendered rise are deliberately not a survey.
+  const barn = WEMBLEY_HILLS.barnHill;
+  if (Math.abs(x - barn.x) < barn.radiusX * 3 && Math.abs(s - barn.s) < barn.radiusS * 3) {
+    y += barn.rise * Math.exp(-sq((x - barn.x) / barn.radiusX) - sq((s - barn.s) / barn.radiusS));
+  }
+  const ridge = WEMBLEY_HILLS.wembleyHillRoad;
+  if (x > 500 && x < 1100 && s > -100 && s < 700) {
+    const d = distanceToPolyline(x, s, ridge.points);
+    y += ridge.rise * Math.exp(-sq(d / ridge.radius));
+  }
+
+  // Wealdstone Brook's narrow cut sits in the terrain outside the raised road
+  // deck. The culvert span itself stays open beneath Bridge Road.
+  if (x > 70 && x < 225 && s > -48 && s < 76) {
+    if (!brookCrossingAt(x, s)) {
+      const d = distanceToPolyline(x, s, WEALDSTONE_BROOK.points);
+      if (d < WEALDSTONE_BROOK.bankWidth * 0.5) {
+        const profile = smoothstep(WEALDSTONE_BROOK.waterWidth * 0.5, WEALDSTONE_BROOK.bankWidth * 0.5, d);
+        const bedY = WEALDSTONE_BROOK.waterY - 0.24 + profile * 0.57;
+        y = Math.min(y, bedY);
+      }
+    }
   }
 
   // Stadium Retail Park platform: the retail park, its car park and the

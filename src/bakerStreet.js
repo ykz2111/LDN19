@@ -1,4 +1,4 @@
-import { parkAt, parkBlocked, parkFloor, roads, nearLine, garden, lake } from './regentsPlan.js';
+import { parkAt, parkBlocked, parkBoundaryBlockedAt, parkFloor, roads, nearLine, garden, lake } from './regentsPlan.js';
 import { districtWear } from './maryleboneFinishes.js';
 // Baker Street Underground Station, Chiltern Court, Marylebone Road, and the
 // University of Westminster Marylebone Campus (35 Marylebone Road) at 1:1 scale.
@@ -17,6 +17,7 @@ import {
 } from './proceduralArchitecture.js';
 
 import { BAKER, bakerStreetAt, BAKER_STOPS } from './bakerPlan.js';
+import { MARYLEBONE_GRID, distanceToGridLine } from './maryleboneGrid.js';
 import { buildCampusFront } from './westminsterExterior.js';
 import { LEVEL_GROUPS } from './publicAccessPlan.js';
 import { addMaryleboneDetails } from './marylebone.js';
@@ -30,6 +31,8 @@ const kerbS = roadW / 2;
 
 export function bakerPlace(x, s) {
   if (!bakerStreetAt(x, s)) return '';
+  if (distanceToGridLine(x, s, MARYLEBONE_GRID.lane) <= MARYLEBONE_GRID.laneWidth * 0.5 + 1.5) return 'Marylebone Lane';
+  if (distanceToGridLine(x, s, MARYLEBONE_GRID.mews) <= MARYLEBONE_GRID.mewsWidth * 0.5 + 1.5) return 'Marylebone Mews';
   const landmark = BAKER_STOPS.find(p => Math.hypot(p.x - x, p.s - s) < 7);
   if (landmark) return landmark.name;
   if (parkAt(x,s)) {
@@ -59,6 +62,7 @@ export function bakerPlace(x, s) {
 }
 
 export function bakerBlocked(x, s) {
+  if (parkBoundaryBlockedAt(x,s)) return true;
   if (parkAt(x,s) && parkBlocked(x,s)) return true;
   if (x > 98 && x < 120 && s > 2345 && s < 2508) return true;
   if (x > 47 && x < 71 && s > 2325 && s < 2506) return true;

@@ -1,8 +1,10 @@
 import { Minimap } from './minimap.js';
-import { lake, paths, roads } from './regentsPlan.js';
+import { lake, paths, roads, PARK_BOUNDARY_RAILS } from './regentsPlan.js';
 import {riverside, walks, stops as riverStops} from './thamesPlan.js';
 import {atWharf,mallStops,surfaceStops,paths as estatePaths,mallPaths,origin,towers} from './wharfPlan.js';
 import { BAKER, BAKER_STOPS, BAKER_WALKS, bakerStreetAt } from './bakerPlan.js';
+import { MARYLEBONE_GRID } from './maryleboneGrid.js';
+import { WEALDSTONE_BROOK } from './brookPlan.js';
 import { bakerBlocked } from './bakerStreet.js';
 import { addButton, addText, setDirectoryOpen } from './hud.js';
 import { registerIcons } from './icons.js';
@@ -25,6 +27,7 @@ const MAP_PATHS = [
   theatrePath,
   ...retailPaths,
   ...MAP_ROADS.map(([name, width, points]) => ({ name, width, points })),
+  { name: 'Wealdstone Brook', width: 0, points: WEALDSTONE_BROOK.points },
   // Olympic Way is the 33 m pedestrian spine from the station to the Stadium steps.
   // The spine starts at the station door landing (s = -1.3), outside the
   // ticket-hall collision box (-11..-2), not inside its wall at s = -3.
@@ -64,6 +67,9 @@ const ZONE_MAP = { left: 25, top: 20, scale: 1.2, west: 150, north: 1890 };
 const PARK_LAWN = [[-700,1500],[350,1500],[350,2370],[40,2370],[-56,2470],[-700,2470]];
 const ZONE_ROADS = [
   ...roads.map(points=>({points,width:12})), ...paths.map(points=>({points,width:0})),
+  ...PARK_BOUNDARY_RAILS.map(points=>({name:'Regent’s Park rail edge',points,width:0})),
+  ...MARYLEBONE_GRID.paths.map((points,index)=>({name:index?'Marylebone Mews':'Marylebone Lane',points,width:0})),
+  {name:'Buried Tyburn · estimated',points:MARYLEBONE_GRID.tyburn,width:0},
   { width: 28, points: [[BAKER.x0,2568],[BAKER.x1,2568]] },
   { width: 16, points: [[84,2370],[84,2690]] },
   { width: 12, points: [[-1,2370],[-1,2553]] },
@@ -73,7 +79,9 @@ const ZONE_LABELS = [
   ['REGENT’S PARK',-150,2000], ['221B',105,2385], ['BAKER ST',84,2445],
   ['BOATING LAKE',-112,2298], ['MADAME TUSSAUDS',BAKER.waxBlockX,2518],
   ['MARYLEBONE ROAD',-192,2568], ['WESTMINSTER',-24,2625],
-  ['CHILTERN COURT',44,2522], ['BAKER STREET STATION',18,2502]
+  ['CHILTERN COURT',44,2522], ['BAKER STREET STATION',18,2502],
+  ['MARYLEBONE LANE',-141,2500], ['MARYLEBONE MEWS',-124,2504],
+  ['TYBURN · BURIED (EST.)',-149,2521]
 ];
 
 function mapPoint(x, s, map = MAP) {
@@ -256,9 +264,12 @@ function routeBetween(origin, destination, network) {
 }
 
 function streetSvg(paths, map) {
-  return paths.map(({ width, points }) => {
+  return paths.map(({ name, width, points }) => {
     const path = pathData(points.map(([x, s]) => ({ x, s })), map);
     const roadWidth = width > 0 ? Math.max(4, width * 0.9) : 7;
+    if (name === 'Wealdstone Brook') return `<path class="map-watercourse" d="${path}" stroke-width="${roadWidth}"/>`;
+    if (name === 'Buried Tyburn · estimated') return `<path class="map-buried-water" d="${path}" stroke-width="${roadWidth}"/>`;
+    if (name === 'Regent’s Park rail edge') return `<path class="map-park-edge" d="${path}" stroke-width="${roadWidth}"/>`;
     if (width === 0) return `<path class="map-street-walk" d="${path}" stroke-width="${roadWidth}"/>`;
     return `<path class="map-street-outline" d="${path}" stroke-width="${roadWidth + 2.2}"/><path class="map-street" d="${path}" stroke-width="${roadWidth}"/>`;
   }).join('');
@@ -273,7 +284,7 @@ const STREET_LABELS = [
   ['SSE ARENA', 238, 494], ['ARENA SQUARE', 225, 558], ['LAKESIDE WAY', 278, 578],
   ['WEMBLEY PARK BLVD', 350, 622], ['LONDON DESIGNER OUTLET', 380, 682],
   ['WEMBLEY PARK DRIVE', 172, 86], ['STADIUM RETAIL PARK', 66, 146],
-  ['WEMBLEY STADIUM', -1.4, 786.6]
+  ['WEALDSTONE BROOK',126,27], ['WEMBLEY STADIUM', -1.4, 786.6]
 ];
 
 export class LocalMap {

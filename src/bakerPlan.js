@@ -1,4 +1,5 @@
 import { parkAt, paths, parkStops } from './regentsPlan.js';
+import { MARYLEBONE_GRID } from './maryleboneGrid.js';
 // Local metres. +x west, +s south, rendered z = -s.
 export const BAKER = {
   x0: -148,
@@ -58,7 +59,7 @@ export const BAKER_STOPS = [
 export const BAKER_WALKS = [
   [[-136,2548],[131,2548]], [[-136,2588],[96,2588]],
   [[18,2544],[18,2588]], [[-24,2548],[-24,2592]],
-  [[74,2370],[74,2588]], [[94,2380],[94,2588]], [[74,2380],[94,2380]], ...paths,
+  ...MARYLEBONE_GRID.paths, [[74,2370],[74,2588]], [[94,2380],[94,2588]], [[74,2380],[94,2380]], ...paths,
   [[74,2410],[94,2410]], [[74,2465],[94,2465]],
   [[-8,2548],[-8,2500]], [[29,2588],[29,2668]],
   [[-78,2588],[-78,2668]], [[-107,2588],[-107,2668]]
