@@ -1,0 +1,552 @@
+{
+  "version": 1,
+  "category": "radio",
+  "assets": [
+    {
+      "category": "radio-voice",
+      "file": "radio/boxpark/dj-01.mp3",
+      "station": "boxpark",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "text": "[energetic] BOXPARK Radio. Good food, loud music, and the best crowd on Olympic Way.",
+        "voice_id": "IKne3meq5aSn9XLyUdCD",
+        "voice_name": "Charlie"
+      },
+      "duration_s": 5.54,
+      "integrated_lufs": -19.5,
+      "true_peak_dbfs": -3.9,
+      "loop": false
+    },
+    {
+      "category": "radio-voice",
+      "file": "radio/boxpark/dj-02.mp3",
+      "station": "boxpark",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "text": "[playful] You're locked to BOXPARK Radio. Turn it up and pass the hot sauce.",
+        "voice_id": "cgSgspJ2msm6clMCkdW9",
+        "voice_name": "Jessica"
+      },
+      "duration_s": 4.287,
+      "integrated_lufs": -20.1,
+      "true_peak_dbfs": -2.4,
+      "loop": false
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/boxpark/ident.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "punchy food hall radio ident jingle, hand claps, bass hit, sizzling energy, short, no lyrics, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 6.034,
+      "integrated_lufs": -17.6,
+      "true_peak_dbfs": -2.5,
+      "station": "boxpark"
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/boxpark/music-01.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "energetic afrobeat and UK funky instrumental loop for food hall radio, percussive drums, bright bass, dance energy, no intro no outro no fade, seamless loop, 112 BPM, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 16.039,
+      "integrated_lufs": -19.1,
+      "true_peak_dbfs": -2.4,
+      "station": "boxpark"
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/boxpark/music-02.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "upbeat hip-hop soul instrumental loop for London food hall, boom-bap drums, funky bass, brass stabs, no intro no outro no fade, seamless loop, 100 BPM, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 16.039,
+      "integrated_lufs": -17.4,
+      "true_peak_dbfs": -3.9,
+      "station": "boxpark"
+    },
+    {
+      "category": "radio-static",
+      "file": "radio/boxpark/static.mp3",
+      "station": "boxpark",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "short fast radio tuning static burst with a bass thump behind it, no voice"
+      },
+      "duration_s": 0.491,
+      "integrated_lufs": -23.9,
+      "true_peak_dbfs": -8.7,
+      "loop": false
+    },
+    {
+      "category": "radio-voice",
+      "file": "radio/ldn19/dj-01.mp3",
+      "station": "ldn19",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "text": "[warm] You're listening to LDN nineteen Student Radio. New music, campus stories, and the walk to Wembley.",
+        "voice_id": "pFZP5JQG7iQjIQuC4Bku",
+        "voice_name": "Lily"
+      },
+      "duration_s": 7.189,
+      "integrated_lufs": -19.8,
+      "true_peak_dbfs": -4.2,
+      "loop": false
+    },
+    {
+      "category": "radio-voice",
+      "file": "radio/ldn19/dj-02.mp3",
+      "station": "ldn19",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "text": "[upbeat] LDN nineteen Student Radio. Turn it up, grab your coffee, and let's get moving.",
+        "voice_id": "iP95p4xoKVk53GoZ742B",
+        "voice_name": "Chris"
+      },
+      "duration_s": 4.926,
+      "integrated_lufs": -19.6,
+      "true_peak_dbfs": -2.5,
+      "loop": false
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/ldn19/ident.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "bright youthful student radio station ident jingle, short catchy guitar and synth motif, sparkling finish, no lyrics, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 4.049,
+      "integrated_lufs": -15.8,
+      "true_peak_dbfs": -4.0,
+      "station": "ldn19"
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/ldn19/music-01.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "warm upbeat indie pop instrumental loop for student radio, bright clean guitars, gentle synth pads, lively drums, no intro no outro no fade, seamless loop, 108 BPM, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 16.039,
+      "integrated_lufs": -17.4,
+      "true_peak_dbfs": -4.7,
+      "station": "ldn19"
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/ldn19/music-02.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "laid-back alternative R&B instrumental loop for student radio, mellow electric piano, soft hip-hop drums, warm bass, no intro no outro no fade, seamless loop, 96 BPM, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 16.039,
+      "integrated_lufs": -17.5,
+      "true_peak_dbfs": -2.5,
+      "station": "ldn19"
+    },
+    {
+      "category": "radio-static",
+      "file": "radio/ldn19/static.mp3",
+      "station": "ldn19",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "short analog radio tuning static sweep, warm hiss and dial click, no music, no voice"
+      },
+      "duration_s": 0.675,
+      "integrated_lufs": -26.8,
+      "true_peak_dbfs": -6.9,
+      "loop": false
+    },
+    {
+      "category": "radio-voice",
+      "file": "radio/market/dj-01.mp3",
+      "station": "market",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "text": "[friendly] This is Market Radio, live from Wembley Park. Fresh food, local makers, and good company.",
+        "voice_id": "onwK4e9ZLuTAKqWW03F9",
+        "voice_name": "Daniel"
+      },
+      "duration_s": 6.724,
+      "integrated_lufs": -19.8,
+      "true_peak_dbfs": -2.4,
+      "loop": false
+    },
+    {
+      "category": "radio-voice",
+      "file": "radio/market/dj-02.mp3",
+      "station": "market",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "text": "[warm] Market Radio. Take your time, browse the stalls, and stay for lunch.",
+        "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+        "voice_name": "Alice"
+      },
+      "duration_s": 4.776,
+      "integrated_lufs": -19.2,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/market/ident.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "friendly market radio ident jingle, acoustic guitar pluck and warm bell, short, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 6.034,
+      "integrated_lufs": -18.2,
+      "true_peak_dbfs": -7.4,
+      "station": "market"
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/market/music-01.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "warm acoustic soul and world groove instrumental loop for a London market, hand percussion, acoustic guitar, mellow organ, no intro no outro no fade, seamless loop, 102 BPM, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 16.039,
+      "integrated_lufs": -17.5,
+      "true_peak_dbfs": -3.7,
+      "station": "market"
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/market/music-02.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "breezy folk-jazz instrumental loop for a weekend market, upright bass, brushed drums, clarinet, no intro no outro no fade, seamless loop, 94 BPM, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 16.039,
+      "integrated_lufs": -17.6,
+      "true_peak_dbfs": -5.9,
+      "station": "market"
+    },
+    {
+      "category": "radio-static",
+      "file": "radio/market/static.mp3",
+      "station": "market",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "short AM market radio tuning sweep, soft static and distant whistle, no voice"
+      },
+      "duration_s": 0.683,
+      "integrated_lufs": -23.2,
+      "true_peak_dbfs": -7.0,
+      "loop": false
+    },
+    {
+      "category": "radio-voice",
+      "file": "radio/outlet/dj-01.mp3",
+      "station": "outlet",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "text": "[bright, polished] You're shopping with Designer Outlet Radio. Style, offers, and a little soundtrack for the day.",
+        "voice_id": "EXAVITQu4vr4xnSDxMaL",
+        "voice_name": "Sarah"
+      },
+      "duration_s": 5.946,
+      "integrated_lufs": -20.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "radio-voice",
+      "file": "radio/outlet/dj-02.mp3",
+      "station": "outlet",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "text": "[smooth] Designer Outlet Radio. Take your time and find something lovely.",
+        "voice_id": "pFZP5JQG7iQjIQuC4Bku",
+        "voice_name": "Lily"
+      },
+      "duration_s": 4.79,
+      "integrated_lufs": -19.8,
+      "true_peak_dbfs": -2.5,
+      "loop": false
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/outlet/ident.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "sophisticated retail radio ident jingle, sleek synth rise and soft chime, short, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 6.034,
+      "integrated_lufs": -17.9,
+      "true_peak_dbfs": -2.6,
+      "station": "outlet"
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/outlet/music-01.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "sleek nu-disco instrumental loop for a designer outlet mall, crisp guitar, smooth synth bass, light house beat, no intro no outro no fade, seamless loop, 118 BPM, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 16.039,
+      "integrated_lufs": -17.6,
+      "true_peak_dbfs": -2.4,
+      "station": "outlet"
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/outlet/music-02.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "chic modern electro-pop instrumental loop for shopping, glossy synths, soft claps, stylish bassline, no intro no outro no fade, seamless loop, 106 BPM, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 16.039,
+      "integrated_lufs": -17.5,
+      "true_peak_dbfs": -2.6,
+      "station": "outlet"
+    },
+    {
+      "category": "radio-static",
+      "file": "radio/outlet/static.mp3",
+      "station": "outlet",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "short clean FM radio tuning static sweep, polished dial click, no voice"
+      },
+      "duration_s": 0.8,
+      "integrated_lufs": -24.5,
+      "true_peak_dbfs": -14.7,
+      "loop": false
+    },
+    {
+      "category": "radio-voice",
+      "file": "radio/raffles/dj-01.mp3",
+      "station": "raffles",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "text": "[calm, polished] This is Raffles Classic FM. A quiet corner of calm, from the lobby to your evening.",
+        "voice_id": "JBFqnCBsd6RMkjVDRZzb",
+        "voice_name": "George"
+      },
+      "duration_s": 6.55,
+      "integrated_lufs": -19.6,
+      "true_peak_dbfs": -2.4,
+      "loop": false
+    },
+    {
+      "category": "radio-voice",
+      "file": "radio/raffles/dj-02.mp3",
+      "station": "raffles",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "text": "[gently] You're with Raffles Classic FM. Keep it soft, keep it civilised.",
+        "voice_id": "pFZP5JQG7iQjIQuC4Bku",
+        "voice_name": "Lily"
+      },
+      "duration_s": 4.875,
+      "integrated_lufs": -20.1,
+      "true_peak_dbfs": -3.2,
+      "loop": false
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/raffles/ident.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "refined classical radio station ident sting, soft piano arpeggio and warm strings, elegant short jingle, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 6.034,
+      "integrated_lufs": -18.2,
+      "true_peak_dbfs": -9.3,
+      "station": "raffles"
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/raffles/music-01.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "elegant light classical chamber instrumental loop, gentle piano and strings, refined calm, no intro no outro no fade, seamless loop, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 16.039,
+      "integrated_lufs": -17.4,
+      "true_peak_dbfs": -5.5,
+      "station": "raffles"
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/raffles/music-02.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "warm solo piano and soft string quartet instrumental loop, refined classic radio, no intro no outro no fade, seamless loop, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 16.039,
+      "integrated_lufs": -18.2,
+      "true_peak_dbfs": -6.4,
+      "station": "raffles"
+    },
+    {
+      "category": "radio-static",
+      "file": "radio/raffles/static.mp3",
+      "station": "raffles",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "short FM radio tuning hiss with a classical music fragment passing by, tape dial sweep, no voice"
+      },
+      "duration_s": 0.8,
+      "integrated_lufs": -23.8,
+      "true_peak_dbfs": -8.3,
+      "loop": false
+    },
+    {
+      "category": "radio-voice",
+      "file": "radio/travel/dj-01.mp3",
+      "station": "travel",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "text": "[clear, friendly] Wembley Park Travel Radio. Roads are moving steadily on Olympic Way, with a little drizzle due later.",
+        "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+        "voice_name": "Alice"
+      },
+      "duration_s": 7.532,
+      "integrated_lufs": -19.5,
+      "true_peak_dbfs": -2.6,
+      "loop": false
+    },
+    {
+      "category": "radio-voice",
+      "file": "radio/travel/dj-02.mp3",
+      "station": "travel",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "text": "[calm] You're on Wembley Park Travel Radio. Check your platform, mind the gap, and have a good journey.",
+        "voice_id": "onwK4e9ZLuTAKqWW03F9",
+        "voice_name": "Daniel"
+      },
+      "duration_s": 6.087,
+      "integrated_lufs": -19.7,
+      "true_peak_dbfs": -2.2,
+      "loop": false
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/travel/ident.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "clean calm travel radio ident sting, soft synth pulse and warm chime, short, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 6.034,
+      "integrated_lufs": -18.0,
+      "true_peak_dbfs": -2.7,
+      "station": "travel"
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/travel/music-01.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "calm ambient travel radio bed instrumental loop, soft warm pads, gentle piano, steady quiet pulse, no intro no outro no fade, seamless loop, 84 BPM, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 16.039,
+      "integrated_lufs": -17.5,
+      "true_peak_dbfs": -7.6,
+      "station": "travel"
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/travel/music-02.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "light uplifting travel update instrumental loop, muted electric piano, soft strings, gentle percussion, no intro no outro no fade, seamless loop, 90 BPM, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 16.039,
+      "integrated_lufs": -17.6,
+      "true_peak_dbfs": -5.7,
+      "station": "travel"
+    },
+    {
+      "category": "radio-static",
+      "file": "radio/travel/static.mp3",
+      "station": "travel",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "short travel radio tuning static sweep, bright hiss and soft beep, no voice"
+      },
+      "duration_s": 0.739,
+      "integrated_lufs": -22.3,
+      "true_peak_dbfs": -10.0,
+      "loop": false
+    }
+  ]
+}

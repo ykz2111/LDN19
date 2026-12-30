@@ -1,99 +1,153 @@
-// Chill FM is a live online stream rather than one of the decoded sounds in
-// sounds.js. Keep it separate so the fixed SOUNDS catalogue remains unchanged.
-// The stream stays connected after its first start and is muted outside music
-// locations, avoiding a reconnect every time a visitor crosses a doorway.
+// Building radios share Web Audio and each location remembers its tuning.
+import { soundGraph, soundUnlock } from './sounds.js';
 
-export const CHILL_FM_STREAM = 'https://edge126.rcs-rds.ro/profm/chillfm.mp3';
+const station = (id, label) => {
+  const base = `assets/audio/radio/${id}/`;
+  return { id, label, tracks: [base + 'music-01.mp3', base + 'music-02.mp3'],
+    ident: base + 'ident.mp3', links: [base + 'dj-01.mp3', base + 'dj-02.mp3'], static: base + 'static.mp3' };
+};
 
-const RADIO_VOLUME = 0.22;
-const LOBBIES = new Set(['felda', 'scape', 'raffles', 'novotel']);
-const COMMON_ROOMS = new Set(['felda-common', 'scape-common', 'raffles-block-a']);
+export const RADIO_STATIONS = [
+  station('ldn19', 'LDN19 Student Radio'),
+  station('raffles', 'Raffles Classic FM'),
+  station('boxpark', 'BOXPARK Radio'),
+  station('market', 'Market Radio'),
+  station('outlet', 'Designer Outlet Radio'),
+  station('travel', 'Wembley Park Travel Radio'),
+  {
+    // Existing original lounge instrumentals, not the live broadcast.
+    id: 'chill', label: 'Chill FM (offline mix)',
+    tracks: ['assets/audio/music/tube-lofi.mp3', 'assets/audio/music/tube-acoustic.mp3'],
+    static: 'assets/audio/radio/travel/static.mp3',
+  },
+];
 
-/// Return the music context for the current place, or null when it should be
-/// silent. Private suites and outdoor courtyards are intentionally excluded.
+const byId = new Map(RADIO_STATIONS.map(s => [s.id, s]));
+const defaults = {
+  common: 'ldn19', felda: 'ldn19', scape: 'ldn19', raffles: 'raffles',
+  boxpark: 'boxpark', market: 'market', station: 'travel', outlet: 'outlet', novotel: 'chill',
+};
+
 export function radioContext({ roomId = null, spec = null, inCourtyard = false,
   tubeMode = 'street', street = '' } = {}) {
-  if (roomId) {
-    if (spec?.amenity || COMMON_ROOMS.has(roomId)) return 'common';
-    if (spec?.suite || inCourtyard) return null;
-    if (LOBBIES.has(roomId)) return 'lobby';
-    if (roomId === 'station') return 'station';
-    if (roomId === 'boxpark') return 'boxpark';
-    if (spec?.outlet) return 'mall';
-    return null;
-  }
-  // Underground platforms and carriages use the local procedural busker &
-  // commuter music channels in tubeAudio.js rather than an external stream.
-  if (tubeMode && tubeMode !== 'street') return null;
-  return street === 'London Designer Outlet' ? 'mall' : null;
+  if (tubeMode !== 'street' || inCourtyard) return null;
+  if (!roomId) return street === 'London Designer Outlet' ? 'outlet' : null;
+  if (spec?.amenity || roomId === 'felda-common' || roomId === 'scape-common') return spec?.raffles ? 'raffles' : 'common';
+  if (spec?.suite) return null;
+  if (spec?.outlet) return 'outlet';
+  return Object.hasOwn(defaults, roomId) ? roomId : null;
 }
 
-let audio = null;
-let requested = null;
-let unlocked = false;
-let starting = false;
-let generation = 0;
+const selection = new Map();
+const tails = new Set();
+const SWEEP = .6;
+let requested = null, location = null, session = null;
 
-function ensureAudio() {
-  if (audio) return audio;
-  if (typeof Audio === 'undefined') return null;
-  audio = new Audio();
-  audio.preload = 'none';
-  audio.src = CHILL_FM_STREAM;
-  audio.volume = requested ? RADIO_VOLUME : 0;
-  return audio;
+function stopSession(fade) {
+  const old = session;
+  session = null;
+  if (!old) return;
+  for (const voice of old.voices) voice.stop(fade);
 }
 
-async function start() {
-  if (starting || !unlocked || !requested) return;
-  const element = ensureAudio();
-  if (!element || (!element.paused && !element.ended)) return;
-  const ticket = generation;
-  starting = true;
-  try {
-    await element.play();
-    if (ticket !== generation) {
-      element.pause();
-      return;
+function scheduleFor(s) {
+  const [a, b] = s.tracks;
+  return s.ident ? [a, s.ident, b, s.links[0], a, s.ident, b, s.links[1]] : [a, b];
+}
+
+function track(run, voice) {
+  if (!voice) return;
+  run.voices.add(voice);
+  tails.add(voice);
+  void voice.ended.then(() => { run.voices.delete(voice); tails.delete(voice); });
+}
+
+async function tune(sweep = false) {
+  const selected = radioStation();
+  const graph = selected && soundGraph();
+  if (!graph || session?.station === selected) return;
+  stopSession(.22);
+  const run = session = {
+    station: selected, graph, order: scheduleFor(selected), buffers: new Map(),
+    voices: new Set(), index: 0, next: Infinity,
+  };
+  const loading = Promise.all([...new Set(run.order)].map(async url => {
+    run.buffers.set(url, await graph.loadBuffer(url));
+  }));
+  let after = graph.audio.currentTime;
+  if (sweep) {
+    const buffer = await graph.loadBuffer(selected.static);
+    if (session !== run) return;
+    const seconds = Math.min(buffer?.duration ?? 0, SWEEP);
+    if (seconds > 0) {
+      track(run, graph.playBuffer(buffer, {
+        bus: 'radio', volume: .52, duration: seconds, playbackRate: seconds / SWEEP, fadeIn: .025, fadeOut: .08,
+      }));
+      after = graph.audio.currentTime + SWEEP;
     }
-    element.volume = requested ? RADIO_VOLUME : 0;
-  } catch (error) {
-    // Browsers can reject play() until a user gesture. The next interaction
-    // calls radioUnlock() and retries without producing an unhandled rejection.
-    if (ticket === generation && error?.name !== 'NotAllowedError' && error?.name !== 'AbortError') {
-      console.warn('Chill FM radio could not start.', error);
-    }
-  } finally {
-    if (ticket === generation) starting = false;
   }
+  await loading;
+  if (session !== run) return;
+  // One failed clip must not silence an otherwise playable programme.
+  run.order = run.order.filter(url => run.buffers.get(url));
+  if (run.order.length) run.next = Math.max(after, graph.audio.currentTime);
 }
 
-/// Call from a keyboard or pointer interaction. Playback remains pending until
-/// then when a visitor enters a music location before interacting with the page.
+// A short lookahead puts overlaps on the audio clock instead of on render frames.
+export function radioUpdate() {
+  const run = session;
+  if (!run || run.graph.audio.state !== 'running') return;
+  const now = run.graph.audio.currentTime;
+  if (run.next > now + .12) return;
+  const url = run.order[run.index % run.order.length];
+  const buffer = run.buffers.get(url);
+  const isMusic = run.station.tracks.includes(url);
+  const nextIsMusic = run.station.tracks.includes(run.order[(run.index + 1) % run.order.length]);
+  const overlap = Math.min(buffer.duration / 4, isMusic ? .42 : .12, nextIsMusic ? .4 : .12);
+  const at = Math.max(now, run.next);
+  track(run, run.graph.playBuffer(buffer, {
+    bus: 'radio', volume: isMusic ? .4 : .6, at,
+    fadeIn: isMusic ? .4 : .12, fadeOut: overlap,
+  }));
+  run.index++;
+  run.next = at + buffer.duration - overlap;
+}
+
 export function radioUnlock() {
-  unlocked = true;
-  if (requested) void start();
+  if (soundUnlock()) void tune();
 }
 
-/// Select a music context. Non-null contexts share the same live stream; null
-/// mutes it without interrupting the broadcast.
-export function radioPlayback(location) {
-  const next = location || null;
-  if (next === requested) return;
-  requested = next;
-  if (audio) audio.volume = requested ? RADIO_VOLUME : 0;
-  if (requested) void start();
+export function radioPlayback(context, key = context) {
+  if (context === requested && key === location) return;
+  requested = context || null;
+  location = key || null;
+  if (requested) void tune();
+  else stopSession(.35);
 }
 
-/// Release the media element when the scene is torn down.
+export function radioCycle() {
+  const current = radioStation();
+  if (!current) return null;
+  const next = RADIO_STATIONS[(RADIO_STATIONS.indexOf(current) + 1) % RADIO_STATIONS.length];
+  selection.set(location, next.id);
+  if (soundUnlock()) void tune(true);
+  return next;
+}
+
+export function radioStation(context = requested) {
+  if (!context) return null;
+  const key = context === requested ? location : context;
+  return byId.get(selection.get(key) || defaults[context]) || null;
+}
+
+export function radioCurrentStation() { return session?.station ?? null; }
+export function radioStationLabel(context = requested) { return radioStation(context)?.label ?? ''; }
+export function radioContextForStation(id) { return Object.keys(defaults).find(key => defaults[key] === id) ?? null; }
+
 export function radioDispose() {
-  generation++;
-  requested = null;
-  unlocked = false;
-  starting = false;
-  if (!audio) return;
-  audio.pause();
-  audio.removeAttribute('src');
-  audio.load();
-  audio = null;
+  stopSession(0);
+  for (const voice of tails) voice.stop(0);
+  tails.clear();
+  requested = location = null;
+  selection.clear();
 }

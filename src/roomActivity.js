@@ -80,6 +80,18 @@ export function roomActivity(id,room) {
   const local = new THREE.Vector3();
   let elapsed=0, last=-1;
   return {
+    nearbyVoice(x, s, floor = 0, radius = 12) {
+      let best = radius * radius, closest = null;
+      for (const actor of poses) {
+        if (!actor.group.visible || Math.abs(actor.group.position.y - floor) > 2.4) continue;
+        const d2 = (actor.x - x) ** 2 + (actor.s - s) ** 2;
+        if (d2 < best) { best = d2; closest = actor; }
+      }
+      if (!closest) return null;
+      const p = closest.group.position.clone();
+      p.y += closest.seat ? .85 : 1.53 * closest.scale;
+      return group.localToWorld(p);
+    },
     update(dt,x,s,mobile) {
       elapsed += dt;
       if (elapsed-last < (mobile ? 1/24 : 1/50) && Math.hypot(x-local.x,s+local.z)<.1) return;

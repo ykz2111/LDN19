@@ -5,6 +5,7 @@ import {
   JUB_STOPS
 } from './railPlan.js';
 import { MUSIC_CHANNELS } from './tubeAudio.js';
+import { TUBE_EXCHANGES } from './npcChatter.js';
 
 // Licensed TfL buskers stationed at major Jubilee interchanges and destinations.
 export const BUSKERS = {
@@ -64,37 +65,10 @@ export const BUSKERS = {
   }
 };
 
-// Authentic London Underground overheard conversations, keyed by station/region.
-export const CONVERSATIONS = [
-  { stops: [WEMBLEY_INDEX, 1, 2], speaker: 'Wembley Student', text: '“Heading back to Felda or Raffles? Grabbing dinner at BOXPARK before the rain hits.”', clip: 'chatter-01' },
-  { stops: [WEMBLEY_INDEX], speaker: 'Matchday Supporter', text: '“Took the Metropolitan up to Wembley Park—you can already see the stadium arch lit up!”', clip: 'chatter-01' },
-  { stops: [1, 2, 3, 4], speaker: 'Neasden Commuter', text: '“Look left out of the window—Neasden Depot’s packed with Jubilee and Met stock today.”', clip: 'chatter-08' },
-  { stops: [5], speaker: 'West Hampstead Local', text: '“Three stations on one street—Jubilee, Overground and Thameslink all in five minutes.”', clip: 'chatter-08' },
-  { stops: [FINCHLEY], speaker: 'Daily Commuter', text: '“Cross-platform jump at Finchley Road onto the fast Met saves five minutes every single morning!”', clip: 'chatter-10' },
-  { stops: [FINCHLEY], speaker: 'Londoner', text: '“Wait—is that the Metropolitan across the island? Quick, both doors are open!”', clip: 'chatter-01' },
-  { stops: [7, 8], speaker: 'Abbey Road Visitor', text: '“St John’s Wood is right next to the crossing—and only one stop from Baker Street.”', clip: 'chatter-11' },
-  { stops: [BAKER_INDEX], speaker: 'Westminster Architecture Student', text: '“Studio crit ran late at 35 Marylebone Road—did you catch the show down in Ambika P3?”', clip: 'chatter-07' },
-  { stops: [BAKER_INDEX], speaker: 'Heritage Enthusiast', text: '“Pop over to Platforms 5 and 6 if you have a minute—those brick vaults are from 1863!”', clip: 'chatter-11' },
-  { stops: [BOND_INDEX], speaker: 'West End Shopper', text: '“Bond Street’s always lively—just one stop past Baker Street and straight onto Oxford Street.”', clip: 'chatter-08' },
-  { stops: [GREEN_PARK_INDEX], speaker: 'Theatre-Goer', text: '“Love the cello player at Green Park. Makes changing from the Victoria line a treat.”', clip: 'chatter-03' },
-  { stops: [WESTMINSTER_INDEX], speaker: 'Sightseer', text: '“Wait until you see Westminster station—giant concrete beams like a sci-fi cathedral, and Big Ben right outside!”', clip: 'chatter-02' },
-  { stops: [WESTMINSTER_INDEX], speaker: 'Riverside Walker', text: '“We’re getting off at Westminster, crossing the bridge, and walking all the way to Tower Bridge.”', clip: 'chatter-02' },
-  { stops: [WATERLOO_INDEX], speaker: 'Book Lover', text: '“Exit at Waterloo for the Southbank Book Market—they’ve got stalls right under the bridge.”', clip: 'chatter-09' },
-  { stops: [SOUTHWARK_INDEX], speaker: 'Gallery Visitor', text: '“Southwark’s blue glass walls are gorgeous, and Tate Modern is only a short stroll away.”', clip: 'chatter-03' },
-  { stops: [LONDON_BRIDGE_INDEX], speaker: 'Borough Market Foodie', text: '“Picked up warm sourdough and spiced cider at Borough Market right outside London Bridge!”', clip: 'chatter-04' },
-  { stops: [LONDON_BRIDGE_INDEX], speaker: 'City Commuter', text: '“Step outside London Bridge and look straight up—The Shard disappears right into the November cloud.”', clip: 'chatter-04' },
-  { stops: [BERMONDSEY_INDEX], speaker: 'Local Architect', text: '“Notice the concrete daylight baffles at Bermondsey—Ian Ritchie brought natural sky down to the tracks.”', clip: 'chatter-07' },
-  { stops: [CANADA_WATER_INDEX], speaker: 'East London Cyclist', text: '“Canada Water’s the cleanest Overground change on the network—one stop to Canary Wharf now.”', clip: 'chatter-10' },
-  { stops: [CANARY_WHARF_INDEX], speaker: 'Docklands Analyst', text: '“Canary Wharf station still feels like a giant glass-and-concrete spaceship every morning.”', clip: 'chatter-05' },
-  { stops: [CANARY_WHARF_INDEX], speaker: 'Lunch Commuter', text: '“Take the escalators straight up into Reuters Plaza—or cut through Jubilee Place if it’s raining.”', clip: 'chatter-05' },
-  { stops: [NORTH_GREENWICH_INDEX], speaker: 'Concert Fan', text: '“Blue mosaic tiles mean we’ve made it to North Greenwich! Doors at The O₂ open soon!”', clip: 'chatter-06' },
-  { stops: [NORTH_GREENWICH_INDEX], speaker: 'Arena Regular', text: '“Love how quick the Jubilee is from Wembley to The O₂—two huge venues on one silver line.”', clip: 'chatter-12' },
-  { stops: null, speaker: 'Carriage Reader', text: '“Have you read the new Poem on the Underground above the window? Properly calming.”', clip: 'chatter-09' },
-  { stops: null, speaker: 'Tube Regular', text: '“Stand on the right on the escalators, walk on the left—unwritten law of London.”', clip: 'chatter-08' },
-  { stops: null, speaker: 'Music Fan', text: '“That TfL busker was brilliant—put a couple of quid in the guitar case.”', clip: 'chatter-03' },
-  { stops: null, speaker: '1996 Stock Fan', text: '“Hear that ascending inverter hum on the 1996 Stock? Classic Jubilee Line sound.”', clip: 'chatter-10' },
-  { stops: null, speaker: 'S8 Admirer', text: '“You can walk end-to-end through all eight cars on the Metropolitan S8—huge difference!”', clip: 'chatter-01' }
-];
+// Multi-voice overheard conversations used on platforms and carriages. Each
+// exchange holds its own per-line clips; Tube passes the exchange to
+// src/npcChatter.js for spatial playback and captions.
+export const CONVERSATIONS = TUBE_EXCHANGES;
 
 export const POEMS = [
   {
@@ -246,7 +220,7 @@ export class TubeLife {
     this.chatHistory = [];
     this.panelOpen = false;
     this.activeTab = 'audio';
-    this._cursor = 0;
+    this.heard = new Set();
   }
 
   get channel() {
@@ -269,26 +243,34 @@ export class TubeLife {
     return BUSKERS[stop] || null;
   }
 
-  pickConversation(stop) {
-    const local = CONVERSATIONS.filter(c => c.stops && c.stops.includes(stop));
-    const general = CONVERSATIONS.filter(c => !c.stops);
-    const pool = local.length ? [...local, ...local, ...general] : general;
-    const item = pool[this._cursor++ % pool.length];
+  pickConversation(stop, mode = 'platform') {
+    const train = mode === 'ride' || mode === 'arrived';
+    const local = CONVERSATIONS.filter(c => c.zone === 'platform' && c.stops?.includes(stop));
+    const carriage = CONVERSATIONS.filter(c => c.zone === 'train');
+    const pool = !train && local.length ? local : carriage;
+    const eligible = pool.filter(c => !this.heard.has(c.id));
+    if (!eligible.length) for (const c of pool) this.heard.delete(c.id);
+    const item = (eligible.length ? eligible : pool)[0];
+    if (item) this.heard.add(item.id);
     return item;
   }
 
   triggerConversation(stop, { mode = 'platform', speak = false } = {}) {
-    const item = this.pickConversation(stop);
+    const item = this.pickConversation(stop, mode);
+    if (!item) return null;
     const where = mode === 'ride' || mode === 'arrived' ? 'On board' : JUB_STOPS[stop];
+    const speaker = item.lines.map(line => line.speaker).join(' & ');
+    const text = item.lines.map(line => line.text).join(' ');
     this.currentChat = {
-      speaker: item.speaker,
+      speaker,
       where,
-      text: item.text,
-      clip: speak ? item.clip : null
+      text,
+      exchange: item,
+      clip: speak ? item.lines[0]?.clip || null : null
     };
     this.chatTimer = 7.5;
-    this.nextChatIn = 11;
-    this.chatHistory.unshift({ speaker: item.speaker, where, text: item.text });
+    this.nextChatIn = 30 + Math.random() * 30;
+    this.chatHistory.unshift({ speaker, where, text });
     if (this.chatHistory.length > 6) this.chatHistory.pop();
     return this.currentChat;
   }
@@ -329,12 +311,12 @@ export class TubeLife {
     return POEMS[this.poemIndex];
   }
 
-  tick(dt, stop, mode) {
+  tick(dt, stop, mode, canSpawn = true) {
     let spawned = null;
     if (this.chatTimer > 0) {
       this.chatTimer = Math.max(0, this.chatTimer - dt);
       if (this.chatTimer === 0) this.currentChat = null;
-    } else if (mode === 'platform' || mode === 'ride' || mode === 'arrived') {
+    } else if (canSpawn && (mode === 'platform' || mode === 'ride' || mode === 'arrived')) {
       this.nextChatIn -= dt;
       if (this.nextChatIn <= 0) {
         spawned = this.triggerConversation(stop, { mode, speak: true });

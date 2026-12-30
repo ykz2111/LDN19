@@ -708,3 +708,63 @@ html, body {
 }
 #hud:has(.tube-info:not([hidden])) .presentation-toggle,
 #hud:has(.tour-menu:not([hidden])) .presentation-toggle {display:none}
+
+/* Radio tuner button and the shared caption toast (radio tuning + NPC lines). */
+#hud .radio-toggle {
+  position: absolute;
+  left: max(18px, env(safe-area-inset-left));
+  top: calc(290px + env(safe-area-inset-top));
+  width: 46px;
+  height: 46px;
+  border: 1px solid #ffffff36;
+  background-color: #173654;
+  box-shadow: 0 5px 16px #081c2e66;
+  z-index: 12;
+}
+#hud .radio-toggle[hidden] { display: none; }
+#hud .caption-toast {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(78vw, 480px);
+  padding: 10px 16px;
+  border-radius: 15px;
+  border: 1px solid #ffffff2e;
+  background: #0b1e34f2;
+  color: #f5f8fc;
+  font: 550 13px/1.4 system-ui, sans-serif;
+  text-align: center;
+  pointer-events: none;
+  box-shadow: 0 6px 24px #06142666;
+  z-index: 20;
+}
+#hud .caption-toast[hidden] { display: none; }
+#hud .radio-caption { bottom: calc(172px + env(safe-area-inset-bottom)); }
+#hud .caption-toast small {
+  display: block;
+  margin-bottom: 2px;
+  color: #ffda8d;
+  font: 800 9px/1.3 system-ui, sans-serif;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+}
+#hud .caption-toast strong {
+  display: block;
+  margin-bottom: 2px;
+  color: #9fe2d6;
+  font-size: 12px;
+}
+#hud .caption-toast span { display: block; }
+@media (max-height: 430px) {
+  #hud .radio-toggle { top: 132px; left: calc(74px + env(safe-area-inset-left)); width: 44px; height: 44px; }
+  #hud .caption-toast { bottom: calc(18px + env(safe-area-inset-bottom)); max-width: 52vw; font-size: 12px; }
+  #hud .radio-caption { bottom: calc(94px + env(safe-area-inset-bottom)); }
+}
+@media (orientation: landscape) and (max-height: 430px) {
+  #hud .radio-toggle { top: calc(122px + env(safe-area-inset-top)); left: max(18px, env(safe-area-inset-left)); }
+}
+@media (orientation: landscape) and (max-height: 430px) and (any-pointer: fine) {
+  #hud .radio-toggle { top: 176px; }
+}

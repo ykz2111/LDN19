@@ -1,0 +1,139 @@
+{
+  "version": 1,
+  "category": "music",
+  "assets": [
+    {
+      "category": "music",
+      "file": "music/busker-guitar.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "solo fingerpicked acoustic guitar street busker loop, warm melodic folk, London Underground platform, no vocals, no intro no outro no fade, seamless loop, 88 BPM, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 13.958,
+      "integrated_lufs": -17.6,
+      "true_peak_dbfs": -3.2,
+      "seam": {
+        "seam_rms_diff_db": 24.49,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source"
+    },
+    {
+      "category": "music",
+      "file": "music/busker-keys.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "solo electric keyboard busker loop, soulful Rhodes chords and melody, London Underground platform, no vocals, no intro no outro no fade, seamless loop, 92 BPM, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 13.958,
+      "integrated_lufs": -17.2,
+      "true_peak_dbfs": -4.9,
+      "seam": {
+        "seam_rms_diff_db": 1.94,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source"
+    },
+    {
+      "category": "music",
+      "file": "music/busker-sax.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "solo tenor saxophone busker loop, smoky jazz melody, London Underground platform, no vocals, no intro no outro no fade, seamless loop, 76 BPM, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 13.958,
+      "integrated_lufs": -17.0,
+      "true_peak_dbfs": -3.3,
+      "seam": {
+        "seam_rms_diff_db": 33.28,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source"
+    },
+    {
+      "category": "music",
+      "file": "music/busker-violin.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "solo violin busker loop, elegant classical melody with busker warmth, London Underground platform, no vocals, no intro no outro no fade, seamless loop, 82 BPM, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 13.958,
+      "integrated_lufs": -17.5,
+      "true_peak_dbfs": -3.1,
+      "seam": {
+        "seam_rms_diff_db": 1.9,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source"
+    },
+    {
+      "category": "music",
+      "file": "music/tube-acoustic.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "fingerpicked acoustic guitar instrumental loop, gentle warm melody, cosy London travel, no intro no outro no fade, seamless loop, 86 BPM, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 15.969,
+      "integrated_lufs": -17.2,
+      "true_peak_dbfs": -5.3,
+      "seam": {
+        "seam_rms_diff_db": 2.79,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source"
+    },
+    {
+      "category": "music",
+      "file": "music/tube-jazz.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "late-evening London jazz instrumental loop, walking upright bass, soft piano voicings, brushed drums, no intro no outro no fade, seamless loop, 92 BPM, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 15.969,
+      "integrated_lufs": -17.6,
+      "true_peak_dbfs": -5.3,
+      "seam": {
+        "seam_rms_diff_db": 3.21,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source"
+    },
+    {
+      "category": "music",
+      "file": "music/tube-lofi.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "warm lo-fi hip-hop instrumental loop for an underground radio lounge, dusty Rhodes chords, soft boom-bap drums, no intro no outro no fade, seamless loop, 80 BPM, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 15.969,
+      "integrated_lufs": -17.5,
+      "true_peak_dbfs": -4.4,
+      "seam": {
+        "seam_rms_diff_db": 66.55,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source"
+    }
+  ]
+}

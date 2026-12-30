@@ -1,0 +1,1806 @@
+{
+  "version": 1,
+  "category": "footsteps",
+  "assets": [
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/bridge-run-1.mp3",
+      "surface": "bridge",
+      "gait": "run",
+      "take": 1,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/bridge-run-source.wav",
+        "prompt": "five clear quick running human footsteps on metal and timber bridge deck, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/bridge-run-2.mp3",
+      "surface": "bridge",
+      "gait": "run",
+      "take": 2,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/bridge-run-source.wav",
+        "prompt": "five clear quick running human footsteps on metal and timber bridge deck, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/bridge-run-3.mp3",
+      "surface": "bridge",
+      "gait": "run",
+      "take": 3,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/bridge-run-source.wav",
+        "prompt": "five clear quick running human footsteps on metal and timber bridge deck, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/bridge-run-4.mp3",
+      "surface": "bridge",
+      "gait": "run",
+      "take": 4,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/bridge-run-source.wav",
+        "prompt": "five clear quick running human footsteps on metal and timber bridge deck, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/bridge-run-5.mp3",
+      "surface": "bridge",
+      "gait": "run",
+      "take": 5,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/bridge-run-source.wav",
+        "prompt": "five clear quick running human footsteps on metal and timber bridge deck, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/bridge-walk-1.mp3",
+      "surface": "bridge",
+      "gait": "walk",
+      "take": 1,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/bridge-walk-source.wav",
+        "prompt": "five clear walking human footsteps on metal and timber bridge deck, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/bridge-walk-2.mp3",
+      "surface": "bridge",
+      "gait": "walk",
+      "take": 2,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/bridge-walk-source.wav",
+        "prompt": "five clear walking human footsteps on metal and timber bridge deck, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/bridge-walk-3.mp3",
+      "surface": "bridge",
+      "gait": "walk",
+      "take": 3,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/bridge-walk-source.wav",
+        "prompt": "five clear walking human footsteps on metal and timber bridge deck, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/bridge-walk-4.mp3",
+      "surface": "bridge",
+      "gait": "walk",
+      "take": 4,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/bridge-walk-source.wav",
+        "prompt": "five clear walking human footsteps on metal and timber bridge deck, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/bridge-walk-5.mp3",
+      "surface": "bridge",
+      "gait": "walk",
+      "take": 5,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/bridge-walk-source.wav",
+        "prompt": "five clear walking human footsteps on metal and timber bridge deck, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.6,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/carpet-run-1.mp3",
+      "surface": "carpet",
+      "gait": "run",
+      "take": 1,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/carpet-run-source.wav",
+        "prompt": "five clear quick running human footsteps on soft carpet, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/carpet-run-2.mp3",
+      "surface": "carpet",
+      "gait": "run",
+      "take": 2,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/carpet-run-source.wav",
+        "prompt": "five clear quick running human footsteps on soft carpet, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.105,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/carpet-run-3.mp3",
+      "surface": "carpet",
+      "gait": "run",
+      "take": 3,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/carpet-run-source.wav",
+        "prompt": "five clear quick running human footsteps on soft carpet, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.125,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/carpet-run-4.mp3",
+      "surface": "carpet",
+      "gait": "run",
+      "take": 4,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/carpet-run-source.wav",
+        "prompt": "five clear quick running human footsteps on soft carpet, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.105,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/carpet-run-5.mp3",
+      "surface": "carpet",
+      "gait": "run",
+      "take": 5,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/carpet-run-source.wav",
+        "prompt": "five clear quick running human footsteps on soft carpet, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.11,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/carpet-walk-1.mp3",
+      "surface": "carpet",
+      "gait": "walk",
+      "take": 1,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/carpet-walk-source.wav",
+        "prompt": "five clear walking human footsteps on soft carpet, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.123,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/carpet-walk-2.mp3",
+      "surface": "carpet",
+      "gait": "walk",
+      "take": 2,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/carpet-walk-source.wav",
+        "prompt": "five clear walking human footsteps on soft carpet, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.136,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/carpet-walk-3.mp3",
+      "surface": "carpet",
+      "gait": "walk",
+      "take": 3,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/carpet-walk-source.wav",
+        "prompt": "five clear walking human footsteps on soft carpet, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.122,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/carpet-walk-4.mp3",
+      "surface": "carpet",
+      "gait": "walk",
+      "take": 4,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/carpet-walk-source.wav",
+        "prompt": "five clear walking human footsteps on soft carpet, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/carpet-walk-5.mp3",
+      "surface": "carpet",
+      "gait": "walk",
+      "take": 5,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/carpet-walk-source.wav",
+        "prompt": "five clear walking human footsteps on soft carpet, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/grass-run-1.mp3",
+      "surface": "grass",
+      "gait": "run",
+      "take": 1,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/grass-run-source.wav",
+        "prompt": "five clear quick running human footsteps on soft park grass, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -2.6,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/grass-run-2.mp3",
+      "surface": "grass",
+      "gait": "run",
+      "take": 2,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/grass-run-source.wav",
+        "prompt": "five clear quick running human footsteps on soft park grass, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.2,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/grass-run-3.mp3",
+      "surface": "grass",
+      "gait": "run",
+      "take": 3,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/grass-run-source.wav",
+        "prompt": "five clear quick running human footsteps on soft park grass, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.2,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/grass-run-4.mp3",
+      "surface": "grass",
+      "gait": "run",
+      "take": 4,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/grass-run-source.wav",
+        "prompt": "five clear quick running human footsteps on soft park grass, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -4.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/grass-run-5.mp3",
+      "surface": "grass",
+      "gait": "run",
+      "take": 5,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/grass-run-source.wav",
+        "prompt": "five clear quick running human footsteps on soft park grass, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -4.3,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/grass-walk-1.mp3",
+      "surface": "grass",
+      "gait": "walk",
+      "take": 1,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/grass-walk-source.wav",
+        "prompt": "five clear walking human footsteps on soft park grass, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.7,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/grass-walk-2.mp3",
+      "surface": "grass",
+      "gait": "walk",
+      "take": 2,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/grass-walk-source.wav",
+        "prompt": "five clear walking human footsteps on soft park grass, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/grass-walk-3.mp3",
+      "surface": "grass",
+      "gait": "walk",
+      "take": 3,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/grass-walk-source.wav",
+        "prompt": "five clear walking human footsteps on soft park grass, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -2.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/grass-walk-4.mp3",
+      "surface": "grass",
+      "gait": "walk",
+      "take": 4,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/grass-walk-source.wav",
+        "prompt": "five clear walking human footsteps on soft park grass, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.7,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/grass-walk-5.mp3",
+      "surface": "grass",
+      "gait": "walk",
+      "take": 5,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/grass-walk-source.wav",
+        "prompt": "five clear walking human footsteps on soft park grass, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.1,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/gravel-run-1.mp3",
+      "surface": "gravel",
+      "gait": "run",
+      "take": 1,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/gravel-run-source.wav",
+        "prompt": "five clear quick running human footsteps on park gravel path, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.2,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/gravel-run-2.mp3",
+      "surface": "gravel",
+      "gait": "run",
+      "take": 2,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/gravel-run-source.wav",
+        "prompt": "five clear quick running human footsteps on park gravel path, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.6,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/gravel-run-3.mp3",
+      "surface": "gravel",
+      "gait": "run",
+      "take": 3,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/gravel-run-source.wav",
+        "prompt": "five clear quick running human footsteps on park gravel path, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.2,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/gravel-run-4.mp3",
+      "surface": "gravel",
+      "gait": "run",
+      "take": 4,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/gravel-run-source.wav",
+        "prompt": "five clear quick running human footsteps on park gravel path, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/gravel-run-5.mp3",
+      "surface": "gravel",
+      "gait": "run",
+      "take": 5,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/gravel-run-source.wav",
+        "prompt": "five clear quick running human footsteps on park gravel path, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/gravel-walk-1.mp3",
+      "surface": "gravel",
+      "gait": "walk",
+      "take": 1,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/gravel-walk-source.wav",
+        "prompt": "five clear walking human footsteps on park gravel path, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.3,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/gravel-walk-2.mp3",
+      "surface": "gravel",
+      "gait": "walk",
+      "take": 2,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/gravel-walk-source.wav",
+        "prompt": "five clear walking human footsteps on park gravel path, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/gravel-walk-3.mp3",
+      "surface": "gravel",
+      "gait": "walk",
+      "take": 3,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/gravel-walk-source.wav",
+        "prompt": "five clear walking human footsteps on park gravel path, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.3,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/gravel-walk-4.mp3",
+      "surface": "gravel",
+      "gait": "walk",
+      "take": 4,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/gravel-walk-source.wav",
+        "prompt": "five clear walking human footsteps on park gravel path, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.6,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/gravel-walk-5.mp3",
+      "surface": "gravel",
+      "gait": "walk",
+      "take": 5,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/gravel-walk-source.wav",
+        "prompt": "five clear walking human footsteps on park gravel path, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/mall-run-1.mp3",
+      "surface": "mall",
+      "gait": "run",
+      "take": 1,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/mall-run-source.wav",
+        "prompt": "five clear quick running human footsteps on polished shopping mall floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.3,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/mall-run-2.mp3",
+      "surface": "mall",
+      "gait": "run",
+      "take": 2,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/mall-run-source.wav",
+        "prompt": "five clear quick running human footsteps on polished shopping mall floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/mall-run-3.mp3",
+      "surface": "mall",
+      "gait": "run",
+      "take": 3,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/mall-run-source.wav",
+        "prompt": "five clear quick running human footsteps on polished shopping mall floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.6,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/mall-run-4.mp3",
+      "surface": "mall",
+      "gait": "run",
+      "take": 4,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/mall-run-source.wav",
+        "prompt": "five clear quick running human footsteps on polished shopping mall floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.6,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/mall-run-5.mp3",
+      "surface": "mall",
+      "gait": "run",
+      "take": 5,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/mall-run-source.wav",
+        "prompt": "five clear quick running human footsteps on polished shopping mall floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/mall-walk-1.mp3",
+      "surface": "mall",
+      "gait": "walk",
+      "take": 1,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/mall-walk-source.wav",
+        "prompt": "five clear walking human footsteps on polished shopping mall floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.2,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/mall-walk-2.mp3",
+      "surface": "mall",
+      "gait": "walk",
+      "take": 2,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/mall-walk-source.wav",
+        "prompt": "five clear walking human footsteps on polished shopping mall floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/mall-walk-3.mp3",
+      "surface": "mall",
+      "gait": "walk",
+      "take": 3,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/mall-walk-source.wav",
+        "prompt": "five clear walking human footsteps on polished shopping mall floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.3,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/mall-walk-4.mp3",
+      "surface": "mall",
+      "gait": "walk",
+      "take": 4,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/mall-walk-source.wav",
+        "prompt": "five clear walking human footsteps on polished shopping mall floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/mall-walk-5.mp3",
+      "surface": "mall",
+      "gait": "walk",
+      "take": 5,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/mall-walk-source.wav",
+        "prompt": "five clear walking human footsteps on polished shopping mall floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.3,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/pavement-run-1.mp3",
+      "surface": "pavement",
+      "gait": "run",
+      "take": 1,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/pavement-run-source.wav",
+        "prompt": "five clear quick running human footsteps on London pavement, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/pavement-run-2.mp3",
+      "surface": "pavement",
+      "gait": "run",
+      "take": 2,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/pavement-run-source.wav",
+        "prompt": "five clear quick running human footsteps on London pavement, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/pavement-run-3.mp3",
+      "surface": "pavement",
+      "gait": "run",
+      "take": 3,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/pavement-run-source.wav",
+        "prompt": "five clear quick running human footsteps on London pavement, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/pavement-run-4.mp3",
+      "surface": "pavement",
+      "gait": "run",
+      "take": 4,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/pavement-run-source.wav",
+        "prompt": "five clear quick running human footsteps on London pavement, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/pavement-run-5.mp3",
+      "surface": "pavement",
+      "gait": "run",
+      "take": 5,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/pavement-run-source.wav",
+        "prompt": "five clear quick running human footsteps on London pavement, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/pavement-walk-1.mp3",
+      "surface": "pavement",
+      "gait": "walk",
+      "take": 1,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/pavement-walk-source.wav",
+        "prompt": "five clear walking human footsteps on London pavement, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/pavement-walk-2.mp3",
+      "surface": "pavement",
+      "gait": "walk",
+      "take": 2,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/pavement-walk-source.wav",
+        "prompt": "five clear walking human footsteps on London pavement, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/pavement-walk-3.mp3",
+      "surface": "pavement",
+      "gait": "walk",
+      "take": 3,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/pavement-walk-source.wav",
+        "prompt": "five clear walking human footsteps on London pavement, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/pavement-walk-4.mp3",
+      "surface": "pavement",
+      "gait": "walk",
+      "take": 4,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/pavement-walk-source.wav",
+        "prompt": "five clear walking human footsteps on London pavement, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/pavement-walk-5.mp3",
+      "surface": "pavement",
+      "gait": "walk",
+      "take": 5,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/pavement-walk-source.wav",
+        "prompt": "five clear walking human footsteps on London pavement, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/station-run-1.mp3",
+      "surface": "station",
+      "gait": "run",
+      "take": 1,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/station-run-source.wav",
+        "prompt": "five clear quick running human footsteps on London Underground station tile floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.6,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/station-run-2.mp3",
+      "surface": "station",
+      "gait": "run",
+      "take": 2,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/station-run-source.wav",
+        "prompt": "five clear quick running human footsteps on London Underground station tile floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/station-run-3.mp3",
+      "surface": "station",
+      "gait": "run",
+      "take": 3,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/station-run-source.wav",
+        "prompt": "five clear quick running human footsteps on London Underground station tile floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/station-run-4.mp3",
+      "surface": "station",
+      "gait": "run",
+      "take": 4,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/station-run-source.wav",
+        "prompt": "five clear quick running human footsteps on London Underground station tile floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/station-run-5.mp3",
+      "surface": "station",
+      "gait": "run",
+      "take": 5,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/station-run-source.wav",
+        "prompt": "five clear quick running human footsteps on London Underground station tile floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/station-walk-1.mp3",
+      "surface": "station",
+      "gait": "walk",
+      "take": 1,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/station-walk-source.wav",
+        "prompt": "five clear walking human footsteps on London Underground station tile floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/station-walk-2.mp3",
+      "surface": "station",
+      "gait": "walk",
+      "take": 2,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/station-walk-source.wav",
+        "prompt": "five clear walking human footsteps on London Underground station tile floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/station-walk-3.mp3",
+      "surface": "station",
+      "gait": "walk",
+      "take": 3,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/station-walk-source.wav",
+        "prompt": "five clear walking human footsteps on London Underground station tile floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/station-walk-4.mp3",
+      "surface": "station",
+      "gait": "walk",
+      "take": 4,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/station-walk-source.wav",
+        "prompt": "five clear walking human footsteps on London Underground station tile floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/station-walk-5.mp3",
+      "surface": "station",
+      "gait": "walk",
+      "take": 5,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/station-walk-source.wav",
+        "prompt": "five clear walking human footsteps on London Underground station tile floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/tile-run-1.mp3",
+      "surface": "tile",
+      "gait": "run",
+      "take": 1,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/tile-run-source.wav",
+        "prompt": "five clear quick running human footsteps on indoor ceramic tile floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.3,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/tile-run-2.mp3",
+      "surface": "tile",
+      "gait": "run",
+      "take": 2,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/tile-run-source.wav",
+        "prompt": "five clear quick running human footsteps on indoor ceramic tile floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/tile-run-3.mp3",
+      "surface": "tile",
+      "gait": "run",
+      "take": 3,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/tile-run-source.wav",
+        "prompt": "five clear quick running human footsteps on indoor ceramic tile floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/tile-run-4.mp3",
+      "surface": "tile",
+      "gait": "run",
+      "take": 4,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/tile-run-source.wav",
+        "prompt": "five clear quick running human footsteps on indoor ceramic tile floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/tile-run-5.mp3",
+      "surface": "tile",
+      "gait": "run",
+      "take": 5,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/tile-run-source.wav",
+        "prompt": "five clear quick running human footsteps on indoor ceramic tile floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/tile-walk-1.mp3",
+      "surface": "tile",
+      "gait": "walk",
+      "take": 1,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/tile-walk-source.wav",
+        "prompt": "five clear walking human footsteps on indoor ceramic tile floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/tile-walk-2.mp3",
+      "surface": "tile",
+      "gait": "walk",
+      "take": 2,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/tile-walk-source.wav",
+        "prompt": "five clear walking human footsteps on indoor ceramic tile floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.09,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/tile-walk-3.mp3",
+      "surface": "tile",
+      "gait": "walk",
+      "take": 3,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/tile-walk-source.wav",
+        "prompt": "five clear walking human footsteps on indoor ceramic tile floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.12,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.6,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/tile-walk-4.mp3",
+      "surface": "tile",
+      "gait": "walk",
+      "take": 4,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/tile-walk-source.wav",
+        "prompt": "five clear walking human footsteps on indoor ceramic tile floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.125,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/tile-walk-5.mp3",
+      "surface": "tile",
+      "gait": "walk",
+      "take": 5,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/tile-walk-source.wav",
+        "prompt": "five clear walking human footsteps on indoor ceramic tile floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.178,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/train-run-1.mp3",
+      "surface": "train",
+      "gait": "run",
+      "take": 1,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/train-run-source.wav",
+        "prompt": "five clear quick running human footsteps on train carriage floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/train-run-2.mp3",
+      "surface": "train",
+      "gait": "run",
+      "take": 2,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/train-run-source.wav",
+        "prompt": "five clear quick running human footsteps on train carriage floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.3,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/train-run-3.mp3",
+      "surface": "train",
+      "gait": "run",
+      "take": 3,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/train-run-source.wav",
+        "prompt": "five clear quick running human footsteps on train carriage floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/train-run-4.mp3",
+      "surface": "train",
+      "gait": "run",
+      "take": 4,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/train-run-source.wav",
+        "prompt": "five clear quick running human footsteps on train carriage floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/train-run-5.mp3",
+      "surface": "train",
+      "gait": "run",
+      "take": 5,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/train-run-source.wav",
+        "prompt": "five clear quick running human footsteps on train carriage floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/train-walk-1.mp3",
+      "surface": "train",
+      "gait": "walk",
+      "take": 1,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/train-walk-source.wav",
+        "prompt": "five clear walking human footsteps on train carriage floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.3,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/train-walk-2.mp3",
+      "surface": "train",
+      "gait": "walk",
+      "take": 2,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/train-walk-source.wav",
+        "prompt": "five clear walking human footsteps on train carriage floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/train-walk-3.mp3",
+      "surface": "train",
+      "gait": "walk",
+      "take": 3,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/train-walk-source.wav",
+        "prompt": "five clear walking human footsteps on train carriage floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/train-walk-4.mp3",
+      "surface": "train",
+      "gait": "walk",
+      "take": 4,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/train-walk-source.wav",
+        "prompt": "five clear walking human footsteps on train carriage floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.3,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/train-walk-5.mp3",
+      "surface": "train",
+      "gait": "walk",
+      "take": 5,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/train-walk-source.wav",
+        "prompt": "five clear walking human footsteps on train carriage floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/wood-run-1.mp3",
+      "surface": "wood",
+      "gait": "run",
+      "take": 1,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/wood-run-source.wav",
+        "prompt": "five clear quick running human footsteps on wooden interior floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.145,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/wood-run-2.mp3",
+      "surface": "wood",
+      "gait": "run",
+      "take": 2,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/wood-run-source.wav",
+        "prompt": "five clear quick running human footsteps on wooden interior floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.116,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.3,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/wood-run-3.mp3",
+      "surface": "wood",
+      "gait": "run",
+      "take": 3,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/wood-run-source.wav",
+        "prompt": "five clear quick running human footsteps on wooden interior floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.115,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/wood-run-4.mp3",
+      "surface": "wood",
+      "gait": "run",
+      "take": 4,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/wood-run-source.wav",
+        "prompt": "five clear quick running human footsteps on wooden interior floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.116,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/wood-run-5.mp3",
+      "surface": "wood",
+      "gait": "run",
+      "take": 5,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/wood-run-source.wav",
+        "prompt": "five clear quick running human footsteps on wooden interior floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.111,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/wood-walk-1.mp3",
+      "surface": "wood",
+      "gait": "walk",
+      "take": 1,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/wood-walk-source.wav",
+        "prompt": "five clear walking human footsteps on wooden interior floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/wood-walk-2.mp3",
+      "surface": "wood",
+      "gait": "walk",
+      "take": 2,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/wood-walk-source.wav",
+        "prompt": "five clear walking human footsteps on wooden interior floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.134,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.6,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/wood-walk-3.mp3",
+      "surface": "wood",
+      "gait": "walk",
+      "take": 3,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/wood-walk-source.wav",
+        "prompt": "five clear walking human footsteps on wooden interior floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.138,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/wood-walk-4.mp3",
+      "surface": "wood",
+      "gait": "walk",
+      "take": 4,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/wood-walk-source.wav",
+        "prompt": "five clear walking human footsteps on wooden interior floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.132,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/wood-walk-5.mp3",
+      "surface": "wood",
+      "gait": "walk",
+      "take": 5,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/wood-walk-source.wav",
+        "prompt": "five clear walking human footsteps on wooden interior floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.15,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    }
+  ]
+}

@@ -1,265 +1,325 @@
 // Every sound the game plays, by name.
 //
-// THIS FILE IS A FIXED CONTRACT, like src/haptics.js. FreeMilk reads it to list
-// the game's sounds, and it is written by the set_sound and remove_sound tools —
-// not by hand. Three things must stay true:
-//
-//   1. the file stays at src/sounds.js
-//   2. the export stays named SOUNDS
-//   3. every value is a plain object literal (no function calls, no variables)
-//
-// A sound is a decoded audio file (kind: 'buffer') with a synthesized voice
-// (tone) as fallback if the file cannot load. All playback runs through a single
-// master gain so the game can duck music under effects or mute everything at
-// once. There is no web audio until the user has tapped or pressed a key — the
-// context starts suspended and soundUnlock() resumes it on the first interaction.
+// The SOUNDS catalogue stays a set of plain object literals so the game's
+// audio manifest can be audited without running the renderer. MP3 files are
+// decoded through Web Audio and routed through a small bus graph (ui, sfx,
+// ambience, radio, voice, music). A failed decode stays silent: there is no
+// synthesized fallback left in the runtime.
 //
 //   kind        'buffer' (real audio file)
-//   volume      0-1 gain layered on top of the master gain
+//   volume      0-1 gain layered on top of the bus gain
 //   src         project-relative path to an audio file
-//   loop        whether it loops (ambient beds only)
-//   tone        synthesized fallback {oscillator, envelope}
-//
-// One-shots play without an id. Pass an id to update or stop a sound while it
-// runs — looping / sustained beds only. Unknown names are ignored rather than
-// throwing, so a renamed effect never crashes a scene mid-frame.
+//   loop        whether it loops
+//   bus         which mix bus receives it
 
 import * as THREE from 'three';
+import { FOOTSTEP_SETTINGS, pickFootstep } from './soundPools.js';
 
 export const SOUNDS = {
-  // A short, crisp UI click — the smallest thing worth hearing.
-  click: {
-    kind: 'buffer',
-    src: 'assets/audio/click.wav',
-    volume: 0.3,
-    tone: {
-      oscillator: { type: 'sine', frequency: 900, detune: 0 },
-      envelope: { attack: 0.004, decay: 0.06, sustain: 0, release: 0.04 }
-    }
-  },
-
-  // A denied action — a low, brief buzz that reads as "no".
-  deny: {
-    kind: 'buffer',
-    src: 'assets/audio/deny.wav',
-    volume: 0.35,
-    tone: {
-      oscillator: { type: 'sawtooth', frequency: 140, detune: 0 },
-      envelope: { attack: 0.01, decay: 0.12, sustain: 0, release: 0.08 }
-    }
-  },
-
-  // A door latch click followed by a soft thud as the door settles.
-  doorOpen: {
-    kind: 'buffer',
-    src: 'assets/audio/doorOpen.wav',
-    volume: 0.45,
-    tone: {
-      oscillator: { type: 'sine', frequency: 420, detune: 0 },
-      envelope: { attack: 0.005, decay: 0.18, sustain: 0, release: 0.12 }
-    }
-  },
-  doorClose: {
-    kind: 'buffer',
-    src: 'assets/audio/doorClose.wav',
-    volume: 0.5,
-    tone: {
-      oscillator: { type: 'sine', frequency: 300, detune: 0 },
-      envelope: { attack: 0.01, decay: 0.22, sustain: 0, release: 0.15 }
-    }
-  },
-
-  // Footsteps: a soft thud on pavement, lighter when walking, sharper running.
-  footstepWalk: {
-    kind: 'buffer',
-    src: 'assets/audio/footstepWalk.wav',
-    volume: 0.14,
-    tone: {
-      oscillator: { type: 'sine', frequency: 90, detune: 0 },
-      envelope: { attack: 0.008, decay: 0.09, sustain: 0, release: 0.05 }
-    }
-  },
-  footstepRun: {
-    kind: 'buffer',
-    src: 'assets/audio/footstepRun.wav',
-    volume: 0.22,
-    tone: {
-      oscillator: { type: 'sine', frequency: 110, detune: 0 },
-      envelope: { attack: 0.006, decay: 0.07, sustain: 0, release: 0.04 }
-    }
-  },
-
-  // Mounting and dismounting a bicycle or e-scooter: a mechanical clunk.
-  mount: {
-    kind: 'buffer',
-    src: 'assets/audio/mount.wav',
-    volume: 0.35,
-    tone: {
-      oscillator: { type: 'square', frequency: 220, detune: 0 },
-      envelope: { attack: 0.01, decay: 0.2, sustain: 0, release: 0.12 }
-    }
-  },
-  dismount: {
-    kind: 'buffer',
-    src: 'assets/audio/dismount.wav',
-    volume: 0.3,
-    tone: {
-      oscillator: { type: 'square', frequency: 160, detune: 0 },
-      envelope: { attack: 0.01, decay: 0.18, sustain: 0, release: 0.14 }
-    }
-  },
-
-  // Teleporting between places: a rising swell that settles.
-  teleport: {
-    kind: 'buffer',
-    src: 'assets/audio/teleport.wav',
-    volume: 0.4,
-    tone: {
-      oscillator: { type: 'sine', frequency: 320, detune: 0 },
-      envelope: { attack: 0.12, decay: 0.4, sustain: 0.35, release: 0.5 }
-    }
-  },
-
-  // Falling asleep and waking up: a soft, drifting tone.
-  sleep: {
-    kind: 'buffer',
-    src: 'assets/audio/sleep.wav',
-    volume: 0.25,
-    tone: {
-      oscillator: { type: 'triangle', frequency: 180, detune: 0 },
-      envelope: { attack: 0.4, decay: 0.6, sustain: 0.4, release: 0.8 }
-    }
-  },
-  wake: {
-    kind: 'buffer',
-    src: 'assets/audio/wake.wav',
-    volume: 0.3,
-    tone: {
-      oscillator: { type: 'triangle', frequency: 330, detune: 0 },
-      envelope: { attack: 0.06, decay: 0.5, sustain: 0, release: 0.6 }
-    }
-  },
-
-  // The walk is complete: a short ascending arpeggio read as a success chime.
-  complete: {
-    kind: 'buffer',
-    src: 'assets/audio/complete.wav',
-    volume: 0.45,
-    tone: {
-      oscillator: { type: 'sine', frequency: 660, detune: 0 },
-      envelope: { attack: 0.01, decay: 0.25, sustain: 0, release: 0.2 }
-    }
-  },
-
-  // The weather changes: a light shimmer.
-  weather: {
-    kind: 'buffer',
-    src: 'assets/audio/weather.wav',
-    volume: 0.2,
-    tone: {
-      oscillator: { type: 'sine', frequency: 880, detune: 0 },
-      envelope: { attack: 0.1, decay: 0.7, sustain: 0, release: 0.6 }
-    }
-  },
-
-  // Day flips to evening or back: a gentle low swell.
-  evening: {
-    kind: 'buffer',
-    src: 'assets/audio/evening.wav',
-    volume: 0.22,
-    tone: {
-      oscillator: { type: 'triangle', frequency: 200, detune: 0 },
-      envelope: { attack: 0.5, decay: 0.9, sustain: 0.5, release: 1 }
-    }
-  },
-
-  // Ambient location beds (looped, played at the listener).
-  'ambient-street': {
-    kind: 'buffer',
-    src: 'assets/audio/ambient-street.wav',
-    volume: 0.18,
-    loop: true
-  },
-  'ambient-station': {
-    kind: 'buffer',
-    src: 'assets/audio/ambient-station.wav',
-    volume: 0.16,
-    loop: true
-  },
-  'ambient-platform': {
-    kind: 'buffer',
-    src: 'assets/audio/ambient-platform.wav',
-    volume: 0.17,
-    loop: true
-  },
-  'ambient-train': {
-    kind: 'buffer',
-    src: 'assets/audio/ambient-train.wav',
-    volume: 0.2,
-    loop: true
-  },
-  'ambient-lobby': {
-    kind: 'buffer',
-    src: 'assets/audio/ambient-lobby.wav',
-    volume: 0.12,
-    loop: true
-  },
-  'ambient-courtyard': {
-    kind: 'buffer',
-    src: 'assets/audio/ambient-courtyard.wav',
-    volume: 0.14,
-    loop: true
-  },
-  'ambient-suite': {
-    kind: 'buffer',
-    src: 'assets/audio/ambient-suite.wav',
-    volume: 0.08,
-    loop: true
-  },
+  // UI button press
+  'click': { kind: 'buffer', src: 'assets/audio/sfx/ui/click.mp3', volume: 0.5, bus: 'ui' },
+  // Success chime / tour complete
+  'complete': { kind: 'buffer', src: 'assets/audio/sfx/ui/complete.mp3', volume: 0.55, bus: 'ui' },
+  // Denied action: soft wooden knock
+  'deny': { kind: 'buffer', src: 'assets/audio/sfx/ui/deny.mp3', volume: 0.45, bus: 'ui' },
+  // Legacy door-open alias (exterior glass door)
+  'doorOpen': { kind: 'buffer', src: 'assets/audio/sfx/door/door-exterior.mp3', volume: 0.5, bus: 'sfx' },
+  // Legacy door-close alias (interior door)
+  'doorClose': { kind: 'buffer', src: 'assets/audio/sfx/door/door-interior.mp3', volume: 0.5, bus: 'sfx' },
+  'doorExterior': { kind: 'buffer', src: 'assets/audio/sfx/door/door-exterior.mp3', volume: 0.5, bus: 'sfx' },
+  'doorInterior': { kind: 'buffer', src: 'assets/audio/sfx/door/door-interior.mp3', volume: 0.45, bus: 'sfx' },
+  'doorHeavy': { kind: 'buffer', src: 'assets/audio/sfx/door/door-heavy.mp3', volume: 0.55, bus: 'sfx' },
+  'liftDoorOpen': { kind: 'buffer', src: 'assets/audio/sfx/lift/lift-door-open.mp3', volume: 0.45, bus: 'sfx' },
+  'liftDoorClose': { kind: 'buffer', src: 'assets/audio/sfx/lift/lift-door-close.mp3', volume: 0.5, bus: 'sfx' },
+  'liftDing': { kind: 'buffer', src: 'assets/audio/sfx/lift/lift-ding.mp3', volume: 0.4, bus: 'sfx' },
+  'liftMotor': { kind: 'buffer', src: 'assets/audio/sfx/lift/lift-motor.mp3', volume: 0.45, bus: 'sfx' },
+  'gateClack': { kind: 'buffer', src: 'assets/audio/sfx/transit/gate-clack.mp3', volume: 0.45, bus: 'sfx' },
+  'gateBeep': { kind: 'buffer', src: 'assets/audio/sfx/transit/gate-beep.mp3', volume: 0.35, bus: 'sfx' },
+  'mount': { kind: 'buffer', src: 'assets/audio/sfx/vehicle/mount.mp3', volume: 0.45, bus: 'sfx' },
+  'dismount': { kind: 'buffer', src: 'assets/audio/sfx/vehicle/dismount.mp3', volume: 0.4, bus: 'sfx' },
+  'mountScooter': { kind: 'buffer', src: 'assets/audio/sfx/vehicle/mount-scooter.mp3', volume: 0.4, bus: 'sfx' },
+  'dismountScooter': { kind: 'buffer', src: 'assets/audio/sfx/vehicle/dismount-scooter.mp3', volume: 0.38, bus: 'sfx' },
+  'carDoor': { kind: 'buffer', src: 'assets/audio/sfx/vehicle/car-door.mp3', volume: 0.5, bus: 'sfx' },
+  'bikeFreewheel': { kind: 'buffer', src: 'assets/audio/sfx/vehicle/bike-freewheel.mp3', volume: 0.28, bus: 'sfx', loop: true },
+  'scooterWhirr': { kind: 'buffer', src: 'assets/audio/sfx/vehicle/scooter-whirr.mp3', volume: 0.2, bus: 'sfx', loop: true },
+  'carIdle': { kind: 'buffer', src: 'assets/audio/sfx/vehicle/car-idle.mp3', volume: 0.25, bus: 'sfx', loop: true },
+  'escalatorHum': { kind: 'buffer', src: 'assets/audio/sfx/lift/escalator-hum.mp3', volume: 0.24, bus: 'sfx', loop: true },
+  'teleport': { kind: 'buffer', src: 'assets/audio/sfx/movement/teleport.mp3', volume: 0.5, bus: 'sfx' },
+  'sleep': { kind: 'buffer', src: 'assets/audio/sfx/movement/sleep.mp3', volume: 0.35, bus: 'sfx' },
+  'wake': { kind: 'buffer', src: 'assets/audio/sfx/movement/wake.mp3', volume: 0.4, bus: 'sfx' },
+  'weather': { kind: 'buffer', src: 'assets/audio/sfx/weather/weather.mp3', volume: 0.3, bus: 'sfx' },
+  'evening': { kind: 'buffer', src: 'assets/audio/sfx/weather/evening.mp3', volume: 0.3, bus: 'sfx' },
+  'rainSwell': { kind: 'buffer', src: 'assets/audio/sfx/weather/weather.mp3', volume: 0.32, bus: 'sfx' },
+  'windSwell': { kind: 'buffer', src: 'assets/audio/sfx/weather/wind.mp3', volume: 0.3, bus: 'sfx' },
+  'eveningHush': { kind: 'buffer', src: 'assets/audio/sfx/weather/evening.mp3', volume: 0.32, bus: 'sfx' },
+  'trainDoorOpen': { kind: 'buffer', src: 'assets/audio/sfx/transit/train-door-open.mp3', volume: 0.5, bus: 'sfx' },
+  'trainDoorClose': { kind: 'buffer', src: 'assets/audio/sfx/transit/train-door-close.mp3', volume: 0.55, bus: 'sfx' },
+  'trainChime': { kind: 'buffer', src: 'assets/audio/sfx/transit/train-chime.mp3', volume: 0.45, bus: 'sfx' },
+  'trainBrake': { kind: 'buffer', src: 'assets/audio/sfx/transit/train-brake.mp3', volume: 0.55, bus: 'sfx' },
+  'railJoint': { kind: 'buffer', src: 'assets/audio/sfx/transit/rail-joint.mp3', volume: 0.35, bus: 'sfx' },
+  'traction1996': { kind: 'buffer', src: 'assets/audio/sfx/transit/traction-1996.mp3', volume: 0.3, bus: 'sfx', loop: true },
+  'tractionS8': { kind: 'buffer', src: 'assets/audio/sfx/transit/traction-s8.mp3', volume: 0.26, bus: 'sfx', loop: true },
+  'buskerTipCoin': { kind: 'buffer', src: 'assets/audio/sfx/transit/busker-tip-coin.mp3', volume: 0.5, bus: 'sfx' },
+  'buskerReply-wembley': { kind: 'buffer', src: 'assets/audio/npc/buskers/wembley.mp3', volume: 0.8, bus: 'voice' },
+  'buskerReply-baker': { kind: 'buffer', src: 'assets/audio/npc/buskers/baker.mp3', volume: 0.8, bus: 'voice' },
+  'buskerReply-green-park': { kind: 'buffer', src: 'assets/audio/npc/buskers/green-park.mp3', volume: 0.8, bus: 'voice' },
+  'buskerReply-westminster': { kind: 'buffer', src: 'assets/audio/npc/buskers/westminster.mp3', volume: 0.8, bus: 'voice' },
+  'buskerReply-waterloo': { kind: 'buffer', src: 'assets/audio/npc/buskers/waterloo.mp3', volume: 0.8, bus: 'voice' },
+  'buskerReply-southwark': { kind: 'buffer', src: 'assets/audio/npc/buskers/southwark.mp3', volume: 0.8, bus: 'voice' },
+  'buskerReply-london-bridge': { kind: 'buffer', src: 'assets/audio/npc/buskers/london-bridge.mp3', volume: 0.8, bus: 'voice' },
+  'buskerReply-canary-wharf': { kind: 'buffer', src: 'assets/audio/npc/buskers/canary-wharf.mp3', volume: 0.8, bus: 'voice' },
+  'buskerReply-north-greenwich': { kind: 'buffer', src: 'assets/audio/npc/buskers/north-greenwich.mp3', volume: 0.8, bus: 'voice' },
+  // Layered ambience beds
+  'ambient-street': { kind: 'buffer', src: 'assets/audio/ambience/street/city.mp3', volume: 0.9, bus: 'ambience', loop: true },
+  'ambient-station': { kind: 'buffer', src: 'assets/audio/ambience/station/hall.mp3', volume: 0.85, bus: 'ambience', loop: true },
+  'ambient-platform': { kind: 'buffer', src: 'assets/audio/ambience/platform/deep.mp3', volume: 0.85, bus: 'ambience', loop: true },
+  'ambient-train': { kind: 'buffer', src: 'assets/audio/ambience/train/carriage.mp3', volume: 0.85, bus: 'ambience', loop: true },
+  'ambient-lobby': { kind: 'buffer', src: 'assets/audio/ambience/interior/hall.mp3', volume: 0.8, bus: 'ambience', loop: true },
+  'ambient-courtyard': { kind: 'buffer', src: 'assets/audio/ambience/courtyard/quiet.mp3', volume: 0.85, bus: 'ambience', loop: true },
+  'ambient-suite': { kind: 'buffer', src: 'assets/audio/ambience/suite/quiet.mp3', volume: 0.8, bus: 'ambience', loop: true },
+  'ambient-thames': { kind: 'buffer', src: 'assets/audio/ambience/thames/river.mp3', volume: 0.9, bus: 'ambience', loop: true },
+  'ambient-park': { kind: 'buffer', src: 'assets/audio/ambience/park/birds.mp3', volume: 0.9, bus: 'ambience', loop: true },
+  'ambient-hall': { kind: 'buffer', src: 'assets/audio/ambience/interior/hall.mp3', volume: 0.8, bus: 'ambience', loop: true },
+  'ambient-hotel': { kind: 'buffer', src: 'assets/audio/ambience/interior/hotel.mp3', volume: 0.8, bus: 'ambience', loop: true },
+  'ambient-theatre': { kind: 'buffer', src: 'assets/audio/ambience/interior/theatre.mp3', volume: 0.8, bus: 'ambience', loop: true },
+  'ambient-gallery': { kind: 'buffer', src: 'assets/audio/ambience/interior/gallery.mp3', volume: 0.8, bus: 'ambience', loop: true },
+  'ambient-retail': { kind: 'buffer', src: 'assets/audio/ambience/interior/retail.mp3', volume: 0.8, bus: 'ambience', loop: true },
+  'ambient-student': { kind: 'buffer', src: 'assets/audio/ambience/interior/student.mp3', volume: 0.8, bus: 'ambience', loop: true },
+  'ambient-boxpark': { kind: 'buffer', src: 'assets/audio/ambience/boxpark/foodhall.mp3', volume: 0.85, bus: 'ambience', loop: true },
+  'ambient-market': { kind: 'buffer', src: 'assets/audio/ambience/market/market.mp3', volume: 0.85, bus: 'ambience', loop: true },
+  'ambient-outlet': { kind: 'buffer', src: 'assets/audio/ambience/outlet/mall.mp3', volume: 0.85, bus: 'ambience', loop: true },
+  'ambient-wharf': { kind: 'buffer', src: 'assets/audio/ambience/wharf/plaza.mp3', volume: 0.9, bus: 'ambience', loop: true },
+  'ambient-stadium': { kind: 'buffer', src: 'assets/audio/ambience/stadium/crowd.mp3', volume: 0.85, bus: 'ambience', loop: true },
+  'ambient-o2': { kind: 'buffer', src: 'assets/audio/ambience/o2/arena.mp3', volume: 0.85, bus: 'ambience', loop: true },
+  'ambient-rain': { kind: 'buffer', src: 'assets/audio/ambience/weather/rain.mp3', volume: 0.75, bus: 'ambience', loop: true },
+  'ambient-rain-roof': { kind: 'buffer', src: 'assets/audio/ambience/weather/rain-roof.mp3', volume: 0.72, bus: 'ambience', loop: true },
+  'ambient-wind': { kind: 'buffer', src: 'assets/audio/ambience/weather/wind.mp3', volume: 0.7, bus: 'ambience', loop: true },
+  'ambient-evening': { kind: 'buffer', src: 'assets/audio/ambience/weather/evening.mp3', volume: 0.7, bus: 'ambience', loop: true },
+  // Occasional spatial ambience spots
+  'spot-taxi': { kind: 'buffer', src: 'assets/audio/sfx/spot/taxi-pass.mp3', volume: 0.55, bus: 'sfx' },
+  'spot-siren': { kind: 'buffer', src: 'assets/audio/sfx/spot/siren.mp3', volume: 0.55, bus: 'sfx' },
+  'spot-plane': { kind: 'buffer', src: 'assets/audio/sfx/spot/plane.mp3', volume: 0.55, bus: 'sfx' },
+  'spot-crowd': { kind: 'buffer', src: 'assets/audio/sfx/spot/crowd.mp3', volume: 0.55, bus: 'sfx' },
+  'spot-pigeon': { kind: 'buffer', src: 'assets/audio/sfx/spot/pigeon.mp3', volume: 0.55, bus: 'sfx' },
+  'spot-gull': { kind: 'buffer', src: 'assets/audio/sfx/spot/gull.mp3', volume: 0.55, bus: 'sfx' },
+  'spot-boat': { kind: 'buffer', src: 'assets/audio/sfx/spot/boat.mp3', volume: 0.55, bus: 'sfx' },
+  'spot-bridge': { kind: 'buffer', src: 'assets/audio/sfx/spot/bridge.mp3', volume: 0.55, bus: 'sfx' },
+  'spot-waterfowl': { kind: 'buffer', src: 'assets/audio/sfx/spot/waterfowl.mp3', volume: 0.55, bus: 'sfx' },
+  'spot-creak': { kind: 'buffer', src: 'assets/audio/sfx/spot/creak.mp3', volume: 0.55, bus: 'sfx' },
+  'spot-door': { kind: 'buffer', src: 'assets/audio/sfx/spot/door.mp3', volume: 0.55, bus: 'sfx' },
+  'spot-till': { kind: 'buffer', src: 'assets/audio/sfx/spot/till.mp3', volume: 0.55, bus: 'sfx' },
+  'spot-cutlery': { kind: 'buffer', src: 'assets/audio/sfx/spot/cutlery.mp3', volume: 0.55, bus: 'sfx' },
+  'spot-shout': { kind: 'buffer', src: 'assets/audio/sfx/spot/shout.mp3', volume: 0.55, bus: 'sfx' },
+  'spot-birds': { kind: 'buffer', src: 'assets/audio/sfx/spot/birds.mp3', volume: 0.55, bus: 'sfx' },
+  'spot-crowd-swell': { kind: 'buffer', src: 'assets/audio/sfx/spot/crowd-swell.mp3', volume: 0.55, bus: 'sfx' },
+  // Busker and tube lounge music loops
+  'busker-guitar': { kind: 'buffer', src: 'assets/audio/music/busker-guitar.mp3', volume: 0.55, bus: 'music', loop: true },
+  'busker-violin': { kind: 'buffer', src: 'assets/audio/music/busker-violin.mp3', volume: 0.55, bus: 'music', loop: true },
+  'busker-sax': { kind: 'buffer', src: 'assets/audio/music/busker-sax.mp3', volume: 0.55, bus: 'music', loop: true },
+  'busker-keys': { kind: 'buffer', src: 'assets/audio/music/busker-keys.mp3', volume: 0.55, bus: 'music', loop: true },
+  'tube-lofi': { kind: 'buffer', src: 'assets/audio/music/tube-lofi.mp3', volume: 0.5, bus: 'music', loop: true },
+  'tube-jazz': { kind: 'buffer', src: 'assets/audio/music/tube-jazz.mp3', volume: 0.5, bus: 'music', loop: true },
+  'tube-acoustic': { kind: 'buffer', src: 'assets/audio/music/tube-acoustic.mp3', volume: 0.5, bus: 'music', loop: true },
+  // Legacy requests and the surface-specific footstep pools.
+  'footstepWalk': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/pavement-walk-1.mp3', volume: 0.16, bus: 'sfx' },
+  'footstepRun': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/pavement-run-1.mp3', volume: 0.23, bus: 'sfx' },
+  // Footstep pools: 10 surfaces x walk/run x 5 takes
+  'foot-pavement-walk-1': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/pavement-walk-1.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-pavement-walk-2': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/pavement-walk-2.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-pavement-walk-3': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/pavement-walk-3.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-pavement-walk-4': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/pavement-walk-4.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-pavement-walk-5': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/pavement-walk-5.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-pavement-run-1': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/pavement-run-1.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-pavement-run-2': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/pavement-run-2.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-pavement-run-3': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/pavement-run-3.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-pavement-run-4': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/pavement-run-4.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-pavement-run-5': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/pavement-run-5.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-bridge-walk-1': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/bridge-walk-1.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-bridge-walk-2': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/bridge-walk-2.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-bridge-walk-3': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/bridge-walk-3.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-bridge-walk-4': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/bridge-walk-4.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-bridge-walk-5': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/bridge-walk-5.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-bridge-run-1': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/bridge-run-1.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-bridge-run-2': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/bridge-run-2.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-bridge-run-3': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/bridge-run-3.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-bridge-run-4': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/bridge-run-4.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-bridge-run-5': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/bridge-run-5.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-gravel-walk-1': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/gravel-walk-1.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-gravel-walk-2': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/gravel-walk-2.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-gravel-walk-3': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/gravel-walk-3.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-gravel-walk-4': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/gravel-walk-4.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-gravel-walk-5': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/gravel-walk-5.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-gravel-run-1': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/gravel-run-1.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-gravel-run-2': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/gravel-run-2.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-gravel-run-3': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/gravel-run-3.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-gravel-run-4': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/gravel-run-4.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-gravel-run-5': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/gravel-run-5.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-grass-walk-1': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/grass-walk-1.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-grass-walk-2': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/grass-walk-2.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-grass-walk-3': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/grass-walk-3.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-grass-walk-4': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/grass-walk-4.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-grass-walk-5': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/grass-walk-5.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-grass-run-1': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/grass-run-1.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-grass-run-2': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/grass-run-2.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-grass-run-3': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/grass-run-3.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-grass-run-4': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/grass-run-4.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-grass-run-5': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/grass-run-5.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-station-walk-1': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/station-walk-1.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-station-walk-2': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/station-walk-2.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-station-walk-3': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/station-walk-3.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-station-walk-4': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/station-walk-4.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-station-walk-5': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/station-walk-5.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-station-run-1': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/station-run-1.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-station-run-2': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/station-run-2.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-station-run-3': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/station-run-3.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-station-run-4': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/station-run-4.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-station-run-5': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/station-run-5.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-train-walk-1': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/train-walk-1.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-train-walk-2': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/train-walk-2.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-train-walk-3': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/train-walk-3.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-train-walk-4': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/train-walk-4.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-train-walk-5': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/train-walk-5.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-train-run-1': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/train-run-1.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-train-run-2': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/train-run-2.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-train-run-3': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/train-run-3.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-train-run-4': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/train-run-4.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-train-run-5': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/train-run-5.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-tile-walk-1': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/tile-walk-1.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-tile-walk-2': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/tile-walk-2.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-tile-walk-3': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/tile-walk-3.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-tile-walk-4': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/tile-walk-4.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-tile-walk-5': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/tile-walk-5.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-tile-run-1': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/tile-run-1.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-tile-run-2': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/tile-run-2.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-tile-run-3': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/tile-run-3.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-tile-run-4': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/tile-run-4.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-tile-run-5': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/tile-run-5.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-wood-walk-1': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/wood-walk-1.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-wood-walk-2': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/wood-walk-2.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-wood-walk-3': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/wood-walk-3.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-wood-walk-4': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/wood-walk-4.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-wood-walk-5': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/wood-walk-5.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-wood-run-1': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/wood-run-1.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-wood-run-2': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/wood-run-2.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-wood-run-3': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/wood-run-3.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-wood-run-4': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/wood-run-4.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-wood-run-5': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/wood-run-5.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-carpet-walk-1': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/carpet-walk-1.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-carpet-walk-2': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/carpet-walk-2.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-carpet-walk-3': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/carpet-walk-3.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-carpet-walk-4': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/carpet-walk-4.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-carpet-walk-5': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/carpet-walk-5.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-carpet-run-1': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/carpet-run-1.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-carpet-run-2': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/carpet-run-2.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-carpet-run-3': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/carpet-run-3.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-carpet-run-4': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/carpet-run-4.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-carpet-run-5': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/carpet-run-5.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-mall-walk-1': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/mall-walk-1.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-mall-walk-2': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/mall-walk-2.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-mall-walk-3': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/mall-walk-3.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-mall-walk-4': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/mall-walk-4.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-mall-walk-5': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/mall-walk-5.mp3', volume: 0.16, bus: 'sfx' },
+  'foot-mall-run-1': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/mall-run-1.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-mall-run-2': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/mall-run-2.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-mall-run-3': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/mall-run-3.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-mall-run-4': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/mall-run-4.mp3', volume: 0.23, bus: 'sfx' },
+  'foot-mall-run-5': { kind: 'buffer', src: 'assets/audio/sfx/footsteps/mall-run-5.mp3', volume: 0.23, bus: 'sfx' },
 };
 
-// One master gain for every sound the game plays. Fade it to duck music under
-// effects, or to zero to mute the whole game without tearing anything down.
-let context;
-let masterGain;
+export const BUS_LEVELS = Object.freeze({
+  ui: 0.95,
+  sfx: 1.0,
+  ambience: 0.95,
+  radio: 0.9,
+  voice: 1.05,
+  music: 0.85,
+});
+
+// Spatial and time-of-day beds keyed by the sound zone reported by BootScene.
+export const AMBIENCE_ZONES = {
+  street: { bed: 'ambient-street', spots: ['spot-taxi', 'spot-siren', 'spot-plane', 'spot-crowd', 'spot-pigeon'], outdoor: true },
+  thames: { bed: 'ambient-thames', spots: ['spot-gull', 'spot-boat', 'spot-bridge'], outdoor: true },
+  park: { bed: 'ambient-park', spots: ['spot-waterfowl', 'spot-birds'], outdoor: true },
+  station: { bed: 'ambient-station', spots: ['spot-crowd', 'spot-door', 'spot-till'], roofRain: true },
+  platform: { bed: 'ambient-platform', spots: ['spot-crowd', 'spot-door'] },
+  train: { bed: 'ambient-train', spots: [], skipWeather: true },
+  hall: { bed: 'ambient-hall', spots: ['spot-door', 'spot-creak'] },
+  hotel: { bed: 'ambient-hotel', spots: ['spot-door', 'spot-creak'] },
+  theatre: { bed: 'ambient-theatre', spots: ['spot-crowd', 'spot-door'] },
+  gallery: { bed: 'ambient-gallery', spots: ['spot-creak', 'spot-door'] },
+  retail: { bed: 'ambient-retail', spots: ['spot-till', 'spot-door'] },
+  student: { bed: 'ambient-student', spots: ['spot-door', 'spot-creak'] },
+  boxpark: { bed: 'ambient-boxpark', spots: ['spot-cutlery', 'spot-till', 'spot-shout'], roofRain: true },
+  market: { bed: 'ambient-market', spots: ['spot-shout', 'spot-till'], roofRain: true },
+  outlet: { bed: 'ambient-outlet', spots: ['spot-door', 'spot-till'], roofRain: true },
+  suite: { bed: 'ambient-suite', spots: ['spot-creak', 'spot-door'] },
+  courtyard: { bed: 'ambient-courtyard', spots: ['spot-birds', 'spot-creak'], outdoor: true },
+  wharf: { bed: 'ambient-wharf', spots: ['spot-bridge', 'spot-crowd', 'spot-door'], outdoor: true },
+  'wharf-mall': { bed: 'ambient-outlet', spots: ['spot-door', 'spot-till', 'spot-crowd'], roofRain: true },
+  pitch: { bed: 'ambient-stadium', spots: ['spot-crowd-swell'], outdoor: true, eveningLevel: 0.55 },
+  stadium: { bed: 'ambient-stadium', spots: ['spot-crowd-swell'], outdoor: true, eveningLevel: 0.55 },
+  arena: { bed: 'ambient-stadium', spots: ['spot-crowd-swell'], outdoor: true, eveningLevel: 0.55 },
+  o2: { bed: 'ambient-o2', spots: ['spot-crowd', 'spot-crowd-swell'], roofRain: true, eveningLevel: 0.55 },
+};
+
+const LEGACY_AMBIENCE = {
+  street: 'street', station: 'station', platform: 'platform', train: 'train',
+  lobby: 'hall', courtyard: 'courtyard', suite: 'suite',
+};
+
+let context = null;
+let masterGain = null;
 let audioUnlocked = false;
-
-// Voices still playing, keyed by the id passed to sound(). One-shots have no id
-// and clean themselves up when they end.
+let requests = null;
+const buses = new Map();
+const busDuck = new Map();
 const voices = new Map();
-
-// Decoded audio buffers, keyed by src, so a file is fetched once and reused.
+const playing = new Set();
 const buffers = new Map();
-
-// Pending fetches per src, so repeated calls while a file is still loading
-// share one request instead of launching many.
 const fetching = new Map();
+const failedUntil = new Map();
+let cacheBytes = 0;
+const CACHE_BUDGET = 48 * 1024 * 1024;
 
-// The AudioListener for spatial audio, and the camera it tracks.
 let listener;
 let listenerCamera;
 const listenerPosition = new THREE.Vector3();
 const listenerForward = new THREE.Vector3();
 
-// The current ambient bed plus the last requested context. Keeping the request
-// lets the first user gesture start ambience that was requested while locked.
-let ambientVoice = null;
-let ambientContext = null;
-let ambientRequestedContext = null;
+let ambientRequested = null;
 let ambientRequest = 0;
+let ambientKey = '';
+let ambientZone = null;
+let ambientBeds = new Map();
+let ambientSpotPool = [];
+let ambientSpotTimer = 0;
 
-/// The audio context, created lazily on first use. iOS and most browsers keep
-// it suspended until a user gesture, so it plays nothing until soundUnlock().
+const lastStepAt = new Map();
+
+/// The audio context, created lazily on the first use.
 function ensureContext() {
   if (context) return context;
-  const AudioContext =
-    typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext);
+  const AudioContext = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext);
   if (!AudioContext) return null;
   try {
     context = new AudioContext();
+    requests = new AbortController();
+    listener = context.listener;
     masterGain = context.createGain();
-    masterGain.connect(context.destination);
-    masterGain.gain.setValueAtTime(1, context.currentTime);
+    const safety = context.createDynamicsCompressor();
+    safety.threshold.value = -5;
+    safety.knee.value = 3;
+    safety.ratio.value = 12;
+    safety.attack.value = 0.003;
+    safety.release.value = 0.16;
+    masterGain.gain.value = 0.9;
+    masterGain.connect(safety).connect(context.destination);
+    for (const name of Object.keys(BUS_LEVELS)) {
+      const gain = context.createGain();
+      gain.gain.value = busGain(name);
+      gain.connect(masterGain);
+      buses.set(name, gain);
+    }
     return context;
   } catch (error) {
     console.warn('Web Audio is unavailable; sound is disabled.', error);
@@ -270,94 +330,117 @@ function ensureContext() {
 }
 
 function playbackContext() {
-  const audio = ensureContext();
-  if (!audio || audio.state === 'closed') return null;
-  return audioUnlocked || audio.state === 'running' ? audio : null;
+  return audioUnlocked && context?.state !== 'closed' && !globalThis.document?.hidden ? context : null;
 }
 
-/// Resumes the audio context. Call from the first user interaction — a tap, a
-// key press, a button press — so audio is never started without consent.
+function busFor(name) {
+  return buses.get(name) || buses.get('sfx') || masterGain;
+}
+
+/// Resumes the audio context from the first user interaction.
 export function soundUnlock() {
+  if (globalThis.document?.hidden) return false;
   const audio = ensureContext();
   if (!audio || audio.state === 'closed') return false;
   audioUnlocked = true;
-  if (audio.state === 'suspended') {
-    audio.resume().catch(() => {});
-  }
-  if (ambientRequestedContext) void soundAmbient(ambientRequestedContext);
+  if (audio.state !== 'running') audio.resume().catch(() => {});
+  if (ambientRequested) soundAmbient(ambientRequested);
   return true;
 }
 
-/// Attaches the spatial listener to the Three.js camera. Call once at startup
-// from the scene's create(). The listener follows the camera automatically
-// when soundTick() is called each frame.
 export function soundAttachListener(camera) {
-  const audio = ensureContext();
-  if (!audio || !camera) return;
-  listener = audio.listener;
   listenerCamera = camera;
 }
 
-/// Updates the listener position and orientation from the camera. Call once
-// per frame from the scene's update(), before any positional sounds play.
-export function soundTick() {
-  if (!listener || !listenerCamera || !context || context.state === 'closed') return;
+/// Updates the listener and occasional ambience spots. Pass dt from the scene.
+export function soundTick(dt = 0) {
+  if (!listener || !listenerCamera || context?.state !== 'running') return;
   const t = context.currentTime;
   listenerCamera.getWorldPosition(listenerPosition);
   listenerCamera.getWorldDirection(listenerForward);
-  listener.positionX.setValueAtTime(listenerPosition.x, t);
-  listener.positionY.setValueAtTime(listenerPosition.y, t);
-  listener.positionZ.setValueAtTime(listenerPosition.z, t);
-  listener.forwardX.setValueAtTime(listenerForward.x, t);
-  listener.forwardY.setValueAtTime(listenerForward.y, t);
-  listener.forwardZ.setValueAtTime(listenerForward.z, t);
-  listener.upX.setValueAtTime(0, t);
-  listener.upY.setValueAtTime(1, t);
-  listener.upZ.setValueAtTime(0, t);
+  const { x, y, z } = listenerPosition;
+  const forward = listenerForward;
+  if (listener.positionX) {
+    listener.positionX.value = x; listener.positionY.value = y; listener.positionZ.value = z;
+    listener.forwardX.value = forward.x; listener.forwardY.value = forward.y; listener.forwardZ.value = forward.z;
+  } else {
+    listener.setPosition(x, y, z);
+    listener.setOrientation(forward.x, forward.y, forward.z, 0, 1, 0);
+  }
+
+  if (dt > 0 && ambientZone && ambientSpotPool.length && playbackContext()) {
+    ambientSpotTimer -= dt;
+    if (ambientSpotTimer <= 0) {
+      ambientSpotTimer = 11 + Math.random() * 12;
+      const spot = ambientSpotPool[Math.floor(Math.random() * ambientSpotPool.length)];
+      const entry = SOUNDS[spot];
+      if (entry) {
+        const zone = ambientZone;
+        const angle = Math.random() * 2 * Math.PI, distance = 6 + Math.random() * 10;
+        const x = listenerPosition.x + Math.cos(angle) * distance;
+        const y = listenerPosition.y + (spot === 'spot-plane' ? 8 : .35);
+        const z = listenerPosition.z + Math.sin(angle) * distance;
+        void playPositionalBuffer(entry, t, null, x, y, z, false, context, {
+          bus: 'ambience', volumeScale: .4, valid: () => zone === ambientZone,
+        });
+      }
+    }
+  }
 }
 
-/// The current master volume, 0-1. Persisted in the gain node itself.
 export function soundMaster(value) {
   const audio = ensureContext();
   if (!audio || !masterGain) return;
   if (value !== undefined) {
     const volume = Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
-    masterGain.gain.setTargetAtTime(volume, audio.currentTime, .02);
+    masterGain.gain.setTargetAtTime(volume, audio.currentTime, 0.02);
   }
   return masterGain.gain.value;
 }
 
-function voiceKey(name, id) {
-  return id != null ? `${id}:${name}` : null;
+/// Duck a whole bus by a linear factor (e.g. 0.4 for -8 dB). Used by PA and
+/// NPC conversations; the bus returns to its configured level at factor 1.
+export function duckBus(name, factor = 1, owner = 'default') {
+  const f = Math.max(0, Math.min(1, Number(factor) || 0));
+  const before = busGain(name);
+  let ducks = busDuck.get(name);
+  if (!ducks) busDuck.set(name, ducks = new Map());
+  if (f === 1) ducks.delete(owner);
+  else ducks.set(owner, f);
+  const level = busGain(name);
+  if (context && context.state !== 'closed' && before !== level) {
+    const gain = buses.get(name)?.gain;
+    gain?.cancelScheduledValues(context.currentTime);
+    gain?.setTargetAtTime(level, context.currentTime, level < before ? .045 : .13);
+  }
 }
 
-function releaseVoice(key, voice) {
-  if (voices.get(key) === voice) voices.delete(key);
+export function busGain(name) {
+  return (BUS_LEVELS[name] ?? 1) * Math.min(1, ...(busDuck.get(name)?.values() ?? []));
 }
 
-/// Plays a named sound at the listener (non-positional). Unknown names are
-// ignored rather than throwing.
-//
-//   id   optional; required to update or stop a looping / sustained sound later
-//   when seconds offset from now (mostly for scheduled beats)
+/// Plays a named sound at the listener. Unknown names are ignored.
 export function sound(name, id, when) {
   const entry = SOUNDS[name];
   if (!entry) return;
-  if (entry.loop) {
-    // Looping sounds are ambient beds — route through soundAmbient instead.
-    return;
-  }
   const audio = playbackContext();
   if (!audio) return;
   const start = audio.currentTime + Math.max(0, Number(when) || 0);
-  void playBuffer(entry, start, id, false, audio);
+  void playBuffer(entry, start, id, !!entry.loop, audio);
 }
 
-/// Plays a named sound at a world position, heard through the spatial listener.
-// Game coords are (x across, s inward, y up); Web Audio uses (x, y, z) with
-// z = -s because the camera looks down -s.
-//
-//   id   optional; required to update or stop a looping positional sound later
+/// Start a looping sound under an id, so soundUpdate() and soundStop() can
+/// control it. Used by vehicle engines, escalators and tube channels.
+export function soundLoop(name, id, bus, volumeScale = 1, position = null) {
+  const entry = SOUNDS[name];
+  if (!entry) return null;
+  const audio = playbackContext();
+  if (!audio) return null;
+  return playBuffer(entry, audio.currentTime, id, true, audio, { bus, volumeScale, position });
+}
+
+/// Plays a named sound at a world position. Game coords are (x across, s
+/// inward, y up); Web Audio uses z = -s.
 export function soundPosition(name, x, s, y, id, when) {
   const entry = SOUNDS[name];
   if (!entry) return;
@@ -365,437 +448,384 @@ export function soundPosition(name, x, s, y, id, when) {
   if (!audio) return;
   const start = audio.currentTime + Math.max(0, Number(when) || 0);
   const z = -s;
-  if (entry.kind === 'buffer') {
-    void playPositionalBuffer(entry, start, id, x, y, z, !!entry.loop, audio);
-    return;
-  }
-  playPositionalTone(entry.tone || entry, start, id, x, y, z, audio, entry.volume ?? 1);
+  void playPositionalBuffer(entry, start, id, x, y, z, !!entry.loop, audio);
 }
 
-/// Changes a sound that is already playing: volume, detune, or playbackRate.
-// Only reaches sounds started with an id.
-export function soundUpdate(id, params) {
-  if (id == null || !context || context.state === 'closed') return;
-  const prefix = `${id}:`;
-  for (const [key, voice] of voices) {
-    if (!key.startsWith(prefix)) continue;
-    if (params.volume !== undefined) {
-      const volume = Number.isFinite(params.volume) ? Math.max(0, Math.min(1, params.volume)) : 0;
-      voice.gain.gain.setTargetAtTime(volume, context.currentTime, .02);
-    }
-    if (params.playbackRate !== undefined && voice.source?.playbackRate) {
-      voice.source.playbackRate.setTargetAtTime(Math.max(.01, params.playbackRate), context.currentTime, .02);
-    }
-    if (params.detune !== undefined && voice.osc?.detune) {
-      voice.osc.detune.setTargetAtTime(params.detune, context.currentTime, .02);
-    }
-    return;
-  }
-}
-
-/// Stops one playing sound, or every one when called with no id.
-export function soundStop(id) {
-  if (id == null) {
-    for (const voice of voices.values()) voice.stop();
-    voices.clear();
-    return;
-  }
-  const prefix = `${id}:`;
-  for (const [key, voice] of voices) {
-    if (!key.startsWith(prefix)) continue;
-    voice.stop();
-    voices.delete(key);
-  }
-}
-
-function cancelAmbientVoice() {
-  ambientRequest++;
-  const voice = ambientVoice;
-  ambientVoice = null;
-  ambientContext = null;
-  if (voice) voice.stop(.18);
-}
-
-/// Stops the current ambient bed.
-export function soundStopAmbient() {
-  ambientRequestedContext = null;
-  cancelAmbientVoice();
-}
-
-/// Plays (or continues) the ambient bed for a location context:
-// street, station, platform, train, lobby, courtyard, suite.
-// Passing an unknown or falsy context stops the ambient bed.
-// Only call when the context changes — it returns early if already playing.
-export async function soundAmbient(contextName) {
-  const map = {
-    street: 'ambient-street',
-    station: 'ambient-station',
-    platform: 'ambient-platform',
-    train: 'ambient-train',
-    lobby: 'ambient-lobby',
-    courtyard: 'ambient-courtyard',
-    suite: 'ambient-suite',
-  };
-  const name = contextName ? map[contextName] : null;
-  ambientRequestedContext = name ? contextName : null;
-  if (name === ambientContext && ambientVoice) return true;
-  cancelAmbientVoice();
-  if (!name) return false;
+/// Footsteps for one surface. Surfaces are the keys in soundPools.js; unknown
+/// ones fall back to pavement. Volume and pan get a small random variation and
+/// the same take is not repeated back-to-back.
+export function soundFootstep(surface = 'pavement', running = false, when = 0) {
   const audio = playbackContext();
-  if (!audio) return false;
+  if (!audio) return null;
+  const gait = running ? 'run' : 'walk';
+  const memoryKey = `${surface}:${gait}`;
+  const now = audio.currentTime;
+  if (now - (lastStepAt.get(memoryKey) ?? -1) < FOOTSTEP_SETTINGS.minRepeatGap) return null;
+  lastStepAt.set(memoryKey, now);
+  const name = pickFootstep(surface, running);
   const entry = SOUNDS[name];
-  if (!entry) return false;
-  const request = ambientRequest;
-  const voice = await playBuffer(entry, audio.currentTime, `__ambient__:${request}`, true, audio);
-  if (!voice) return false;
-  if (request !== ambientRequest || context !== audio || ambientRequestedContext !== contextName) {
-    voice.stop(.04);
+  if (!entry) return null;
+  const db = (Math.random() * 2 - 1) * FOOTSTEP_SETTINGS.jitterDb;
+  const volumeScale = Math.pow(10, db / 20);
+  const rate = 2 ** ((Math.random() * 2 - 1) * FOOTSTEP_SETTINGS.jitterSemitones / 12);
+  const pan = (Math.random() * 2 - 1) * FOOTSTEP_SETTINGS.jitterStereo;
+  const start = now + Math.max(0, Number(when) || 0);
+  return playBuffer(entry, start, null, false, audio, { volumeScale, playbackRate: rate, pan });
+}
+
+/// Changes a sound that is already playing. Only reaches sounds started with an id.
+export function soundUpdate(id, params) {
+  const slot = voices.get(id);
+  if (!slot) return;
+  if (!slot.voice) Object.assign(slot.params, params);
+  else slot.voice.update(params);
+}
+
+/// Stop playing and cancel pending voices. Named loops reserve their ID before
+/// decode, so rapid dismounts or channel changes cannot leave an orphan loop.
+export function soundStop(id, fade = 0) {
+  if (id == null) {
+    voices.clear();
+    for (const voice of playing) voice.stop(fade);
+    return;
+  }
+  const slot = voices.get(id);
+  voices.delete(id);
+  slot?.voice?.stop(fade);
+}
+
+function stopAmbientBeds(fade = 1.4) {
+  for (const bed of ambientBeds.values()) bed.voice?.stop(fade);
+  ambientBeds.clear();
+}
+
+function cancelAmbient() {
+  ambientRequest++;
+  ambientKey = '';
+  ambientZone = null;
+  ambientSpotPool = [];
+  stopAmbientBeds(1.2);
+}
+
+export function soundStopAmbient() {
+  ambientRequested = null;
+  cancelAmbient();
+}
+
+function normalizeAmbientRequest(input) {
+  if (!input) return null;
+  if (typeof input === 'string') {
+    const zone = LEGACY_AMBIENCE[input] || input;
+    return { zone, weather: null, evening: false };
+  }
+  return {
+    zone: input.zone || LEGACY_AMBIENCE[input.context] || 'street',
+    weather: input.weather || null,
+    evening: !!input.evening,
+  };
+}
+
+/// Plays (or crossfades to) a layered ambience bed. Accepts the legacy string
+/// contexts (street, station, platform, train, lobby, courtyard, suite) or an
+/// object { zone, weather, evening }. Beds, weather layers and the evening
+/// layer crossfade independently; occasional spots are scheduled by soundTick.
+export function soundAmbient(input) {
+  const request = normalizeAmbientRequest(input);
+  ambientRequested = request;
+  if (!request) {
+    cancelAmbient();
     return false;
   }
-  ambientVoice = voice;
-  ambientContext = contextName;
+  const key = `${request.zone}|${request.weather || ''}|${request.evening ? 1 : 0}`;
+  if (key === ambientKey) return true;
+  const audio = playbackContext();
+  if (!audio) return false;
+
+  const config = AMBIENCE_ZONES[request.zone] || AMBIENCE_ZONES.street;
+  ambientKey = key;
+  if (ambientZone !== request.zone) ambientSpotTimer = 7 + Math.random() * 8;
+  ambientZone = request.zone;
+  ambientSpotPool = config.spots;
+
+  const desired = new Map([['base', [config.bed, request.evening && config.outdoor ? .72 : .9]]]);
+  if (!config.skipWeather && request.zone !== 'platform') {
+    if (request.evening) desired.set('evening', ['ambient-evening', config.eveningLevel ?? (config.outdoor ? .62 : .28)]);
+    if (request.weather === 'rain') {
+      desired.set('weather', [config.outdoor ? 'ambient-rain' : 'ambient-rain-roof', config.outdoor ? .78 : config.roofRain ? .65 : .26]);
+    } else if (request.weather === 'wind' || request.weather === 'snow' || ['thames', 'park'].includes(request.zone)) {
+      desired.set('weather', ['ambient-wind', request.weather ? (config.outdoor ? .7 : .22) : .24]);
+    }
+  }
+
+  const token = ++ambientRequest;
+  for (const [slot, active] of ambientBeds) {
+    if (desired.has(slot)) continue;
+    active.voice.stop(1.4);
+    ambientBeds.delete(slot);
+  }
+  for (const [slot, [name, level]] of desired) {
+    const entry = SOUNDS[name], previous = ambientBeds.get(slot);
+    if (previous?.name === name) {
+      if (previous.level !== level) {
+        previous.level = level;
+        previous.voice.update({ volume: entry.volume * level });
+      }
+      continue;
+    }
+    void playBuffer(entry, audio.currentTime, null, true, audio, {
+      volumeScale: level, fadeIn: 1.4, valid: () => token === ambientRequest,
+    }).then(voice => {
+      if (token !== ambientRequest) { voice?.stop(0); return; }
+      if (!voice) return;
+      previous?.voice.stop(1.4);
+      ambientBeds.set(slot, { name, voice, level });
+    });
+  }
   return true;
 }
 
-/// Plays an effect without naming it. Prefer named entries in SOUNDS — those
-// are the ones FreeMilk can list and the user can find.
 export function soundNow(effect, id, when) {
   if (!effect) return;
   const audio = playbackContext();
   if (!audio) return;
   const start = audio.currentTime + Math.max(0, Number(when) || 0);
-  if (effect.kind === 'buffer') {
-    void playBuffer(effect, start, id, !!effect.loop, audio);
-    return;
-  }
-  playTone(effect, start, id, audio);
+  void playBuffer(effect, start, id, !!effect.loop, audio);
 }
 
-/// Decodes and plays an audio file at the listener, falling back to the tone.
-async function playBuffer(entry, start, id, loop = false, audio = context) {
-  if (!audio || audio !== context || audio.state === 'closed' || !masterGain) return null;
-  let buffer = buffers.get(entry.src);
-  if (!buffer) {
-    buffer = await loadBuffer(entry.src, audio);
-    if (!buffer) {
-      if (entry.tone && context === audio) {
-        playTone(entry.tone, Math.max(start, audio.currentTime), id, audio, entry.volume ?? 1);
-      }
-      return null;
-    }
-    if (context !== audio || audio.state === 'closed') return null;
-    buffers.set(entry.src, buffer);
+async function playBuffer(entry, start, id, loop = false, audio = context, options = {}) {
+  if (!audio || audio !== playbackContext()) return null;
+  const slot = id == null ? null : { params: {}, voice: null };
+  if (slot) {
+    soundStop(id, .025);
+    voices.set(id, slot);
   }
-  if (context !== audio || audio.state === 'closed' || !masterGain) return null;
-  const scheduledStart = Math.max(start, audio.currentTime);
-  const source = audio.createBufferSource();
-  source.buffer = buffer;
-  source.loop = loop || !!entry.loop;
-  source.playbackRate.setValueAtTime(1, scheduledStart);
-  const gain = audio.createGain();
-  gain.gain.setValueAtTime(entry.volume ?? 1, scheduledStart);
-  source.connect(gain);
-  gain.connect(masterGain);
-
-  const key = voiceKey(entry.src, id);
-  let stopped = false;
-  let voice;
-  const cleanup = () => {
-    if (key) releaseVoice(key, voice);
-    try { source.disconnect(); gain.disconnect(); } catch (error) {}
-  };
-  const stop = (fade = 0) => {
-    if (stopped) return;
-    stopped = true;
-    try {
-      if (fade > 0 && audio.state !== 'closed') {
-        const now = audio.currentTime;
-        gain.gain.cancelScheduledValues(now);
-        gain.gain.setValueAtTime(gain.gain.value, now);
-        gain.gain.linearRampToValueAtTime(0, now + fade);
-        source.stop(now + fade + .02);
-      } else source.stop();
-    } catch (error) {}
-  };
-  voice = { stop, gain, source };
-  source.onended = cleanup;
-  if (key) {
-    voices.get(key)?.stop(.015);
-    voices.set(key, voice);
-  }
-  try {
-    source.start(scheduledStart);
-  } catch (error) {
-    cleanup();
-    console.warn(`Sound "${entry.src}" could not start.`, error);
+  const buffer = await loadBuffer(entry.src, audio);
+  if (slot && voices.get(id) !== slot) return null;
+  if (!buffer || (options.valid && !options.valid()) || context !== audio || (!loop && !playbackContext())) {
+    if (slot) voices.delete(id);
     return null;
+  }
+  const voice = startBuffer(audio, buffer, {
+    bus: entry.bus, at: start, loop, volume: (entry.volume ?? 1) * (options.volumeScale ?? 1),
+    ...Object.fromEntries(Object.entries(options).filter(([, value]) => value != null)), ...slot?.params,
+  });
+  if (slot) {
+    slot.voice = voice;
+    if (voice) void voice.ended.then(() => { if (voices.get(id) === slot) voices.delete(id); });
+    else voices.delete(id);
   }
   return voice;
 }
 
-/// Decodes and plays an audio file at a world position through a PannerNode.
-async function playPositionalBuffer(entry, start, id, x, y, z, loop = false, audio = context) {
-  if (!audio || audio !== context || audio.state === 'closed' || !masterGain) return null;
-  let buffer = buffers.get(entry.src);
-  if (!buffer) {
-    buffer = await loadBuffer(entry.src, audio);
-    if (!buffer) {
-      if (entry.tone && context === audio) {
-        playPositionalTone(entry.tone, Math.max(start, audio.currentTime), id, x, y, z, audio, entry.volume ?? 1);
-      }
-      return null;
-    }
-    if (context !== audio || audio.state === 'closed') return null;
-    buffers.set(entry.src, buffer);
-  }
-  if (context !== audio || audio.state === 'closed' || !masterGain) return null;
-  const scheduledStart = Math.max(start, audio.currentTime);
-  const source = audio.createBufferSource();
-  source.buffer = buffer;
-  source.loop = loop || !!entry.loop;
-  source.playbackRate.setValueAtTime(1, scheduledStart);
-
-  const panner = audio.createPanner();
-  panner.panningModel = 'HRTF';
-  panner.distanceModel = 'inverse';
-  panner.refDistance = 4;
-  panner.maxDistance = 60;
-  panner.rolloffFactor = 1;
-  panner.positionX.setValueAtTime(x, scheduledStart);
-  panner.positionY.setValueAtTime(y, scheduledStart);
-  panner.positionZ.setValueAtTime(z, scheduledStart);
-
-  const gain = audio.createGain();
-  gain.gain.setValueAtTime(entry.volume ?? 1, scheduledStart);
-  source.connect(panner);
-  panner.connect(gain);
-  gain.connect(masterGain);
-
-  const key = voiceKey(entry.src, id);
-  let stopped = false;
-  let voice;
-  const cleanup = () => {
-    if (key) releaseVoice(key, voice);
-    try { source.disconnect(); panner.disconnect(); gain.disconnect(); } catch (error) {}
-  };
-  const stop = (fade = 0) => {
-    if (stopped) return;
-    stopped = true;
-    try {
-      if (fade > 0 && audio.state !== 'closed') {
-        const now = audio.currentTime;
-        gain.gain.cancelScheduledValues(now);
-        gain.gain.setValueAtTime(gain.gain.value, now);
-        gain.gain.linearRampToValueAtTime(0, now + fade);
-        source.stop(now + fade + .02);
-      } else source.stop();
-    } catch (error) {}
-  };
-  voice = { stop, gain, source, panner };
-  source.onended = cleanup;
-  if (key) {
-    voices.get(key)?.stop(.015);
-    voices.set(key, voice);
-  }
-  try {
-    source.start(scheduledStart);
-  } catch (error) {
-    cleanup();
-    console.warn(`Sound "${entry.src}" could not start.`, error);
-    return null;
-  }
-  return voice;
+function playPositionalBuffer(entry, start, id, x, y, z, loop, audio, options = {}) {
+  return playBuffer(entry, start, id, loop, audio, { ...options, position: { x, y, z } });
 }
 
-/// Fetches and decodes one audio file. Shared across concurrent callers.
-async function loadBuffer(src, audio = context) {
-  if (!audio || audio.state === 'closed') return null;
-  const pending = fetching.get(src);
-  if (pending?.context === audio) return pending.promise;
-  let request;
-  const promise = (async () => {
+function startBuffer(audio, buffer, { bus, at, loop = false, position, pan,
+  playbackRate = 1, volume = 1, fadeIn = 0, fadeOut = 0, duration } = {}) {
+  if (!buffer || context !== audio || audio.state === 'closed' || !masterGain) return null;
+  const t = Math.max(at ?? audio.currentTime, audio.currentTime);
+  const source = audio.createBufferSource();
+  source.buffer = buffer;
+  source.loop = loop;
+  source.playbackRate.value = playbackRate;
+  const gain = audio.createGain();
+  const end = loop ? Infinity : t + (duration ?? buffer.duration) / playbackRate;
+  const rise = Math.min(fadeIn, (end - t) / 3);
+  const fall = Math.min(fadeOut, (end - t) / 3);
+  gain.gain.setValueAtTime(rise ? 0 : volume, t);
+  if (rise) gain.gain.linearRampToValueAtTime(volume, t + rise);
+  if (fall && !loop) {
+    gain.gain.setValueAtTime(volume, end - fall);
+    gain.gain.linearRampToValueAtTime(0, end);
+  }
+  let spatial = null;
+  if (position) {
+    spatial = audio.createPanner();
+    spatial.panningModel = 'HRTF';
+    spatial.distanceModel = 'linear';
+    spatial.refDistance = 2.5;
+    spatial.maxDistance = position.range ?? 32;
+    spatial.rolloffFactor = 1;
+    setPosition(spatial, position);
+  } else if (pan != null && typeof audio.createStereoPanner === 'function') {
+    spatial = audio.createStereoPanner();
+    spatial.pan.value = pan;
+  }
+  if (spatial) source.connect(spatial).connect(gain);
+  else source.connect(gain);
+  gain.connect(busFor(bus));
+
+  let finish, stopAt = end;
+  const ended = new Promise(resolve => { finish = resolve; });
+  const voice = { source, gain, ended, stop, update };
+  function cleanup() {
+    playing.delete(voice);
+    disconnectNodes([source, gain, spatial]);
+    finish();
+  }
+  function stop(fade = 0) {
+    if (!playing.has(voice)) return;
+    const now = audio.currentTime;
+    const stopTime = now < t ? now : now + fade;
+    if (stopTime >= stopAt && fade > 0) return;
+    stopAt = stopTime;
     try {
-      const response = await fetch(src);
+      if (stopAt > now) {
+        const param = gain.gain;
+        if (typeof param.cancelAndHoldAtTime === 'function') param.cancelAndHoldAtTime(now);
+        else { param.cancelScheduledValues(now); param.setValueAtTime(param.value, now); }
+        param.linearRampToValueAtTime(0, stopAt);
+      }
+      source.stop(stopAt);
+    } catch (error) { cleanup(); }
+    if (stopAt === now) cleanup();
+  }
+  function update(params) {
+    if (!playing.has(voice)) return;
+    const now = audio.currentTime;
+    if (Number.isFinite(params.volume)) {
+      gain.gain.cancelScheduledValues(now);
+      gain.gain.setTargetAtTime(Math.max(0, Math.min(1, params.volume)), now, .045);
+    }
+    if (Number.isFinite(params.playbackRate)) {
+      source.playbackRate.cancelScheduledValues(now);
+      source.playbackRate.setTargetAtTime(Math.max(.05, params.playbackRate), now, .05);
+    }
+    if (Number.isFinite(params.pan) && spatial?.pan) spatial.pan.value = params.pan;
+    if (params.position && spatial?.positionX) setPosition(spatial, params.position);
+  }
+  source.onended = cleanup;
+  try {
+    playing.add(voice);
+    if (duration != null && !loop) source.start(t, 0, duration);
+    else source.start(t);
+    return voice;
+  } catch (error) {
+    cleanup();
+    console.warn('An audio source could not start.', error);
+    return null;
+  }
+}
+
+function setPosition(panner, { x, y, z }) {
+  if (!panner.positionX) panner.setPosition(x, y, z);
+  else { panner.positionX.value = x; panner.positionY.value = y; panner.positionZ.value = z; }
+}
+
+function loadBuffer(src, audio = context) {
+  if (!audio || audio !== context || audio.state === 'closed') return Promise.resolve(null);
+  const hit = buffers.get(src);
+  if (hit) {
+    buffers.delete(src); buffers.set(src, hit);
+    return Promise.resolve(hit);
+  }
+  if (fetching.has(src)) return fetching.get(src);
+  if ((failedUntil.get(src) || 0) > Date.now()) return Promise.resolve(null);
+  const signal = requests.signal;
+  const promise = Promise.resolve().then(async () => {
+    try {
+      const response = await fetch(src, { signal });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const arrayBuffer = await response.arrayBuffer();
-      const buffer = await audio.decodeAudioData(arrayBuffer);
-      return context === audio && audio.state !== 'closed' ? buffer : null;
+      const buffer = await audio.decodeAudioData(await response.arrayBuffer());
+      if (audio !== context || signal.aborted) return null;
+      buffers.set(src, buffer);
+      cacheBytes += 4 * buffer.length * buffer.numberOfChannels;
+      while (cacheBytes > CACHE_BUDGET && buffers.size > 1) {
+        const [key, evicted] = buffers.entries().next().value;
+        buffers.delete(key);
+        cacheBytes -= 4 * evicted.length * evicted.numberOfChannels;
+      }
+      return buffer;
     } catch (error) {
-      console.warn(`Sound "${src}" failed to load; using synthesized fallback.`, error);
+      if (!signal.aborted) {
+        failedUntil.set(src, Date.now() + 30000);
+        console.warn(`Sound "${src}" failed to load.`, error);
+      }
       return null;
     } finally {
-      if (fetching.get(src) === request) fetching.delete(src);
+      if (fetching.get(src) === promise) fetching.delete(src);
     }
-  })();
-  request = { context: audio, promise };
-  fetching.set(src, request);
+  });
+  fetching.set(src, promise);
   return promise;
 }
 
-/// Synthesizes one voice at the listener (non-positional fallback).
-function playTone(entry, start, id, audio = context, volumeScale = 1) {
-  if (!audio || audio !== context || audio.state === 'closed' || !masterGain) return null;
-  const oscillator = entry.oscillator || {};
-  const envelope = entry.envelope || {};
-  const scheduledStart = Math.max(start, audio.currentTime);
-  const osc = audio.createOscillator();
-  const gain = audio.createGain();
-  osc.connect(gain);
-  gain.connect(masterGain);
-
-  osc.type = oscillator.type || 'sine';
-  osc.frequency.setValueAtTime(oscillator.frequency || 440, scheduledStart);
-  osc.detune.setValueAtTime(oscillator.detune || 0, scheduledStart);
-
-  const { attack = 0, decay = 0, sustain = 0, release = 0 } = envelope;
-  const peak = scheduledStart + attack;
-  const sustainEnd = peak + decay;
-  const volume = (entry.volume ?? 1) * volumeScale;
-  const total = sustainEnd + release;
-
-  gain.gain.setValueAtTime(0, scheduledStart);
-  gain.gain.linearRampToValueAtTime(volume, peak);
-  gain.gain.linearRampToValueAtTime(volume * sustain, sustainEnd);
-  if (release > 0) gain.gain.linearRampToValueAtTime(0, total);
-  else gain.gain.setValueAtTime(0, total);
-
-  const key = voiceKey('tone', id);
-  let voice;
-  const cleanup = () => {
-    if (key) releaseVoice(key, voice);
-    try { osc.disconnect(); gain.disconnect(); } catch (error) {}
-  };
-  const stop = () => {
-    try { osc.stop(); } catch (error) {}
-  };
-  voice = { stop, gain, osc };
-  osc.onended = cleanup;
-  if (key) {
-    voices.get(key)?.stop();
-    voices.set(key, voice);
-  }
-  osc.start(scheduledStart);
-  osc.stop(total);
-  return voice;
-}
-
-/// Synthesizes one voice at a world position (positional fallback).
-function playPositionalTone(entry, start, id, x, y, z, audio = context, volumeScale = 1) {
-  if (!audio || audio !== context || audio.state === 'closed' || !masterGain) return null;
-  const oscillator = entry.oscillator || {};
-  const envelope = entry.envelope || {};
-  const scheduledStart = Math.max(start, audio.currentTime);
-  const osc = audio.createOscillator();
-  const panner = audio.createPanner();
-  panner.panningModel = 'HRTF';
-  panner.distanceModel = 'inverse';
-  panner.refDistance = 4;
-  panner.maxDistance = 60;
-  panner.rolloffFactor = 1;
-  panner.positionX.setValueAtTime(x, scheduledStart);
-  panner.positionY.setValueAtTime(y, scheduledStart);
-  panner.positionZ.setValueAtTime(z, scheduledStart);
-  const gain = audio.createGain();
-  osc.connect(panner);
-  panner.connect(gain);
-  gain.connect(masterGain);
-
-  osc.type = oscillator.type || 'sine';
-  osc.frequency.setValueAtTime(oscillator.frequency || 440, scheduledStart);
-  osc.detune.setValueAtTime(oscillator.detune || 0, scheduledStart);
-
-  const { attack = 0, decay = 0, sustain = 0, release = 0 } = envelope;
-  const peak = scheduledStart + attack;
-  const sustainEnd = peak + decay;
-  const volume = (entry.volume ?? 1) * volumeScale;
-  const total = sustainEnd + release;
-
-  gain.gain.setValueAtTime(0, scheduledStart);
-  gain.gain.linearRampToValueAtTime(volume, peak);
-  gain.gain.linearRampToValueAtTime(volume * sustain, sustainEnd);
-  if (release > 0) gain.gain.linearRampToValueAtTime(0, total);
-  else gain.gain.setValueAtTime(0, total);
-
-  const key = voiceKey('tone', id);
-  let voice;
-  const cleanup = () => {
-    if (key) releaseVoice(key, voice);
-    try { osc.disconnect(); panner.disconnect(); gain.disconnect(); } catch (error) {}
-  };
-  const stop = () => {
-    try { osc.stop(); } catch (error) {}
-  };
-  voice = { stop, gain, osc, panner };
-  osc.onended = cleanup;
-  if (key) {
-    voices.get(key)?.stop();
-    voices.set(key, voice);
-  }
-  osc.start(scheduledStart);
-  osc.stop(total);
-  return voice;
-}
-
-/// Releases every decoded buffer so the game can reload without holding memory.
 export function soundDispose() {
   silencePA();
-  traction(false, 0);
+  stopMotor(0.05);
   soundStopAmbient();
   soundStop();
-  buffers.clear();
-  fetching.clear();
-  ambientRequestedContext = null;
-  motor = null;
-  if (context) {
-    const audio = context;
-    context = null;
-    masterGain = null;
-    listener = null;
-    listenerCamera = null;
-    audioUnlocked = false;
-    if (audio.state !== 'closed') void audio.close().catch(() => {});
-  }
+  requests?.abort();
+  requests = null;
+  cacheBytes = 0;
+  buffers.clear(); fetching.clear(); failedUntil.clear();
+  ambientRequested = null;
+  lastStepAt.clear();
+  listener = listenerCamera = null;
+  audioUnlocked = false;
+  buses.clear(); busDuck.clear();
+  const audio = context;
+  context = masterGain = null;
+  if (audio && audio.state !== 'closed') void audio.close().catch(() => {});
 }
 
-// Original motor noise follows the simulated speed. The Jubilee inverter
-// changes switching bands in steps. The S8 has a quieter continuous whine.
-let motor;
+// ------------------------------------------------------------------ traction
+let motor = null;
+let motorPending = false;
+let motorToken = 0;
+
+function stopMotor(fade = 0.08) {
+  motorToken++;
+  motorPending = false;
+  if (motor?.voice) motor.voice.stop(fade);
+  motor = null;
+}
+
+/// Distinct sampled traction loops for the Jubilee 1996 Stock and Metropolitan S8.
 export function traction(met, speed) {
-  if (!speed || motor && motor.met !== met) {
-    if (motor) {
-      if (context && context.state !== 'closed') {
-        const t = context.currentTime;
-        motor.gain.gain.setTargetAtTime(0, t, .025);
-        try { motor.osc.stop(t + .14); } catch (error) {}
-      }
-      motor = null;
-    }
-    if (!speed) return;
+  if (!speed) {
+    if (motor || motorPending) stopMotor(0.1);
+    return;
   }
   if (!audioUnlocked || !context || context.state === 'closed' || !masterGain) return;
-  const t = context.currentTime;
-  if (!motor) {
-    const osc=context.createOscillator(), gain=context.createGain();
-    osc.type=met?'triangle':'sawtooth';
-    const filter=context.createBiquadFilter();
-    filter.frequency.value=met?330:850;
-    gain.gain.value=0;
-    osc.connect(filter).connect(gain).connect(masterGain);
-    osc.start();
-    motor={osc,gain,met};
+  const name = met ? 'tractionS8' : 'traction1996';
+  if (motor && motor.met !== !!met) stopMotor(0.08);
+  if (!motor && !motorPending) {
+    const audio = context;
+    const token = ++motorToken;
+    motorPending = true;
+    const entry = SOUNDS[name];
+    void playBuffer(entry, audio.currentTime, null, true, audio, {
+      volumeScale: .01, valid: () => token === motorToken,
+    }).then(voice => {
+      if (token !== motorToken) { voice?.stop(0); return; }
+      motorPending = false;
+      if (!voice) return;
+      motor = { met: !!met, voice };
+      applyMotor(met, speed, audio);
+    });
+    return;
   }
-  const hz = met ? 65+130*speed : (72+195*speed)*[1,1.52,1.19,1.68,1.33][Math.floor(speed*4)];
-  motor.osc.frequency.setTargetAtTime(hz,t,.035);
-  motor.gain.gain.setTargetAtTime((met?.022:.04)*Math.sqrt(speed),t,.05);
+  if (motor) applyMotor(met, speed, context);
 }
 
-// One PA channel. Schedule sentence fragments against the audio clock so
-// slow decodes cannot reverse the words or speak after the rider leaves.
-let pa;
+function applyMotor(met, speed, audio) {
+  if (!motor?.voice || !audio || audio.state === 'closed') return;
+  const now = audio.currentTime;
+  const targetGain = (met ? 0.24 : 0.31) * Math.min(1, Math.sqrt(Math.max(0, speed)));
+  const rate = met ? 0.86 + 0.22 * speed : 0.72 + 0.38 * speed;
+  motor.voice.gain.gain.setTargetAtTime(targetGain, now, 0.05);
+  motor.voice.source.playbackRate.setTargetAtTime(rate, now, 0.05);
+}
+
+// ------------------------------------------------------------------------ PA
+let pa = null;
 const paListeners = new Set();
+
 function notifyPA(active) {
   for (const fn of paListeners) {
-    try { fn(active); } catch {}
+    try { fn(active); } catch (error) {}
   }
 }
 
@@ -807,77 +837,122 @@ export function onPAState(fn) {
 export function soundGraph() {
   const audio = playbackContext();
   if (!audio || !masterGain) return null;
-  return { audio, masterGain, loadBuffer: src => loadBuffer(src, audio), buffers };
+  return {
+    audio, masterGain, buses,
+    loadBuffer: src => loadBuffer(src, audio),
+    playBuffer: (buffer, options) => startBuffer(audio, buffer, options),
+  };
+}
+
+function disconnectNodes(nodes) {
+  for (const node of nodes || []) {
+    try { node.disconnect(); } catch (error) {}
+  }
 }
 
 export function silencePA() {
   const channel = pa;
   if (!channel) return;
   pa = null;
+  duckBus('music', 1, 'pa');
+  duckBus('radio', 1, 'pa');
   notifyPA(false);
   const audio = channel.audio;
   if (!audio || audio.state === 'closed') {
     for (const source of channel.sources) try { source.stop(); } catch (error) {}
-    try { channel.bus.disconnect(); } catch (error) {}
+    disconnectNodes(channel.nodes);
     return;
   }
   const now = audio.currentTime;
-  if (!channel.sources.length) {
-    try { channel.bus.disconnect(); } catch (error) {}
-    return;
-  }
   channel.bus.gain.cancelScheduledValues(now);
   channel.bus.gain.setValueAtTime(channel.bus.gain.value, now);
-  channel.bus.gain.linearRampToValueAtTime(0, now + .035);
+  channel.bus.gain.linearRampToValueAtTime(0, now + 0.035);
   for (const source of channel.sources) {
-    try { source.stop(now + .04); } catch (error) {}
+    try { source.stop(now + 0.05); } catch (error) {}
   }
+  const nodes = channel.nodes;
+  if (typeof setTimeout === 'function') setTimeout(() => disconnectNodes(nodes), 120);
 }
 
+/// Plays the existing TfL PA archive clips through a period PA chain
+/// (bandpass 300-3500 Hz, compressor and a short 90 ms slapback).
 export async function playPA(clips, delay = 0) {
   silencePA();
   if (!Array.isArray(clips) || !clips.length) return false;
   const audio = playbackContext();
   if (!audio) return false;
-  const channel = pa = { audio, bus: audio.createGain(), sources: [] };
+  const out = audio.createGain();
+  const input = audio.createGain();
+  const highpass = audio.createBiquadFilter();
+  highpass.type = 'highpass'; highpass.frequency.value = 300;
+  const lowpass = audio.createBiquadFilter();
+  lowpass.type = 'lowpass'; lowpass.frequency.value = 3500;
+  const comp = audio.createDynamicsCompressor();
+  comp.threshold.value = -24; comp.knee.value = 12; comp.ratio.value = 4;
+  comp.attack.value = 0.004; comp.release.value = 0.22;
+  const slap = audio.createDelay(0.4);
+  slap.delayTime.value = 0.09;
+  const feedback = audio.createGain(); feedback.gain.value = 0.16;
+  const wet = audio.createGain(); wet.gain.value = 0.18;
+
+  input.connect(highpass).connect(lowpass).connect(comp).connect(out);
+  comp.connect(slap);
+  slap.connect(feedback).connect(slap);
+  slap.connect(wet).connect(out);
+  out.connect(busFor('voice'));
+
+  const channel = pa = {
+    audio, bus: out, sources: [],
+    nodes: [input, highpass, lowpass, comp, slap, feedback, wet, out],
+  };
   const start = audio.currentTime + Math.max(0, Number(delay) || 0);
-  const decoded = await Promise.all(clips.map(async clip => {
-    const url = 'assets/audio/tube/' + clip + '.mp3';
-    if (buffers.has(url)) return buffers.get(url);
-    const data = await loadBuffer(url, audio);
-    if (data && context === audio) buffers.set(url, data);
-    return data;
-  }));
-  if (pa !== channel || decoded.some(buffer => !buffer) || context !== audio || audio.state === 'closed') {
-    if (pa === channel) pa = null;
-    try { channel.bus.disconnect(); } catch (error) {}
+  duckBus('music', .24, 'pa');
+  duckBus('radio', .4, 'pa');
+  notifyPA(true);
+  const decoded = (await Promise.all(clips.map(clip => loadBuffer('assets/audio/tube/' + clip + '.mp3', audio)))).filter(Boolean);
+  if (pa !== channel || !decoded.length || context !== audio || audio.state === 'closed') {
+    if (pa === channel) silencePA();
+    disconnectNodes(channel.nodes);
     return false;
   }
   try {
-    channel.bus.connect(masterGain);
-    notifyPA(true);
-    const volume = clips[0].startsWith('met-') ? .84 : .48;
+    const volume = clips[0].startsWith('met-') ? 0.84 : 0.48;
     channel.bus.gain.setValueAtTime(0, audio.currentTime);
-    channel.bus.gain.setTargetAtTime(volume, audio.currentTime, .02);
+    channel.bus.gain.setTargetAtTime(volume, audio.currentTime, 0.02);
     let time = Math.max(start, audio.currentTime);
     for (const buffer of decoded) {
       const source = audio.createBufferSource();
       source.buffer = buffer;
-      source.connect(channel.bus);
+      source.connect(input);
       channel.sources.push(source);
       source.start(time);
-      time += buffer.duration + .08;
+      time += buffer.duration + 0.08;
     }
     channel.sources.at(-1).onended = () => {
-      try { channel.bus.disconnect(); } catch (error) {}
-      if (pa === channel) { pa = null; notifyPA(false); }
+      // Let the PA reflection finish before dropping its nodes and duck.
+      setTimeout(() => {
+        if (pa === channel) silencePA();
+        disconnectNodes([...channel.sources, ...channel.nodes]);
+      }, 240);
     };
     return true;
   } catch (error) {
     for (const source of channel.sources) try { source.stop(); } catch (stopError) {}
-    try { channel.bus.disconnect(); } catch (disconnectError) {}
-    if (pa === channel) { pa = null; notifyPA(false); }
+    disconnectNodes(channel.nodes);
+    if (pa === channel) silencePA();
     console.warn('Tube announcement could not start.', error);
     return false;
   }
+}
+
+// Suspend the context with the tab; resume it only if audio was already unlocked.
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (!context || context.state === 'closed') return;
+    if (document.hidden) {
+      if (context.state === 'running') context.suspend().catch(() => {});
+    } else if (audioUnlocked && context.state !== 'running') {
+      context.resume().catch(() => {});
+    }
+  });
 }

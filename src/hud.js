@@ -49,6 +49,8 @@ export function addButton({ icon, label, onPress, onRelease, activateOnClick = !
       event.preventDefault();
       if (event.repeat || held) return;
       held = true;
+      soundUnlock();
+      sound('click');
       onPress?.(event);
     });
     button.addEventListener('keyup', event => {
@@ -95,6 +97,51 @@ export function addText(text, style = {}) {
   Object.assign(element.style, { position: 'absolute', ...style });
   hud().appendChild(element);
   return element;
+}
+
+/// A reusable caption toast for radio tuning and NPC conversation lines.
+/// `show` accepts a string or { kicker, speaker, text, duration }.
+export function addToast({ className = 'caption-toast' } = {}) {
+  const element = document.createElement('div');
+  element.className = className;
+  element.setAttribute('role', 'status');
+  element.setAttribute('aria-live', 'polite');
+  element.setAttribute('aria-atomic', 'true');
+  element.hidden = true;
+  hud().appendChild(element);
+  let timer = null;
+  const hide = () => {
+    if (timer) clearTimeout(timer);
+    timer = null;
+    element.hidden = true;
+  };
+  const show = (content, options = {}) => {
+    const value = typeof content === 'string' ? { text: content, ...options } : { ...content };
+    const parts = [];
+    if (value.kicker) {
+      const kicker = document.createElement('small');
+      kicker.textContent = value.kicker;
+      parts.push(kicker);
+    }
+    if (value.speaker) {
+      const speaker = document.createElement('strong');
+      speaker.textContent = value.speaker;
+      parts.push(speaker);
+    }
+    const text = document.createElement('span');
+    text.textContent = value.text || '';
+    parts.push(text);
+    element.replaceChildren(...parts);
+    element.hidden = false;
+    if (timer) clearTimeout(timer);
+    const ms = Math.max(1200, Number(value.duration) || 4500);
+    timer = setTimeout(hide, ms);
+  };
+  const dispose = () => {
+    hide();
+    element.remove();
+  };
+  return { element, show, hide, dispose };
 }
 
 /// Empties the layer. Call when a scene tears down, or its buttons outlive it.

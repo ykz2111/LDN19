@@ -1,0 +1,764 @@
+{
+  "version": 1,
+  "category": "sfx",
+  "assets": [
+    {
+      "category": "sfx",
+      "file": "sfx/door/door-exterior.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "glass entrance door opening, latch click and airy whoosh, no voice",
+        "requested_duration_s": 1.1
+      },
+      "duration_s": 0.811,
+      "integrated_lufs": -31.3,
+      "true_peak_dbfs": -6.4
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/door/door-heavy.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "heavy theatre fire door opening, metal latch and low thud, no voice",
+        "requested_duration_s": 1.3
+      },
+      "duration_s": 1.071,
+      "integrated_lufs": -28.8,
+      "true_peak_dbfs": -6.0
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/door/door-interior.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "interior wooden door opening, latch click and soft creak, no voice",
+        "requested_duration_s": 1.1
+      },
+      "duration_s": 0.691,
+      "integrated_lufs": -25.8,
+      "true_peak_dbfs": -3.8
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/lift/escalator-hum.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping escalator handrail and motor hum, smooth steady indoor machinery, no music, no voice, seamless loop",
+        "requested_duration_s": 10
+      },
+      "duration_s": 9.55,
+      "integrated_lufs": -27.3,
+      "true_peak_dbfs": -8.8,
+      "seam": {
+        "seam_rms_diff_db": 0.65,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source"
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/lift/lift-ding.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "elevator arrival ding, clean bell tone, soft mechanical relay, no voice",
+        "requested_duration_s": 1.2
+      },
+      "duration_s": 1.003,
+      "integrated_lufs": -21.5,
+      "true_peak_dbfs": -12.0
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/lift/lift-door-close.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "elevator doors sliding closed, soft mechanical thud, no voice",
+        "requested_duration_s": 1.3
+      },
+      "duration_s": 1.081,
+      "integrated_lufs": -22.2,
+      "true_peak_dbfs": -4.3
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/lift/lift-door-open.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "elevator doors sliding open, mechanical, soft rumble, no voice",
+        "requested_duration_s": 1.3
+      },
+      "duration_s": 0.936,
+      "integrated_lufs": -23.0,
+      "true_peak_dbfs": -9.1
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/lift/lift-motor.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "lift motor hum start and stop, quiet elevator machinery, no voice",
+        "requested_duration_s": 2.6
+      },
+      "duration_s": 2.384,
+      "integrated_lufs": -25.8,
+      "true_peak_dbfs": -5.2
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/movement/sleep.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "soft duvet rustle and slow calm breath, falling asleep, quiet bedroom, no voice",
+        "requested_duration_s": 2.2
+      },
+      "duration_s": 0.467,
+      "integrated_lufs": -24.3,
+      "true_peak_dbfs": -10.7
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/movement/teleport.mp3",
+      "loop": false,
+      "source": {
+        "type": "cc0",
+        "kit_file": "transition/fs-683096-woosh.ogg",
+        "author": "florianreichelt",
+        "license": "CC0 1.0",
+        "licence_seen": "CC0 1.0",
+        "source_url": "https://freesound.org/people/florianreichelt/sounds/683096/",
+        "download_url": "https://freesound.org/people/florianreichelt/sounds/683096/download/683096__florianreichelt__woosh.mp3",
+        "input": "Bundled sound-effects kit"
+      },
+      "duration_s": 1.4,
+      "integrated_lufs": -21.6,
+      "true_peak_dbfs": -6.0
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/movement/wake.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "gentle morning birds outside a window and soft room tone, waking up, no music, no voice",
+        "requested_duration_s": 2.8
+      },
+      "duration_s": 1.998,
+      "integrated_lufs": -22.0,
+      "true_peak_dbfs": -4.4
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/birds.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "short burst of London sparrows and finches in a garden, no music, no voice",
+        "requested_duration_s": 2.0
+      },
+      "duration_s": 1.74,
+      "integrated_lufs": -23.2,
+      "true_peak_dbfs": -8.6
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/boat.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "small river boat passing with gentle engine hum and wake, no voice",
+        "requested_duration_s": 3.0
+      },
+      "duration_s": 2.945,
+      "integrated_lufs": -21.8,
+      "true_peak_dbfs": -6.9
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/bridge.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "distant bridge traffic rumble over river, short swell, no voice",
+        "requested_duration_s": 3.0
+      },
+      "duration_s": 2.826,
+      "integrated_lufs": -22.9,
+      "true_peak_dbfs": -5.1
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/creak.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "quiet building timber creak, interior, subtle, no music, no voice",
+        "requested_duration_s": 1.0
+      },
+      "duration_s": 0.561,
+      "integrated_lufs": -24.9,
+      "true_peak_dbfs": -11.7
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/crowd-swell.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "stadium crowd roar swell, matchday reaction, no music, no voice",
+        "requested_duration_s": 3.0
+      },
+      "duration_s": 2.683,
+      "integrated_lufs": -23.7,
+      "true_peak_dbfs": -7.7
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/crowd.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "short distant crowd murmur swell, outdoor event, no music, no voice",
+        "requested_duration_s": 3.0
+      },
+      "duration_s": 2.435,
+      "integrated_lufs": -23.6,
+      "true_peak_dbfs": -8.1
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/cutlery.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "cutlery clinking on plates in a busy food hall, no voice",
+        "requested_duration_s": 1.3
+      },
+      "duration_s": 1.108,
+      "integrated_lufs": -22.3,
+      "true_peak_dbfs": -7.3
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/door.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "distant door opening and closing, interior hallway, no voice",
+        "requested_duration_s": 1.0
+      },
+      "duration_s": 0.517,
+      "integrated_lufs": -27.0,
+      "true_peak_dbfs": -3.5
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/gull.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "single distant seagull call over a river, no music, no voice",
+        "requested_duration_s": 1.5
+      },
+      "duration_s": 0.337,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.7
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/pigeon.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "pigeons fluttering and taking off from pavement, no music, no voice",
+        "requested_duration_s": 1.5
+      },
+      "duration_s": 1.309,
+      "integrated_lufs": -28.4,
+      "true_peak_dbfs": -3.3
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/plane.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "distant passenger plane passing overhead, soft jet rumble, no voice",
+        "requested_duration_s": 4.0
+      },
+      "duration_s": 3.836,
+      "integrated_lufs": -23.8,
+      "true_peak_dbfs": -10.3
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/shout.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "distant cheerful market trader call, muffled and indistinct, no music",
+        "requested_duration_s": 1.6
+      },
+      "duration_s": 1.425,
+      "integrated_lufs": -22.0,
+      "true_peak_dbfs": -9.7
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/siren.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "distant London ambulance siren passing far away, no music, no voice",
+        "requested_duration_s": 3.0
+      },
+      "duration_s": 2.032,
+      "integrated_lufs": -23.7,
+      "true_peak_dbfs": -8.8
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/taxi-pass.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "London taxi passing on a street, short pass-by, no music, no voice",
+        "requested_duration_s": 2.0
+      },
+      "duration_s": 1.99,
+      "integrated_lufs": -21.4,
+      "true_peak_dbfs": -6.3
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/till.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "cash register till beep and drawer, shop, no voice",
+        "requested_duration_s": 0.9
+      },
+      "duration_s": 0.387,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -10.0
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/waterfowl.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "ducks quacking gently on a park lake, no music, no voice",
+        "requested_duration_s": 1.5
+      },
+      "duration_s": 1.303,
+      "integrated_lufs": -22.2,
+      "true_peak_dbfs": -6.9
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/transit/busker-tip-coin.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "coin dropping into a metal busker case, bright clink, no voice",
+        "requested_duration_s": 0.8
+      },
+      "duration_s": 0.329,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/transit/gate-beep.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "Oyster card reader ticket gate double beep, clean electronic, no voice",
+        "requested_duration_s": 0.6
+      },
+      "duration_s": 0.6,
+      "integrated_lufs": -25.8,
+      "true_peak_dbfs": -12.9
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/transit/gate-clack.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "London Underground ticket gate clack and flap close, no voice",
+        "requested_duration_s": 0.9
+      },
+      "duration_s": 0.354,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -10.8
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/transit/rail-joint.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "train wheel crossing a rail joint, double clack, interior, no voice",
+        "requested_duration_s": 0.9
+      },
+      "duration_s": 0.843,
+      "integrated_lufs": -23.0,
+      "true_peak_dbfs": -3.6
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/transit/traction-1996.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping London Underground 1996 Stock traction motor whine and rail rumble, stepped inverter hum, interior, no music, no voice, seamless loop",
+        "requested_duration_s": 10
+      },
+      "duration_s": 9.55,
+      "integrated_lufs": -29.7,
+      "true_peak_dbfs": -15.9,
+      "seam": {
+        "seam_rms_diff_db": 0.16,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source"
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/transit/traction-s8.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping London Underground S8 train motor hum and rail rumble, smoother continuous inverter whine, interior, no music, no voice, seamless loop",
+        "requested_duration_s": 10
+      },
+      "duration_s": 9.55,
+      "integrated_lufs": -29.5,
+      "true_peak_dbfs": -14.0,
+      "seam": {
+        "seam_rms_diff_db": 0.65,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source"
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/transit/train-brake.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "train brakes squealing and air release, arriving at station, no voice",
+        "requested_duration_s": 2.2
+      },
+      "duration_s": 1.897,
+      "integrated_lufs": -24.0,
+      "true_peak_dbfs": -11.6
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/transit/train-chime.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "London Underground train door warning chime, soft two tone electronic, no voice",
+        "requested_duration_s": 0.9
+      },
+      "duration_s": 0.88,
+      "integrated_lufs": -22.0,
+      "true_peak_dbfs": -7.9
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/transit/train-door-close.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "London Underground train doors sliding closed and thud, no voice",
+        "requested_duration_s": 1.6
+      },
+      "duration_s": 1.368,
+      "integrated_lufs": -27.7,
+      "true_peak_dbfs": -7.0
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/transit/train-door-open.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "London Underground train doors sliding open, pneumatic hiss and mechanical rumble, no voice",
+        "requested_duration_s": 1.6
+      },
+      "duration_s": 1.6,
+      "integrated_lufs": -22.8,
+      "true_peak_dbfs": -5.1
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/ui/click.mp3",
+      "loop": false,
+      "source": {
+        "type": "cc0",
+        "kit_file": "click/kenney-interface-click-001.ogg",
+        "author": "Kenney",
+        "license": "CC0 1.0",
+        "licence_seen": "CC0 1.0",
+        "source_url": "https://kenney.nl/assets/interface-sounds",
+        "download_url": "https://kenney.nl/assets/interface-sounds",
+        "input": "Bundled sound-effects kit"
+      },
+      "duration_s": 0.038,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/ui/complete.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "bright warm handbell and brass chime success sting, London exploration game completion, resonant, no voice",
+        "requested_duration_s": 2.5
+      },
+      "duration_s": 1.63,
+      "integrated_lufs": -22.0,
+      "true_peak_dbfs": -6.1
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/ui/deny.mp3",
+      "loop": false,
+      "source": {
+        "type": "cc0",
+        "kit_file": "impact/kenney-impact-impactsoft-heavy-000.ogg",
+        "author": "Kenney",
+        "license": "CC0 1.0",
+        "licence_seen": "CC0 1.0",
+        "source_url": "https://kenney.nl/assets/impact-sounds",
+        "download_url": "https://kenney.nl/assets/impact-sounds",
+        "input": "Bundled sound-effects kit"
+      },
+      "duration_s": 0.522,
+      "integrated_lufs": -21.6,
+      "true_peak_dbfs": -3.4
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/vehicle/bike-freewheel.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping bicycle freewheel ticking while coasting, steady mechanical clicks, no music, no voice, seamless loop",
+        "requested_duration_s": 8
+      },
+      "duration_s": 7.55,
+      "integrated_lufs": -28.4,
+      "true_peak_dbfs": -7.0,
+      "seam": {
+        "seam_rms_diff_db": 0.35,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source"
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/vehicle/car-door.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "car door open and close thunk, interior, no voice",
+        "requested_duration_s": 1.3
+      },
+      "duration_s": 1.128,
+      "integrated_lufs": -26.7,
+      "true_peak_dbfs": -8.0
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/vehicle/car-idle.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping small petrol car engine idle, soft purr, interior perspective, no music, no voice, seamless loop",
+        "requested_duration_s": 8
+      },
+      "duration_s": 7.55,
+      "integrated_lufs": -27.5,
+      "true_peak_dbfs": -14.0,
+      "seam": {
+        "seam_rms_diff_db": 1.97,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source"
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/vehicle/dismount-scooter.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "electric scooter kickstand click and power down, no voice",
+        "requested_duration_s": 0.9
+      },
+      "duration_s": 0.159,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.6
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/vehicle/dismount.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "bicycle stand click and foot on pavement, dismounting, no voice",
+        "requested_duration_s": 0.9
+      },
+      "duration_s": 0.608,
+      "integrated_lufs": -28.0,
+      "true_peak_dbfs": -3.6
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/vehicle/mount-scooter.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "electric scooter kickstand click and wake beep, no voice",
+        "requested_duration_s": 0.9
+      },
+      "duration_s": 0.483,
+      "integrated_lufs": -22.9,
+      "true_peak_dbfs": -3.3
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/vehicle/mount.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "bicycle chain and stand click, mounting bike, mechanical clunk, no voice",
+        "requested_duration_s": 0.9
+      },
+      "duration_s": 0.592,
+      "integrated_lufs": -23.1,
+      "true_peak_dbfs": -3.8
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/vehicle/scooter-whirr.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping quiet electric scooter motor whirr, smooth electric hum, no music, no voice, seamless loop",
+        "requested_duration_s": 8
+      },
+      "duration_s": 7.55,
+      "integrated_lufs": -27.3,
+      "true_peak_dbfs": -13.0,
+      "seam": {
+        "seam_rms_diff_db": 1.16,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source"
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/weather/evening.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "evening city hush transition, gentle low swell and distant calm traffic, no music, no voice",
+        "requested_duration_s": 2.5
+      },
+      "duration_s": 2.139,
+      "integrated_lufs": -24.8,
+      "true_peak_dbfs": -11.4
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/weather/weather.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "weather change swell, soft wind gust and light rain shimmer, no music, no voice",
+        "requested_duration_s": 2.2
+      },
+      "duration_s": 1.025,
+      "integrated_lufs": -23.8,
+      "true_peak_dbfs": -12.0
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/weather/wind.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping London wind through city streets and trees, moderate gusts, no rain, no music, no voice, seamless loop",
+        "requested_duration_s": 12,
+        "derived_from": "ambience/weather/wind.mp3",
+        "edit": "excerpt from original source, high-pass and swell envelope"
+      },
+      "duration_s": 2.1,
+      "integrated_lufs": -51.7,
+      "true_peak_dbfs": -33.2
+    }
+  ]
+}

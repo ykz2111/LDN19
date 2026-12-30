@@ -101,8 +101,9 @@ for (const met of [false, true]) {
     }
   }
 }
-for (const c of CONVERSATIONS) {
-  if (c.clip) referencedClips.add(c.clip);
+for (const exchange of CONVERSATIONS) {
+  assert.ok(exchange.lines.length >= 2);
+  for (const line of exchange.lines) assert.ok(fs.existsSync(new URL('../' + line.clip, import.meta.url)), line.clip);
 }
 for (const clip of referencedClips) {
   const full = path.join(audioDir, clip + '.mp3');
@@ -144,7 +145,12 @@ for (const clip of referencedClips) {
 {
   const life = new TubeLife();
   assert.ok(Object.keys(BUSKERS).length >= 8);
-  assert.ok(CONVERSATIONS.length >= 24);
+  assert.ok(CONVERSATIONS.length >= 10);
+  assert.ok(CONVERSATIONS.some(c => c.zone === 'train'));
+  for (const stop of [WEMBLEY_INDEX, FINCHLEY, BAKER_INDEX, WESTMINSTER_INDEX, LONDON_BRIDGE_INDEX, CANARY_WHARF_INDEX, NORTH_GREENWICH_INDEX]) {
+    assert.ok(CONVERSATIONS.some(c => c.zone === 'platform' && c.stops?.includes(stop)), `Missing local voices at ${JUB_STOPS[stop]}`);
+    assert.equal(new TubeLife().pickConversation(stop, 'ride').zone, 'train');
+  }
   assert.ok(POEMS.length >= 4);
   assert.ok(TRIVIA.length >= 8);
   assert.ok(TUBE_CAMPAIGNS.length >= 10);

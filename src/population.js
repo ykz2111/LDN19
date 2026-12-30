@@ -154,6 +154,19 @@ export class WorldPopulation {
 
   setWinter(enabled){ this.winter=!!enabled; }
 
+  /// Visible agents on the player's floor, nearest first. y is mouth height.
+  nearbyVoices(x, s, radius = 12, floor = null) {
+    const found = [];
+    for (const a of this.agents) {
+      if (!a.char?.group.visible || !Number.isFinite(a.y)) continue;
+      if (floor != null && Math.abs(a.y - floor) > 2.4) continue;
+      const d2 = (a.x - x) ** 2 + (a.s - s) ** 2;
+      if (d2 <= radius * radius) found.push({ x: a.x, y: a.y + 1.55, s: a.s, distance: Math.sqrt(d2) });
+    }
+    found.sort((a, b) => a.distance - b.distance);
+    return found;
+  }
+
   _syncAgent(a) {
     const y = a.groundAt ? a.groundAt(a.x, a.s) : (a.floorY ?? groundAt(a.x, a.s));
     a.y = y;

@@ -1,0 +1,466 @@
+{
+  "version": 1,
+  "category": "ambience",
+  "assets": [
+    {
+      "category": "ambience",
+      "file": "ambience/boxpark/foodhall.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping busy food hall ambience, crowd murmur, kitchen sizzle, cutlery, no music, no voice, seamless loop",
+        "requested_duration_s": 14
+      },
+      "duration_s": 35.2,
+      "integrated_lufs": -33.6,
+      "true_peak_dbfs": -19.9,
+      "seam": {
+        "seam_rms_diff_db": 0.46,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/courtyard/quiet.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping quiet residential courtyard ambience, birds, soft wind in trees, distant city, no music, no voice, seamless loop",
+        "requested_duration_s": 14
+      },
+      "duration_s": 35.203,
+      "integrated_lufs": -34.8,
+      "true_peak_dbfs": -22.3,
+      "seam": {
+        "seam_rms_diff_db": 0.35,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/interior/gallery.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping large concrete gallery room tone, subtle air hum, occasional distant footsteps, no music, no voice, seamless loop",
+        "requested_duration_s": 14
+      },
+      "duration_s": 35.193,
+      "integrated_lufs": -34.3,
+      "true_peak_dbfs": -12.3,
+      "seam": {
+        "seam_rms_diff_db": 0.91,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/interior/hall.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping student accommodation reception hall room tone, quiet indoor air, faint distant voices, no music, no voice, seamless loop",
+        "requested_duration_s": 14
+      },
+      "duration_s": 35.199,
+      "integrated_lufs": -34.6,
+      "true_peak_dbfs": -18.1,
+      "seam": {
+        "seam_rms_diff_db": 0.94,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/interior/hotel.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping upscale hotel lobby room tone, soft air conditioning, distant footsteps, calm, no music, no voice, seamless loop",
+        "requested_duration_s": 14
+      },
+      "duration_s": 35.2,
+      "integrated_lufs": -34.5,
+      "true_peak_dbfs": -19.3,
+      "seam": {
+        "seam_rms_diff_db": 0.97,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/interior/retail.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping small shop interior room tone, soft ventilation, distant street through glass, no music, no voice, seamless loop",
+        "requested_duration_s": 14
+      },
+      "duration_s": 35.198,
+      "integrated_lufs": -34.4,
+      "true_peak_dbfs": -22.9,
+      "seam": {
+        "seam_rms_diff_db": 1.23,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/interior/student.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping university architecture studio room tone, quiet computers, distant chatter, paper rustle, no music, no voice, seamless loop",
+        "requested_duration_s": 14
+      },
+      "duration_s": 35.202,
+      "integrated_lufs": -34.8,
+      "true_peak_dbfs": -17.5,
+      "seam": {
+        "seam_rms_diff_db": 0.35,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/interior/theatre.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping theatre foyer room tone, low crowd murmur, reverberant lobby, no music, no voice, seamless loop",
+        "requested_duration_s": 14
+      },
+      "duration_s": 35.199,
+      "integrated_lufs": -34.5,
+      "true_peak_dbfs": -21.9,
+      "seam": {
+        "seam_rms_diff_db": 0.95,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/market/market.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping indoor market hall ambience, stallholders and shoppers murmur, distant tills, no music, no voice, seamless loop",
+        "requested_duration_s": 14
+      },
+      "duration_s": 35.203,
+      "integrated_lufs": -35.1,
+      "true_peak_dbfs": -20.9,
+      "seam": {
+        "seam_rms_diff_db": 0.07,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/o2/arena.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping O2 Arena concourse crowd murmur and indoor wind, event atmosphere, no music, no voice, seamless loop",
+        "requested_duration_s": 14
+      },
+      "duration_s": 35.202,
+      "integrated_lufs": -34.9,
+      "true_peak_dbfs": -22.3,
+      "seam": {
+        "seam_rms_diff_db": 1.44,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/outlet/mall.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping indoor designer outlet mall ambience, shoppers murmur, echoing corridor, distant escalator hum, no music, no voice, seamless loop",
+        "requested_duration_s": 14
+      },
+      "duration_s": 35.182,
+      "integrated_lufs": -35.0,
+      "true_peak_dbfs": -23.2,
+      "seam": {
+        "seam_rms_diff_db": 0.54,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/park/birds.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping Regent's Park morning birdsong and soft wind in trees, distant city, no music, no voice, seamless loop",
+        "requested_duration_s": 14
+      },
+      "duration_s": 35.194,
+      "integrated_lufs": -34.6,
+      "true_peak_dbfs": -21.9,
+      "seam": {
+        "seam_rms_diff_db": 0.16,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/platform/deep.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping deep London Underground platform tone, distant train rumble, commuter murmur, reverberant, no music, no voice, seamless loop",
+        "requested_duration_s": 14
+      },
+      "duration_s": 35.198,
+      "integrated_lufs": -34.7,
+      "true_peak_dbfs": -23.4,
+      "seam": {
+        "seam_rms_diff_db": 0.4,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/stadium/crowd.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping Wembley Stadium event crowd murmur and wind, distant PA rumble, no music, no voice, seamless loop",
+        "requested_duration_s": 14
+      },
+      "duration_s": 35.199,
+      "integrated_lufs": -35.1,
+      "true_peak_dbfs": -22.7,
+      "seam": {
+        "seam_rms_diff_db": 0.52,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/station/hall.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping London Underground ticket hall crowd murmur, footsteps on stone, distant gates, reverberant interior, no music, no voice, seamless loop",
+        "requested_duration_s": 14
+      },
+      "duration_s": 35.202,
+      "integrated_lufs": -33.7,
+      "true_peak_dbfs": -16.1,
+      "seam": {
+        "seam_rms_diff_db": 1.28,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/street/city.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping London street ambience, light traffic, distant buses and pedestrians, city hum, no music, no voice, seamless loop",
+        "requested_duration_s": 14
+      },
+      "duration_s": 35.191,
+      "integrated_lufs": -33.7,
+      "true_peak_dbfs": -20.2,
+      "seam": {
+        "seam_rms_diff_db": 0.98,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/suite/quiet.mp3",
+      "loop": true,
+      "source": {
+        "type": "cc0",
+        "kit_file": "ambience/fs-329569-roomtone-bedroom-yew.ogg",
+        "author": "leonelmail",
+        "license": "CC0 1.0",
+        "licence_seen": "CC0 1.0",
+        "source_url": "https://freesound.org/people/leonelmail/sounds/329569/",
+        "download_url": "https://freesound.org/people/leonelmail/sounds/329569/download/329569__leonelmail__roomtone-bedroom-yew.mp3",
+        "input": "Bundled sound-effects kit"
+      },
+      "duration_s": 35.621,
+      "integrated_lufs": -34.5,
+      "true_peak_dbfs": -22.6,
+      "seam": {
+        "seam_rms_diff_db": 1.4,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/thames/river.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping River Thames waterfront ambience, gentle water lapping, distant city traffic, gulls, no music, no voice, seamless loop",
+        "requested_duration_s": 14
+      },
+      "duration_s": 35.191,
+      "integrated_lufs": -35.0,
+      "true_peak_dbfs": -21.5,
+      "seam": {
+        "seam_rms_diff_db": 0.1,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/train/carriage.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping London Underground train carriage interior rumble, steady rail noise, ventilation hum, no music, no voice, seamless loop",
+        "requested_duration_s": 14
+      },
+      "duration_s": 35.2,
+      "integrated_lufs": -34.3,
+      "true_peak_dbfs": -19.6,
+      "seam": {
+        "seam_rms_diff_db": 0.34,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/weather/evening.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping quiet London evening city hush, distant traffic, sparse footsteps, no music, no voice, seamless loop",
+        "requested_duration_s": 12
+      },
+      "duration_s": 29.19,
+      "integrated_lufs": -34.3,
+      "true_peak_dbfs": -21.1,
+      "seam": {
+        "seam_rms_diff_db": 0.43,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/weather/rain-roof.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping rain drumming softly on a glass and metal roof, indoor muffled rainfall, no music, no voice, seamless loop",
+        "requested_duration_s": 12
+      },
+      "duration_s": 29.186,
+      "integrated_lufs": -34.1,
+      "true_peak_dbfs": -20.2,
+      "seam": {
+        "seam_rms_diff_db": 0.12,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/weather/rain.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping steady London rain on pavement, medium rainfall, no thunder, no music, no voice, seamless loop",
+        "requested_duration_s": 12
+      },
+      "duration_s": 29.198,
+      "integrated_lufs": -34.5,
+      "true_peak_dbfs": -19.3,
+      "seam": {
+        "seam_rms_diff_db": 0.42,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/weather/wind.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping London wind through city streets and trees, moderate gusts, no rain, no music, no voice, seamless loop",
+        "requested_duration_s": 12
+      },
+      "duration_s": 29.187,
+      "integrated_lufs": -35.0,
+      "true_peak_dbfs": -22.0,
+      "seam": {
+        "seam_rms_diff_db": 0.15,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/wharf/plaza.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping Canary Wharf plaza wind between tall towers, water feature, distant DLR train, pedestrian murmur, no music, no voice, seamless loop",
+        "requested_duration_s": 14
+      },
+      "duration_s": 35.188,
+      "integrated_lufs": -34.4,
+      "true_peak_dbfs": -22.5,
+      "seam": {
+        "seam_rms_diff_db": 0.15,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    }
+  ]
+}

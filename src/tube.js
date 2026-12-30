@@ -5,13 +5,13 @@ import { riverside, point as riverPoint } from './thamesPlan.js';
 import { addText, addButton, setDirectoryOpen } from './hud.js';
 import { registerIcons } from './icons.js';
 import { announcement, announcementCaption } from './announcements.js';
-import { traction, soundUnlock, playPA, silencePA, sound } from './sounds.js';
+import { traction, soundUnlock, playPA, silencePA, sound, soundFootstep, soundLoop, soundStop } from './sounds.js';
 import { buildWorld } from './railway.js';
 import { passengerGroup } from './railPassengers.js';
 import { buildCar } from './rollingStock.js';
 import { TubeLife, BUSKERS, POEMS, TRIVIA } from './tubeLife.js';
 import {
-  MUSIC_CHANNELS, updateTubeAudio, playBuskerTip, playChatterClip, silenceTubeAudio
+  MUSIC_CHANNELS, updateTubeAudio, playBuskerTip, silenceTubeAudio
 } from './tubeAudio.js';
 import {
   JUB_STOPS, WEMBLEY_INDEX, FINCHLEY, BAKER_INDEX, WESTMINSTER_INDEX,
@@ -66,6 +66,7 @@ export class Tube {
     this.life = new TubeLife();
     this.paCaption = '';
     this.paCaptionTimer = 0;
+    this.railJointClock = 0;
 
     const icons = ['train-front', 'arrow-left-right', 'log-out', 'landmark', 'headphones', 'music', 'x'];
     registerIcons(icons);
@@ -82,8 +83,8 @@ export class Tube {
       '</div>';
     [this.message, this.meter, this.goal, this.controlsRow] = this.info.children;
     [this.runButton, this.dirButton] = this.controlsRow.children;
-    this.runButton.addEventListener('click', () => this.toggleRun());
-    this.dirButton.addEventListener('click', () => this.reverseDirection());
+    this.runButton.addEventListener('click', () => { soundUnlock(); sound('click'); this.toggleRun(); });
+    this.dirButton.addEventListener('click', () => { soundUnlock(); sound('click'); this.reverseDirection(); });
 
     // Compact live overheard conversation / PA subtitle toast below tube-info.
     this.chatter = addText('');
@@ -206,21 +207,45 @@ export class Tube {
     if (this.loungeOpen) this.renderLounge();
   }
 
+  // Same coordinates as the rendered busker on the platform pitch.
+  buskerPosition(busker = this.life.buskerAt(this.stop, this.met, this.matchDay)) {
+    if (!busker || this.mode !== 'platform') return null;
+    const sign = this.side > 0 ? 1 : -1;
+    return { x: islandX(this.back) + sign * .58, y: 1.53, z: -stationS(this.stop) - sign * busker.s, range: 28 };
+  }
+
+  conversationSource() {
+    const p = this.p.game.camera.position;
+    const inCar = this.mode === 'ride' || this.mode === 'arrived';
+    if (inCar && this.car) {
+      const x = this.car.position.x + .9;
+      const offset = p.z < this.car.position.z ? 2.8 : -2.8;
+      const z = p.z - this.car.position.z + offset;
+      const moving = () => ({ x, y: 1.46, z: this.car.position.z + z });
+      return { position: moving(), moving };
+    }
+    return { position: { x: islandX(this.back) + .55, y: 1.56, z: p.z - 4.5 } };
+  }
+
   listenConversation() {
     soundUnlock();
     const chat = this.life.triggerConversation(this.stop, { mode: this.mode, speak: true });
-    if (chat?.clip) void playChatterClip(chat.clip);
+    if (chat?.exchange && !this.p.npcChatter?.blocked) {
+      if (this.loungeOpen) this.setLoungeOpen(false);
+      this.p.npcChatter?.playExchange(chat.exchange, this.conversationSource());
+    } else if (this.loungeOpen) this.renderLounge();
     this.syncChatter();
-    if (this.loungeOpen) this.renderLounge();
   }
 
   tipNearbyBusker() {
     soundUnlock();
+    const position = this.buskerPosition();
+    if (!position || this.p.game.camera.position.distanceTo(position) > 12) return;
     const busker = this.life.tipBusker(this.stop);
     if (!busker) return;
-    playBuskerTip();
+    if (this.loungeOpen) this.setLoungeOpen(false);
+    playBuskerTip(this.stop, position);
     this.syncChatter();
-    if (this.loungeOpen) this.renderLounge();
   }
 
   renderLounge() {
@@ -334,7 +359,7 @@ export class Tube {
       return;
     }
     const c = this.life.currentChat;
-    if (c) {
+    if (c && !this.p.npcChatter) {
       this.chatter.hidden = false;
       this.chatter.innerHTML = `<small>${c.speaker}</small> ${c.text}`;
       return;
@@ -377,6 +402,8 @@ export class Tube {
     const p = this.p;
     if (p.done || riding(p)) return false;
     soundUnlock();
+    sound('gateBeep');
+    sound('gateClack', null, .10);
     if (p.interiors?.active) p.interiors.cancel();
     if (!this.world) this.buildRailway();
     this.street.forEach(o => o.visible = false);
@@ -538,18 +565,32 @@ export class Tube {
     }
     if (mode === 'board' || (mode === 'close' && this.mode === 'arrived')) this.run.board(this);
     if (mode === 'platform' && this.mode === 'leave') this.run.alight(this);
+    if (mode !== this.mode || mode === 'platform') this.p.npcChatter?.stop();
+    if (mode === 'platform' || mode === 'ride') this.walked = 0;
     if (mode === 'board') {
+      sound('trainDoorOpen');
+      soundFootstep('station', false, .22);
+      soundFootstep('train', false, 1.48);
       playPA(['doors']);
       this.paCaption = 'Please stand clear of the doors.';
       this.paCaptionTimer = 2.4;
+    } else if (mode === 'close') {
+      sound('trainChime');
+      sound('trainDoorClose', null, .3);
     } else if (mode === 'ride') {
+      this.railJointClock = 0;
+      this.brakeCue = false;
       playPA(announcement(this.met, this.nextStationIndex, false), .26);
       this.paCaption = announcementCaption(this.met, this.nextStationIndex, false);
       this.paCaptionTimer = 3.6;
     } else if (mode === 'arrived') {
-      playPA(announcement(this.met, this.stop, true));
+      sound('trainDoorOpen');
+      playPA(announcement(this.met, this.stop, true), .2);
       this.paCaption = announcementCaption(this.met, this.stop, true);
       this.paCaptionTimer = 4.5;
+    } else if (mode === 'leave') {
+      soundFootstep('train', false, .25);
+      soundFootstep('station', false, 1.48);
     } else if (mode === 'heritage') {
       playPA(['gap']);
       this.paCaption = 'Please mind the gap between the train and the platform.';
@@ -560,6 +601,8 @@ export class Tube {
       this.paCaptionTimer = 0;
     }
     if (mode === 'street' || mode === 'exit') silenceTubeAudio();
+    if (mode === 'exit') soundLoop('escalatorHum', 'tube-escalator', 'sfx', .8);
+    if (mode === 'street') soundStop('tube-escalator', .24);
     this.mode = mode;
     this.elapsed = 0;
     this.p.release();
@@ -576,6 +619,10 @@ export class Tube {
     traction(false, 0);
     silenceTubeAudio();
     if (this.loungeOpen) this.setLoungeOpen(false);
+    if (viaHall && (stop === WEMBLEY_INDEX || stop === CANARY_WHARF_INDEX)) {
+      sound('gateBeep');
+      sound('gateClack', null, .10);
+    }
     if (this.world) this.world.visible = false;
     this.street.forEach(o => o.visible = true);
 
@@ -718,7 +765,7 @@ export class Tube {
     if (!blocked(x, this.s)) this.x = x;
     if (!blocked(this.x, s)) this.s = s;
     this.walked = (this.walked || 0) + Math.hypot(movedX - this.x, movedS - this.s);
-    if (this.walked >= 1.38) { this.walked = 0; sound('footstepWalk'); }
+    if (this.walked >= 1.38) { this.walked = 0; soundFootstep('station', !!this.p.sprinting); }
   }
 
   setDoors(doors, side, open) {
@@ -787,6 +834,9 @@ export class Tube {
       accel = (this.back ? -1 : 1) * Math.sin(2 * Math.PI * f);
       open = 0;
       traction(this.met, f === 1 ? 0 : Math.sin(Math.PI * f));
+      this.railJointClock += dt * velocity;
+      if (this.railJointClock >= 1.65) { this.railJointClock -= 1.65; sound('railJoint'); }
+      if (!this.brakeCue && f >= .83) { this.brakeCue = true; sound('trainBrake'); }
       if (f === 1) {
         this.stop = next;
         this.continuous = next !== this.destinationIndex;
@@ -805,7 +855,10 @@ export class Tube {
     if (m === 'ride' || m === 'arrived') {
       const speed = dt * 2.7 / Math.max(1, Math.hypot(a, b));
       const ds = speed * (b * Math.cos(p.yaw) - a * Math.sin(p.yaw));
+      const before = local;
       this.local = local = clamp(local + ds, this.met ? -3.5 * PITCH - 9 : -9, this.met ? 3.5 * PITCH + 9 : 9);
+      this.walked = (this.walked || 0) + Math.abs(local - before);
+      if (this.walked >= 1.3) { this.walked -= 1.3; soundFootstep('train'); }
     }
     this.car.position.set(track, 0, -s);
     this.lamp.position.z = -this.local;
@@ -848,13 +901,13 @@ export class Tube {
       );
     }
 
-    const buskerDist = activeBusker && m === 'platform' ? Math.abs(this.s - activeBusker.s) : 999;
-    const proximity = activeBusker && m === 'platform' ? clamp(1 - buskerDist / 28, 0, 1) : 0;
-    this.updateLife(dt, activeBusker, proximity, buskerDist);
+    const buskerPosition = this.buskerPosition(activeBusker);
+    const distance = buskerPosition ? c.position.distanceTo(buskerPosition) : Infinity;
+    this.updateLife(dt, activeBusker, buskerPosition, distance);
     return true;
   }
 
-  updateLife(dt, busker, proximity, buskerDist = 999) {
+  updateLife(dt, busker, buskerPosition = null, buskerDist = Infinity) {
     if (this.paCaptionTimer > 0) {
       this.paCaptionTimer = Math.max(0, this.paCaptionTimer - dt);
       if (this.paCaptionTimer === 0) this.paCaption = '';
@@ -868,13 +921,16 @@ export class Tube {
         this.buskerButton.setAttribute('aria-label', label);
       }
     }
-    const spawned = this.life.tick(dt, this.stop, this.mode);
-    if (spawned?.clip) void playChatterClip(spawned.clip);
+    const chatter = this.p.npcChatter;
+    const canSpeak = !this.loungeOpen && this.paCaptionTimer === 0 && !chatter?.blocked && !chatter?.playing;
+    const spawned = this.life.tick(dt, this.stop, this.mode, canSpeak);
+    if (spawned?.exchange) chatter?.playExchange(spawned.exchange, this.conversationSource());
     updateTubeAudio(dt, {
       active: this.mode !== 'street' && this.mode !== 'exit',
       channel: this.life.channel.id,
-      buskerStyle: busker?.style || null,
-      buskerProximity: proximity
+      buskerStyle: busker?.style,
+      buskerPosition,
+      buskerProximity: Math.max(0, 1 - buskerDist / 28),
     });
     this.syncChatter();
   }

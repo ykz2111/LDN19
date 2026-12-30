@@ -1,0 +1,568 @@
+{
+  "version": 1,
+  "category": "tube-pa",
+  "assets": [
+    {
+      "category": "tube-pa",
+      "file": "tube/baker-street.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "unverified",
+        "source_url": "https://github.com/Rail-Announcements/tfl-jubilee-line/tree/37028373d915967a6a10d876d9a73d449cc87322/2019%20Renamed"
+      },
+      "duration_s": 0.836,
+      "integrated_lufs": -17.4,
+      "true_peak_dbfs": -1.6
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/bermondsey.mp3",
+      "loop": false,
+      "source": {
+        "type": "macos-say",
+        "model": "Existing macOS British English voices",
+        "license": "original project announcement; unchanged"
+      },
+      "duration_s": 1.026,
+      "integrated_lufs": -25.2,
+      "true_peak_dbfs": -8.4
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/bond-street-change.mp3",
+      "loop": false,
+      "source": {
+        "type": "macos-say",
+        "model": "Existing macOS British English voices",
+        "license": "original project announcement; unchanged"
+      },
+      "duration_s": 1.847,
+      "integrated_lufs": -23.2,
+      "true_peak_dbfs": -8.1
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/bond-street.mp3",
+      "loop": false,
+      "source": {
+        "type": "macos-say",
+        "model": "Existing macOS British English voices",
+        "license": "original project announcement; unchanged"
+      },
+      "duration_s": 1.05,
+      "integrated_lufs": -26.8,
+      "true_peak_dbfs": -9.6
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/canada-water-change.mp3",
+      "loop": false,
+      "source": {
+        "type": "macos-say",
+        "model": "Existing macOS British English voices",
+        "license": "original project announcement; unchanged"
+      },
+      "duration_s": 1.986,
+      "integrated_lufs": -22.9,
+      "true_peak_dbfs": -6.8
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/canada-water.mp3",
+      "loop": false,
+      "source": {
+        "type": "macos-say",
+        "model": "Existing macOS British English voices",
+        "license": "original project announcement; unchanged"
+      },
+      "duration_s": 1.095,
+      "integrated_lufs": -22.6,
+      "true_peak_dbfs": -7.4
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/canary-wharf-change.mp3",
+      "loop": false,
+      "source": {
+        "type": "macos-say",
+        "model": "Existing macOS British English voices",
+        "license": "original project announcement; unchanged"
+      },
+      "duration_s": 2.276,
+      "integrated_lufs": -23.1,
+      "true_peak_dbfs": -7.7
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/canary-wharf.mp3",
+      "loop": false,
+      "source": {
+        "type": "macos-say",
+        "model": "Existing macOS British English voices",
+        "license": "original project announcement; unchanged"
+      },
+      "duration_s": 1.235,
+      "integrated_lufs": -22.1,
+      "true_peak_dbfs": -7.7
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/connections.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "unverified",
+        "source_url": "https://github.com/Rail-Announcements/tfl-jubilee-line/tree/37028373d915967a6a10d876d9a73d449cc87322/2019%20Renamed"
+      },
+      "duration_s": 4.952,
+      "integrated_lufs": -15.0,
+      "true_peak_dbfs": -2.7
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/dollis-hill.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "unverified",
+        "source_url": "https://github.com/Rail-Announcements/tfl-jubilee-line/tree/37028373d915967a6a10d876d9a73d449cc87322/2019%20Renamed"
+      },
+      "duration_s": 0.736,
+      "integrated_lufs": -15.4,
+      "true_peak_dbfs": -2.7
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/doors.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "unverified",
+        "source_url": "https://github.com/Rail-Announcements/tfl-jubilee-line/tree/37028373d915967a6a10d876d9a73d449cc87322/2019%20Renamed"
+      },
+      "duration_s": 2.36,
+      "integrated_lufs": -15.6,
+      "true_peak_dbfs": -1.5
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/finchley-road.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "unverified",
+        "source_url": "https://github.com/Rail-Announcements/tfl-jubilee-line/tree/37028373d915967a6a10d876d9a73d449cc87322/2019%20Renamed"
+      },
+      "duration_s": 0.946,
+      "integrated_lufs": -12.6,
+      "true_peak_dbfs": -3.3
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/gap.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "unverified",
+        "source_url": "https://github.com/Rail-Announcements/tfl-jubilee-line/tree/37028373d915967a6a10d876d9a73d449cc87322/2019%20Renamed"
+      },
+      "duration_s": 3.219,
+      "integrated_lufs": -14.5,
+      "true_peak_dbfs": -2.4
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/green-park-change.mp3",
+      "loop": false,
+      "source": {
+        "type": "macos-say",
+        "model": "Existing macOS British English voices",
+        "license": "original project announcement; unchanged"
+      },
+      "duration_s": 2.822,
+      "integrated_lufs": -22.3,
+      "true_peak_dbfs": -8.0
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/green-park.mp3",
+      "loop": false,
+      "source": {
+        "type": "macos-say",
+        "model": "Existing macOS British English voices",
+        "license": "original project announcement; unchanged"
+      },
+      "duration_s": 1.096,
+      "integrated_lufs": -24.5,
+      "true_peak_dbfs": -10.0
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/here.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "unverified",
+        "source_url": "https://github.com/Rail-Announcements/tfl-jubilee-line/tree/37028373d915967a6a10d876d9a73d449cc87322/2019%20Renamed"
+      },
+      "duration_s": 1.222,
+      "integrated_lufs": -13.2,
+      "true_peak_dbfs": -3.3
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/kilburn.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "unverified",
+        "source_url": "https://github.com/Rail-Announcements/tfl-jubilee-line/tree/37028373d915967a6a10d876d9a73d449cc87322/2019%20Renamed"
+      },
+      "duration_s": 0.593,
+      "integrated_lufs": -13.7,
+      "true_peak_dbfs": -3.1
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/london-bridge-change.mp3",
+      "loop": false,
+      "source": {
+        "type": "macos-say",
+        "model": "Existing macOS British English voices",
+        "license": "original project announcement; unchanged"
+      },
+      "duration_s": 5.353,
+      "integrated_lufs": -22.6,
+      "true_peak_dbfs": -7.0
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/london-bridge.mp3",
+      "loop": false,
+      "source": {
+        "type": "macos-say",
+        "model": "Existing macOS British English voices",
+        "license": "original project announcement; unchanged"
+      },
+      "duration_s": 1.072,
+      "integrated_lufs": -24.2,
+      "true_peak_dbfs": -9.9
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/met-here-baker.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "unverified",
+        "source_url": "https://www.youtube.com/watch?v=0y2HHPzv2a0"
+      },
+      "duration_s": 1.8,
+      "integrated_lufs": -18.7,
+      "true_peak_dbfs": -1.0
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/met-here-finchley.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "CC BY 3.0",
+        "author": "kwahmah_02",
+        "source_url": "https://freesound.org/people/kwahmah_02/sounds/266917/"
+      },
+      "duration_s": 2.14,
+      "integrated_lufs": -20.2,
+      "true_peak_dbfs": -2.4
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/met-here-wembley.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "CC BY 3.0",
+        "author": "kwahmah_02",
+        "source_url": "https://freesound.org/people/kwahmah_02/sounds/266917/"
+      },
+      "duration_s": 2.11,
+      "integrated_lufs": -20.9,
+      "true_peak_dbfs": -2.4
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/met-next-baker.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "unverified",
+        "source_url": "https://www.youtube.com/watch?v=0y2HHPzv2a0"
+      },
+      "duration_s": 4.55,
+      "integrated_lufs": -19.7,
+      "true_peak_dbfs": -4.7
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/met-next-finchley.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "unverified",
+        "source_url": "https://www.youtube.com/watch?v=0y2HHPzv2a0"
+      },
+      "duration_s": 3.43,
+      "integrated_lufs": -19.2,
+      "true_peak_dbfs": -4.2
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/met-next-wembley.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "CC BY 3.0",
+        "author": "kwahmah_02",
+        "source_url": "https://freesound.org/people/kwahmah_02/sounds/266917/"
+      },
+      "duration_s": 2.97,
+      "integrated_lufs": -20.3,
+      "true_peak_dbfs": -2.5
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/met.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "unverified",
+        "source_url": "https://github.com/Rail-Announcements/tfl-jubilee-line/tree/37028373d915967a6a10d876d9a73d449cc87322/2019%20Renamed"
+      },
+      "duration_s": 1.904,
+      "integrated_lufs": -14.2,
+      "true_peak_dbfs": -2.6
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/neasden.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "unverified",
+        "source_url": "https://github.com/Rail-Announcements/tfl-jubilee-line/tree/37028373d915967a6a10d876d9a73d449cc87322/2019%20Renamed"
+      },
+      "duration_s": 0.632,
+      "integrated_lufs": -16.0,
+      "true_peak_dbfs": -3.5
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/next.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "unverified",
+        "source_url": "https://github.com/Rail-Announcements/tfl-jubilee-line/tree/37028373d915967a6a10d876d9a73d449cc87322/2019%20Renamed"
+      },
+      "duration_s": 1.236,
+      "integrated_lufs": -13.6,
+      "true_peak_dbfs": -2.8
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/north-greenwich-change.mp3",
+      "loop": false,
+      "source": {
+        "type": "macos-say",
+        "model": "Existing macOS British English voices",
+        "license": "original project announcement; unchanged"
+      },
+      "duration_s": 4.585,
+      "integrated_lufs": -23.3,
+      "true_peak_dbfs": -7.4
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/north-greenwich.mp3",
+      "loop": false,
+      "source": {
+        "type": "macos-say",
+        "model": "Existing macOS British English voices",
+        "license": "original project announcement; unchanged"
+      },
+      "duration_s": 1.192,
+      "integrated_lufs": -24.8,
+      "true_peak_dbfs": -8.6
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/southwark-change.mp3",
+      "loop": false,
+      "source": {
+        "type": "macos-say",
+        "model": "Existing macOS British English voices",
+        "license": "original project announcement; unchanged"
+      },
+      "duration_s": 2.565,
+      "integrated_lufs": -23.5,
+      "true_peak_dbfs": -7.2
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/southwark.mp3",
+      "loop": false,
+      "source": {
+        "type": "macos-say",
+        "model": "Existing macOS British English voices",
+        "license": "original project announcement; unchanged"
+      },
+      "duration_s": 0.83,
+      "integrated_lufs": -26.7,
+      "true_peak_dbfs": -9.0
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/st-johns-wood.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "unverified",
+        "source_url": "https://github.com/Rail-Announcements/tfl-jubilee-line/tree/37028373d915967a6a10d876d9a73d449cc87322/2019%20Renamed"
+      },
+      "duration_s": 0.957,
+      "integrated_lufs": -12.8,
+      "true_peak_dbfs": -3.0
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/stadium.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "unverified",
+        "source_url": "https://github.com/Rail-Announcements/tfl-jubilee-line/tree/37028373d915967a6a10d876d9a73d449cc87322/2019%20Renamed"
+      },
+      "duration_s": 2.374,
+      "integrated_lufs": -13.2,
+      "true_peak_dbfs": -0.7
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/swiss-cottage.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "unverified",
+        "source_url": "https://github.com/Rail-Announcements/tfl-jubilee-line/tree/37028373d915967a6a10d876d9a73d449cc87322/2019%20Renamed"
+      },
+      "duration_s": 0.904,
+      "integrated_lufs": -15.9,
+      "true_peak_dbfs": -3.6
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/waterloo-change.mp3",
+      "loop": false,
+      "source": {
+        "type": "macos-say",
+        "model": "Existing macOS British English voices",
+        "license": "original project announcement; unchanged"
+      },
+      "duration_s": 6.072,
+      "integrated_lufs": -23.1,
+      "true_peak_dbfs": -6.3
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/waterloo.mp3",
+      "loop": false,
+      "source": {
+        "type": "macos-say",
+        "model": "Existing macOS British English voices",
+        "license": "original project announcement; unchanged"
+      },
+      "duration_s": 0.932,
+      "integrated_lufs": -23.8,
+      "true_peak_dbfs": -10.4
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/wembley-park.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "unverified",
+        "source_url": "https://github.com/Rail-Announcements/tfl-jubilee-line/tree/37028373d915967a6a10d876d9a73d449cc87322/2019%20Renamed"
+      },
+      "duration_s": 0.936,
+      "integrated_lufs": -14.2,
+      "true_peak_dbfs": -0.2
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/west-hampstead-change.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "unverified",
+        "source_url": "https://github.com/Rail-Announcements/tfl-jubilee-line/tree/37028373d915967a6a10d876d9a73d449cc87322/2019%20Renamed"
+      },
+      "duration_s": 3.589,
+      "integrated_lufs": -13.5,
+      "true_peak_dbfs": -0.4
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/west-hampstead.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "unverified",
+        "source_url": "https://github.com/Rail-Announcements/tfl-jubilee-line/tree/37028373d915967a6a10d876d9a73d449cc87322/2019%20Renamed"
+      },
+      "duration_s": 0.755,
+      "integrated_lufs": -16.5,
+      "true_peak_dbfs": -3.2
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/westminster-change.mp3",
+      "loop": false,
+      "source": {
+        "type": "macos-say",
+        "model": "Existing macOS British English voices",
+        "license": "original project announcement; unchanged"
+      },
+      "duration_s": 5.178,
+      "integrated_lufs": -23.3,
+      "true_peak_dbfs": -7.2
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/westminster.mp3",
+      "loop": false,
+      "source": {
+        "type": "macos-say",
+        "model": "Existing macOS British English voices",
+        "license": "original project announcement; unchanged"
+      },
+      "duration_s": 1.096,
+      "integrated_lufs": -26.4,
+      "true_peak_dbfs": -8.9
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/willesden-green.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "unverified",
+        "source_url": "https://github.com/Rail-Announcements/tfl-jubilee-line/tree/37028373d915967a6a10d876d9a73d449cc87322/2019%20Renamed"
+      },
+      "duration_s": 0.91,
+      "integrated_lufs": -13.7,
+      "true_peak_dbfs": -3.3
+    }
+  ]
+}

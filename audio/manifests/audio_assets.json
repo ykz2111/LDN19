@@ -1,0 +1,5417 @@
+{
+  "version": 1,
+  "generated": "2026-12-30",
+  "assets": [
+    {
+      "category": "ambience",
+      "file": "ambience/boxpark/foodhall.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping busy food hall ambience, crowd murmur, kitchen sizzle, cutlery, no music, no voice, seamless loop",
+        "requested_duration_s": 14
+      },
+      "duration_s": 35.2,
+      "integrated_lufs": -33.6,
+      "true_peak_dbfs": -19.9,
+      "seam": {
+        "seam_rms_diff_db": 0.46,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/courtyard/quiet.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping quiet residential courtyard ambience, birds, soft wind in trees, distant city, no music, no voice, seamless loop",
+        "requested_duration_s": 14
+      },
+      "duration_s": 35.203,
+      "integrated_lufs": -34.8,
+      "true_peak_dbfs": -22.3,
+      "seam": {
+        "seam_rms_diff_db": 0.35,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/interior/gallery.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping large concrete gallery room tone, subtle air hum, occasional distant footsteps, no music, no voice, seamless loop",
+        "requested_duration_s": 14
+      },
+      "duration_s": 35.193,
+      "integrated_lufs": -34.3,
+      "true_peak_dbfs": -12.3,
+      "seam": {
+        "seam_rms_diff_db": 0.91,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/interior/hall.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping student accommodation reception hall room tone, quiet indoor air, faint distant voices, no music, no voice, seamless loop",
+        "requested_duration_s": 14
+      },
+      "duration_s": 35.199,
+      "integrated_lufs": -34.6,
+      "true_peak_dbfs": -18.1,
+      "seam": {
+        "seam_rms_diff_db": 0.94,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/interior/hotel.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping upscale hotel lobby room tone, soft air conditioning, distant footsteps, calm, no music, no voice, seamless loop",
+        "requested_duration_s": 14
+      },
+      "duration_s": 35.2,
+      "integrated_lufs": -34.5,
+      "true_peak_dbfs": -19.3,
+      "seam": {
+        "seam_rms_diff_db": 0.97,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/interior/retail.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping small shop interior room tone, soft ventilation, distant street through glass, no music, no voice, seamless loop",
+        "requested_duration_s": 14
+      },
+      "duration_s": 35.198,
+      "integrated_lufs": -34.4,
+      "true_peak_dbfs": -22.9,
+      "seam": {
+        "seam_rms_diff_db": 1.23,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/interior/student.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping university architecture studio room tone, quiet computers, distant chatter, paper rustle, no music, no voice, seamless loop",
+        "requested_duration_s": 14
+      },
+      "duration_s": 35.202,
+      "integrated_lufs": -34.8,
+      "true_peak_dbfs": -17.5,
+      "seam": {
+        "seam_rms_diff_db": 0.35,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/interior/theatre.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping theatre foyer room tone, low crowd murmur, reverberant lobby, no music, no voice, seamless loop",
+        "requested_duration_s": 14
+      },
+      "duration_s": 35.199,
+      "integrated_lufs": -34.5,
+      "true_peak_dbfs": -21.9,
+      "seam": {
+        "seam_rms_diff_db": 0.95,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/market/market.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping indoor market hall ambience, stallholders and shoppers murmur, distant tills, no music, no voice, seamless loop",
+        "requested_duration_s": 14
+      },
+      "duration_s": 35.203,
+      "integrated_lufs": -35.1,
+      "true_peak_dbfs": -20.9,
+      "seam": {
+        "seam_rms_diff_db": 0.07,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/o2/arena.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping O2 Arena concourse crowd murmur and indoor wind, event atmosphere, no music, no voice, seamless loop",
+        "requested_duration_s": 14
+      },
+      "duration_s": 35.202,
+      "integrated_lufs": -34.9,
+      "true_peak_dbfs": -22.3,
+      "seam": {
+        "seam_rms_diff_db": 1.44,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/outlet/mall.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping indoor designer outlet mall ambience, shoppers murmur, echoing corridor, distant escalator hum, no music, no voice, seamless loop",
+        "requested_duration_s": 14
+      },
+      "duration_s": 35.182,
+      "integrated_lufs": -35.0,
+      "true_peak_dbfs": -23.2,
+      "seam": {
+        "seam_rms_diff_db": 0.54,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/park/birds.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping Regent's Park morning birdsong and soft wind in trees, distant city, no music, no voice, seamless loop",
+        "requested_duration_s": 14
+      },
+      "duration_s": 35.194,
+      "integrated_lufs": -34.6,
+      "true_peak_dbfs": -21.9,
+      "seam": {
+        "seam_rms_diff_db": 0.16,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/platform/deep.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping deep London Underground platform tone, distant train rumble, commuter murmur, reverberant, no music, no voice, seamless loop",
+        "requested_duration_s": 14
+      },
+      "duration_s": 35.198,
+      "integrated_lufs": -34.7,
+      "true_peak_dbfs": -23.4,
+      "seam": {
+        "seam_rms_diff_db": 0.4,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/stadium/crowd.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping Wembley Stadium event crowd murmur and wind, distant PA rumble, no music, no voice, seamless loop",
+        "requested_duration_s": 14
+      },
+      "duration_s": 35.199,
+      "integrated_lufs": -35.1,
+      "true_peak_dbfs": -22.7,
+      "seam": {
+        "seam_rms_diff_db": 0.52,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/station/hall.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping London Underground ticket hall crowd murmur, footsteps on stone, distant gates, reverberant interior, no music, no voice, seamless loop",
+        "requested_duration_s": 14
+      },
+      "duration_s": 35.202,
+      "integrated_lufs": -33.7,
+      "true_peak_dbfs": -16.1,
+      "seam": {
+        "seam_rms_diff_db": 1.28,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/street/city.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping London street ambience, light traffic, distant buses and pedestrians, city hum, no music, no voice, seamless loop",
+        "requested_duration_s": 14
+      },
+      "duration_s": 35.191,
+      "integrated_lufs": -33.7,
+      "true_peak_dbfs": -20.2,
+      "seam": {
+        "seam_rms_diff_db": 0.98,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/suite/quiet.mp3",
+      "loop": true,
+      "source": {
+        "type": "cc0",
+        "kit_file": "ambience/fs-329569-roomtone-bedroom-yew.ogg",
+        "author": "leonelmail",
+        "license": "CC0 1.0",
+        "licence_seen": "CC0 1.0",
+        "source_url": "https://freesound.org/people/leonelmail/sounds/329569/",
+        "download_url": "https://freesound.org/people/leonelmail/sounds/329569/download/329569__leonelmail__roomtone-bedroom-yew.mp3",
+        "input": "Bundled sound-effects kit"
+      },
+      "duration_s": 35.621,
+      "integrated_lufs": -34.5,
+      "true_peak_dbfs": -22.6,
+      "seam": {
+        "seam_rms_diff_db": 1.4,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/thames/river.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping River Thames waterfront ambience, gentle water lapping, distant city traffic, gulls, no music, no voice, seamless loop",
+        "requested_duration_s": 14
+      },
+      "duration_s": 35.191,
+      "integrated_lufs": -35.0,
+      "true_peak_dbfs": -21.5,
+      "seam": {
+        "seam_rms_diff_db": 0.1,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/train/carriage.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping London Underground train carriage interior rumble, steady rail noise, ventilation hum, no music, no voice, seamless loop",
+        "requested_duration_s": 14
+      },
+      "duration_s": 35.2,
+      "integrated_lufs": -34.3,
+      "true_peak_dbfs": -19.6,
+      "seam": {
+        "seam_rms_diff_db": 0.34,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/weather/evening.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping quiet London evening city hush, distant traffic, sparse footsteps, no music, no voice, seamless loop",
+        "requested_duration_s": 12
+      },
+      "duration_s": 29.19,
+      "integrated_lufs": -34.3,
+      "true_peak_dbfs": -21.1,
+      "seam": {
+        "seam_rms_diff_db": 0.43,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/weather/rain-roof.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping rain drumming softly on a glass and metal roof, indoor muffled rainfall, no music, no voice, seamless loop",
+        "requested_duration_s": 12
+      },
+      "duration_s": 29.186,
+      "integrated_lufs": -34.1,
+      "true_peak_dbfs": -20.2,
+      "seam": {
+        "seam_rms_diff_db": 0.12,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/weather/rain.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping steady London rain on pavement, medium rainfall, no thunder, no music, no voice, seamless loop",
+        "requested_duration_s": 12
+      },
+      "duration_s": 29.198,
+      "integrated_lufs": -34.5,
+      "true_peak_dbfs": -19.3,
+      "seam": {
+        "seam_rms_diff_db": 0.42,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/weather/wind.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping London wind through city streets and trees, moderate gusts, no rain, no music, no voice, seamless loop",
+        "requested_duration_s": 12
+      },
+      "duration_s": 29.187,
+      "integrated_lufs": -35.0,
+      "true_peak_dbfs": -22.0,
+      "seam": {
+        "seam_rms_diff_db": 0.15,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/wharf/plaza.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping Canary Wharf plaza wind between tall towers, water feature, distant DLR train, pedestrian murmur, no music, no voice, seamless loop",
+        "requested_duration_s": 14
+      },
+      "duration_s": 35.188,
+      "integrated_lufs": -34.4,
+      "true_peak_dbfs": -22.5,
+      "seam": {
+        "seam_rms_diff_db": 0.15,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "music",
+      "file": "music/busker-guitar.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "solo fingerpicked acoustic guitar street busker loop, warm melodic folk, London Underground platform, no vocals, no intro no outro no fade, seamless loop, 88 BPM, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 13.958,
+      "integrated_lufs": -17.6,
+      "true_peak_dbfs": -3.2,
+      "seam": {
+        "seam_rms_diff_db": 24.49,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source"
+    },
+    {
+      "category": "music",
+      "file": "music/busker-keys.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "solo electric keyboard busker loop, soulful Rhodes chords and melody, London Underground platform, no vocals, no intro no outro no fade, seamless loop, 92 BPM, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 13.958,
+      "integrated_lufs": -17.2,
+      "true_peak_dbfs": -4.9,
+      "seam": {
+        "seam_rms_diff_db": 1.94,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source"
+    },
+    {
+      "category": "music",
+      "file": "music/busker-sax.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "solo tenor saxophone busker loop, smoky jazz melody, London Underground platform, no vocals, no intro no outro no fade, seamless loop, 76 BPM, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 13.958,
+      "integrated_lufs": -17.0,
+      "true_peak_dbfs": -3.3,
+      "seam": {
+        "seam_rms_diff_db": 33.28,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source"
+    },
+    {
+      "category": "music",
+      "file": "music/busker-violin.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "solo violin busker loop, elegant classical melody with busker warmth, London Underground platform, no vocals, no intro no outro no fade, seamless loop, 82 BPM, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 13.958,
+      "integrated_lufs": -17.5,
+      "true_peak_dbfs": -3.1,
+      "seam": {
+        "seam_rms_diff_db": 1.9,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source"
+    },
+    {
+      "category": "music",
+      "file": "music/tube-acoustic.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "fingerpicked acoustic guitar instrumental loop, gentle warm melody, cosy London travel, no intro no outro no fade, seamless loop, 86 BPM, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 15.969,
+      "integrated_lufs": -17.2,
+      "true_peak_dbfs": -5.3,
+      "seam": {
+        "seam_rms_diff_db": 2.79,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source"
+    },
+    {
+      "category": "music",
+      "file": "music/tube-jazz.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "late-evening London jazz instrumental loop, walking upright bass, soft piano voicings, brushed drums, no intro no outro no fade, seamless loop, 92 BPM, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 15.969,
+      "integrated_lufs": -17.6,
+      "true_peak_dbfs": -5.3,
+      "seam": {
+        "seam_rms_diff_db": 3.21,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source"
+    },
+    {
+      "category": "music",
+      "file": "music/tube-lofi.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "warm lo-fi hip-hop instrumental loop for an underground radio lounge, dusty Rhodes chords, soft boom-bap drums, no intro no outro no fade, seamless loop, 80 BPM, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 15.969,
+      "integrated_lufs": -17.5,
+      "true_peak_dbfs": -4.4,
+      "seam": {
+        "seam_rms_diff_db": 66.55,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source"
+    },
+    {
+      "category": "busker-voice",
+      "file": "npc/buskers/baker.mp3",
+      "busker": "baker",
+      "text": "Thank you kindly! Mind the gap on Platform seven!",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "pFZP5JQG7iQjIQuC4Bku",
+        "voice_name": "Lily"
+      },
+      "duration_s": 3.842,
+      "integrated_lufs": -18.9,
+      "true_peak_dbfs": -2.2,
+      "loop": false
+    },
+    {
+      "category": "busker-voice",
+      "file": "npc/buskers/canary-wharf.mp3",
+      "busker": "canary-wharf",
+      "text": "Cheers! Watch the six clocks up in Reuters Plaza!",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "IKne3meq5aSn9XLyUdCD",
+        "voice_name": "Charlie"
+      },
+      "duration_s": 3.318,
+      "integrated_lufs": -19.3,
+      "true_peak_dbfs": -2.4,
+      "loop": false
+    },
+    {
+      "category": "busker-voice",
+      "file": "npc/buskers/green-park.mp3",
+      "busker": "green-park",
+      "text": "Thanks so much. Lovely acoustics down here!",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+        "voice_name": "Alice"
+      },
+      "duration_s": 3.375,
+      "integrated_lufs": -19.3,
+      "true_peak_dbfs": -2.4,
+      "loop": false
+    },
+    {
+      "category": "busker-voice",
+      "file": "npc/buskers/london-bridge.mp3",
+      "busker": "london-bridge",
+      "text": "Thank you! Grab a coffee at Borough Market!",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "EXAVITQu4vr4xnSDxMaL",
+        "voice_name": "Sarah"
+      },
+      "duration_s": 2.701,
+      "integrated_lufs": -19.4,
+      "true_peak_dbfs": -2.9,
+      "loop": false
+    },
+    {
+      "category": "busker-voice",
+      "file": "npc/buskers/north-greenwich.mp3",
+      "busker": "north-greenwich",
+      "text": "Legend! Have an unreal night at The O two!",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "pFZP5JQG7iQjIQuC4Bku",
+        "voice_name": "Lily"
+      },
+      "duration_s": 3.852,
+      "integrated_lufs": -19.5,
+      "true_peak_dbfs": -4.0,
+      "loop": false
+    },
+    {
+      "category": "busker-voice",
+      "file": "npc/buskers/southwark.mp3",
+      "busker": "southwark",
+      "text": "Nice one, thanks! Tate Modern is just up the road!",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "onwK4e9ZLuTAKqWW03F9",
+        "voice_name": "Daniel"
+      },
+      "duration_s": 3.553,
+      "integrated_lufs": -19.2,
+      "true_peak_dbfs": -2.5,
+      "loop": false
+    },
+    {
+      "category": "busker-voice",
+      "file": "npc/buskers/waterloo.mp3",
+      "busker": "waterloo",
+      "text": "Thank you! Have a brilliant evening by the river!",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "cgSgspJ2msm6clMCkdW9",
+        "voice_name": "Jessica"
+      },
+      "duration_s": 3.417,
+      "integrated_lufs": -19.6,
+      "true_peak_dbfs": -3.0,
+      "loop": false
+    },
+    {
+      "category": "busker-voice",
+      "file": "npc/buskers/wembley.mp3",
+      "busker": "wembley",
+      "text": "Cheers! Enjoy the walk down Olympic Way!",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "iP95p4xoKVk53GoZ742B",
+        "voice_name": "Chris"
+      },
+      "duration_s": 2.681,
+      "integrated_lufs": -19.4,
+      "true_peak_dbfs": -4.6,
+      "loop": false
+    },
+    {
+      "category": "busker-voice",
+      "file": "npc/buskers/westminster.mp3",
+      "busker": "westminster",
+      "text": "Much appreciated! Enjoy Parliament Square upstairs!",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "JBFqnCBsd6RMkjVDRZzb",
+        "voice_name": "George"
+      },
+      "duration_s": 3.731,
+      "integrated_lufs": -19.4,
+      "true_peak_dbfs": -2.4,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/tube/baker-street-01.mp3",
+      "exchange": "baker-street",
+      "line": 1,
+      "speaker": "Priya",
+      "area": "tube",
+      "zone": "platform",
+      "text": "“Studio crit ran late at thirty-five Marylebone Road. Did you catch the show in Ambika P three?”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "pFZP5JQG7iQjIQuC4Bku",
+        "voice_name": "Lily",
+        "area_acoustics": "tube"
+      },
+      "duration_s": 5.869,
+      "integrated_lufs": -19.4,
+      "true_peak_dbfs": -2.5,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/tube/baker-street-02.mp3",
+      "exchange": "baker-street",
+      "line": 2,
+      "speaker": "Arthur",
+      "area": "tube",
+      "zone": "platform",
+      "text": "“Not yet. I’ll pop over after a look at the eighteen sixty-three vaults on platforms five and six.”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "JBFqnCBsd6RMkjVDRZzb",
+        "voice_name": "George",
+        "area_acoustics": "tube"
+      },
+      "duration_s": 5.982,
+      "integrated_lufs": -20.3,
+      "true_peak_dbfs": -2.4,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/tube/bond-street-01.mp3",
+      "exchange": "bond-street",
+      "line": 1,
+      "speaker": "Sloe",
+      "area": "tube",
+      "zone": "platform",
+      "text": "“Bond Street to Oxford Street in one stop. Are we looking for the exhibition first?”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "EXAVITQu4vr4xnSDxMaL",
+        "voice_name": "Sarah",
+        "area_acoustics": "tube"
+      },
+      "duration_s": 4.804,
+      "integrated_lufs": -20.1,
+      "true_peak_dbfs": -3.2,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/tube/bond-street-02.mp3",
+      "exchange": "bond-street",
+      "line": 2,
+      "speaker": "Nina",
+      "area": "tube",
+      "zone": "platform",
+      "text": "“Coffee first. Then the exhibition, then the shops.”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "cgSgspJ2msm6clMCkdW9",
+        "voice_name": "Jessica",
+        "area_acoustics": "tube"
+      },
+      "duration_s": 3.319,
+      "integrated_lufs": -19.7,
+      "true_peak_dbfs": -2.9,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/tube/canary-wharf-01.mp3",
+      "exchange": "canary-wharf",
+      "line": 1,
+      "speaker": "Owen",
+      "area": "tube",
+      "zone": "platform",
+      "text": "“Canary Wharf station still feels like a glass and concrete spaceship every morning.”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "iP95p4xoKVk53GoZ742B",
+        "voice_name": "Chris",
+        "area_acoustics": "tube"
+      },
+      "duration_s": 4.678,
+      "integrated_lufs": -19.2,
+      "true_peak_dbfs": -2.6,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/tube/canary-wharf-02.mp3",
+      "exchange": "canary-wharf",
+      "line": 2,
+      "speaker": "Meera",
+      "area": "tube",
+      "zone": "platform",
+      "text": "“Take the escalators straight up to Reuters Plaza, or cut through Jubilee Place if it rains.”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+        "voice_name": "Alice",
+        "area_acoustics": "tube"
+      },
+      "duration_s": 5.354,
+      "integrated_lufs": -19.9,
+      "true_peak_dbfs": -2.4,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/tube/finchley-road-01.mp3",
+      "exchange": "finchley-road",
+      "line": 1,
+      "speaker": "Daniel",
+      "area": "tube",
+      "zone": "platform",
+      "text": "“Cross-platform interchange at Finchley Road. The fast Metropolitan is right across the island.”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "onwK4e9ZLuTAKqWW03F9",
+        "voice_name": "Daniel",
+        "area_acoustics": "tube"
+      },
+      "duration_s": 5.344,
+      "integrated_lufs": -20.2,
+      "true_peak_dbfs": -2.2,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/tube/finchley-road-02.mp3",
+      "exchange": "finchley-road",
+      "line": 2,
+      "speaker": "Ruth",
+      "area": "tube",
+      "zone": "platform",
+      "text": "“Perfect. That saves me five minutes before the studio crit.”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+        "voice_name": "Alice",
+        "area_acoustics": "tube"
+      },
+      "duration_s": 3.833,
+      "integrated_lufs": -19.7,
+      "true_peak_dbfs": -2.4,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/tube/london-bridge-01.mp3",
+      "exchange": "london-bridge",
+      "line": 1,
+      "speaker": "Sofia",
+      "area": "tube",
+      "zone": "platform",
+      "text": "“I picked up warm sourdough and spiced cider at Borough Market right outside London Bridge.”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "pFZP5JQG7iQjIQuC4Bku",
+        "voice_name": "Lily",
+        "area_acoustics": "tube"
+      },
+      "duration_s": 5.584,
+      "integrated_lufs": -19.5,
+      "true_peak_dbfs": -3.7,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/tube/london-bridge-02.mp3",
+      "exchange": "london-bridge",
+      "line": 2,
+      "speaker": "Ben",
+      "area": "tube",
+      "zone": "platform",
+      "text": "“Look straight up when you leave. The Shard disappears into the cloud.”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "onwK4e9ZLuTAKqWW03F9",
+        "voice_name": "Daniel",
+        "area_acoustics": "tube"
+      },
+      "duration_s": 4.129,
+      "integrated_lufs": -19.8,
+      "true_peak_dbfs": -2.9,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/tube/north-greenwich-01.mp3",
+      "exchange": "north-greenwich",
+      "line": 1,
+      "speaker": "Luca",
+      "area": "tube",
+      "zone": "platform",
+      "text": "“Blue mosaic tiles mean we’ve made it to North Greenwich. Doors at The O two open soon.”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "IKne3meq5aSn9XLyUdCD",
+        "voice_name": "Charlie",
+        "area_acoustics": "tube"
+      },
+      "duration_s": 5.368,
+      "integrated_lufs": -19.6,
+      "true_peak_dbfs": -3.3,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/tube/north-greenwich-02.mp3",
+      "exchange": "north-greenwich",
+      "line": 2,
+      "speaker": "Amber",
+      "area": "tube",
+      "zone": "platform",
+      "text": "“Two huge venues on one silver line. I love how quick the Jubilee is.”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "cgSgspJ2msm6clMCkdW9",
+        "voice_name": "Jessica",
+        "area_acoustics": "tube"
+      },
+      "duration_s": 5.213,
+      "integrated_lufs": -19.3,
+      "true_peak_dbfs": -2.3,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/tube/waterloo-01.mp3",
+      "exchange": "waterloo",
+      "line": 1,
+      "speaker": "Clara",
+      "area": "tube",
+      "zone": "platform",
+      "text": "“Exit at Waterloo for the Southbank Book Market. The stalls are right under the bridge.”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+        "voice_name": "Alice",
+        "area_acoustics": "tube"
+      },
+      "duration_s": 4.788,
+      "integrated_lufs": -19.4,
+      "true_peak_dbfs": -2.4,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/tube/waterloo-02.mp3",
+      "exchange": "waterloo",
+      "line": 2,
+      "speaker": "Theo",
+      "area": "tube",
+      "zone": "platform",
+      "text": "“Then Tate Modern after? I’ve wanted to see the gallery all week.”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "IKne3meq5aSn9XLyUdCD",
+        "voice_name": "Charlie",
+        "area_acoustics": "tube"
+      },
+      "duration_s": 3.962,
+      "integrated_lufs": -19.6,
+      "true_peak_dbfs": -2.6,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/tube/wembley-carriage-01.mp3",
+      "exchange": "wembley-carriage",
+      "line": 1,
+      "speaker": "Callum",
+      "area": "tube",
+      "zone": "train",
+      "text": "“Took the Metropolitan up to Wembley Park. You can already see the stadium arch lit up.”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "IKne3meq5aSn9XLyUdCD",
+        "voice_name": "Charlie",
+        "area_acoustics": "tube"
+      },
+      "duration_s": 4.811,
+      "integrated_lufs": -18.8,
+      "true_peak_dbfs": -2.2,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/tube/wembley-carriage-02.mp3",
+      "exchange": "wembley-carriage",
+      "line": 2,
+      "speaker": "Priya",
+      "area": "tube",
+      "zone": "train",
+      "text": "“It looks brilliant from this side. I hope the match is a good one.”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "pFZP5JQG7iQjIQuC4Bku",
+        "voice_name": "Lily",
+        "area_acoustics": "tube"
+      },
+      "duration_s": 3.854,
+      "integrated_lufs": -19.8,
+      "true_peak_dbfs": -2.4,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/tube/wembley-platform-01.mp3",
+      "exchange": "wembley-platform",
+      "line": 1,
+      "speaker": "Maya",
+      "area": "tube",
+      "zone": "platform",
+      "text": "“Heading back to Felda or Raffles? I’m grabbing dinner at BOXPARK before the rain hits.”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+        "voice_name": "Alice",
+        "area_acoustics": "tube"
+      },
+      "duration_s": 5.328,
+      "integrated_lufs": -19.6,
+      "true_peak_dbfs": -2.3,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/tube/wembley-platform-02.mp3",
+      "exchange": "wembley-platform",
+      "line": 2,
+      "speaker": "Jonah",
+      "area": "tube",
+      "zone": "platform",
+      "text": "“Good plan. I’ll drop my bag and meet you by the food hall in ten.”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "iP95p4xoKVk53GoZ742B",
+        "voice_name": "Chris",
+        "area_acoustics": "tube"
+      },
+      "duration_s": 3.708,
+      "integrated_lufs": -19.8,
+      "true_peak_dbfs": -2.4,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/tube/westminster-01.mp3",
+      "exchange": "westminster",
+      "line": 1,
+      "speaker": "Evan",
+      "area": "tube",
+      "zone": "platform",
+      "text": "“Wait until you see Westminster station. Giant concrete beams, and Big Ben straight outside.”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "iP95p4xoKVk53GoZ742B",
+        "voice_name": "Chris",
+        "area_acoustics": "tube"
+      },
+      "duration_s": 6.045,
+      "integrated_lufs": -19.2,
+      "true_peak_dbfs": -2.4,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/tube/westminster-02.mp3",
+      "exchange": "westminster",
+      "line": 2,
+      "speaker": "Mira",
+      "area": "tube",
+      "zone": "platform",
+      "text": "“We’re crossing the bridge and walking all the way to Tower Bridge after this.”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "cgSgspJ2msm6clMCkdW9",
+        "voice_name": "Jessica",
+        "area_acoustics": "tube"
+      },
+      "duration_s": 3.956,
+      "integrated_lufs": -20.3,
+      "true_peak_dbfs": -3.7,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/world/boxpark-01.mp3",
+      "exchange": "boxpark",
+      "line": 1,
+      "speaker": "Rhys",
+      "area": "world",
+      "zone": "boxpark",
+      "text": "“BOXPARK Radio is playing again. The food hall is packed tonight.”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "iP95p4xoKVk53GoZ742B",
+        "voice_name": "Chris",
+        "area_acoustics": "world"
+      },
+      "duration_s": 3.724,
+      "integrated_lufs": -19.6,
+      "true_peak_dbfs": -2.4,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/world/boxpark-02.mp3",
+      "exchange": "boxpark",
+      "line": 2,
+      "speaker": "Zara",
+      "area": "world",
+      "zone": "boxpark",
+      "text": "“I’ve got the table by the window. Order the halloumi wrap, trust me.”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+        "voice_name": "Alice",
+        "area_acoustics": "world"
+      },
+      "duration_s": 3.895,
+      "integrated_lufs": -19.9,
+      "true_peak_dbfs": -2.4,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/world/campus-foyer-01.mp3",
+      "exchange": "campus-foyer",
+      "line": 1,
+      "speaker": "Student",
+      "area": "world",
+      "zone": "student",
+      "text": "“The crit is upstairs in the architecture studio. Did you see the Ambika P three show yet?”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "cgSgspJ2msm6clMCkdW9",
+        "voice_name": "Jessica",
+        "area_acoustics": "world"
+      },
+      "duration_s": 4.674,
+      "integrated_lufs": -19.2,
+      "true_peak_dbfs": -2.4,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/world/campus-foyer-02.mp3",
+      "exchange": "campus-foyer",
+      "line": 2,
+      "speaker": "Tutor",
+      "area": "world",
+      "zone": "student",
+      "text": "“Take the rear lift to the fourth floor. Bring your sketchbook and be ready to talk.”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "iP95p4xoKVk53GoZ742B",
+        "voice_name": "Chris",
+        "area_acoustics": "world"
+      },
+      "duration_s": 4.212,
+      "integrated_lufs": -19.6,
+      "true_peak_dbfs": -3.0,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/world/canary-wharf-realm-01.mp3",
+      "exchange": "canary-wharf-realm",
+      "line": 1,
+      "speaker": "Analyst",
+      "area": "world",
+      "zone": "wharf",
+      "text": "“Meeting in One Canada Square at nine. The wind between these towers is brutal today.”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "onwK4e9ZLuTAKqWW03F9",
+        "voice_name": "Daniel",
+        "area_acoustics": "world"
+      },
+      "duration_s": 5.577,
+      "integrated_lufs": -20.4,
+      "true_peak_dbfs": -2.4,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/world/canary-wharf-realm-02.mp3",
+      "exchange": "canary-wharf-realm",
+      "line": 2,
+      "speaker": "Colleague",
+      "area": "world",
+      "zone": "wharf",
+      "text": "“Cut through Jubilee Place. It’s warm, and the coffee place on the lower level opens early.”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "pFZP5JQG7iQjIQuC4Bku",
+        "voice_name": "Lily",
+        "area_acoustics": "world"
+      },
+      "duration_s": 4.965,
+      "integrated_lufs": -19.6,
+      "true_peak_dbfs": -2.3,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/world/market-01.mp3",
+      "exchange": "market",
+      "line": 1,
+      "speaker": "Trader",
+      "area": "world",
+      "zone": "market",
+      "text": "“Fresh bread, still warm. Last few loaves of the afternoon.”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "onwK4e9ZLuTAKqWW03F9",
+        "voice_name": "Daniel",
+        "area_acoustics": "world"
+      },
+      "duration_s": 3.922,
+      "integrated_lufs": -19.3,
+      "true_peak_dbfs": -2.0,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/world/market-02.mp3",
+      "exchange": "market",
+      "line": 2,
+      "speaker": "Customer",
+      "area": "world",
+      "zone": "market",
+      "text": "“I’ll take one, and a slice of the lemon cake as well, please.”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "pFZP5JQG7iQjIQuC4Bku",
+        "voice_name": "Lily",
+        "area_acoustics": "world"
+      },
+      "duration_s": 3.77,
+      "integrated_lufs": -20.0,
+      "true_peak_dbfs": -2.5,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/world/novotel-lobby-01.mp3",
+      "exchange": "novotel-lobby",
+      "line": 1,
+      "speaker": "Guest",
+      "area": "world",
+      "zone": "hotel",
+      "text": "“Is Chill FM always on in the Novotel lobby? It’s a lovely way to arrive in Wembley.”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "EXAVITQu4vr4xnSDxMaL",
+        "voice_name": "Sarah",
+        "area_acoustics": "world"
+      },
+      "duration_s": 5.338,
+      "integrated_lufs": -19.0,
+      "true_peak_dbfs": -3.9,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/world/novotel-lobby-02.mp3",
+      "exchange": "novotel-lobby",
+      "line": 2,
+      "speaker": "Receptionist",
+      "area": "world",
+      "zone": "hotel",
+      "text": "“Every evening. If you’re heading to the arena, Olympic Way is a two-minute walk.”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "JBFqnCBsd6RMkjVDRZzb",
+        "voice_name": "George",
+        "area_acoustics": "world"
+      },
+      "duration_s": 4.75,
+      "integrated_lufs": -20.1,
+      "true_peak_dbfs": -2.5,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/world/o2-arena-01.mp3",
+      "exchange": "o2-arena",
+      "line": 1,
+      "speaker": "Concertgoer",
+      "area": "world",
+      "zone": "o2",
+      "text": "“The O two looks incredible all lit up. Our seats are on the upper level.”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "cgSgspJ2msm6clMCkdW9",
+        "voice_name": "Jessica",
+        "area_acoustics": "world"
+      },
+      "duration_s": 4.453,
+      "integrated_lufs": -19.1,
+      "true_peak_dbfs": -2.4,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/world/o2-arena-02.mp3",
+      "exchange": "o2-arena",
+      "line": 2,
+      "speaker": "Friend",
+      "area": "world",
+      "zone": "o2",
+      "text": "“Let’s grab a drink on Entertainment Avenue before the support act starts.”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "EXAVITQu4vr4xnSDxMaL",
+        "voice_name": "Sarah",
+        "area_acoustics": "world"
+      },
+      "duration_s": 3.799,
+      "integrated_lufs": -19.9,
+      "true_peak_dbfs": -5.1,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/world/olympic-arena-01.mp3",
+      "exchange": "olympic-arena",
+      "line": 1,
+      "speaker": "Mum",
+      "area": "world",
+      "zone": "street",
+      "text": "“The stadium arch is huge today. Keep together on Olympic Way.”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "EXAVITQu4vr4xnSDxMaL",
+        "voice_name": "Sarah",
+        "area_acoustics": "world"
+      },
+      "duration_s": 4.203,
+      "integrated_lufs": -18.2,
+      "true_peak_dbfs": -2.0,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/world/olympic-arena-02.mp3",
+      "exchange": "olympic-arena",
+      "line": 2,
+      "speaker": "Dad",
+      "area": "world",
+      "zone": "street",
+      "text": "“Arena Square is just ahead. We’ll grab a photo by the OVO Arena before the show.”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "JBFqnCBsd6RMkjVDRZzb",
+        "voice_name": "George",
+        "area_acoustics": "world"
+      },
+      "duration_s": 5.249,
+      "integrated_lufs": -19.8,
+      "true_peak_dbfs": -2.7,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/world/olympic-arena-03.mp3",
+      "exchange": "olympic-arena",
+      "line": 3,
+      "speaker": "Lily",
+      "area": "world",
+      "zone": "street",
+      "text": "“And then we can walk down to the designer outlet after lunch.”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "pFZP5JQG7iQjIQuC4Bku",
+        "voice_name": "Lily",
+        "area_acoustics": "world"
+      },
+      "duration_s": 3.043,
+      "integrated_lufs": -19.4,
+      "true_peak_dbfs": -4.2,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/world/outlet-01.mp3",
+      "exchange": "outlet",
+      "line": 1,
+      "speaker": "Grace",
+      "area": "world",
+      "zone": "outlet",
+      "text": "“Designer Outlet Radio always makes me spend more than I planned.”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "pFZP5JQG7iQjIQuC4Bku",
+        "voice_name": "Lily",
+        "area_acoustics": "world"
+      },
+      "duration_s": 3.908,
+      "integrated_lufs": -20.2,
+      "true_peak_dbfs": -2.4,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/world/outlet-02.mp3",
+      "exchange": "outlet",
+      "line": 2,
+      "speaker": "Sam",
+      "area": "world",
+      "zone": "outlet",
+      "text": "“Look, the blue coat is half price. That counts as saving money.”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "EXAVITQu4vr4xnSDxMaL",
+        "voice_name": "Sarah",
+        "area_acoustics": "world"
+      },
+      "duration_s": 4.004,
+      "integrated_lufs": -19.0,
+      "true_peak_dbfs": -2.2,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/world/regents-park-01.mp3",
+      "exchange": "regents-park",
+      "line": 1,
+      "speaker": "Dog walker",
+      "area": "world",
+      "zone": "park",
+      "text": "“The lake is just beyond the trees. The ducks have been very vocal this morning.”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "JBFqnCBsd6RMkjVDRZzb",
+        "voice_name": "George",
+        "area_acoustics": "world"
+      },
+      "duration_s": 4.624,
+      "integrated_lufs": -19.6,
+      "true_peak_dbfs": -2.2,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/world/regents-park-02.mp3",
+      "exchange": "regents-park",
+      "line": 2,
+      "speaker": "Local",
+      "area": "world",
+      "zone": "park",
+      "text": "“It’s peaceful here after the Marylebone Road traffic. Listen to those birds.”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+        "voice_name": "Alice",
+        "area_acoustics": "world"
+      },
+      "duration_s": 4.584,
+      "integrated_lufs": -20.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/world/stadium-01.mp3",
+      "exchange": "stadium",
+      "line": 1,
+      "speaker": "Supporter",
+      "area": "world",
+      "zone": "stadium",
+      "text": "“Listen to that crowd. Wembley is absolutely rocking today.”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "IKne3meq5aSn9XLyUdCD",
+        "voice_name": "Charlie",
+        "area_acoustics": "world"
+      },
+      "duration_s": 4.242,
+      "integrated_lufs": -18.8,
+      "true_peak_dbfs": -2.4,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/world/stadium-02.mp3",
+      "exchange": "stadium",
+      "line": 2,
+      "speaker": "Steward",
+      "area": "world",
+      "zone": "stadium",
+      "text": "“Keep moving along the podium, please. Spanish Steps are just to the right.”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "JBFqnCBsd6RMkjVDRZzb",
+        "voice_name": "George",
+        "area_acoustics": "world"
+      },
+      "duration_s": 4.071,
+      "integrated_lufs": -20.0,
+      "true_peak_dbfs": -2.3,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/world/station-hall-01.mp3",
+      "exchange": "station-hall",
+      "line": 1,
+      "speaker": "Commuter",
+      "area": "world",
+      "zone": "station",
+      "text": "“Wembley Park Travel Radio says drizzle later. Did you bring a coat?”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+        "voice_name": "Alice",
+        "area_acoustics": "world"
+      },
+      "duration_s": 4.346,
+      "integrated_lufs": -20.4,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/world/station-hall-02.mp3",
+      "exchange": "station-hall",
+      "line": 2,
+      "speaker": "Visitor",
+      "area": "world",
+      "zone": "station",
+      "text": "“No, but I’ve got a ticket to The O two. I’ll risk it and take the Jubilee.”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "iP95p4xoKVk53GoZ742B",
+        "voice_name": "Chris",
+        "area_acoustics": "world"
+      },
+      "duration_s": 4.517,
+      "integrated_lufs": -19.3,
+      "true_peak_dbfs": -2.5,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/world/student-halls-01.mp3",
+      "exchange": "student-halls",
+      "line": 1,
+      "speaker": "Ava",
+      "area": "world",
+      "zone": "street",
+      "text": "“Laundry room queue at Felda is ridiculous today. I’m waiting for the six o’clock slot.”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+        "voice_name": "Alice",
+        "area_acoustics": "world"
+      },
+      "duration_s": 5.292,
+      "integrated_lufs": -19.9,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/world/student-halls-02.mp3",
+      "exchange": "student-halls",
+      "line": 2,
+      "speaker": "Noah",
+      "area": "world",
+      "zone": "street",
+      "text": "“Come to the Scape common room instead. LDN nineteen Student Radio is on and there’s space.”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "iP95p4xoKVk53GoZ742B",
+        "voice_name": "Chris",
+        "area_acoustics": "world"
+      },
+      "duration_s": 5.023,
+      "integrated_lufs": -19.5,
+      "true_peak_dbfs": -2.4,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/world/student-halls-03.mp3",
+      "exchange": "student-halls",
+      "line": 3,
+      "speaker": "Ella",
+      "area": "world",
+      "zone": "street",
+      "text": "“Bring snacks. I’ve got a deadline and absolutely no intention of finishing it tonight.”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "cgSgspJ2msm6clMCkdW9",
+        "voice_name": "Jessica",
+        "area_acoustics": "world"
+      },
+      "duration_s": 5.194,
+      "integrated_lufs": -19.9,
+      "true_peak_dbfs": -2.4,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/world/thames-walk-01.mp3",
+      "exchange": "thames-walk",
+      "line": 1,
+      "speaker": "Tourist",
+      "area": "world",
+      "zone": "thames",
+      "text": "“Hold still by the railing. I want the river and Big Ben in the same photo.”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "cgSgspJ2msm6clMCkdW9",
+        "voice_name": "Jessica",
+        "area_acoustics": "world"
+      },
+      "duration_s": 4.383,
+      "integrated_lufs": -19.6,
+      "true_peak_dbfs": -2.4,
+      "loop": false
+    },
+    {
+      "category": "npc-voice",
+      "file": "npc/world/thames-walk-02.mp3",
+      "exchange": "thames-walk",
+      "line": 2,
+      "speaker": "Jogger",
+      "area": "world",
+      "zone": "thames",
+      "text": "“Lovely morning for it. The gulls are out and the boat is coming under the bridge.”",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "voice_id": "IKne3meq5aSn9XLyUdCD",
+        "voice_name": "Charlie",
+        "area_acoustics": "world"
+      },
+      "duration_s": 4.224,
+      "integrated_lufs": -19.6,
+      "true_peak_dbfs": -2.5,
+      "loop": false
+    },
+    {
+      "category": "radio-voice",
+      "file": "radio/boxpark/dj-01.mp3",
+      "station": "boxpark",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "text": "[energetic] BOXPARK Radio. Good food, loud music, and the best crowd on Olympic Way.",
+        "voice_id": "IKne3meq5aSn9XLyUdCD",
+        "voice_name": "Charlie"
+      },
+      "duration_s": 5.54,
+      "integrated_lufs": -19.5,
+      "true_peak_dbfs": -3.9,
+      "loop": false
+    },
+    {
+      "category": "radio-voice",
+      "file": "radio/boxpark/dj-02.mp3",
+      "station": "boxpark",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "text": "[playful] You're locked to BOXPARK Radio. Turn it up and pass the hot sauce.",
+        "voice_id": "cgSgspJ2msm6clMCkdW9",
+        "voice_name": "Jessica"
+      },
+      "duration_s": 4.287,
+      "integrated_lufs": -20.1,
+      "true_peak_dbfs": -2.4,
+      "loop": false
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/boxpark/ident.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "punchy food hall radio ident jingle, hand claps, bass hit, sizzling energy, short, no lyrics, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 6.034,
+      "integrated_lufs": -17.6,
+      "true_peak_dbfs": -2.5,
+      "station": "boxpark"
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/boxpark/music-01.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "energetic afrobeat and UK funky instrumental loop for food hall radio, percussive drums, bright bass, dance energy, no intro no outro no fade, seamless loop, 112 BPM, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 16.039,
+      "integrated_lufs": -19.1,
+      "true_peak_dbfs": -2.4,
+      "station": "boxpark"
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/boxpark/music-02.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "upbeat hip-hop soul instrumental loop for London food hall, boom-bap drums, funky bass, brass stabs, no intro no outro no fade, seamless loop, 100 BPM, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 16.039,
+      "integrated_lufs": -17.4,
+      "true_peak_dbfs": -3.9,
+      "station": "boxpark"
+    },
+    {
+      "category": "radio-static",
+      "file": "radio/boxpark/static.mp3",
+      "station": "boxpark",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "short fast radio tuning static burst with a bass thump behind it, no voice"
+      },
+      "duration_s": 0.491,
+      "integrated_lufs": -23.9,
+      "true_peak_dbfs": -8.7,
+      "loop": false
+    },
+    {
+      "category": "radio-voice",
+      "file": "radio/ldn19/dj-01.mp3",
+      "station": "ldn19",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "text": "[warm] You're listening to LDN nineteen Student Radio. New music, campus stories, and the walk to Wembley.",
+        "voice_id": "pFZP5JQG7iQjIQuC4Bku",
+        "voice_name": "Lily"
+      },
+      "duration_s": 7.189,
+      "integrated_lufs": -19.8,
+      "true_peak_dbfs": -4.2,
+      "loop": false
+    },
+    {
+      "category": "radio-voice",
+      "file": "radio/ldn19/dj-02.mp3",
+      "station": "ldn19",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "text": "[upbeat] LDN nineteen Student Radio. Turn it up, grab your coffee, and let's get moving.",
+        "voice_id": "iP95p4xoKVk53GoZ742B",
+        "voice_name": "Chris"
+      },
+      "duration_s": 4.926,
+      "integrated_lufs": -19.6,
+      "true_peak_dbfs": -2.5,
+      "loop": false
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/ldn19/ident.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "bright youthful student radio station ident jingle, short catchy guitar and synth motif, sparkling finish, no lyrics, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 4.049,
+      "integrated_lufs": -15.8,
+      "true_peak_dbfs": -4.0,
+      "station": "ldn19"
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/ldn19/music-01.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "warm upbeat indie pop instrumental loop for student radio, bright clean guitars, gentle synth pads, lively drums, no intro no outro no fade, seamless loop, 108 BPM, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 16.039,
+      "integrated_lufs": -17.4,
+      "true_peak_dbfs": -4.7,
+      "station": "ldn19"
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/ldn19/music-02.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "laid-back alternative R&B instrumental loop for student radio, mellow electric piano, soft hip-hop drums, warm bass, no intro no outro no fade, seamless loop, 96 BPM, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 16.039,
+      "integrated_lufs": -17.5,
+      "true_peak_dbfs": -2.5,
+      "station": "ldn19"
+    },
+    {
+      "category": "radio-static",
+      "file": "radio/ldn19/static.mp3",
+      "station": "ldn19",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "short analog radio tuning static sweep, warm hiss and dial click, no music, no voice"
+      },
+      "duration_s": 0.675,
+      "integrated_lufs": -26.8,
+      "true_peak_dbfs": -6.9,
+      "loop": false
+    },
+    {
+      "category": "radio-voice",
+      "file": "radio/market/dj-01.mp3",
+      "station": "market",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "text": "[friendly] This is Market Radio, live from Wembley Park. Fresh food, local makers, and good company.",
+        "voice_id": "onwK4e9ZLuTAKqWW03F9",
+        "voice_name": "Daniel"
+      },
+      "duration_s": 6.724,
+      "integrated_lufs": -19.8,
+      "true_peak_dbfs": -2.4,
+      "loop": false
+    },
+    {
+      "category": "radio-voice",
+      "file": "radio/market/dj-02.mp3",
+      "station": "market",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "text": "[warm] Market Radio. Take your time, browse the stalls, and stay for lunch.",
+        "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+        "voice_name": "Alice"
+      },
+      "duration_s": 4.776,
+      "integrated_lufs": -19.2,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/market/ident.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "friendly market radio ident jingle, acoustic guitar pluck and warm bell, short, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 6.034,
+      "integrated_lufs": -18.2,
+      "true_peak_dbfs": -7.4,
+      "station": "market"
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/market/music-01.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "warm acoustic soul and world groove instrumental loop for a London market, hand percussion, acoustic guitar, mellow organ, no intro no outro no fade, seamless loop, 102 BPM, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 16.039,
+      "integrated_lufs": -17.5,
+      "true_peak_dbfs": -3.7,
+      "station": "market"
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/market/music-02.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "breezy folk-jazz instrumental loop for a weekend market, upright bass, brushed drums, clarinet, no intro no outro no fade, seamless loop, 94 BPM, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 16.039,
+      "integrated_lufs": -17.6,
+      "true_peak_dbfs": -5.9,
+      "station": "market"
+    },
+    {
+      "category": "radio-static",
+      "file": "radio/market/static.mp3",
+      "station": "market",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "short AM market radio tuning sweep, soft static and distant whistle, no voice"
+      },
+      "duration_s": 0.683,
+      "integrated_lufs": -23.2,
+      "true_peak_dbfs": -7.0,
+      "loop": false
+    },
+    {
+      "category": "radio-voice",
+      "file": "radio/outlet/dj-01.mp3",
+      "station": "outlet",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "text": "[bright, polished] You're shopping with Designer Outlet Radio. Style, offers, and a little soundtrack for the day.",
+        "voice_id": "EXAVITQu4vr4xnSDxMaL",
+        "voice_name": "Sarah"
+      },
+      "duration_s": 5.946,
+      "integrated_lufs": -20.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "radio-voice",
+      "file": "radio/outlet/dj-02.mp3",
+      "station": "outlet",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "text": "[smooth] Designer Outlet Radio. Take your time and find something lovely.",
+        "voice_id": "pFZP5JQG7iQjIQuC4Bku",
+        "voice_name": "Lily"
+      },
+      "duration_s": 4.79,
+      "integrated_lufs": -19.8,
+      "true_peak_dbfs": -2.5,
+      "loop": false
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/outlet/ident.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "sophisticated retail radio ident jingle, sleek synth rise and soft chime, short, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 6.034,
+      "integrated_lufs": -17.9,
+      "true_peak_dbfs": -2.6,
+      "station": "outlet"
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/outlet/music-01.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "sleek nu-disco instrumental loop for a designer outlet mall, crisp guitar, smooth synth bass, light house beat, no intro no outro no fade, seamless loop, 118 BPM, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 16.039,
+      "integrated_lufs": -17.6,
+      "true_peak_dbfs": -2.4,
+      "station": "outlet"
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/outlet/music-02.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "chic modern electro-pop instrumental loop for shopping, glossy synths, soft claps, stylish bassline, no intro no outro no fade, seamless loop, 106 BPM, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 16.039,
+      "integrated_lufs": -17.5,
+      "true_peak_dbfs": -2.6,
+      "station": "outlet"
+    },
+    {
+      "category": "radio-static",
+      "file": "radio/outlet/static.mp3",
+      "station": "outlet",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "short clean FM radio tuning static sweep, polished dial click, no voice"
+      },
+      "duration_s": 0.8,
+      "integrated_lufs": -24.5,
+      "true_peak_dbfs": -14.7,
+      "loop": false
+    },
+    {
+      "category": "radio-voice",
+      "file": "radio/raffles/dj-01.mp3",
+      "station": "raffles",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "text": "[calm, polished] This is Raffles Classic FM. A quiet corner of calm, from the lobby to your evening.",
+        "voice_id": "JBFqnCBsd6RMkjVDRZzb",
+        "voice_name": "George"
+      },
+      "duration_s": 6.55,
+      "integrated_lufs": -19.6,
+      "true_peak_dbfs": -2.4,
+      "loop": false
+    },
+    {
+      "category": "radio-voice",
+      "file": "radio/raffles/dj-02.mp3",
+      "station": "raffles",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "text": "[gently] You're with Raffles Classic FM. Keep it soft, keep it civilised.",
+        "voice_id": "pFZP5JQG7iQjIQuC4Bku",
+        "voice_name": "Lily"
+      },
+      "duration_s": 4.875,
+      "integrated_lufs": -20.1,
+      "true_peak_dbfs": -3.2,
+      "loop": false
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/raffles/ident.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "refined classical radio station ident sting, soft piano arpeggio and warm strings, elegant short jingle, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 6.034,
+      "integrated_lufs": -18.2,
+      "true_peak_dbfs": -9.3,
+      "station": "raffles"
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/raffles/music-01.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "elegant light classical chamber instrumental loop, gentle piano and strings, refined calm, no intro no outro no fade, seamless loop, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 16.039,
+      "integrated_lufs": -17.4,
+      "true_peak_dbfs": -5.5,
+      "station": "raffles"
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/raffles/music-02.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "warm solo piano and soft string quartet instrumental loop, refined classic radio, no intro no outro no fade, seamless loop, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 16.039,
+      "integrated_lufs": -18.2,
+      "true_peak_dbfs": -6.4,
+      "station": "raffles"
+    },
+    {
+      "category": "radio-static",
+      "file": "radio/raffles/static.mp3",
+      "station": "raffles",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "short FM radio tuning hiss with a classical music fragment passing by, tape dial sweep, no voice"
+      },
+      "duration_s": 0.8,
+      "integrated_lufs": -23.8,
+      "true_peak_dbfs": -8.3,
+      "loop": false
+    },
+    {
+      "category": "radio-voice",
+      "file": "radio/travel/dj-01.mp3",
+      "station": "travel",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "text": "[clear, friendly] Wembley Park Travel Radio. Roads are moving steadily on Olympic Way, with a little drizzle due later.",
+        "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+        "voice_name": "Alice"
+      },
+      "duration_s": 7.532,
+      "integrated_lufs": -19.5,
+      "true_peak_dbfs": -2.6,
+      "loop": false
+    },
+    {
+      "category": "radio-voice",
+      "file": "radio/travel/dj-02.mp3",
+      "station": "travel",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_v4",
+        "text": "[calm] You're on Wembley Park Travel Radio. Check your platform, mind the gap, and have a good journey.",
+        "voice_id": "onwK4e9ZLuTAKqWW03F9",
+        "voice_name": "Daniel"
+      },
+      "duration_s": 6.087,
+      "integrated_lufs": -19.7,
+      "true_peak_dbfs": -2.2,
+      "loop": false
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/travel/ident.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "clean calm travel radio ident sting, soft synth pulse and warm chime, short, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 6.034,
+      "integrated_lufs": -18.0,
+      "true_peak_dbfs": -2.7,
+      "station": "travel"
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/travel/music-01.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "calm ambient travel radio bed instrumental loop, soft warm pads, gentle piano, steady quiet pulse, no intro no outro no fade, seamless loop, 84 BPM, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 16.039,
+      "integrated_lufs": -17.5,
+      "true_peak_dbfs": -7.6,
+      "station": "travel"
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/travel/music-02.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "light uplifting travel update instrumental loop, muted electric piano, soft strings, gentle percussion, no intro no outro no fade, seamless loop, 90 BPM, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 16.039,
+      "integrated_lufs": -17.6,
+      "true_peak_dbfs": -5.7,
+      "station": "travel"
+    },
+    {
+      "category": "radio-static",
+      "file": "radio/travel/static.mp3",
+      "station": "travel",
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "short travel radio tuning static sweep, bright hiss and soft beep, no voice"
+      },
+      "duration_s": 0.739,
+      "integrated_lufs": -22.3,
+      "true_peak_dbfs": -10.0,
+      "loop": false
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/door/door-exterior.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "glass entrance door opening, latch click and airy whoosh, no voice",
+        "requested_duration_s": 1.1
+      },
+      "duration_s": 0.811,
+      "integrated_lufs": -31.3,
+      "true_peak_dbfs": -6.4
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/door/door-heavy.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "heavy theatre fire door opening, metal latch and low thud, no voice",
+        "requested_duration_s": 1.3
+      },
+      "duration_s": 1.071,
+      "integrated_lufs": -28.8,
+      "true_peak_dbfs": -6.0
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/door/door-interior.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "interior wooden door opening, latch click and soft creak, no voice",
+        "requested_duration_s": 1.1
+      },
+      "duration_s": 0.691,
+      "integrated_lufs": -25.8,
+      "true_peak_dbfs": -3.8
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/bridge-run-1.mp3",
+      "surface": "bridge",
+      "gait": "run",
+      "take": 1,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/bridge-run-source.wav",
+        "prompt": "five clear quick running human footsteps on metal and timber bridge deck, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/bridge-run-2.mp3",
+      "surface": "bridge",
+      "gait": "run",
+      "take": 2,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/bridge-run-source.wav",
+        "prompt": "five clear quick running human footsteps on metal and timber bridge deck, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/bridge-run-3.mp3",
+      "surface": "bridge",
+      "gait": "run",
+      "take": 3,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/bridge-run-source.wav",
+        "prompt": "five clear quick running human footsteps on metal and timber bridge deck, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/bridge-run-4.mp3",
+      "surface": "bridge",
+      "gait": "run",
+      "take": 4,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/bridge-run-source.wav",
+        "prompt": "five clear quick running human footsteps on metal and timber bridge deck, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/bridge-run-5.mp3",
+      "surface": "bridge",
+      "gait": "run",
+      "take": 5,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/bridge-run-source.wav",
+        "prompt": "five clear quick running human footsteps on metal and timber bridge deck, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/bridge-walk-1.mp3",
+      "surface": "bridge",
+      "gait": "walk",
+      "take": 1,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/bridge-walk-source.wav",
+        "prompt": "five clear walking human footsteps on metal and timber bridge deck, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/bridge-walk-2.mp3",
+      "surface": "bridge",
+      "gait": "walk",
+      "take": 2,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/bridge-walk-source.wav",
+        "prompt": "five clear walking human footsteps on metal and timber bridge deck, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/bridge-walk-3.mp3",
+      "surface": "bridge",
+      "gait": "walk",
+      "take": 3,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/bridge-walk-source.wav",
+        "prompt": "five clear walking human footsteps on metal and timber bridge deck, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/bridge-walk-4.mp3",
+      "surface": "bridge",
+      "gait": "walk",
+      "take": 4,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/bridge-walk-source.wav",
+        "prompt": "five clear walking human footsteps on metal and timber bridge deck, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/bridge-walk-5.mp3",
+      "surface": "bridge",
+      "gait": "walk",
+      "take": 5,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/bridge-walk-source.wav",
+        "prompt": "five clear walking human footsteps on metal and timber bridge deck, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.6,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/carpet-run-1.mp3",
+      "surface": "carpet",
+      "gait": "run",
+      "take": 1,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/carpet-run-source.wav",
+        "prompt": "five clear quick running human footsteps on soft carpet, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/carpet-run-2.mp3",
+      "surface": "carpet",
+      "gait": "run",
+      "take": 2,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/carpet-run-source.wav",
+        "prompt": "five clear quick running human footsteps on soft carpet, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.105,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/carpet-run-3.mp3",
+      "surface": "carpet",
+      "gait": "run",
+      "take": 3,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/carpet-run-source.wav",
+        "prompt": "five clear quick running human footsteps on soft carpet, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.125,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/carpet-run-4.mp3",
+      "surface": "carpet",
+      "gait": "run",
+      "take": 4,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/carpet-run-source.wav",
+        "prompt": "five clear quick running human footsteps on soft carpet, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.105,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/carpet-run-5.mp3",
+      "surface": "carpet",
+      "gait": "run",
+      "take": 5,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/carpet-run-source.wav",
+        "prompt": "five clear quick running human footsteps on soft carpet, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.11,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/carpet-walk-1.mp3",
+      "surface": "carpet",
+      "gait": "walk",
+      "take": 1,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/carpet-walk-source.wav",
+        "prompt": "five clear walking human footsteps on soft carpet, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.123,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/carpet-walk-2.mp3",
+      "surface": "carpet",
+      "gait": "walk",
+      "take": 2,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/carpet-walk-source.wav",
+        "prompt": "five clear walking human footsteps on soft carpet, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.136,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/carpet-walk-3.mp3",
+      "surface": "carpet",
+      "gait": "walk",
+      "take": 3,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/carpet-walk-source.wav",
+        "prompt": "five clear walking human footsteps on soft carpet, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.122,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/carpet-walk-4.mp3",
+      "surface": "carpet",
+      "gait": "walk",
+      "take": 4,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/carpet-walk-source.wav",
+        "prompt": "five clear walking human footsteps on soft carpet, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/carpet-walk-5.mp3",
+      "surface": "carpet",
+      "gait": "walk",
+      "take": 5,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/carpet-walk-source.wav",
+        "prompt": "five clear walking human footsteps on soft carpet, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/grass-run-1.mp3",
+      "surface": "grass",
+      "gait": "run",
+      "take": 1,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/grass-run-source.wav",
+        "prompt": "five clear quick running human footsteps on soft park grass, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -2.6,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/grass-run-2.mp3",
+      "surface": "grass",
+      "gait": "run",
+      "take": 2,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/grass-run-source.wav",
+        "prompt": "five clear quick running human footsteps on soft park grass, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.2,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/grass-run-3.mp3",
+      "surface": "grass",
+      "gait": "run",
+      "take": 3,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/grass-run-source.wav",
+        "prompt": "five clear quick running human footsteps on soft park grass, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.2,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/grass-run-4.mp3",
+      "surface": "grass",
+      "gait": "run",
+      "take": 4,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/grass-run-source.wav",
+        "prompt": "five clear quick running human footsteps on soft park grass, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -4.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/grass-run-5.mp3",
+      "surface": "grass",
+      "gait": "run",
+      "take": 5,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/grass-run-source.wav",
+        "prompt": "five clear quick running human footsteps on soft park grass, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -4.3,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/grass-walk-1.mp3",
+      "surface": "grass",
+      "gait": "walk",
+      "take": 1,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/grass-walk-source.wav",
+        "prompt": "five clear walking human footsteps on soft park grass, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.7,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/grass-walk-2.mp3",
+      "surface": "grass",
+      "gait": "walk",
+      "take": 2,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/grass-walk-source.wav",
+        "prompt": "five clear walking human footsteps on soft park grass, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/grass-walk-3.mp3",
+      "surface": "grass",
+      "gait": "walk",
+      "take": 3,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/grass-walk-source.wav",
+        "prompt": "five clear walking human footsteps on soft park grass, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -2.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/grass-walk-4.mp3",
+      "surface": "grass",
+      "gait": "walk",
+      "take": 4,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/grass-walk-source.wav",
+        "prompt": "five clear walking human footsteps on soft park grass, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.7,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/grass-walk-5.mp3",
+      "surface": "grass",
+      "gait": "walk",
+      "take": 5,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/grass-walk-source.wav",
+        "prompt": "five clear walking human footsteps on soft park grass, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.1,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/gravel-run-1.mp3",
+      "surface": "gravel",
+      "gait": "run",
+      "take": 1,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/gravel-run-source.wav",
+        "prompt": "five clear quick running human footsteps on park gravel path, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.2,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/gravel-run-2.mp3",
+      "surface": "gravel",
+      "gait": "run",
+      "take": 2,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/gravel-run-source.wav",
+        "prompt": "five clear quick running human footsteps on park gravel path, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.6,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/gravel-run-3.mp3",
+      "surface": "gravel",
+      "gait": "run",
+      "take": 3,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/gravel-run-source.wav",
+        "prompt": "five clear quick running human footsteps on park gravel path, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.2,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/gravel-run-4.mp3",
+      "surface": "gravel",
+      "gait": "run",
+      "take": 4,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/gravel-run-source.wav",
+        "prompt": "five clear quick running human footsteps on park gravel path, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/gravel-run-5.mp3",
+      "surface": "gravel",
+      "gait": "run",
+      "take": 5,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/gravel-run-source.wav",
+        "prompt": "five clear quick running human footsteps on park gravel path, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/gravel-walk-1.mp3",
+      "surface": "gravel",
+      "gait": "walk",
+      "take": 1,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/gravel-walk-source.wav",
+        "prompt": "five clear walking human footsteps on park gravel path, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.3,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/gravel-walk-2.mp3",
+      "surface": "gravel",
+      "gait": "walk",
+      "take": 2,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/gravel-walk-source.wav",
+        "prompt": "five clear walking human footsteps on park gravel path, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/gravel-walk-3.mp3",
+      "surface": "gravel",
+      "gait": "walk",
+      "take": 3,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/gravel-walk-source.wav",
+        "prompt": "five clear walking human footsteps on park gravel path, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.3,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/gravel-walk-4.mp3",
+      "surface": "gravel",
+      "gait": "walk",
+      "take": 4,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/gravel-walk-source.wav",
+        "prompt": "five clear walking human footsteps on park gravel path, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.6,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/gravel-walk-5.mp3",
+      "surface": "gravel",
+      "gait": "walk",
+      "take": 5,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/gravel-walk-source.wav",
+        "prompt": "five clear walking human footsteps on park gravel path, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/mall-run-1.mp3",
+      "surface": "mall",
+      "gait": "run",
+      "take": 1,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/mall-run-source.wav",
+        "prompt": "five clear quick running human footsteps on polished shopping mall floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.3,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/mall-run-2.mp3",
+      "surface": "mall",
+      "gait": "run",
+      "take": 2,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/mall-run-source.wav",
+        "prompt": "five clear quick running human footsteps on polished shopping mall floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/mall-run-3.mp3",
+      "surface": "mall",
+      "gait": "run",
+      "take": 3,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/mall-run-source.wav",
+        "prompt": "five clear quick running human footsteps on polished shopping mall floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.6,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/mall-run-4.mp3",
+      "surface": "mall",
+      "gait": "run",
+      "take": 4,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/mall-run-source.wav",
+        "prompt": "five clear quick running human footsteps on polished shopping mall floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.6,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/mall-run-5.mp3",
+      "surface": "mall",
+      "gait": "run",
+      "take": 5,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/mall-run-source.wav",
+        "prompt": "five clear quick running human footsteps on polished shopping mall floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/mall-walk-1.mp3",
+      "surface": "mall",
+      "gait": "walk",
+      "take": 1,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/mall-walk-source.wav",
+        "prompt": "five clear walking human footsteps on polished shopping mall floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.2,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/mall-walk-2.mp3",
+      "surface": "mall",
+      "gait": "walk",
+      "take": 2,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/mall-walk-source.wav",
+        "prompt": "five clear walking human footsteps on polished shopping mall floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/mall-walk-3.mp3",
+      "surface": "mall",
+      "gait": "walk",
+      "take": 3,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/mall-walk-source.wav",
+        "prompt": "five clear walking human footsteps on polished shopping mall floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.3,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/mall-walk-4.mp3",
+      "surface": "mall",
+      "gait": "walk",
+      "take": 4,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/mall-walk-source.wav",
+        "prompt": "five clear walking human footsteps on polished shopping mall floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/mall-walk-5.mp3",
+      "surface": "mall",
+      "gait": "walk",
+      "take": 5,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/mall-walk-source.wav",
+        "prompt": "five clear walking human footsteps on polished shopping mall floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.3,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/pavement-run-1.mp3",
+      "surface": "pavement",
+      "gait": "run",
+      "take": 1,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/pavement-run-source.wav",
+        "prompt": "five clear quick running human footsteps on London pavement, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/pavement-run-2.mp3",
+      "surface": "pavement",
+      "gait": "run",
+      "take": 2,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/pavement-run-source.wav",
+        "prompt": "five clear quick running human footsteps on London pavement, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/pavement-run-3.mp3",
+      "surface": "pavement",
+      "gait": "run",
+      "take": 3,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/pavement-run-source.wav",
+        "prompt": "five clear quick running human footsteps on London pavement, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/pavement-run-4.mp3",
+      "surface": "pavement",
+      "gait": "run",
+      "take": 4,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/pavement-run-source.wav",
+        "prompt": "five clear quick running human footsteps on London pavement, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/pavement-run-5.mp3",
+      "surface": "pavement",
+      "gait": "run",
+      "take": 5,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/pavement-run-source.wav",
+        "prompt": "five clear quick running human footsteps on London pavement, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/pavement-walk-1.mp3",
+      "surface": "pavement",
+      "gait": "walk",
+      "take": 1,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/pavement-walk-source.wav",
+        "prompt": "five clear walking human footsteps on London pavement, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/pavement-walk-2.mp3",
+      "surface": "pavement",
+      "gait": "walk",
+      "take": 2,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/pavement-walk-source.wav",
+        "prompt": "five clear walking human footsteps on London pavement, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/pavement-walk-3.mp3",
+      "surface": "pavement",
+      "gait": "walk",
+      "take": 3,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/pavement-walk-source.wav",
+        "prompt": "five clear walking human footsteps on London pavement, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/pavement-walk-4.mp3",
+      "surface": "pavement",
+      "gait": "walk",
+      "take": 4,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/pavement-walk-source.wav",
+        "prompt": "five clear walking human footsteps on London pavement, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/pavement-walk-5.mp3",
+      "surface": "pavement",
+      "gait": "walk",
+      "take": 5,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/pavement-walk-source.wav",
+        "prompt": "five clear walking human footsteps on London pavement, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/station-run-1.mp3",
+      "surface": "station",
+      "gait": "run",
+      "take": 1,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/station-run-source.wav",
+        "prompt": "five clear quick running human footsteps on London Underground station tile floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.6,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/station-run-2.mp3",
+      "surface": "station",
+      "gait": "run",
+      "take": 2,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/station-run-source.wav",
+        "prompt": "five clear quick running human footsteps on London Underground station tile floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/station-run-3.mp3",
+      "surface": "station",
+      "gait": "run",
+      "take": 3,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/station-run-source.wav",
+        "prompt": "five clear quick running human footsteps on London Underground station tile floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/station-run-4.mp3",
+      "surface": "station",
+      "gait": "run",
+      "take": 4,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/station-run-source.wav",
+        "prompt": "five clear quick running human footsteps on London Underground station tile floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/station-run-5.mp3",
+      "surface": "station",
+      "gait": "run",
+      "take": 5,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/station-run-source.wav",
+        "prompt": "five clear quick running human footsteps on London Underground station tile floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/station-walk-1.mp3",
+      "surface": "station",
+      "gait": "walk",
+      "take": 1,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/station-walk-source.wav",
+        "prompt": "five clear walking human footsteps on London Underground station tile floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/station-walk-2.mp3",
+      "surface": "station",
+      "gait": "walk",
+      "take": 2,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/station-walk-source.wav",
+        "prompt": "five clear walking human footsteps on London Underground station tile floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/station-walk-3.mp3",
+      "surface": "station",
+      "gait": "walk",
+      "take": 3,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/station-walk-source.wav",
+        "prompt": "five clear walking human footsteps on London Underground station tile floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/station-walk-4.mp3",
+      "surface": "station",
+      "gait": "walk",
+      "take": 4,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/station-walk-source.wav",
+        "prompt": "five clear walking human footsteps on London Underground station tile floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/station-walk-5.mp3",
+      "surface": "station",
+      "gait": "walk",
+      "take": 5,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/station-walk-source.wav",
+        "prompt": "five clear walking human footsteps on London Underground station tile floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/tile-run-1.mp3",
+      "surface": "tile",
+      "gait": "run",
+      "take": 1,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/tile-run-source.wav",
+        "prompt": "five clear quick running human footsteps on indoor ceramic tile floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.3,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/tile-run-2.mp3",
+      "surface": "tile",
+      "gait": "run",
+      "take": 2,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/tile-run-source.wav",
+        "prompt": "five clear quick running human footsteps on indoor ceramic tile floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/tile-run-3.mp3",
+      "surface": "tile",
+      "gait": "run",
+      "take": 3,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/tile-run-source.wav",
+        "prompt": "five clear quick running human footsteps on indoor ceramic tile floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/tile-run-4.mp3",
+      "surface": "tile",
+      "gait": "run",
+      "take": 4,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/tile-run-source.wav",
+        "prompt": "five clear quick running human footsteps on indoor ceramic tile floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/tile-run-5.mp3",
+      "surface": "tile",
+      "gait": "run",
+      "take": 5,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/tile-run-source.wav",
+        "prompt": "five clear quick running human footsteps on indoor ceramic tile floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/tile-walk-1.mp3",
+      "surface": "tile",
+      "gait": "walk",
+      "take": 1,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/tile-walk-source.wav",
+        "prompt": "five clear walking human footsteps on indoor ceramic tile floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/tile-walk-2.mp3",
+      "surface": "tile",
+      "gait": "walk",
+      "take": 2,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/tile-walk-source.wav",
+        "prompt": "five clear walking human footsteps on indoor ceramic tile floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.09,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/tile-walk-3.mp3",
+      "surface": "tile",
+      "gait": "walk",
+      "take": 3,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/tile-walk-source.wav",
+        "prompt": "five clear walking human footsteps on indoor ceramic tile floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.12,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.6,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/tile-walk-4.mp3",
+      "surface": "tile",
+      "gait": "walk",
+      "take": 4,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/tile-walk-source.wav",
+        "prompt": "five clear walking human footsteps on indoor ceramic tile floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.125,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/tile-walk-5.mp3",
+      "surface": "tile",
+      "gait": "walk",
+      "take": 5,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/tile-walk-source.wav",
+        "prompt": "five clear walking human footsteps on indoor ceramic tile floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.178,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/train-run-1.mp3",
+      "surface": "train",
+      "gait": "run",
+      "take": 1,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/train-run-source.wav",
+        "prompt": "five clear quick running human footsteps on train carriage floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/train-run-2.mp3",
+      "surface": "train",
+      "gait": "run",
+      "take": 2,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/train-run-source.wav",
+        "prompt": "five clear quick running human footsteps on train carriage floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.3,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/train-run-3.mp3",
+      "surface": "train",
+      "gait": "run",
+      "take": 3,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/train-run-source.wav",
+        "prompt": "five clear quick running human footsteps on train carriage floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/train-run-4.mp3",
+      "surface": "train",
+      "gait": "run",
+      "take": 4,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/train-run-source.wav",
+        "prompt": "five clear quick running human footsteps on train carriage floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/train-run-5.mp3",
+      "surface": "train",
+      "gait": "run",
+      "take": 5,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/train-run-source.wav",
+        "prompt": "five clear quick running human footsteps on train carriage floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.18,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/train-walk-1.mp3",
+      "surface": "train",
+      "gait": "walk",
+      "take": 1,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/train-walk-source.wav",
+        "prompt": "five clear walking human footsteps on train carriage floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.3,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/train-walk-2.mp3",
+      "surface": "train",
+      "gait": "walk",
+      "take": 2,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/train-walk-source.wav",
+        "prompt": "five clear walking human footsteps on train carriage floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/train-walk-3.mp3",
+      "surface": "train",
+      "gait": "walk",
+      "take": 3,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/train-walk-source.wav",
+        "prompt": "five clear walking human footsteps on train carriage floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/train-walk-4.mp3",
+      "surface": "train",
+      "gait": "walk",
+      "take": 4,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/train-walk-source.wav",
+        "prompt": "five clear walking human footsteps on train carriage floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.3,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/train-walk-5.mp3",
+      "surface": "train",
+      "gait": "walk",
+      "take": 5,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/train-walk-source.wav",
+        "prompt": "five clear walking human footsteps on train carriage floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/wood-run-1.mp3",
+      "surface": "wood",
+      "gait": "run",
+      "take": 1,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/wood-run-source.wav",
+        "prompt": "five clear quick running human footsteps on wooden interior floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.145,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/wood-run-2.mp3",
+      "surface": "wood",
+      "gait": "run",
+      "take": 2,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/wood-run-source.wav",
+        "prompt": "five clear quick running human footsteps on wooden interior floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.116,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.3,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/wood-run-3.mp3",
+      "surface": "wood",
+      "gait": "run",
+      "take": 3,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/wood-run-source.wav",
+        "prompt": "five clear quick running human footsteps on wooden interior floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.115,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/wood-run-4.mp3",
+      "surface": "wood",
+      "gait": "run",
+      "take": 4,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/wood-run-source.wav",
+        "prompt": "five clear quick running human footsteps on wooden interior floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.116,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/wood-run-5.mp3",
+      "surface": "wood",
+      "gait": "run",
+      "take": 5,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/wood-run-source.wav",
+        "prompt": "five clear quick running human footsteps on wooden interior floor, fast pace, no voice, no music, clean recording",
+        "requested_duration_s": 2.4
+      },
+      "duration_s": 0.111,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/wood-walk-1.mp3",
+      "surface": "wood",
+      "gait": "walk",
+      "take": 1,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/wood-walk-source.wav",
+        "prompt": "five clear walking human footsteps on wooden interior floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.23,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/wood-walk-2.mp3",
+      "surface": "wood",
+      "gait": "walk",
+      "take": 2,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/wood-walk-source.wav",
+        "prompt": "five clear walking human footsteps on wooden interior floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.134,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.6,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/wood-walk-3.mp3",
+      "surface": "wood",
+      "gait": "walk",
+      "take": 3,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/wood-walk-source.wav",
+        "prompt": "five clear walking human footsteps on wooden interior floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.138,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/wood-walk-4.mp3",
+      "surface": "wood",
+      "gait": "walk",
+      "take": 4,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/wood-walk-source.wav",
+        "prompt": "five clear walking human footsteps on wooden interior floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.132,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4,
+      "loop": false
+    },
+    {
+      "category": "footstep",
+      "file": "sfx/footsteps/wood-walk-5.mp3",
+      "surface": "wood",
+      "gait": "walk",
+      "take": 5,
+      "source": {
+        "type": "elevenlabs-take",
+        "model": "eleven_text_to_sound_v3",
+        "source_master": "audio/masters/sfx/footsteps/wood-walk-source.wav",
+        "prompt": "five clear walking human footsteps on wooden interior floor, steady pace, no voice, no music, clean recording",
+        "requested_duration_s": 3.2
+      },
+      "duration_s": 0.15,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.5,
+      "loop": false
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/lift/escalator-hum.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping escalator handrail and motor hum, smooth steady indoor machinery, no music, no voice, seamless loop",
+        "requested_duration_s": 10
+      },
+      "duration_s": 9.55,
+      "integrated_lufs": -27.3,
+      "true_peak_dbfs": -8.8,
+      "seam": {
+        "seam_rms_diff_db": 0.65,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source"
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/lift/lift-ding.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "elevator arrival ding, clean bell tone, soft mechanical relay, no voice",
+        "requested_duration_s": 1.2
+      },
+      "duration_s": 1.003,
+      "integrated_lufs": -21.5,
+      "true_peak_dbfs": -12.0
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/lift/lift-door-close.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "elevator doors sliding closed, soft mechanical thud, no voice",
+        "requested_duration_s": 1.3
+      },
+      "duration_s": 1.081,
+      "integrated_lufs": -22.2,
+      "true_peak_dbfs": -4.3
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/lift/lift-door-open.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "elevator doors sliding open, mechanical, soft rumble, no voice",
+        "requested_duration_s": 1.3
+      },
+      "duration_s": 0.936,
+      "integrated_lufs": -23.0,
+      "true_peak_dbfs": -9.1
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/lift/lift-motor.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "lift motor hum start and stop, quiet elevator machinery, no voice",
+        "requested_duration_s": 2.6
+      },
+      "duration_s": 2.384,
+      "integrated_lufs": -25.8,
+      "true_peak_dbfs": -5.2
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/movement/sleep.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "soft duvet rustle and slow calm breath, falling asleep, quiet bedroom, no voice",
+        "requested_duration_s": 2.2
+      },
+      "duration_s": 0.467,
+      "integrated_lufs": -24.3,
+      "true_peak_dbfs": -10.7
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/movement/teleport.mp3",
+      "loop": false,
+      "source": {
+        "type": "cc0",
+        "kit_file": "transition/fs-683096-woosh.ogg",
+        "author": "florianreichelt",
+        "license": "CC0 1.0",
+        "licence_seen": "CC0 1.0",
+        "source_url": "https://freesound.org/people/florianreichelt/sounds/683096/",
+        "download_url": "https://freesound.org/people/florianreichelt/sounds/683096/download/683096__florianreichelt__woosh.mp3",
+        "input": "Bundled sound-effects kit"
+      },
+      "duration_s": 1.4,
+      "integrated_lufs": -21.6,
+      "true_peak_dbfs": -6.0
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/movement/wake.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "gentle morning birds outside a window and soft room tone, waking up, no music, no voice",
+        "requested_duration_s": 2.8
+      },
+      "duration_s": 1.998,
+      "integrated_lufs": -22.0,
+      "true_peak_dbfs": -4.4
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/birds.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "short burst of London sparrows and finches in a garden, no music, no voice",
+        "requested_duration_s": 2.0
+      },
+      "duration_s": 1.74,
+      "integrated_lufs": -23.2,
+      "true_peak_dbfs": -8.6
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/boat.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "small river boat passing with gentle engine hum and wake, no voice",
+        "requested_duration_s": 3.0
+      },
+      "duration_s": 2.945,
+      "integrated_lufs": -21.8,
+      "true_peak_dbfs": -6.9
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/bridge.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "distant bridge traffic rumble over river, short swell, no voice",
+        "requested_duration_s": 3.0
+      },
+      "duration_s": 2.826,
+      "integrated_lufs": -22.9,
+      "true_peak_dbfs": -5.1
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/creak.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "quiet building timber creak, interior, subtle, no music, no voice",
+        "requested_duration_s": 1.0
+      },
+      "duration_s": 0.561,
+      "integrated_lufs": -24.9,
+      "true_peak_dbfs": -11.7
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/crowd-swell.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "stadium crowd roar swell, matchday reaction, no music, no voice",
+        "requested_duration_s": 3.0
+      },
+      "duration_s": 2.683,
+      "integrated_lufs": -23.7,
+      "true_peak_dbfs": -7.7
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/crowd.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "short distant crowd murmur swell, outdoor event, no music, no voice",
+        "requested_duration_s": 3.0
+      },
+      "duration_s": 2.435,
+      "integrated_lufs": -23.6,
+      "true_peak_dbfs": -8.1
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/cutlery.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "cutlery clinking on plates in a busy food hall, no voice",
+        "requested_duration_s": 1.3
+      },
+      "duration_s": 1.108,
+      "integrated_lufs": -22.3,
+      "true_peak_dbfs": -7.3
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/door.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "distant door opening and closing, interior hallway, no voice",
+        "requested_duration_s": 1.0
+      },
+      "duration_s": 0.517,
+      "integrated_lufs": -27.0,
+      "true_peak_dbfs": -3.5
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/gull.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "single distant seagull call over a river, no music, no voice",
+        "requested_duration_s": 1.5
+      },
+      "duration_s": 0.337,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.7
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/pigeon.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "pigeons fluttering and taking off from pavement, no music, no voice",
+        "requested_duration_s": 1.5
+      },
+      "duration_s": 1.309,
+      "integrated_lufs": -28.4,
+      "true_peak_dbfs": -3.3
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/plane.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "distant passenger plane passing overhead, soft jet rumble, no voice",
+        "requested_duration_s": 4.0
+      },
+      "duration_s": 3.836,
+      "integrated_lufs": -23.8,
+      "true_peak_dbfs": -10.3
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/shout.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "distant cheerful market trader call, muffled and indistinct, no music",
+        "requested_duration_s": 1.6
+      },
+      "duration_s": 1.425,
+      "integrated_lufs": -22.0,
+      "true_peak_dbfs": -9.7
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/siren.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "distant London ambulance siren passing far away, no music, no voice",
+        "requested_duration_s": 3.0
+      },
+      "duration_s": 2.032,
+      "integrated_lufs": -23.7,
+      "true_peak_dbfs": -8.8
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/taxi-pass.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "London taxi passing on a street, short pass-by, no music, no voice",
+        "requested_duration_s": 2.0
+      },
+      "duration_s": 1.99,
+      "integrated_lufs": -21.4,
+      "true_peak_dbfs": -6.3
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/till.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "cash register till beep and drawer, shop, no voice",
+        "requested_duration_s": 0.9
+      },
+      "duration_s": 0.387,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -10.0
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/waterfowl.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "ducks quacking gently on a park lake, no music, no voice",
+        "requested_duration_s": 1.5
+      },
+      "duration_s": 1.303,
+      "integrated_lufs": -22.2,
+      "true_peak_dbfs": -6.9
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/transit/busker-tip-coin.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "coin dropping into a metal busker case, bright clink, no voice",
+        "requested_duration_s": 0.8
+      },
+      "duration_s": 0.329,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/transit/gate-beep.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "Oyster card reader ticket gate double beep, clean electronic, no voice",
+        "requested_duration_s": 0.6
+      },
+      "duration_s": 0.6,
+      "integrated_lufs": -25.8,
+      "true_peak_dbfs": -12.9
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/transit/gate-clack.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "London Underground ticket gate clack and flap close, no voice",
+        "requested_duration_s": 0.9
+      },
+      "duration_s": 0.354,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -10.8
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/transit/rail-joint.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "train wheel crossing a rail joint, double clack, interior, no voice",
+        "requested_duration_s": 0.9
+      },
+      "duration_s": 0.843,
+      "integrated_lufs": -23.0,
+      "true_peak_dbfs": -3.6
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/transit/traction-1996.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping London Underground 1996 Stock traction motor whine and rail rumble, stepped inverter hum, interior, no music, no voice, seamless loop",
+        "requested_duration_s": 10
+      },
+      "duration_s": 9.55,
+      "integrated_lufs": -29.7,
+      "true_peak_dbfs": -15.9,
+      "seam": {
+        "seam_rms_diff_db": 0.16,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source"
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/transit/traction-s8.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping London Underground S8 train motor hum and rail rumble, smoother continuous inverter whine, interior, no music, no voice, seamless loop",
+        "requested_duration_s": 10
+      },
+      "duration_s": 9.55,
+      "integrated_lufs": -29.5,
+      "true_peak_dbfs": -14.0,
+      "seam": {
+        "seam_rms_diff_db": 0.65,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source"
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/transit/train-brake.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "train brakes squealing and air release, arriving at station, no voice",
+        "requested_duration_s": 2.2
+      },
+      "duration_s": 1.897,
+      "integrated_lufs": -24.0,
+      "true_peak_dbfs": -11.6
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/transit/train-chime.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "London Underground train door warning chime, soft two tone electronic, no voice",
+        "requested_duration_s": 0.9
+      },
+      "duration_s": 0.88,
+      "integrated_lufs": -22.0,
+      "true_peak_dbfs": -7.9
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/transit/train-door-close.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "London Underground train doors sliding closed and thud, no voice",
+        "requested_duration_s": 1.6
+      },
+      "duration_s": 1.368,
+      "integrated_lufs": -27.7,
+      "true_peak_dbfs": -7.0
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/transit/train-door-open.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "London Underground train doors sliding open, pneumatic hiss and mechanical rumble, no voice",
+        "requested_duration_s": 1.6
+      },
+      "duration_s": 1.6,
+      "integrated_lufs": -22.8,
+      "true_peak_dbfs": -5.1
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/ui/click.mp3",
+      "loop": false,
+      "source": {
+        "type": "cc0",
+        "kit_file": "click/kenney-interface-click-001.ogg",
+        "author": "Kenney",
+        "license": "CC0 1.0",
+        "licence_seen": "CC0 1.0",
+        "source_url": "https://kenney.nl/assets/interface-sounds",
+        "download_url": "https://kenney.nl/assets/interface-sounds",
+        "input": "Bundled sound-effects kit"
+      },
+      "duration_s": 0.038,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.4
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/ui/complete.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "bright warm handbell and brass chime success sting, London exploration game completion, resonant, no voice",
+        "requested_duration_s": 2.5
+      },
+      "duration_s": 1.63,
+      "integrated_lufs": -22.0,
+      "true_peak_dbfs": -6.1
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/ui/deny.mp3",
+      "loop": false,
+      "source": {
+        "type": "cc0",
+        "kit_file": "impact/kenney-impact-impactsoft-heavy-000.ogg",
+        "author": "Kenney",
+        "license": "CC0 1.0",
+        "licence_seen": "CC0 1.0",
+        "source_url": "https://kenney.nl/assets/impact-sounds",
+        "download_url": "https://kenney.nl/assets/impact-sounds",
+        "input": "Bundled sound-effects kit"
+      },
+      "duration_s": 0.522,
+      "integrated_lufs": -21.6,
+      "true_peak_dbfs": -3.4
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/vehicle/bike-freewheel.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping bicycle freewheel ticking while coasting, steady mechanical clicks, no music, no voice, seamless loop",
+        "requested_duration_s": 8
+      },
+      "duration_s": 7.55,
+      "integrated_lufs": -28.4,
+      "true_peak_dbfs": -7.0,
+      "seam": {
+        "seam_rms_diff_db": 0.35,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source"
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/vehicle/car-door.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "car door open and close thunk, interior, no voice",
+        "requested_duration_s": 1.3
+      },
+      "duration_s": 1.128,
+      "integrated_lufs": -26.7,
+      "true_peak_dbfs": -8.0
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/vehicle/car-idle.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping small petrol car engine idle, soft purr, interior perspective, no music, no voice, seamless loop",
+        "requested_duration_s": 8
+      },
+      "duration_s": 7.55,
+      "integrated_lufs": -27.5,
+      "true_peak_dbfs": -14.0,
+      "seam": {
+        "seam_rms_diff_db": 1.97,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source"
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/vehicle/dismount-scooter.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "electric scooter kickstand click and power down, no voice",
+        "requested_duration_s": 0.9
+      },
+      "duration_s": 0.159,
+      "integrated_lufs": -70.0,
+      "true_peak_dbfs": -3.6
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/vehicle/dismount.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "bicycle stand click and foot on pavement, dismounting, no voice",
+        "requested_duration_s": 0.9
+      },
+      "duration_s": 0.608,
+      "integrated_lufs": -28.0,
+      "true_peak_dbfs": -3.6
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/vehicle/mount-scooter.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "electric scooter kickstand click and wake beep, no voice",
+        "requested_duration_s": 0.9
+      },
+      "duration_s": 0.483,
+      "integrated_lufs": -22.9,
+      "true_peak_dbfs": -3.3
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/vehicle/mount.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "bicycle chain and stand click, mounting bike, mechanical clunk, no voice",
+        "requested_duration_s": 0.9
+      },
+      "duration_s": 0.592,
+      "integrated_lufs": -23.1,
+      "true_peak_dbfs": -3.8
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/vehicle/scooter-whirr.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping quiet electric scooter motor whirr, smooth electric hum, no music, no voice, seamless loop",
+        "requested_duration_s": 8
+      },
+      "duration_s": 7.55,
+      "integrated_lufs": -27.3,
+      "true_peak_dbfs": -13.0,
+      "seam": {
+        "seam_rms_diff_db": 1.16,
+        "seam_sample_jump": 0.0
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source"
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/weather/evening.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "evening city hush transition, gentle low swell and distant calm traffic, no music, no voice",
+        "requested_duration_s": 2.5
+      },
+      "duration_s": 2.139,
+      "integrated_lufs": -24.8,
+      "true_peak_dbfs": -11.4
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/weather/weather.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "weather change swell, soft wind gust and light rain shimmer, no music, no voice",
+        "requested_duration_s": 2.2
+      },
+      "duration_s": 1.025,
+      "integrated_lufs": -23.8,
+      "true_peak_dbfs": -12.0
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/weather/wind.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping London wind through city streets and trees, moderate gusts, no rain, no music, no voice, seamless loop",
+        "requested_duration_s": 12,
+        "derived_from": "ambience/weather/wind.mp3",
+        "edit": "excerpt from original source, high-pass and swell envelope"
+      },
+      "duration_s": 2.1,
+      "integrated_lufs": -51.7,
+      "true_peak_dbfs": -33.2
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/baker-street.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "unverified",
+        "source_url": "https://github.com/Rail-Announcements/tfl-jubilee-line/tree/37028373d915967a6a10d876d9a73d449cc87322/2019%20Renamed"
+      },
+      "duration_s": 0.836,
+      "integrated_lufs": -17.4,
+      "true_peak_dbfs": -1.6
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/bermondsey.mp3",
+      "loop": false,
+      "source": {
+        "type": "macos-say",
+        "model": "Existing macOS British English voices",
+        "license": "original project announcement; unchanged"
+      },
+      "duration_s": 1.026,
+      "integrated_lufs": -25.2,
+      "true_peak_dbfs": -8.4
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/bond-street-change.mp3",
+      "loop": false,
+      "source": {
+        "type": "macos-say",
+        "model": "Existing macOS British English voices",
+        "license": "original project announcement; unchanged"
+      },
+      "duration_s": 1.847,
+      "integrated_lufs": -23.2,
+      "true_peak_dbfs": -8.1
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/bond-street.mp3",
+      "loop": false,
+      "source": {
+        "type": "macos-say",
+        "model": "Existing macOS British English voices",
+        "license": "original project announcement; unchanged"
+      },
+      "duration_s": 1.05,
+      "integrated_lufs": -26.8,
+      "true_peak_dbfs": -9.6
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/canada-water-change.mp3",
+      "loop": false,
+      "source": {
+        "type": "macos-say",
+        "model": "Existing macOS British English voices",
+        "license": "original project announcement; unchanged"
+      },
+      "duration_s": 1.986,
+      "integrated_lufs": -22.9,
+      "true_peak_dbfs": -6.8
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/canada-water.mp3",
+      "loop": false,
+      "source": {
+        "type": "macos-say",
+        "model": "Existing macOS British English voices",
+        "license": "original project announcement; unchanged"
+      },
+      "duration_s": 1.095,
+      "integrated_lufs": -22.6,
+      "true_peak_dbfs": -7.4
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/canary-wharf-change.mp3",
+      "loop": false,
+      "source": {
+        "type": "macos-say",
+        "model": "Existing macOS British English voices",
+        "license": "original project announcement; unchanged"
+      },
+      "duration_s": 2.276,
+      "integrated_lufs": -23.1,
+      "true_peak_dbfs": -7.7
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/canary-wharf.mp3",
+      "loop": false,
+      "source": {
+        "type": "macos-say",
+        "model": "Existing macOS British English voices",
+        "license": "original project announcement; unchanged"
+      },
+      "duration_s": 1.235,
+      "integrated_lufs": -22.1,
+      "true_peak_dbfs": -7.7
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/connections.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "unverified",
+        "source_url": "https://github.com/Rail-Announcements/tfl-jubilee-line/tree/37028373d915967a6a10d876d9a73d449cc87322/2019%20Renamed"
+      },
+      "duration_s": 4.952,
+      "integrated_lufs": -15.0,
+      "true_peak_dbfs": -2.7
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/dollis-hill.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "unverified",
+        "source_url": "https://github.com/Rail-Announcements/tfl-jubilee-line/tree/37028373d915967a6a10d876d9a73d449cc87322/2019%20Renamed"
+      },
+      "duration_s": 0.736,
+      "integrated_lufs": -15.4,
+      "true_peak_dbfs": -2.7
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/doors.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "unverified",
+        "source_url": "https://github.com/Rail-Announcements/tfl-jubilee-line/tree/37028373d915967a6a10d876d9a73d449cc87322/2019%20Renamed"
+      },
+      "duration_s": 2.36,
+      "integrated_lufs": -15.6,
+      "true_peak_dbfs": -1.5
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/finchley-road.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "unverified",
+        "source_url": "https://github.com/Rail-Announcements/tfl-jubilee-line/tree/37028373d915967a6a10d876d9a73d449cc87322/2019%20Renamed"
+      },
+      "duration_s": 0.946,
+      "integrated_lufs": -12.6,
+      "true_peak_dbfs": -3.3
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/gap.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "unverified",
+        "source_url": "https://github.com/Rail-Announcements/tfl-jubilee-line/tree/37028373d915967a6a10d876d9a73d449cc87322/2019%20Renamed"
+      },
+      "duration_s": 3.219,
+      "integrated_lufs": -14.5,
+      "true_peak_dbfs": -2.4
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/green-park-change.mp3",
+      "loop": false,
+      "source": {
+        "type": "macos-say",
+        "model": "Existing macOS British English voices",
+        "license": "original project announcement; unchanged"
+      },
+      "duration_s": 2.822,
+      "integrated_lufs": -22.3,
+      "true_peak_dbfs": -8.0
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/green-park.mp3",
+      "loop": false,
+      "source": {
+        "type": "macos-say",
+        "model": "Existing macOS British English voices",
+        "license": "original project announcement; unchanged"
+      },
+      "duration_s": 1.096,
+      "integrated_lufs": -24.5,
+      "true_peak_dbfs": -10.0
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/here.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "unverified",
+        "source_url": "https://github.com/Rail-Announcements/tfl-jubilee-line/tree/37028373d915967a6a10d876d9a73d449cc87322/2019%20Renamed"
+      },
+      "duration_s": 1.222,
+      "integrated_lufs": -13.2,
+      "true_peak_dbfs": -3.3
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/kilburn.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "unverified",
+        "source_url": "https://github.com/Rail-Announcements/tfl-jubilee-line/tree/37028373d915967a6a10d876d9a73d449cc87322/2019%20Renamed"
+      },
+      "duration_s": 0.593,
+      "integrated_lufs": -13.7,
+      "true_peak_dbfs": -3.1
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/london-bridge-change.mp3",
+      "loop": false,
+      "source": {
+        "type": "macos-say",
+        "model": "Existing macOS British English voices",
+        "license": "original project announcement; unchanged"
+      },
+      "duration_s": 5.353,
+      "integrated_lufs": -22.6,
+      "true_peak_dbfs": -7.0
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/london-bridge.mp3",
+      "loop": false,
+      "source": {
+        "type": "macos-say",
+        "model": "Existing macOS British English voices",
+        "license": "original project announcement; unchanged"
+      },
+      "duration_s": 1.072,
+      "integrated_lufs": -24.2,
+      "true_peak_dbfs": -9.9
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/met-here-baker.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "unverified",
+        "source_url": "https://www.youtube.com/watch?v=0y2HHPzv2a0"
+      },
+      "duration_s": 1.8,
+      "integrated_lufs": -18.7,
+      "true_peak_dbfs": -1.0
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/met-here-finchley.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "CC BY 3.0",
+        "author": "kwahmah_02",
+        "source_url": "https://freesound.org/people/kwahmah_02/sounds/266917/"
+      },
+      "duration_s": 2.14,
+      "integrated_lufs": -20.2,
+      "true_peak_dbfs": -2.4
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/met-here-wembley.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "CC BY 3.0",
+        "author": "kwahmah_02",
+        "source_url": "https://freesound.org/people/kwahmah_02/sounds/266917/"
+      },
+      "duration_s": 2.11,
+      "integrated_lufs": -20.9,
+      "true_peak_dbfs": -2.4
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/met-next-baker.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "unverified",
+        "source_url": "https://www.youtube.com/watch?v=0y2HHPzv2a0"
+      },
+      "duration_s": 4.55,
+      "integrated_lufs": -19.7,
+      "true_peak_dbfs": -4.7
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/met-next-finchley.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "unverified",
+        "source_url": "https://www.youtube.com/watch?v=0y2HHPzv2a0"
+      },
+      "duration_s": 3.43,
+      "integrated_lufs": -19.2,
+      "true_peak_dbfs": -4.2
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/met-next-wembley.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "CC BY 3.0",
+        "author": "kwahmah_02",
+        "source_url": "https://freesound.org/people/kwahmah_02/sounds/266917/"
+      },
+      "duration_s": 2.97,
+      "integrated_lufs": -20.3,
+      "true_peak_dbfs": -2.5
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/met.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "unverified",
+        "source_url": "https://github.com/Rail-Announcements/tfl-jubilee-line/tree/37028373d915967a6a10d876d9a73d449cc87322/2019%20Renamed"
+      },
+      "duration_s": 1.904,
+      "integrated_lufs": -14.2,
+      "true_peak_dbfs": -2.6
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/neasden.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "unverified",
+        "source_url": "https://github.com/Rail-Announcements/tfl-jubilee-line/tree/37028373d915967a6a10d876d9a73d449cc87322/2019%20Renamed"
+      },
+      "duration_s": 0.632,
+      "integrated_lufs": -16.0,
+      "true_peak_dbfs": -3.5
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/next.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "unverified",
+        "source_url": "https://github.com/Rail-Announcements/tfl-jubilee-line/tree/37028373d915967a6a10d876d9a73d449cc87322/2019%20Renamed"
+      },
+      "duration_s": 1.236,
+      "integrated_lufs": -13.6,
+      "true_peak_dbfs": -2.8
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/north-greenwich-change.mp3",
+      "loop": false,
+      "source": {
+        "type": "macos-say",
+        "model": "Existing macOS British English voices",
+        "license": "original project announcement; unchanged"
+      },
+      "duration_s": 4.585,
+      "integrated_lufs": -23.3,
+      "true_peak_dbfs": -7.4
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/north-greenwich.mp3",
+      "loop": false,
+      "source": {
+        "type": "macos-say",
+        "model": "Existing macOS British English voices",
+        "license": "original project announcement; unchanged"
+      },
+      "duration_s": 1.192,
+      "integrated_lufs": -24.8,
+      "true_peak_dbfs": -8.6
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/southwark-change.mp3",
+      "loop": false,
+      "source": {
+        "type": "macos-say",
+        "model": "Existing macOS British English voices",
+        "license": "original project announcement; unchanged"
+      },
+      "duration_s": 2.565,
+      "integrated_lufs": -23.5,
+      "true_peak_dbfs": -7.2
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/southwark.mp3",
+      "loop": false,
+      "source": {
+        "type": "macos-say",
+        "model": "Existing macOS British English voices",
+        "license": "original project announcement; unchanged"
+      },
+      "duration_s": 0.83,
+      "integrated_lufs": -26.7,
+      "true_peak_dbfs": -9.0
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/st-johns-wood.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "unverified",
+        "source_url": "https://github.com/Rail-Announcements/tfl-jubilee-line/tree/37028373d915967a6a10d876d9a73d449cc87322/2019%20Renamed"
+      },
+      "duration_s": 0.957,
+      "integrated_lufs": -12.8,
+      "true_peak_dbfs": -3.0
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/stadium.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "unverified",
+        "source_url": "https://github.com/Rail-Announcements/tfl-jubilee-line/tree/37028373d915967a6a10d876d9a73d449cc87322/2019%20Renamed"
+      },
+      "duration_s": 2.374,
+      "integrated_lufs": -13.2,
+      "true_peak_dbfs": -0.7
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/swiss-cottage.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "unverified",
+        "source_url": "https://github.com/Rail-Announcements/tfl-jubilee-line/tree/37028373d915967a6a10d876d9a73d449cc87322/2019%20Renamed"
+      },
+      "duration_s": 0.904,
+      "integrated_lufs": -15.9,
+      "true_peak_dbfs": -3.6
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/waterloo-change.mp3",
+      "loop": false,
+      "source": {
+        "type": "macos-say",
+        "model": "Existing macOS British English voices",
+        "license": "original project announcement; unchanged"
+      },
+      "duration_s": 6.072,
+      "integrated_lufs": -23.1,
+      "true_peak_dbfs": -6.3
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/waterloo.mp3",
+      "loop": false,
+      "source": {
+        "type": "macos-say",
+        "model": "Existing macOS British English voices",
+        "license": "original project announcement; unchanged"
+      },
+      "duration_s": 0.932,
+      "integrated_lufs": -23.8,
+      "true_peak_dbfs": -10.4
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/wembley-park.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "unverified",
+        "source_url": "https://github.com/Rail-Announcements/tfl-jubilee-line/tree/37028373d915967a6a10d876d9a73d449cc87322/2019%20Renamed"
+      },
+      "duration_s": 0.936,
+      "integrated_lufs": -14.2,
+      "true_peak_dbfs": -0.2
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/west-hampstead-change.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "unverified",
+        "source_url": "https://github.com/Rail-Announcements/tfl-jubilee-line/tree/37028373d915967a6a10d876d9a73d449cc87322/2019%20Renamed"
+      },
+      "duration_s": 3.589,
+      "integrated_lufs": -13.5,
+      "true_peak_dbfs": -0.4
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/west-hampstead.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "unverified",
+        "source_url": "https://github.com/Rail-Announcements/tfl-jubilee-line/tree/37028373d915967a6a10d876d9a73d449cc87322/2019%20Renamed"
+      },
+      "duration_s": 0.755,
+      "integrated_lufs": -16.5,
+      "true_peak_dbfs": -3.2
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/westminster-change.mp3",
+      "loop": false,
+      "source": {
+        "type": "macos-say",
+        "model": "Existing macOS British English voices",
+        "license": "original project announcement; unchanged"
+      },
+      "duration_s": 5.178,
+      "integrated_lufs": -23.3,
+      "true_peak_dbfs": -7.2
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/westminster.mp3",
+      "loop": false,
+      "source": {
+        "type": "macos-say",
+        "model": "Existing macOS British English voices",
+        "license": "original project announcement; unchanged"
+      },
+      "duration_s": 1.096,
+      "integrated_lufs": -26.4,
+      "true_peak_dbfs": -8.9
+    },
+    {
+      "category": "tube-pa",
+      "file": "tube/willesden-green.mp3",
+      "loop": false,
+      "source": {
+        "type": "archive",
+        "license": "unverified",
+        "source_url": "https://github.com/Rail-Announcements/tfl-jubilee-line/tree/37028373d915967a6a10d876d9a73d449cc87322/2019%20Renamed"
+      },
+      "duration_s": 0.91,
+      "integrated_lufs": -13.7,
+      "true_peak_dbfs": -3.3
+    }
+  ]
+}

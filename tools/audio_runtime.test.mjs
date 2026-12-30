@@ -1,0 +1,172 @@
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+import { setImmediate } from 'node:timers/promises';
+
+registerHooks({ resolve(id, ctx, next) {
+  return next(id === 'three' ? new URL('../vendor/three/three.module.min.js', import.meta.url).href : id, ctx);
+} });
+
+class Param {
+  value = 0;
+  setValueAtTime(value) { this.value = value; }
+  setTargetAtTime(value) { this.value = value; }
+  linearRampToValueAtTime(value) { this.target = value; }
+  cancelScheduledValues() {}
+}
+class Node {
+  constructor() {
+    for (const k of ['gain', 'pan', 'threshold', 'knee', 'ratio', 'attack', 'release', 'frequency', 'delayTime', 'playbackRate', 'positionX', 'positionY', 'positionZ']) this[k] = new Param();
+  }
+  connect(node) { (this.outputs ??= []).push(node); return node; }
+  disconnect() { this.outputs = []; }
+}
+class Context {
+  state = 'suspended'; currentTime = 0; destination = new Node(); sources = []; gains = []; panners = [];
+  constructor() { contexts.push(this); }
+  resume() { this.state = 'running'; return Promise.resolve(); }
+  suspend() { this.state = 'suspended'; return Promise.resolve(); }
+  close() { this.state = 'closed'; return Promise.resolve(); }
+  createGain() { const gain = new Node(); this.gains.push(gain); return gain; }
+  createDynamicsCompressor() { return new Node(); }
+  createBiquadFilter() { return new Node(); }
+  createDelay() { return new Node(); }
+  createStereoPanner() { return new Node(); }
+  createPanner() { const panner = new Node(); this.panners.push(panner); return panner; }
+  createBufferSource() {
+    const source = new Node();
+    source.start = time => { source.startTime = time; };
+    source.stop = (time = this.currentTime) => { source.stopTime = time; };
+    this.sources.push(source);
+    return source;
+  }
+  decodeAudioData(src) {
+    return Promise.resolve({ src, duration: src.endsWith('static.mp3') ? .8 : 5, length: 220500, numberOfChannels: 1 });
+  }
+  advance(time) {
+    this.currentTime = time;
+    for (const s of this.sources) {
+      if (s.ended || s.startTime === undefined) continue;
+      if (s.stopTime <= time || (!s.loop && s.startTime + s.buffer.duration <= time)) {
+        s.ended = true; s.onended?.();
+      }
+    }
+  }
+}
+
+const contexts = [], requests = [], pending = new Map(), missing = new Set();
+const response = src => ({ ok: !missing.has(src), status: 404, arrayBuffer: async () => src });
+globalThis.window = { AudioContext: Context };
+globalThis.document = new EventTarget();
+document.hidden = false;
+globalThis.fetch = async src => {
+  assert.match(src, /^assets\/audio\//, 'Audio never fetches a network stream');
+  requests.push(src);
+  if (pending.has(src)) await pending.get(src);
+  return response(src);
+};
+
+const audio = await import('../src/sounds.js');
+const radio = await import('../src/radio.js');
+const { NpcChatter, WORLD_EXCHANGES } = await import('../src/npcChatter.js');
+const { BootScene } = await import('../src/scenes/BootScene.js');
+const click = audio.SOUNDS.click.src;
+const clickCount = ctx => ctx.sources.filter(s => s.buffer?.src === click).length;
+
+// Cold startup has no blocked AudioContext or asset requests. Unlock on input;
+// cancellation and updates must reach a loop that is still decoding.
+audio.soundAmbient('street');
+audio.sound('click');
+assert.equal(contexts.length, 0);
+assert.equal(requests.length, 0);
+assert.ok(audio.soundUnlock());
+const ctx = contexts.at(-1);
+const asset = audio.SOUNDS.carIdle.src;
+let unblock;
+pending.set(asset, new Promise(resolve => { unblock = resolve; }));
+const abandoned = audio.soundLoop('carIdle', 'car', 'sfx', .001);
+audio.soundStop('car');
+const live = audio.soundLoop('carIdle', 'car', 'sfx', .001);
+audio.soundUpdate('car', { volume: .3, playbackRate: 1.2 });
+unblock(); pending.delete(asset);
+assert.equal(await abandoned, null);
+assert.ok(await live);
+const engine = ctx.sources.filter(s => s.buffer.src === asset);
+assert.equal(engine.length, 1);
+assert.equal(engine[0].playbackRate.value, 1.2);
+assert.equal(engine[0].outputs[0].gain.value, .3);
+audio.soundStop('car');
+assert.equal(engine[0].stopTime, ctx.currentTime);
+
+// A fast zone crossing cannot leave a late-decoding weather bed behind.
+audio.soundAmbient({ zone: 'street', weather: 'rain' });
+audio.soundAmbient({ zone: 'suite' });
+await setImmediate();
+assert.ok(ctx.sources.some(s => s.buffer.src === audio.SOUNDS['ambient-suite'].src));
+assert.ok(!ctx.sources.some(s => s.buffer.src === audio.SOUNDS['ambient-rain'].src));
+
+// The radio skips a failed ident, starts the available programme, and remembers
+// a tuner choice independently for two shops sharing the outlet default.
+assert.equal(radio.radioContext({ roomId: 'scape-common', spec: { suite: true, amenity: true } }), 'common');
+assert.equal(radio.radioContext({ roomId: 'raffles', inCourtyard: true }), null);
+assert.equal(radio.radioContext({ roomId: 'station', tubeMode: 'platform' }), null);
+assert.equal(radio.radioStation('novotel').id, 'chill');
+const travel = radio.RADIO_STATIONS.find(s => s.id === 'travel');
+missing.add(travel.ident);
+const warn = console.warn;
+console.warn = (...args) => { if (!String(args[0]).includes(travel.ident)) warn(...args); };
+radio.radioUnlock(); radio.radioPlayback('station');
+await setImmediate(); radio.radioUpdate();
+assert.ok(ctx.sources.some(s => s.buffer.src === travel.tracks[0]));
+ctx.advance(4.9); radio.radioUpdate(); await setImmediate(); radio.radioUpdate();
+assert.ok(ctx.sources.some(s => s.buffer.src === travel.tracks[1]));
+console.warn = warn;
+radio.radioPlayback('outlet', 'shop-A');
+assert.equal(radio.radioCycle().id, 'travel');
+radio.radioPlayback('outlet', 'shop-B');
+assert.equal(radio.radioStation().id, 'outlet');
+radio.radioPlayback(null);
+radio.radioPlayback('outlet', 'shop-A');
+assert.equal(radio.radioStation().id, 'travel');
+const order = Array.from({ length: 7 }, () => radio.radioCycle().id);
+assert.deepEqual(order, ['chill', 'ldn19', 'raffles', 'boxpark', 'market', 'outlet', 'travel']);
+const stationRequest = radio.radioStation();
+const pendingCount = ctx.sources.length;
+radio.radioPlayback(null);
+await setImmediate(); radio.radioUpdate();
+assert.equal(ctx.sources.length, pendingCount, `Late assets from ${stationRequest.id} should not start after exit`);
+
+// Chatter follows ordered lines and hands back the mix; opening a menu or PA
+// interrupts it without allowing another line or hidden caption to leak.
+const heard = [];
+const chatter = new NpcChatter({ onCaption: cue => heard.push(cue.speaker) });
+const area = { zone: 'boxpark', anchor: { x: 1, y: 1.6, z: 2 } };
+const lines = WORLD_EXCHANGES.find(e => e.id === 'boxpark').lines;
+chatter.update(8, { ...area, menuOpen: true });
+await setImmediate(); assert.deepEqual(heard, []);
+chatter.update(6, area);
+await setImmediate(); assert.deepEqual(heard, [lines[0].speaker]);
+assert.equal(audio.busGain('radio'), .9 * .4);
+ctx.advance(10.2); chatter.update(.1, area); await setImmediate();
+assert.deepEqual(heard, lines.map(l => l.speaker));
+await audio.playPA(['gap']);
+assert.equal(chatter.playing, false);
+assert.ok(audio.busGain('music') < .5);
+audio.silencePA(); assert.equal(audio.busGain('music'), .85);
+chatter.dispose();
+
+document.hidden = true; document.dispatchEvent(new Event('visibilitychange'));
+assert.equal(ctx.state, 'suspended');
+audio.sound('click'); await setImmediate(); assert.equal(clickCount(ctx), 0);
+document.hidden = false; document.dispatchEvent(new Event('visibilitychange'));
+assert.equal(ctx.state, 'running');
+audio.sound('click'); await setImmediate(); assert.equal(clickCount(ctx), 1);
+radio.radioDispose(); audio.soundDispose();
+assert.equal(ctx.state, 'closed');
+assert.equal(radio.radioStation('outlet').id, 'outlet');
+assert.ok(audio.soundUnlock());
+audio.sound('click'); await setImmediate();
+assert.equal(clickCount(contexts.at(-1)), 1);
+assert.equal(clickCount(ctx), 1);
+audio.soundDispose();
+assert.equal(typeof BootScene.prototype.update, 'function');
+console.log('Audio runtime checks passed: unlock, asynchronous loops, weather changes, radio tuning, voice order, PA priority, visibility and restart.');
