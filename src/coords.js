@@ -153,6 +153,14 @@ export function terrainY(x, s) {
   const lateralSlope = -0.35 * smoothstep(24, 180, Math.abs(x)) * Math.exp(-sq((s - 340) / 220));
   y += lateralSlope;
 
+  // Estimated North End Road / Felda approach relief, not surveyed spot levels.
+  // Keep the underpass floor low; rise gently away from its south mouth,
+  // then blend back into the Fulton valley. Roads and foundations use this
+  // same surface, so the visual slope and the walker's floor stay aligned.
+  const feldaRise = smoothstep(25, 85, -x) * (1 - smoothstep(185, 245, -x));
+  const feldaRun = smoothstep(35, 75, s) * (1 - smoothstep(165, 215, s));
+  y += 1.4 * feldaRise * feldaRun;
+
   // Bridge Road (A4089) elevated crossing (s in -27..0) & open-air railway cutting (s < -27)
   if (s < 19) {
     const bridgeRamp = s <= 0 ? 1.0 : Math.pow(Math.max(0, 1 - s / 16.5), 1.45);

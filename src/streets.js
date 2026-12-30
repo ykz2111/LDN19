@@ -18,7 +18,9 @@ const roads = [
   // Wembley Park Drive (A4089) runs south-west past the Stadium Retail Park and
   // McDonald's; the surveyed polyline follows OSM ways 43307988 / 326748223-6.
   ['Wembley Park Drive', 10, [[49.5, 50.0], [78.2, 71.5], [94.6, 83.5], [106.6, 91.5], [151.7, 101.3], [293.7, 112.9], [390.0, 122.1]], 10.6],
-  ['North End Road', 7, [[-7, 21], [-42, 45], [-92, 77], [-117, 109], [-137, 138], [-144, 149], [-149, 156], [-151, 171], [-174, 179]]],
+  // Leave the south mouth of Bobby Moore Bridge before turning east toward
+  // Felda. The former diagonal from (-7,21) crossed its mosaic abutment.
+  ['North End Road', 7, [[-7, 44], [-24, 44], [-42, 45], [-92, 77], [-117, 109], [-137, 138], [-144, 149], [-149, 156], [-151, 171], [-174, 179]]],
   ['Albion Way', 6, [[-151, 171], [-149, 190], [-149, 234]]],
   ['Fulton Road', 8, [[-174, 236], [-149, 234], [-102, 230], [0, 230], [169, 229], [186, 226], [230, 202]]],
   ['Empire Way', 11, [[176, 155], [211, 194], [231, 217], [249, 240], [286, 293], [307, 328], [336, 372]]],
