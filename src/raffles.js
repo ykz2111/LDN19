@@ -706,10 +706,188 @@ function cycleRack(k, x, s) {
   k.solid(x, s, 1.15, 3.2);
 }
 
+// Procedural blue powder-coated steel laser-cut London & Wembley cityscape
+// screen and glass-and-steel courtyard pergola (iQ Sterling Court P2-2).
+function cityscapeScreenMaterial(k) {
+  const mat = k.print(1024, 512, (g, w, h) => {
+    g.fillStyle = '#1b5f9e';
+    g.fillRect(0, 0, w, h);
+    // Solid outer laser-cut mounting frame
+    g.globalCompositeOperation = 'destination-out';
+    // Upper sky band cut away above the London skyline silhouette, bridged by
+    // fine laser-cut vertical retention ribs so steel never floats visually.
+    g.fillRect(36, 36, w - 72, 236);
+    g.globalCompositeOperation = 'source-over';
+    g.fillStyle = '#1b5f9e';
+    // Vertical retention filigree ribs across the open sky band
+    for (let rx = 64; rx < w - 48; rx += 44) g.fillRect(rx, 36, 4, 240);
+    // Wembley Stadium arch spanning left horizon
+    g.lineWidth = 13;
+    g.strokeStyle = '#1b5f9e';
+    g.beginPath();
+    g.arc(178, 305, 132, Math.PI * 1.12, Math.PI * 1.88);
+    g.stroke();
+    g.fillRect(58, 236, 240, 44);
+    // Elizabeth Tower (Big Ben)
+    g.fillRect(318, 128, 42, 152);
+    g.beginPath();
+    g.moveTo(314, 128); g.lineTo(339, 76); g.lineTo(364, 128);
+    g.closePath(); g.fill();
+    // London Eye wheel & A-frame
+    g.lineWidth = 10;
+    g.beginPath(); g.arc(462, 186, 76, 0, Math.PI * 2); g.stroke();
+    g.lineWidth = 4;
+    for (let a = 0; a < 12; a++) {
+      const ang = (a / 12) * Math.PI * 2;
+      g.beginPath();
+      g.moveTo(462, 186);
+      g.lineTo(462 + Math.cos(ang) * 76, 186 + Math.sin(ang) * 76);
+      g.stroke();
+    }
+    g.lineWidth = 9;
+    g.beginPath(); g.moveTo(418, 276); g.lineTo(462, 186); g.lineTo(506, 276); g.stroke();
+    // St Paul's dome
+    g.beginPath(); g.arc(604, 224, 52, Math.PI, 0); g.fill();
+    g.fillRect(548, 222, 112, 56);
+    g.fillRect(596, 146, 16, 30);
+    // 30 St Mary Axe (Gherkin)
+    g.beginPath();
+    g.ellipse(716, 214, 34, 86, 0, Math.PI, 0);
+    g.fill();
+    g.fillRect(682, 212, 68, 66);
+    // The Shard tapered spire
+    g.beginPath();
+    g.moveTo(796, 276); g.lineTo(824, 62); g.lineTo(836, 84); g.lineTo(858, 276);
+    g.closePath(); g.fill();
+    // One Canada Square + pyramid cap
+    g.fillRect(888, 134, 72, 144);
+    g.beginPath();
+    g.moveTo(888, 134); g.lineTo(924, 96); g.lineTo(960, 134);
+    g.closePath(); g.fill();
+
+    // Laser-cut window perforations punched out of the lower skyline mass
+    g.globalCompositeOperation = 'destination-out';
+    // Clock dial on Elizabeth Tower
+    g.beginPath(); g.arc(339, 154, 11, 0, Math.PI * 2); g.fill();
+    // Stadium bowl slots
+    for (let sx = 76; sx <= 276; sx += 24) g.fillRect(sx, 250, 13, 18);
+    // City window matrix across lower skyline plinth
+    for (let row = 0; row < 6; row++) {
+      for (let col = 0; col < 28; col++) {
+        if ((row * 5 + col * 3) % 4 === 0) continue;
+        g.fillRect(56 + col * 33, 294 + row * 28, 18, 16);
+      }
+    }
+    // Gherkin diamond lattice cutouts
+    for (let gy = 156; gy <= 248; gy += 22) {
+      for (let gx = 696; gx <= 732; gx += 18) g.fillRect(gx, gy, 9, 11);
+    }
+    // Canary Wharf tower window strips
+    for (let cy = 148; cy <= 256; cy += 18) {
+      g.fillRect(900, cy, 18, 9);
+      g.fillRect(930, cy, 18, 9);
+    }
+  });
+  mat.alphaTest = 0.45;
+  mat.side = THREE.DoubleSide;
+  mat.roughness = 0.38;
+  mat.metalness = 0.45;
+  return mat;
+}
+
+function addCityscapeScreenBay(k, screenMat, x, s, width, yaw = Math.PI / 2) {
+  const { box, panel, m } = k;
+  const blueFrame = 0x164c82;
+  const darkBase = 0x222930;
+  const alongS = Math.abs(Math.sin(yaw)) > 0.7;
+  const spanX = alongS ? 0.09 : width;
+  const spanS = alongS ? width : 0.09;
+  // Steel posts & plinth shoes
+  for (const dir of [-1, 1]) {
+    const px = x + (alongS ? 0 : dir * (width / 2 + 0.04));
+    const ps = s + (alongS ? dir * (width / 2 + 0.04) : 0);
+    box(darkBase, px, 0.025, ps, 0.16, 0.05, 0.16);
+    box(blueFrame, px, 1.16, ps, 0.075, 2.28, 0.075);
+  }
+  box(blueFrame, x, 2.28, s, spanX, 0.065, spanS);
+  box(blueFrame, x, 0.18, s, spanX, 0.055, spanS);
+  panel(screenMat, x, 1.23, s, width - 0.04, 2.04, yaw);
+  // Subtle warm uplight grazing bar at screen foot
+  box(m.light, x, 0.14, s, alongS ? 0.025 : width * 0.86, 0.016, alongS ? width * 0.86 : 0.025);
+  k.solid(x, s, alongS ? 0.14 : width / 2 + 0.08, alongS ? width / 2 + 0.08 : 0.14);
+}
+
+function buildSterlingPergola(k, screenMat, start) {
+  const { box, rod, m } = k;
+  const steel = 0x242d35;
+  const trim = 0x36434e;
+  const halfX = 4.22;
+  // Post rows leave a full 6.0 m unobstructed cross-corridor at s = start + 20.0 (26.3)
+  // for the Block A (west) and Block B (east) glazed wing entrances.
+  const postOffsets = [16.4, 22.8, 29.2];
+  const s0 = start + postOffsets[0] - 0.45;
+  const s1 = start + postOffsets[2] + 0.45;
+  const spanS = s1 - s0;
+  const midS = (s0 + s1) / 2;
+  const topY = 3.04;
+
+  for (const off of postOffsets) {
+    const ps = start + off;
+    for (const side of [-1, 1]) {
+      const px = side * halfX;
+      box(0x1b2127, px, 0.024, ps, 0.24, 0.048, 0.24);
+      box(steel, px, topY / 2, ps, 0.13, topY, 0.13);
+      // Architectural corner gusset brackets
+      rod(trim, px, topY - 0.46, ps, px - side * 0.42, topY - 0.06, ps, 0.022);
+      k.solid(px, ps, 0.16, 0.16);
+    }
+    // Primary transverse portal I-beam
+    box(steel, 0, topY + 0.08, ps, halfX * 2 + 0.32, 0.16, 0.13);
+  }
+
+  // Longitudinal edge girders & intermediate glass-support purlins
+  for (const side of [-1, 1]) {
+    box(steel, side * halfX, topY + 0.08, midS, 0.14, 0.16, spanS);
+  }
+  for (const px of [-2.8, -1.4, 0, 1.4, 2.8]) {
+    box(trim, px, topY + 0.15, midS, 0.06, 0.08, spanS - 0.12);
+  }
+
+  // Transverse secondary rafters, ceramic-frit glass roof panels & warm LED soffit strips
+  for (let rs = s0 + 0.55; rs <= s1 - 0.45; rs += 1.12) {
+    box(trim, 0, topY + 0.18, rs, halfX * 2 + 0.1, 0.055, 0.055);
+  }
+  for (let bi = 0; bi < 2; bi++) {
+    const bayS0 = start + postOffsets[bi];
+    const bayS1 = start + postOffsets[bi + 1];
+    const bayMid = (bayS0 + bayS1) / 2;
+    const bayLen = bayS1 - bayS0 - 0.16;
+    for (const gx of [-3.5, -2.1, -0.7, 0.7, 2.1, 3.5]) {
+      box(m.glass, gx, topY + 0.215, bayMid, 1.32, 0.024, bayLen);
+    }
+    // Integrated warm linear soffit LED channels along inner beams
+    for (const lx of [-2.8, 2.8]) {
+      box(m.light, lx, topY + 0.095, bayMid, 0.036, 0.018, bayLen * 0.9);
+    }
+  }
+  k.shadow(0, midS, halfX * 2 + 0.8, spanS + 0.6, 0.026);
+
+  // Paired blue laser-cut London cityscape privacy/wind screens integrated into
+  // the north & south outer bays of the pergola, plus a signature screen bay
+  // framing the east lawn terrace on arrival from reception.
+  for (const side of [-1, 1]) {
+    addCityscapeScreenBay(k, screenMat, side * halfX, start + 17.55, 1.95, Math.PI / 2);
+    addCityscapeScreenBay(k, screenMat, side * halfX, start + 28.05, 1.95, Math.PI / 2);
+  }
+  addCityscapeScreenBay(k, screenMat, 5.46, start + 7.82, 3.2, Math.PI / 2);
+}
+
 export function rafflesGarden(group, S, obstacles, start) {
   const k=fittings(S), { box, solid, m }=k;
   tennis(k,1.54,start+7.61);
   shelter(k,-2.36,start+7.96);
+  const screenMat = cityscapeScreenMaterial(k);
+  buildSterlingPergola(k, screenMat, start);
 
   const locations=[
     [-2.35,start+5.25,1.92,0.48,'cherry'],
