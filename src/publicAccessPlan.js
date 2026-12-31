@@ -105,6 +105,12 @@ export const PUBLIC_ROOMS = {
     origin:[16600,0],width:18,depth:32,height:10.5,rot:0,entryX:0,entryS:2,entryYaw:0,
     representative:true,pace:2.4,floor:'stone',floorTint:0xb6b0a3,wall:0xeae5db,
     accent:0x8a6c50,kind:'church',note:'Representative Wren nave with galleries and chancel from the Grade I listing. Dimensions and furnishings are estimates. F returns to Piccadilly.'
+  },
+  'southwark-park-pavilion':{
+    name:'Southwark Park Pavilion · Café & Lake Gallery',tag:'PARK CAFÉ & GALLERY · ESTIMATED VISITOR LAYOUT',
+    origin:[17000,0],width:24,depth:26,height:4.6,rot:0,entryX:0,entryS:2,entryYaw:0,
+    representative:true,pace:2.4,floor:'granite',floorTint:0xc4beb2,wall:0xede8dc,
+    accent:0x4f7553,kind:'park-pavilion',note:'Representative park café and Lake Gallery exhibition space from Southwark Park records. Dimensions and layout are estimates. F returns to the park.'
   }
 };
 

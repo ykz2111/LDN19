@@ -564,6 +564,42 @@ export function buildPublicRoom(id,surfaces,spec){
     }
     plaque(k,'ST JAMES’S CHURCH · PICCADILLY · 1684',0,9.1,31.7,9,0,'#8a6c50');
     for(const s of [6,13,20,27])ceilingLight(k,0,s,h-.2,3,.2);
+  }else if(spec.kind==='park-pavilion'){
+    // Left wing: Southwark Park Café counter, pastry case and park-view tables.
+    // Central spine x = 0 stays completely clear from entry to the lakeside glazing.
+    counter(k,-7.2,17.8);
+    plaque(k,'SOUTHWARK PARK CAFÉ · TEA & PASTRIES',-7.2,2.95,16.6,6.4,0,'#4f7553');
+    k.ibox('gloss',0x9ac1cf,-5.4,1.22,17.4,1.35,.48,.58);
+    for(let i=0;i<4;i++)k.icyl('satin',0xd9a15b,-5.85+i*.3,1.16,17.4,.09,.07);
+    for(const [tx,ts] of [[-8.2,7.2],[-4.4,7.2],[-8.2,11.8],[-4.4,11.8]]){
+      table(k,tx,ts,1.8);seat(k,tx,ts+1.15);seat(k,tx,ts-1.15,0,true);
+      k.solid(tx,ts,1.1,1.75);
+    }
+    plant(k,-10.6,4.2,1.15);plant(k,10.6,4.2,1.15);
+    // Right wing: Lake Gallery (Southwark Park Galleries) contemporary art displays.
+    plaque(k,'LAKE GALLERY · SOUTHWARK PARK GALLERIES',7.4,3.35,4.6,7.0,0,'#4f7553');
+    const frames=[0x355c7d,0xc06c84,0x6c5b7b,0xd99b52,0x487860];
+    for(let i=0;i<4;i++){
+      const s=7.2+i*4.2;
+      k.ibox('satin',0x2c3238,11.65,2.15,s,.1,1.95,2.45);
+      k.ibox('matte',frames[i%frames.length],11.58,2.15,s,.05,1.68,2.18);
+      k.ibox('glow',0xfff2d6,11.55,3.32,s,.08,.06,1.8);
+    }
+    // Freestanding gallery partition & sculptural plinths off the central aisle
+    k.ibox('matte',0xf4f0e6,6.8,1.7,13.4,4.6,3.4,.28);k.solid(6.8,13.4,2.45,.32);
+    k.ibox('matte',frames[3],6.8,1.85,13.22,2.4,1.5,.05);
+    k.ibox('matte',frames[4],6.8,1.85,13.58,2.4,1.5,.05);
+    for(const [px,ps,col] of [[5.2,7.8,0xb87a4b],[8.6,19.4,0x4c6b78]]){
+      k.ibox('satin',0xe3ddd0,px,.58,ps,.88,1.16,.88);k.solid(px,ps,.58,.58);
+      k.icyl('metal',col,px,1.52,ps,.24,.72);
+    }
+    // Rear lakeside window wall & Ada Salter park heritage board
+    for(const wx of [-6.8,0,6.8]){
+      k.ibox('glow',0xd5e8ee,wx,2.1,25.72,5.6,3.2,.08);
+      k.ibox('metal',0x36444b,wx,2.1,25.68,5.8,.1,0.12);
+    }
+    plaque(k,'ADA SALTER HERITAGE & BOATING LAKE VIEW · EST.',0,3.88,25.55,9.2,0,'#4f7553');
+    for(const s of [6.5,13.0,19.5])ceilingLight(k,0,s,h-.2,5.4,.2);
   }
   if(spec.escalators)escalators(base);
   if(spec.lift?.group==='outlet' && spec.links?.some(link=>link.arrivalFloor>0))plaque(k,'DOWN ESCALATOR · USE ARROW',-8,2.8,5.5,4);
