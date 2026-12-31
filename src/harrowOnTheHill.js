@@ -163,25 +163,31 @@ function departuresTexture() {
     ['CHILT', 'London Marylebone', 'fast service', '6 min', 'Boarding'],
     ['CHILT', 'Aylesbury', 'via Rickmansworth', '15 min', 'On time']
   ];
-  return canvasTexture(1024, 620, (g, w, h) => {
+  return canvasTexture(1280, 360, (g, w, h) => {
     g.fillStyle = '#0a0f16'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#13294b'; g.fillRect(0, 0, w, 74);
-    g.fillStyle = '#9b0058'; g.fillRect(0, 74, w, 6);
-    fitText(g, 'DEPARTURES', 32, 38, 360, 40, '#ffffff', 800, 'left');
-    fitText(g, 'HARROW-ON-THE-HILL', w - 32, 38, 420, 30, '#9fc0e0', 700, 'right');
-    const top = 104, rh = 82;
+    g.fillStyle = '#13294b'; g.fillRect(0, 0, w, 52);
+    g.fillStyle = '#9b0058'; g.fillRect(0, 52, w, 5);
+    fitText(g, 'DEPARTURES', 28, 27, 360, 30, '#ffffff', 800, 'left');
+    fitText(g, 'HARROW-ON-THE-HILL', w - 28, 27, 430, 24, '#9fc0e0', 700, 'right');
+    // Column headings.
+    fitText(g, 'SERVICE', 70, 74, 120, 16, '#7f97ad', 700);
+    fitText(g, 'DESTINATION', 150, 74, 360, 16, '#7f97ad', 700, 'left');
+    fitText(g, 'DETAIL', 560, 74, 300, 16, '#7f97ad', 700, 'left');
+    fitText(g, 'DUE', 980, 74, 120, 16, '#7f97ad', 700);
+    fitText(g, 'STATUS', w - 24, 74, 180, 16, '#7f97ad', 700, 'right');
+    const top = 88, rh = 44;
     rows.forEach((r, i) => {
       const y = top + i * rh;
       g.fillStyle = i % 2 ? '#111a26' : '#0d1520';
-      g.fillRect(0, y, w, rh - 6);
+      g.fillRect(0, y, w, rh - 4);
       const met = r[0] === 'MET';
       g.fillStyle = met ? '#9b0058' : '#1b5fa8';
-      g.fillRect(24, y + 14, 92, rh - 34);
-      fitText(g, r[0], 70, y + rh / 2 - 3, 84, 30, '#ffffff', 800);
-      fitText(g, r[1], 140, y + 28, 360, 34, '#ffffff', 800, 'left');
-      fitText(g, r[2], 140, y + 58, 380, 22, '#93a9bf', 600, 'left');
-      fitText(g, r[3], 600, y + rh / 2 - 3, 130, 30, '#ffcf5c', 800);
-      fitText(g, r[4], w - 30, y + rh / 2 - 3, 200, 26, r[4] === 'Boarding' ? '#7ee08a' : '#a9c4dc', 700, 'right');
+      g.fillRect(20, y + 6, 86, rh - 16);
+      fitText(g, r[0], 63, y + rh / 2 - 2, 80, 22, '#ffffff', 800);
+      fitText(g, r[1], 124, y + rh / 2 - 2, 420, 25, '#ffffff', 800, 'left');
+      fitText(g, r[2], 560, y + rh / 2 - 2, 360, 19, '#93a9bf', 600, 'left');
+      fitText(g, r[3], 980, y + rh / 2 - 2, 120, 24, '#ffcf5c', 800);
+      fitText(g, r[4], w - 24, y + rh / 2 - 2, 190, 20, r[4] === 'Boarding' ? '#7ee08a' : '#a9c4dc', 700, 'right');
     });
   });
 }
@@ -510,12 +516,13 @@ export function buildHarrowOnTheHill(api, k) {
   k.ibox('satin', 0xcbb894, -14.1, HH + .36, -8.5, .3, .34, 13.4);
   k.ibox('satin', 0xcbb894, 14.1, HH + .36, -8.5, .3, .34, 13.4);
 
-  // Open entrance: stone jambs, overhead transom glass and lintel. No collision
-  // is added across the 6.4 m gap, so the walking route stays open.
+  // Open entrance: stone jambs and a lintel. No collision is added across the
+  // 6.4 m gap, so the walking route stays open.
   for (const jx of [-3.25, 3.25]) k.ibox('satin', 0xd8cbb0, jx, 1.5, -2.0, .22, 3.0, .5);
-  k.ibox('gloss', 0x2c4654, 0, 3.72, -2.02, 6.3, .82, .08);
-  for (let mx = -2.4; mx <= 2.4; mx += 1.2) k.ibox('metal', 0x39424a, mx, 3.72, -1.96, .07, .84, .1);
-  k.ibox('satin', 0xd8cbb0, 0, 3.22, -2.0, 6.7, .22, .5);
+  k.ibox('satin', 0xd8cbb0, 0, 3.18, -2.0, 6.7, .24, .5);
+  // Brick infill above the opening (visual only; the doorway collision gap is
+  // full height, so no solid is registered here).
+  k.box(hallBrick, 0, 4.38, -2.0, 6.4, 2.04, .5);
 
   // Flat concrete canopy over the south entrance (visual only; no extra rain
   // zone — the contract's station roof is the booking hall itself).
@@ -526,7 +533,7 @@ export function buildHarrowOnTheHill(api, k) {
     api.solid(cx, 1.2, .16, .16);
   }
   // Entrance fascia + roundel high on the wall, facing the forecourt (+s).
-  k.sign(stationFasciaTexture(), 0, 4.78, -1.72, 9.2, 2.0, PI);
+  k.sign(stationFasciaTexture(), 0, 4.62, -1.72, 9.2, 2.0, PI);
   k.sign(streetNameTexture('COLLEGE ROAD', 'Harrow-on-the-Hill Station'), -10.7, 3.3, -1.7, 3.3, .93, PI);
 
   // Gateline: four pods flanking a clear x -2.2..2.2 central lane.
@@ -582,13 +589,14 @@ export function buildHarrowOnTheHill(api, k) {
   k.sign(shopFasciaTexture('COFFEE & NEWS', 'Espresso · Pastries · Papers', '#5a3020'), -10.8, 2.5, -11.02, 3.8, .66, PI);
   api.solid(-10.8, -12.4, 2.15, 1.25);
 
-  // Hanging double-sided departures board.
+  // Hanging double-sided departures board over the exit lane, readable from
+  // the landing and the gateline.
   const depTex = departuresTexture();
-  k.ibox('metal', 0x141a20, 0, 3.5, -11.4, 7.6, 1.9, .16);
-  // +s face (toward gates/landing) uses ry=PI; -s face uses ry=0.
-  k.sign(depTex, 0, 3.5, -11.3, 7.4, 1.78, PI);
-  k.sign(depTex, 0, 3.5, -11.5, 7.4, 1.78, 0);
-  for (const rx of [-3.4, 3.4]) k.irod('metal', 0x3a4248, rx, 5.35, -11.4, rx, 4.45, -11.4, .03);
+  k.ibox('metal', 0x141a20, 0, 3.75, -4.7, 7.2, 2.05, .16);
+  // -s face (toward landing/gates) uses ry=0; +s face uses ry=PI.
+  k.sign(depTex, 0, 3.75, -4.79, 7.0, 1.97, 0);
+  k.sign(depTex, 0, 3.75, -4.61, 7.0, 1.97, PI);
+  for (const rx of [-3.2, 3.2]) k.irod('metal', 0x3a4248, rx, 5.35, -4.7, rx, 4.8, -4.7, .03);
 
   // Step-free works hoarding in the south-east forecourt corner (fenced).
   k.ibox('satin', 0x0b2a8f, -8.4, 1.25, 1.4, 3.6, 2.5, .16);
@@ -647,10 +655,11 @@ export function buildHarrowOnTheHill(api, k) {
   // Bus station name board on the canopy east fascia.
   k.sign(shopFasciaTexture('HARROW BUS STATION', 'Stands A–D  ·  Countdown', '#c8102e'), -14.2, 4.0, 18, 5.2, .8, -PI / 2);
 
-  // Two parked double-deckers, footprints well clear of pin (-24,18).
+  // Two parked double-deckers, footprints well clear of pin (-24,18). Their
+  // east-facing fronts sit down the aisle the pin's yaw looks along.
   for (const [bx, bs, route, dest] of [
-    [-28, 12, '182', 'Brent Cross'],
-    [-28, 24, '140', 'Heathrow Central']
+    [-25, 12, '182', 'Brent Cross'],
+    [-25, 24, '140', 'Heathrow Central']
   ]) {
     const bus = buildBus(route, dest);
     bus.rotation.y = -PI / 2; // west stand: length along X, front toward +X
@@ -730,6 +739,7 @@ export function buildHarrowOnTheHill(api, k) {
 
   // ---- Distant Harrow Hill wooded ridge + St Mary's spire (non-walkable) --
   // Sunken tracks behind the rear wall.
+  k.ibox('matte', 0x6b5d4f, 0, -1.1, -15.7, 32, 2.2, .5); // retaining wall
   k.ibox('matte', 0x33363a, 0, -2.3, -24, 60, .4, 20);
   for (const tz of [-19, -23, -27]) {
     k.ibox('metal', 0x7c8288, 0, -1.95, tz, 56, .12, .12);

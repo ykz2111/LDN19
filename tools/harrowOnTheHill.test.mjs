@@ -111,8 +111,8 @@ test('bus stands, statue, shopfronts and atrium perimeter block; doors stay open
   assert.ok(place.walkable(0, 88), 'atrium pin open');
 
   // Bus stand footprints (double-decker AABBs) block, canopy columns too.
-  assert.ok(!place.walkable(-28, 12), 'route 182 bus stand blocks');
-  assert.ok(!place.walkable(-28, 24), 'route 140 bus stand blocks');
+  assert.ok(!place.walkable(-25, 12), 'route 182 bus stand blocks');
+  assert.ok(!place.walkable(-25, 24), 'route 140 bus stand blocks');
   assert.ok(!place.walkable(-15.7, 11.6), 'canopy column blocks');
 
   // Katie's Statue granite plinth blocks; the pin beside it stays clear.
