@@ -863,8 +863,8 @@ export function metalJoint() {
     source.start(audio.currentTime + delay);
     source.onended = () => { source.disconnect(); band.disconnect(); gain.disconnect(); };
   };
+  // A single clean clack per rail joint — no double hit, no lingering tail.
   hit(0, 420, 0.72);
-  hit(0.07, 980, 0.48);
 }
 
 // ------------------------------------------------------------------ traction

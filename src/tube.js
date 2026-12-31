@@ -587,6 +587,7 @@ export class Tube {
           : selected && (arrived || m === 'leave' || terminal) ? 'This is ' + PLATFORM_NAMES[this.stop]
           : 'To ' + dest;
         t.setMessage(text);
+        t.setBlind(text);
       }
       if (waiting && !selected) {
         t.car.position.set(trackX(!!i, this.back), 0, -stationS(FINCHLEY));
