@@ -202,7 +202,9 @@ export function createGrade(renderer, readMeter) {
     untilMeter -= dt;
     if ((settings.adaptation || view === 7 || view === 8) && !d.pending && untilMeter <= 0) {
       void measure();
-      untilMeter = .15;
+      // Each meter readback stalls the pipeline until the GPU answers. Eye
+      // adaptation is slow (tau 0.26-1.05 s), so four reads a second are enough.
+      untilMeter = .3;
     }
     if (settings.adaptation && d.luminance) {
       const grey = d.luminance * renderer.toneMappingExposure;

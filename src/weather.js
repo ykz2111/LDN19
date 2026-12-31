@@ -211,7 +211,9 @@ export function createWeather(scene, surfaces, shadows) {
     clock.value+=dt;
     const env=scene.userData.environment, profile=env?.quality;
     const low=profile?.mobile||profile?.preference==='performance'||profile?.level>=2;
-    sky.uniforms.steps.value=env?.fullQuality?64:low?16:32;
+    // 24 steps keep the cloud deck and its silver lining while cutting the
+    // per-pixel 3D march by a quarter on the default profile.
+    sky.uniforms.steps.value=env?.fullQuality?64:low?16:24;
     sky.uniforms.inspection.value=env?.atmosphereView??0;
     sky.uniforms.drift.value.addScaledVector(wind.value,dt*6*(env?.wind??1));
     deck.visible=outdoors||place==='covered'&&env?.mallBlend<1;

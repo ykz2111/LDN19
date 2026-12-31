@@ -180,6 +180,7 @@ export function createCityLighting(renderer) {
   let horizonReady = false;
   let horizonKey = '';
   let pendingHorizon = false;
+  let horizonFrame = 0;
   let lastGridTime = -Infinity;
   let lastGridKey = '';
   const previousCamera = new THREE.Vector3();
@@ -264,19 +265,22 @@ export function createCityLighting(renderer) {
     if (active && detailed) {
       const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
       const gridKey = `${scene.uuid}:${zone}:${env?.destination || ''}:${env?.evening ? 1 : 0}:${env?.cellGen || 0}`;
-      if (lastGridTime === -Infinity || now - lastGridTime > 250 || gridKey !== lastGridKey) {
+      // The CPU grid bake walks every visible triangle. A slower cadence keeps
+      // the world's bounce light fresh without a rebuild hitch every few steps.
+      if (lastGridTime === -Infinity || now - lastGridTime > 700 || gridKey !== lastGridKey) {
         grid.update(scene, camera);
         lastGridTime = now;
         lastGridKey = gridKey;
       }
       gridReady = true;
-      pendingHorizon = true;
+      // The horizon buffer is sampled from the previous frame's copy anyway, so
+      // rendering it at 30 Hz halves its 40-tap cost with no visible change.
+      pendingHorizon = !horizonReady || (horizonFrame++ & 1) === 0;
     } else {
       pendingHorizon = false;
       horizonReady = false;
     }
     uniforms.cityEnabled.value = Boolean(active && detailed && gridReady && horizonReady);
-    if (!uniforms.cityEnabled.value) uniforms.cityGrid.value = grid.texture;
     uniforms.cityGrid.value = grid.texture;
     uniforms.gridOrigin.value = grid.origin;
     uniforms.gridStep.value = grid.step;

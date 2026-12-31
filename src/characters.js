@@ -49,10 +49,10 @@ function sphGeo(r, w = 10, h = 8) {
 function mat(color, roughness = 0.78, metalness = 0.04) {
   const key = `${color}:${roughness}:${metalness}`;
   if (!matCache.has(key)) {
-    const textile = metalness < 0.1 && roughness >= 0.7;
-    matCache.set(key, textile
-      ? new THREE.MeshPhysicalMaterial({ color, roughness, metalness, sheen: 0.45, sheenRoughness: 0.78 })
-      : new THREE.MeshStandardMaterial({ color, roughness, metalness }));
+    // Standard materials: every NPC colour is its own batch, and physical
+    // sheen here multiplies the fragment cost of the whole crowd for a few
+    // pixels of fabric rim light.
+    matCache.set(key, new THREE.MeshStandardMaterial({ color, roughness, metalness }));
   }
   return matCache.get(key);
 }

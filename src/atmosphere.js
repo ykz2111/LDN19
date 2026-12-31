@@ -212,6 +212,7 @@ export function createAtmosphere(renderer) {
   const composite=new THREE.ShaderMaterial({...options,name:'AerialPerspective',fragmentShader:compositeFragment});
   const output=new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType,depthBuffer:false});
   const half=new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType,depthBuffer:false,format:THREE.RGFormat});
+  let shaftFrame=0, shaftTarget=null;
   function resolve(scene,camera,sceneTarget,colorTexture,profile,dt){
     const state=skies.get(scene);
     if(!state||!scene.fog)return colorTexture;
@@ -235,12 +236,18 @@ export function createAtmosphere(renderer) {
       u.splits.value=csm.splits;
       u.cloud.value=sky.cloud.value;
       u.drift.value=sky.drift.value;
-      u.offset.value=(u.offset.value+dt*23.1)%1;
-      half.setSize(Math.ceil(width/2),Math.ceil(height/2));
-      quad.material=shafts;
-      renderer.setRenderTarget(half);
-      renderer.render(quad,view);
-      u.tShafts.value=half.texture;
+      // God rays are a soft half-resolution buffer; refresh them every second
+      // frame and reuse the result between refreshes.
+      const refresh=!shaftTarget||(shaftFrame++&1)===0;
+      if(refresh){
+        u.offset.value=(u.offset.value+dt*23.1)%1;
+        half.setSize(Math.ceil(width/2),Math.ceil(height/2));
+        quad.material=shafts;
+        renderer.setRenderTarget(half);
+        renderer.render(quad,view);
+        shaftTarget=half.texture;
+      }
+      u.tShafts.value=shaftTarget;
     }
     output.setSize(width,height);
     quad.material=composite;

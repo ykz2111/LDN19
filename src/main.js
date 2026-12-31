@@ -13,7 +13,10 @@ import { preloadHeroModels } from './heroProps.js';
 
 const stage = document.getElementById('stage');
 
-const options = { antialias: true, powerPreference: 'high-performance' };
+// The temporal pipeline renders the world into its own 4x MSAA target, so an
+// antialiased canvas would pay for a second multisample buffer that only ever
+// receives one full-screen quad. Plain canvas; the target still antialiases.
+const options = { antialias: false, powerPreference: 'high-performance' };
 const backend = new URLSearchParams(location.search).get('backend');
 async function createRenderer() {
   // WebGL2 is the responsive default; WebGPU remains an explicit option while
