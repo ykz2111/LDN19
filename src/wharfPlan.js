@@ -14,6 +14,18 @@ export const towers = [
   [-105,-81,63,29,90,'Churchill Place'],[155,-82,40,36,95,'Westferry Circus'],
   [-142,28,34,28,151,'10 Upper Bank Street']
 ];
+// A shared position for each recessed lobby light, the reflected pavement
+// wash and the street light pool. The back elevation has smaller wall lights.
+export const podiumHeights = [6.4,6,6,5.8,5.8,5.6,5.6,5.6,5.8];
+export const podiumLights = towers.flatMap(([x,s,w,d,h], index) => {
+  const lamps=[];
+  const ceiling = podiumHeights[index];
+  for(const side of [-1,1]){
+    lamps.push({x:x+side*(h===235?6.5:4.5),s:s+d/2+1.3,y:ceiling-1.22,front:true});
+    lamps.push({x:x+side*w*.25,s:s-d/2-.38,y:ceiling-.96,front:false});
+  }
+  return lamps;
+});
 export const clocks=Array.from({length:6},(_,i)=>[28+i*3,42]);
 export const trees=[];
 for(const x of [-145,-116,-93,-52,-20,26,52,80,113,149])

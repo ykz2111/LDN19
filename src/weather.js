@@ -2,6 +2,7 @@ import { createGroundWeather } from './groundWeather.js';
 import { createOutdoorFinish } from './outdoorFinish.js';
 import { createSky } from './atmosphere.js';
 import { worldEcology } from './ecology.js';
+import { OVERHEAD_SHELTERS } from './districtCells.js';
 import { forecasts } from './forecasts.js';
 import * as THREE from 'three';
 
@@ -30,29 +31,39 @@ function precipitation(clock, snow) {
   }
   const mat = new THREE.ShaderMaterial({
     name:snow?'LondonSnow':'LondonRain',
-    uniforms:{clock, wind:{value:new THREE.Vector2(.42,.91)}, ground:{value:0}, shade:{value:1}, shelterHeight:{value:1e6}, shelter:{value:new THREE.Vector4()}},
+    uniforms:{clock, wind:{value:new THREE.Vector2(.42,.91)}, ground:{value:0}, shade:{value:1},
+      shelterHeight:{value:1e6}, shelter:{value:new THREE.Vector4()},
+      secondRoof:{value:new THREE.Vector4()}, secondHeight:{value:0},
+      ...(snow?{lanterns:{value:Array.from({length:7},()=>new THREE.Vector4(0,0,0,0))}}:{})},
     transparent:true, depthWrite:false, defines:snow?{FLAKES:1}:{},
     vertexShader:`
       #ifdef FLAKES
         attribute vec3 fallSeed;
         varying vec2 flakeUV;
+        varying vec3 flakeLight;
+        uniform vec4 lanterns[7];
       #else
         attribute float tail;
       #endif
-      uniform float clock, ground, shade, shelterHeight;
+      uniform float clock, ground, shade, shelterHeight, secondHeight;
       uniform vec2 wind;
-      uniform vec4 shelter;
+      uniform vec4 shelter, secondRoof;
       varying float opacity;
+      float uncovered(vec3 world,vec4 roof,float height){
+        vec2 edge=abs(world.xz-roof.xy)-roof.zw;
+        return roof.z>0.?smoothstep(.04,.38,max(max(edge.x,edge.y),world.y-height)):1.;
+      }
       void main(){
         #ifdef FLAKES
-          vec3 p=fallSeed;
-          float grain=fract(p.x*37.31+p.z*71.27);
-          float drift=sin(clock*.65+p.y*.25);
-          p+=vec3(wind.x*.62,-.52-grain*.94,wind.y*.62)*clock;
-          p.x+=drift*(1.15-grain*.65);
-          p.y+=.13*sin(clock*1.9+position.x);
-          p.x+=sin(clock*1.55+p.z)*.37;
-          p.z+=cos(clock*1.2+position.x)*.23;
+          // One trajectory per flake, not per vertex. Only the billboard
+          // expansion below depends on a corner of the quad.
+          float grain=fract(fallSeed.x*37.31+fallSeed.z*71.27);
+          float phase=fallSeed.y*1.83+fallSeed.x;
+          float drift=sin(clock*.65+phase);
+          vec3 p=fallSeed+vec3(wind.x*.62,-.48-grain*.81,wind.y*.62)*clock;
+          p.x+=drift*(.87-grain*.48)+sin(clock*1.55+fallSeed.z)*.27;
+          p.y+=.09*sin(clock*1.9+phase);
+          p.z+=.28*cos(clock*1.2+phase);
         #else
           vec3 p=position+vec3(2.4,-12.,.9)*clock;
         #endif
@@ -64,12 +75,20 @@ function precipitation(clock, snow) {
         vec3 world=offset+cameraPosition;
         vec4 eye=vec4(mat3(viewMatrix)*offset,1.);
         float d=length(offset);
-        opacity=shade*smoothstep(.35,1.8,d)*(1.-smoothstep(7.,12.,d))*step(ground,world.y);
-        if(all(lessThan(abs(world.xz-shelter.xy),shelter.zw)) && world.y<shelterHeight) opacity=0.;
+        opacity=shade*smoothstep(.85,2.,d)*(1.-smoothstep(7.,12.,d))*smoothstep(.045,.28,world.y-ground);
+        opacity*=uncovered(world,shelter,shelterHeight)*uncovered(world,secondRoof,secondHeight);
         #ifdef FLAKES
-          eye.xy+=position.xy*(.008+grain*.022);
+          float wash=0.;
+          for(int i=0;i<7;i++){
+            vec3 delta=lanterns[i].xyz-world;
+            wash+=lanterns[i].w*smoothstep(-.4,1.2,delta.y)/(2.+dot(delta,delta));
+          }
+          float lit=1.-exp(-wash);
+          flakeLight=mix(vec3(.48,.62,.84),vec3(1.),smoothstep(.67,1.,shade))+vec3(1.7,.91,.29)*lit;
+          float size=.013+.032*grain*grain;
+          eye.xy+=position.xy*vec2(.86+.14*drift,1.)*size;
           flakeUV=uv;
-          opacity*=.68+.32*grain;
+          opacity*=(.55+.42*grain+.36*lit)*(1.-smoothstep(5.5,7.,abs(offset.y)));
         #endif
         gl_Position=projectionMatrix*eye;
       }`,
@@ -77,10 +96,11 @@ function precipitation(clock, snow) {
       varying float opacity;
       #ifdef FLAKES
         varying vec2 flakeUV;
+        varying vec3 flakeLight;
       #endif
       void main(){
         #ifdef FLAKES
-          gl_FragColor=vec4(1.,.99,1.,opacity*(1.-smoothstep(.15,.5,length(flakeUV-.5)))*.88);
+          gl_FragColor=vec4(flakeLight,opacity*(1.-smoothstep(.12,.5,length(flakeUV-.5)))*.94);
         #else
           gl_FragColor=vec4(.7,.82,.95,opacity*.31);
         #endif
@@ -206,5 +226,33 @@ export function createWeather(scene, surfaces, shadows) {
     if(shelter)u.shelter.value.set(...shelter);
     else u.shelter.value.set(0,0,0,0);
   }
-  return {skyObjects:[deck,rain,snow],light,update,coverage,clock,wind,history,bind:finish.bind,restoreCoverage:history.restore};
+  // Refresh both roof masks and the snow's light sources after the street
+  // lights have been assigned. Don't carry their warmth into B1 or daylight.
+  function syncPrecipitation(camera, lamps) {
+    if (!rain.visible && !snow.visible) return;
+    const u = (snow.visible ? snow : rain).material.uniforms;
+    const primary = u.shelter.value, extra = u.secondRoof.value;
+    extra.set(0,0,0,0);
+    if (camera) {
+      const eye=camera.position;
+      // A 24 m field spans at most two of the mapped roofs (notably the
+      // twin Tower Bridge galleries). Keep both live across the centreline.
+      for (const roof of OVERHEAD_SHELTERS) {
+        if (primary.x===roof.x && primary.y===-roof.s) continue;
+        if (eye.y<roof.minY-1 || eye.y>roof.ceilingY+7 ||
+            Math.abs(eye.x-roof.x)>12.5+roof.halfW || Math.abs(eye.z+roof.s)>12.5+roof.halfD) continue;
+        extra.set(roof.x,-roof.s,roof.halfW,roof.halfD);
+        u.secondHeight.value=roof.ceilingY;
+        break;
+      }
+    }
+    if (!snow.visible) return;
+    const anchors=u.lanterns.value;
+    for (let i=0; i<anchors.length; i++) {
+      const lamp=lamps?.[i];
+      if (lamp?.intensity>0) anchors[i].set(lamp.position.x,lamp.position.y,lamp.position.z,lamp.intensity*.115);
+      else anchors[i].set(0,0,0,0);
+    }
+  }
+  return {skyObjects:[deck,rain,snow],light,update,syncPrecipitation,coverage,clock,wind,history,bind:finish.bind,restoreCoverage:history.restore};
 }

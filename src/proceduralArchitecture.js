@@ -728,7 +728,8 @@ export function createKitPlacements(settings, tiers) {
 
 // ------------------------------------------------ 4. Material-Slot Mesh Writer
 export class KitMeshWriter {
-  constructor() {
+  constructor({ reflected = false } = {}) {
+    this.reflected = reflected;
     this.buffers = Object.fromEntries(
       MATERIAL_SLOTS.map((slot) => [slot, { positions: [], normals: [], uvs: [], colors: [], indices: [] }])
     );
@@ -739,6 +740,9 @@ export class KitMeshWriter {
   appendQuad(slot, pts, rgb = [1, 1, 1], paneUV = null) {
     const buf = this.buffers[slot];
     if (!buf) throw new Error(`Unknown architecture material slot: ${slot}`);
+    // A reflected local frame reverses all faces, not just the front pane.
+    // Pair-swap before computing normals, retaining the bottom-to-top UV order.
+    if (this.reflected) pts = [pts[1], pts[0], pts[3], pts[2]];
     const [p0, p1, p2, p3] = pts;
     const ax = p1[0] - p0[0], ay = p1[1] - p0[1], az = p1[2] - p0[2];
     const bx = p2[0] - p0[0], by = p2[1] - p0[1], bz = p2[2] - p0[2];
@@ -965,7 +969,8 @@ function buildRecessedApertureBay(ctx, opts) {
   const gY0 = sillY + fT, gY1 = headY - fT;
   if (gX1 > gX0 + 0.05 && gY1 > gY0 + 0.05) {
     const gZ = -revealD + 0.022;
-    writer.appendQuad('glass', [[gX0, gY0, gZ], [gX1, gY0, gZ], [gX1, gY1, gZ], [gX0, gY1, gZ]].map(xf), glassTone(seed));
+    const room = roomUV(seed, /office|commercial|theatre/.test(settings.archetype));
+    writer.appendQuad('glass', [[gX0, gY0, gZ], [gX1, gY0, gZ], [gX1, gY1, gZ], [gX0, gY1, gZ]].map(xf), glassTone(seed), room);
     const backZ = -revealD - 0.03;
     writer.appendQuad('metal-dark', [[gX0, gY0, backZ], [gX1, gY0, backZ], [gX1, gY1, backZ], [gX0, gY1, backZ]].map(xf), [0.10, 0.12, 0.15]);
 
@@ -973,7 +978,7 @@ function buildRecessedApertureBay(ctx, opts) {
     if (litHash < 6 && !opts.noNightGlow) {
       const glowSlot = litHash % 3 === 0 ? 'window-cool' : 'window-warm';
       const eZ = gZ + 0.014;
-      writer.appendQuad(glowSlot, [[gX0 + 0.03, gY0 + 0.03, eZ], [gX1 - 0.03, gY0 + 0.03, eZ], [gX1 - 0.03, gY1 - 0.03, eZ], [gX0 + 0.03, gY1 - 0.03, eZ]].map(xf), C_WHITE);
+      writer.appendQuad(glowSlot, [[gX0 + 0.03, gY0 + 0.03, eZ], [gX1 - 0.03, gY0 + 0.03, eZ], [gX1 - 0.03, gY1 - 0.03, eZ], [gX0 + 0.03, gY1 - 0.03, eZ]].map(xf), C_WHITE, room);
     }
   }
 }
@@ -1750,6 +1755,9 @@ export function compileArchitecturePlan(plan, sharedWriter = null) {
 
 // Material resolver preserving Poly Haven POM relief shaders + vertex color modulation
 export function resolveSlotMaterial(S, slot) {
+  // Only the compiled kit writes room-atlas UVs. Keep bespoke lobby glass
+  // and strip lights (which supply a smaller material map) untouched.
+  if (S['room-' + slot]) return S['room-' + slot];
   const base = S[slot] || S.paint;
   if (slot === 'window-warm' || slot === 'window-cool') {
     // Do NOT clone evening window materials because way.js mutates S['window-warm'] / S['window-cool'] directly!
@@ -1799,7 +1807,8 @@ export function districtImpostor(plan, surfaces, level, material) {
     if(level===3)continue;
     for(const edge of t.facadeEdges){
       const face=makeFacadeTransform(settings,t,edge.side,edge.center,t.y0);
-      const n=level===1?Math.max(1,Math.round(edge.length/settings.bayWidth)):1;
+      const bays=Math.max(1,Math.round(edge.length/settings.bayWidth));
+      const n=level===1?bays:1;
       const w=edge.length/n;
       for(let j=0;j<t.floors;j++){
         const y=j*t.floorHeight;
@@ -1808,8 +1817,28 @@ export function districtImpostor(plan, surfaces, level, material) {
           writer.appendLocalBox(slot,face,[u+w*.16,y+t.floorHeight*.24,.01],
             [u+w*.84,y+t.floorHeight*.85,.12],(i+3*j)%7?[.085,.125,.17]:[.22,.245,.26],['front']);
         }
+        // Keep individual occupied rooms at street distances. Never let a
+        // whole low-detail ribbon window become a single glowing strip.
+        if(!surfaces['room-window-warm'])continue;
+        const pitch=edge.length/bays;
+        const floorSeed=settings.seed+Math.round(t.y0+y)*137+Math.round(edge.center*31)+edge.side.charCodeAt(0);
+        for(let i=0;i<bays;i++){
+          const seed=Math.imul(floorSeed+i,0x45d9f3b);
+          if(((seed^(seed>>>16))>>>0)%10>=4)continue;
+          const u=-edge.length/2+i*pitch, l=u+.18*pitch, r=u+.82*pitch;
+          const low=y+t.floorHeight*.26, high=y+t.floorHeight*.83;
+          writer.appendQuad('window-warm',[[l,low,.145],[r,low,.145],[r,high,.145],[l,high,.145]].map(face),
+            C_WHITE,roomUV(seed,/office|commercial|theatre/.test(settings.archetype)));
+        }
       }
     }
   }
-  return new THREE.Mesh(writer.toGeometries()[slot],material);
+  const geo=writer.toGeometries();
+  const shell=new THREE.Mesh(geo[slot],material);
+  if(geo['window-warm']){
+    const panes=new THREE.Mesh(geo['window-warm'],surfaces['room-window-warm']);
+    panes.name='Evening rooms';
+    shell.add(panes);
+  }
+  return shell;
 }

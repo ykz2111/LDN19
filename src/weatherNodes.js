@@ -5,7 +5,7 @@ import * as THREE from 'three/webgpu';
 import {
   attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, cos, dot,
   exp, float, fract, fwidth, getViewPosition, instanceIndex, length, max, min, mix,
-  mod, normalize, positionLocal, pow, screenCoordinate, screenUV, select, sin, smoothstep, sqrt, step,
+  mod, normalize, positionLocal, pow, screenCoordinate, screenUV, select, sin, smoothstep, sqrt,
   texture, texture3D, uniform, uv, varying, vec2, vec3, vec4, If, Fn, Loop
 } from 'three/tsl';
 import { cloudBase, cloudDepth, cloudPeriod, rayleigh } from './atmosphereFields.js';
@@ -15,10 +15,8 @@ const live = (holder, fallback = 0) => uniform(fallback).onRenderUpdate(() => ho
 const vectorUniform = holder => uniform(holder.value);
 
 function shelterMask(world, shelter, shelterHeight) {
-  const inside = vec2(world.x, world.z).sub(vec2(shelter.x, shelter.y)).abs()
-    .lessThan(vec2(shelter.z, shelter.w)).all()
-    .and(world.y.lessThan(shelterHeight));
-  return select(inside, float(0.0), float(1.0));
+  const edge = world.xz.sub(shelter.xy).abs().sub(shelter.zw);
+  return select(shelter.z.greaterThan(0),smoothstep(.04,.38,max(max(edge.x,edge.y),world.y.sub(shelterHeight))),float(1));
 }
 
 function snowNode(source) {
@@ -31,38 +29,44 @@ function snowNode(source) {
   const shelter = vectorUniform(u.shelter);
   const seed = attribute('fallSeed', 'vec3');
   const grain = fract(seed.x.mul(37.31).add(seed.z.mul(71.27)));
-  const drift = sin(clock.mul(0.65).add(seed.y.mul(25)));
+  const phase = seed.y.mul(1.83).add(seed.x);
+  const drift = sin(clock.mul(.65).add(phase));
   const p = vec3(
-    seed.x.add(wind.x.mul(0.62).mul(clock))
-      .add(drift.mul(float(1.15).sub(grain.mul(0.65))))
-      .add(sin(clock.mul(1.55).add(seed.z)).mul(0.37)),
-    seed.y.add(float(-0.52).sub(grain.mul(0.94)).mul(clock))
-      .add(sin(clock.mul(1.9).add(positionLocal.x)).mul(0.13)),
-    seed.z.add(wind.y.mul(0.62).mul(clock))
-      .add(cos(clock.mul(1.2).add(seed.x)).mul(0.23))
+    seed.x.add(wind.x.mul(.62).mul(clock))
+      .add(drift.mul(float(.87).sub(grain.mul(.48))))
+      .add(sin(clock.mul(1.55).add(seed.z)).mul(.27)),
+    seed.y.add(float(-.48).sub(grain.mul(.81)).mul(clock))
+      .add(sin(clock.mul(1.9).add(phase)).mul(.09)),
+    seed.z.add(wind.y.mul(.62).mul(clock))
+      .add(cos(clock.mul(1.2).add(phase)).mul(.28))
   );
   const span = vec3(24, 14, 24);
-  const offset = mod(p.sub(cameraPosition).add(span.mul(0.5)), span).sub(span.mul(0.5)).toVar();
+  const offset = mod(p.sub(cameraPosition).add(span.mul(.5)), span).sub(span.mul(.5)).toVar();
   const world = offset.add(cameraPosition).toVar();
-  const size = float(0.008).add(grain.mul(0.022));
-  const eye = cameraViewMatrix.mul(vec4(offset, 0.0)).xyz
-    .add(vec3(positionLocal.x.mul(size), positionLocal.y.mul(size), 0.0)).toVar();
-  const clip = cameraProjectionMatrix.mul(vec4(eye, 1.0));
+  const size = float(.013).add(grain.mul(grain).mul(.032));
+  const eye = cameraViewMatrix.mul(vec4(offset, 0)).xyz
+    .add(vec3(positionLocal.x.mul(size).mul(drift.mul(.14).add(.86)),positionLocal.y.mul(size),0));
   const d = length(offset);
-  const mask = shelterMask(world, shelter, shelterHeight);
-  const opacity = shade.mul(mask)
-    .mul(smoothstep(0.35, 1.8, d))
-    .mul(float(1.0).sub(smoothstep(7.0, 12.0, d)))
-    .mul(step(ground, world.y))
-    .mul(float(0.68).add(grain.mul(0.32)));
-  const flakeUV = uv();
-  const radial = float(1.0).sub(smoothstep(0.15, 0.5, length(flakeUV.sub(0.5)))).mul(0.88);
-
+  const mask = shelterMask(world,shelter,shelterHeight)
+    .mul(shelterMask(world,vectorUniform(u.secondRoof),live(u.secondHeight)));
+  let wash = float(0);
+  for(const anchor of u.lanterns.value){
+    const lamp=uniform(anchor), delta=lamp.xyz.sub(world);
+    wash=wash.add(lamp.w.mul(smoothstep(-.4,1.2,delta.y)).div(dot(delta,delta).add(2)));
+  }
+  const lit = float(1).sub(exp(wash.negate()));
+  const light = mix(vec3(.48,.62,.84),vec3(1),smoothstep(.67,1,shade)).add(vec3(1.7,.91,.29).mul(lit));
+  const opacity = shade.mul(mask).mul(smoothstep(.85,2,d))
+    .mul(float(1).sub(smoothstep(7,12,d))).mul(smoothstep(.045,.28,world.y.sub(ground)))
+    .mul(float(.55).add(grain.mul(.42)).add(lit.mul(.36)))
+    .mul(float(1).sub(smoothstep(5.5,7,offset.y.abs())));
+  // Evaluate the soft edge per fragment: at all four vertices it is zero.
+  const radial = float(1).sub(smoothstep(.12,.5,length(uv().sub(.5)))).mul(.94);
   const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
   material.name = 'LondonSnow·node';
-  material.vertexNode = clip;
-  material.colorNode = vec4(1.0, 0.99, 1.0, 1.0);
-  material.opacityNode = varying(opacity.mul(radial));
+  material.vertexNode = cameraProjectionMatrix.mul(vec4(eye,1));
+  material.colorNode = varying(light);
+  material.opacityNode = varying(opacity).mul(radial);
   return material;
 }
 
@@ -83,11 +87,12 @@ function rainNode(source) {
   const d = length(rel);
   const eye = cameraViewMatrix.mul(vec4(rel, 0.0)).xyz;
   const clip = cameraProjectionMatrix.mul(vec4(eye, 1.0));
-  const mask = shelterMask(world, shelter, shelterHeight);
+  const mask = shelterMask(world,shelter,shelterHeight)
+    .mul(shelterMask(world,vectorUniform(u.secondRoof),live(u.secondHeight)));
   const opacity = shade.mul(mask)
-    .mul(smoothstep(0.35, 1.8, d))
+    .mul(smoothstep(.85, 2, d))
     .mul(float(1.0).sub(smoothstep(7.0, 12.0, d)))
-    .mul(step(ground, world.y))
+    .mul(smoothstep(.045,.28,world.y.sub(ground)))
     .mul(0.31);
 
   const material = new THREE.LineBasicNodeMaterial({ transparent: true, depthWrite: false });

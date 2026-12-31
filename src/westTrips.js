@@ -768,9 +768,9 @@ export class WestTrips {
     g.release();
     g.game.cameraHistory.cut();
     g.x = origin + (mode < 0 ? (area ? -10 : -27) : 0);
-    g.s = mode < 0 ? (area ? -8 : -6) : 0;
+    g.s = mode < 0 ? (area ? 9 : 9) : 0;
     g.y = g.v = 0;
-    g.yaw = mode < 0 ? Math.PI : 0;
+    g.yaw = 0;
     g.pitch = mode < 0 ? 0 : -.23;
     for (const el of [g.bikeButton, g.scooterButton, g.carButton, g.liftButton, g.tip, g.scooterReadout]) if (el) el.hidden = true;
     g.bar.hidden = false;

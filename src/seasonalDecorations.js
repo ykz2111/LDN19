@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { SEASON_ORDER, resolveSeason } from './seasons.js';
 import { worldEcology } from './ecology.js';
+import { OVERHEAD_SHELTERS } from './districtCells.js';
 
 // Airborne drifting autumn/winter-dieback leaves and spring blossom petals.
 // Particle density follows the continuous phenology state (leafFall / petalFall)
@@ -97,10 +98,15 @@ function updateField(field, camera, ground, elapsed, intensity, shelter, ceiling
     let weight = Math.min(1, density - i) * smooth(y - ground, .09, .65) * (1 - smooth(h, 6.8, 8));
     weight *= 1 - smooth(Math.max(Math.abs(x - eye.x), Math.abs(z - eye.z)), 7, 9);
     weight *= smooth(dummy.position.distanceToSquared(eye), 1, 5);
-    if (shelter) {
-      const outside = Math.max(Math.abs(x - shelter[0]) - shelter[2], Math.abs(z - shelter[1]) - shelter[3], y - ceiling);
-      weight *= smooth(outside, .07, .55);
+    // The nearest roof can change while the particle stays put. Test the
+    // entire field against nearby roofs, including both bridge galleries.
+    let clearance = shelter ? Math.max(Math.abs(x - shelter[0]) - shelter[2], Math.abs(z - shelter[1]) - shelter[3], y - ceiling) : Infinity;
+    for (const roof of OVERHEAD_SHELTERS) {
+      if (y < roof.minY || y > roof.ceilingY + .55) continue;
+      clearance = Math.min(clearance, Math.max(Math.abs(x - roof.x) - roof.halfW,
+        Math.abs(z + roof.s) - roof.halfD, y - roof.ceilingY));
     }
+    weight *= smooth(clearance, .07, .55);
     dummy.scale.setScalar(baseSize * item.size * weight);
     dummy.updateMatrix();
     mesh.setMatrixAt(i, dummy.matrix);

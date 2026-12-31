@@ -32,7 +32,7 @@ export function addStreetLighting(scene, lamps, walls) {
     }
     const reach = Math.hypot(dx,ds);
     posts.push({x,s,y,h,reach,angle:Math.atan2(ds,dx)});
-    lamps.push([x+dx,s+ds,y,y+h,h<6 ? 0xffd49a : 0xffecd0,steps]);
+    lamps.push([x+dx,s+ds,y,y+h,h<6 ? 0xffc28a : 0xffe6c6,steps,Math.atan2(ds,dx)]);
     walls.push([x-.21,x+.21,s-.21,s+.21]);
   }
   for (const road of spans) {
@@ -75,7 +75,7 @@ export function addStreetLighting(scene, lamps, walls) {
   for (const x of [-60,-40,-20,20,40,60]) post(x,630,7,0,1.2,true);
   const steel = new THREE.MeshStandardMaterial({color:0x495362,metalness:.48,roughness:.43});
   const column = new THREE.InstancedMesh(new THREE.CylinderGeometry(.065,.115,1,10),steel,posts.length);
-  const fittings = new THREE.InstancedMesh(new THREE.BoxGeometry(),steel,posts.length*3);
+  const fittings = new THREE.InstancedMesh(new THREE.BoxGeometry(),steel,posts.length*5);
   const t = new THREE.Object3D();
   posts.forEach(({x,s,y,h,reach,angle},i) => {
     function part(mesh,index,along,up,w,height,d) {
@@ -86,9 +86,13 @@ export function addStreetLighting(scene, lamps, walls) {
       mesh.setMatrixAt(index,t.matrix);
     }
     part(column,i,0,h/2,1,h+.36,1);
-    part(fittings,i*3,0,.22,.29,.58,.29);
-    part(fittings,i*3+1,reach/2,h+.12,reach,.095,.105);
-    part(fittings,i*3+2,reach,h+.11,.63,.15,.37);
+    const k=i*5;
+    part(fittings,k,0,.22,.29,.58,.29);
+    part(fittings,k+1,reach/2,h+.12,reach,.095,.105);
+    part(fittings,k+2,reach,h+.11,.63,.15,.37);
+    // Mast collar and recessed rim around the night diffuser.
+    part(fittings,k+3,0,h+.075,.19,.24,.19);
+    part(fittings,k+4,reach,h+.028,.59,.041,.33);
   });
   column.name='street-light-columns';
   fittings.name='street-light-fittings';
@@ -98,28 +102,34 @@ export function addStreetLighting(scene, lamps, walls) {
 // Low-cost spill beyond the real-time lights. Keep the same ground offset
 // across each patch, fading out at steps and retaining walls.
 export function pavementSpill(lamps, material) {
-  const positions=[], colours=[], uv=[], indices=[];
-  const n=8, tint=new THREE.Color();
+  const positions=[], colours=[], indices=[];
+  const n=12, tint=new THREE.Color();
   for (const [x,s,base,y,colour=0xffebcc,skip] of lamps) {
     if (skip) continue;
-    const size=Math.min(37,(y-base)*3.9);
-    tint.setHex(colour);
+    const height=y-base;
+    if(height<=0)continue;
+    const size=Math.min(37,height*3.9);
+    tint.setHex(height>10 ? 0xffead5 : colour);
+    if(height>10)tint.multiplyScalar(.48);
     const origin=groundAt(x,s);
     for (let j=0;j<=n;j++) for (let i=0;i<=n;i++) {
       const px=x+(i/n-.5)*size, ps=s+(j/n-.5)*size;
       const delta=groundAt(px,ps)-origin;
-      const gain=1-THREE.MathUtils.smoothstep(Math.abs(delta),.45,1.1);
+      // Bake the cosine and inverse-square falloff into this sloping grid.
+      // Do not project the lamp's star-shaped lens flare onto the pavement.
+      const d2=(px-x)**2+(ps-s)**2;
+      const edge=THREE.MathUtils.smoothstep(4*d2/(size*size),.34,1);
+      const gain=(1-THREE.MathUtils.smoothstep(Math.abs(delta),.45,1.1))
+        * (1-edge) / (1+d2/(height*height))**1.5;
       const a=positions.length/3, b=a+n+1;
       positions.push(px,base+.075+Math.min(.95,delta),-ps);
       colours.push(tint.r*gain,tint.g*gain,tint.b*gain);
-      uv.push(i/n,j/n);
       if (i<n && j<n) indices.push(a,a+1,b,b,a+1,b+1);
     }
   }
   const geo=new THREE.BufferGeometry();
   geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
   geo.setAttribute('color',new THREE.Float32BufferAttribute(colours,3));
-  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
   geo.setIndex(indices);
   material.vertexColors=true;
   const mesh=new THREE.Mesh(geo,material);

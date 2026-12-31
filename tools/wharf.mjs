@@ -188,7 +188,14 @@ const lobbyGlass=estate.group.getObjectByName('arch:glass');
 const lobbyRay=new T.Raycaster(new T.Vector3(2,1.65,-origin-25),new T.Vector3(0,0,1));
 assert(Math.abs(lobbyRay.intersectObject(lobbyGlass,false)[0].point.z+origin+17.48)<.001,
   'First hit must be the outer skin, not the back of the lobby glass');
+assert.equal(lobbyGlass.material.side,T.FrontSide,'do not hide reversed geometry with double-sided glass');
+assert(lobbyRay.intersectObject(lobbyGlass,false)[0].face.normal.z<-.99);
 const lobbyWarm=estate.group.getObjectByName('arch:window-warm');
+assert(lobbyRay.intersectObject(lobbyWarm,false)[0].distance>lobbyRay.intersectObject(lobbyGlass,false)[0].distance,
+  'reception must sit behind the exterior glazing');
+const soffitRay=new T.Raycaster(new T.Vector3(2,1.65,-origin-18.5),new T.Vector3(0,1,0));
+assert(Math.abs(soffitRay.intersectObject(lobbyWarm,false)[0].point.y-5.23)<.001,
+  'the illuminated soffit must face down toward the pavement');
 assert(lobbyGlass?.isMesh && lobbyGlass.material.transparent && lobbyGlass.material.opacity<.8,
   'Recessed tower lobbies need transparent glazing');
 assert(lobbyWarm?.isMesh && lobbyWarm.geometry.attributes.position.count>800 &&
@@ -200,10 +207,26 @@ assert(spillMesh?.isInstancedMesh && spillMesh.count===gates.length && spillMesh
   'Canopy light spill must reuse one instanced additive quad per gate');
 estate.updateWeather({evening:false,film:0,puddles:0,snow:0,rain:0});
 const dayWarm=lobbyWarm.material.emissiveIntensity;
+const wash=estate.details.getObjectByName('Wharf entrance pools');
+assert(wash.isInstancedMesh && wash.count>0 && !wash.visible);
+const panes=estate.group.getObjectByName('Wharf tower windows').geometry;
+const normals=new Set(),tiles=new Set();
+for(let v=0;v<panes.attributes.position.count;v+=4){
+  const n=panes.attributes.normal;
+  normals.add(`${n.getX(v)},${n.getZ(v)}`);
+  const uv=panes.attributes.uv;
+  tiles.add(`${Math.floor(uv.getX(v)*4)},${Math.floor(uv.getY(v)*4)}`);
+}
+assert.equal(normals.size,4,'lit offices must face all four streets');
+assert.equal(tiles.size,8,'office panes should vary, not repeat one room');
 assert.equal(spillMesh.visible,false);
 estate.updateWeather({evening:true,film:.95,puddles:.7,snow:0,rain:1});
 assert.equal(spillMesh.visible,true);
+assert(wash.visible && wash.material.opacity>.1);
 assert(spillMesh.material.opacity>.1);
+estate.updateWeather({evening:true,mallBlend:1});
+assert(!wash.visible && !spillMesh.visible,'surface pools must not shine into B1');
+estate.updateWeather({evening:true,mallBlend:0});
 assert(lobbyWarm.material.emissiveIntensity>dayWarm*2,'Night lobby glow must brighten visibly');
 estate.updateWeather({evening:false,film:0,puddles:0,snow:0,rain:0});
 estate.dispose();
