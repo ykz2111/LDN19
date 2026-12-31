@@ -7,7 +7,7 @@ export function qualityProfile(mobile, preference='auto', level=0) {
   const maxScale = (mobile ? .90 : 1) - (performance ? .14 : 0);
   return {
     preference, mobile, level, minScale:mobile?.55:.70, maxScale,
-    startScale:preference==='cinematic'?maxScale:Math.min(maxScale,mobile?.78:.92),
+    startScale:preference==='cinematic'?maxScale:Math.min(maxScale,mobile?.84:.96),
     pixelRatio:performance?1:mobile?1.5:2, shadow:low?1024:preference==='cinematic' && level<2?3072:2048,
     shadowInterval:level>=1 ? (low?4:2) : 1,
     maxActors:Math.round((mobile?16:40)*(level>=2?.55:1)*(performance?.75:1)),
@@ -25,7 +25,7 @@ export class AdaptiveQuality {
     this.name=preferences.includes(name)?name:'auto';
     this.profile=qualityProfile(this.mobile,this.name);
     this.scale=this.profile.startScale;
-    this.frames=this.seconds=this.calm=0;
+    this.frames=this.seconds=this.calm=this.slow=0;
   }
   sample(dt) {
     if (!(dt>0) || dt>.25) return false;
@@ -37,14 +37,20 @@ export class AdaptiveQuality {
     const before=this.scale;
     if (mean>(this.mobile?.036:.019)) {
       this.calm=0;
+      if (++this.slow<2) return false;
+      this.slow=0;
       if (before>minScale) this.scale=Math.max(minScale,before-.07);
       else level=Math.min(4,level+1);
     } else if (mean<(this.mobile?.030:.0173)) {
+      this.slow=0;
       if (++this.calm<3) return false;
       this.calm=0;
       if (level>0) level--;
       else this.scale=Math.min(maxScale,before+.05);
-    } else this.calm=0;
+    } else {
+      this.slow=0;
+      this.calm=0;
+    }
     if (level===this.profile.level) return before!==this.scale;
     this.profile=qualityProfile(this.mobile,this.name,level);
     return true;
