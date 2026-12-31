@@ -25,11 +25,11 @@ function mergeParts(parts) {
   for (const part of parts) {
     const g = part.geometry;
     const m = part.matrix || new THREE.Matrix4();
-    const nm = new THREE.Matrix4().copy(m).invert().transpose();
+    const nm = new THREE.Matrix3().getNormalMatrix(m);
     const count = g.attributes.position.count;
     for (let i = 0; i < count; i++) {
       scratchV.fromBufferAttribute(g.attributes.position, i).applyMatrix4(m);
-      scratchN.fromBufferAttribute(g.attributes.normal, i).applyMatrix4(nm).normalize();
+      scratchN.fromBufferAttribute(g.attributes.normal, i).applyNormalMatrix(nm);
       pos.set([scratchV.x, scratchV.y, scratchV.z], off * 3);
       nor.set([scratchN.x, scratchN.y, scratchN.z], off * 3);
       off++;
@@ -53,28 +53,17 @@ function mergeParts(parts) {
 // Forward is +Z, up is +Y. Used for all three species at different scales.
 function birdGeometry() {
   const fuselage = new THREE.SphereGeometry(1, 10, 8);
-  const head = new THREE.SphereGeometry(1, 8, 6);
-  const wing = new THREE.BoxGeometry(1, 0.05, 0.22);
-  const tail = new THREE.BoxGeometry(0.14, 0.14, 0.18);
-  const dihedral = new THREE.Matrix4().makeRotationX(0.22);
+  const head = new THREE.SphereGeometry(0.13, 8, 6);
+  const wing = new THREE.BoxGeometry(0.85, 0.05, 0.22);
+  const tail = new THREE.BoxGeometry(0.22, 0.05, 0.18);
   return mergeParts([
     { geometry: fuselage, matrix: new THREE.Matrix4().makeScale(0.16, 0.12, 0.42) },
-    { geometry: head, matrix: new THREE.Matrix4().makeTranslation(0.34, 0.03, 0).scale(0.13, 0.10, 0.15) },
-    {
+    { geometry: head, matrix: new THREE.Matrix4().makeTranslation(0, 0.03, 0.34) },
+    ...[-1, 1].map(side => ({
       geometry: wing,
-      matrix: new THREE.Matrix4()
-        .makeTranslation(-0.16, 0.05, 0.06)
-        .multiply(dihedral)
-        .scale(0.85, 1, 1),
-    },
-    {
-      geometry: wing,
-      matrix: new THREE.Matrix4()
-        .makeTranslation(0.16, 0.05, 0.06)
-        .multiply(new THREE.Matrix4().makeRotationX(-0.22))
-        .scale(0.85, 1, 1),
-    },
-    { geometry: tail, matrix: new THREE.Matrix4().makeTranslation(-0.38, 0.04, 0) },
+      matrix: new THREE.Matrix4().makeRotationZ(side * 0.22).setPosition(side * 0.47, 0.12, 0.06),
+    })),
+    { geometry: tail, matrix: new THREE.Matrix4().makeTranslation(0, 0.04, -0.38) },
   ]);
 }
 
@@ -91,25 +80,23 @@ const SPECIES = [
 ];
 
 function buildFlock() {
-  const mesh = new THREE.InstancedMesh(birdGeometry(), new THREE.MeshStandardMaterial({ roughness: 0.85 }));
+  const capacity = SPECIES.reduce((sum, species) => sum + species.limit, 0);
+  const mesh = new THREE.InstancedMesh(birdGeometry(), new THREE.MeshStandardMaterial({ roughness: 0.85 }), capacity);
   mesh.name = 'Sky birds';
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   mesh.frustumCulled = false;
   const birds = [];
-  let index = 0;
   for (const s of SPECIES) {
+    const color = new THREE.Color(s.color);
     for (let i = 0; i < s.limit; i++) {
       birds.push({
-        active: false,
-        species: s,
-        offset: index,
+        color,
         angle: Math.random() * Math.PI * 2,
         radius: 22 + Math.random() * 40,
         height: s.height + Math.random() * 18,
         speed: s.speed * (0.6 + Math.random() * 0.8),
         phase: Math.random() * Math.PI * 2,
       });
-      index++;
     }
   }
   return { mesh, birds };
@@ -122,20 +109,19 @@ function buildFlock() {
 function helicopterGeometry() {
   const body = new THREE.CylinderGeometry(0.25, 0.25, 1.6, 10);
   const cockpit = new THREE.SphereGeometry(1, 8, 6);
-  const skid = new THREE.BoxGeometry(1.4, 0.12, 0.28);
-  const rotor = new THREE.BoxGeometry(2.6, 0.04, 0.12);
+  const skid = new THREE.BoxGeometry(0.08, 0.08, 1.4);
+
   const mast = new THREE.CylinderGeometry(0.03, 0.03, 0.5, 6);
   const tail = new THREE.BoxGeometry(0.12, 0.12, 0.9);
   const tailRotor = new THREE.BoxGeometry(0.42, 0.42, 0.05);
   return mergeParts([
-    { geometry: body, matrix: new THREE.Matrix4().makeTranslation(0, 0.28, 0) },
-    { geometry: cockpit, matrix: new THREE.Matrix4().makeTranslation(0.55, 0.42, 0.18).scale(0.35, 0.3, 0.34) },
-    { geometry: skid, matrix: new THREE.Matrix4().makeTranslation(-0.62, -0.4, -0.1) },
-    { geometry: skid, matrix: new THREE.Matrix4().makeTranslation(0.62, -0.4, -0.1) },
-    { geometry: mast, matrix: new THREE.Matrix4().makeTranslation(0, 0.95, 0) },
-    { geometry: rotor, matrix: new THREE.Matrix4().makeTranslation(0, 1.18, 0) },
-    { geometry: tail, matrix: new THREE.Matrix4().makeTranslation(-0.75, 0.34, 0.42) },
-    { geometry: tailRotor, matrix: new THREE.Matrix4().makeTranslation(-0.75, 0.34, 0.92).makeRotationY(Math.PI / 2) },
+    { geometry: body, matrix: new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, 0.28, 0) },
+    { geometry: cockpit, matrix: new THREE.Matrix4().makeScale(0.35, 0.3, 0.34).setPosition(0, 0.32, 0.68) },
+    { geometry: skid, matrix: new THREE.Matrix4().makeTranslation(-0.18, 0, -0.1) },
+    { geometry: skid, matrix: new THREE.Matrix4().makeTranslation(0.18, 0, -0.1) },
+    { geometry: mast, matrix: new THREE.Matrix4().makeTranslation(0, 0.65, 0) },
+    { geometry: tail, matrix: new THREE.Matrix4().makeTranslation(0, 0.34, -1.15) },
+    { geometry: tailRotor, matrix: new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(0, 0.34, -1.55) },
   ]);
 }
 
@@ -145,9 +131,11 @@ function buildHelicopters() {
     const group = new THREE.Group();
     const mesh = new THREE.Mesh(helicopterGeometry(), new THREE.MeshStandardMaterial({ roughness: 0.4 }));
     mesh.castShadow = mesh.receiveShadow = true;
-    group.add(mesh);
+    const rotor = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.04, 0.12), mesh.material);
+    rotor.position.y = 0.9;
+    group.add(mesh, rotor);
     helis.push({
-      group, mesh,
+      group, mesh, rotor,
       active: false, progress: 0, duration: 0, nextAt: 0, pendingGap: 0,
       rotorSpeed: 0,
     });
@@ -166,12 +154,12 @@ function planeGeometry() {
   const tailPlane = new THREE.BoxGeometry(1.5, 0.1, 0.3);
   const engine = new THREE.CylinderGeometry(0.18, 0.18, 0.7, 8);
   return mergeParts([
-    { geometry: fuselage, matrix: new THREE.Matrix4().makeRotationY(Math.PI / 2) },
+    { geometry: fuselage, matrix: new THREE.Matrix4().makeRotationX(Math.PI / 2) },
     { geometry: wing, matrix: new THREE.Matrix4().makeTranslation(0, 0.34, 0.05) },
     { geometry: tailFin, matrix: new THREE.Matrix4().makeTranslation(0, 0.8, -1.62) },
-    { geometry: tailPlane, matrix: new THREE.Matrix4().makeTranslation(0, 0.28, -1.5).makeRotationX(Math.PI / 2) },
-    { geometry: engine, matrix: new THREE.Matrix4().makeTranslation(-1.1, 0.42, 0.28).makeRotationZ(Math.PI / 2) },
-    { geometry: engine, matrix: new THREE.Matrix4().makeTranslation(1.1, 0.42, 0.28).makeRotationZ(-Math.PI / 2) },
+    { geometry: tailPlane, matrix: new THREE.Matrix4().makeTranslation(0, 0.28, -1.5) },
+    { geometry: engine, matrix: new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(-1.1, 0.12, 0.28) },
+    { geometry: engine, matrix: new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(1.1, 0.12, 0.28) },
   ]);
 }
 
@@ -232,33 +220,31 @@ export function createSkyLife(scene) {
   let lastTime = 0;
 
   function updateBirds(dt, camera) {
-    const activity = worldEcology.state?.birdActivity ?? 0;
-    let index = 0;
-    for (const s of SPECIES) {
-      const activeLimit = Math.round(s.limit * activity);
-      for (let i = 0; i < s.limit; i++, index++) {
-        const b = flock.birds[index];
-        const active = i < activeLimit;
-        b.active = active;
-        if (!active) {
-          dummy.scale.setScalar(0);
-        } else {
-          b.angle += dt * b.speed;
-          const bob = Math.sin(lastTime * 1.4 + b.phase) * 1.4;
-          const x = camera.position.x + Math.cos(b.angle) * b.radius;
-          const y = camera.position.y + b.height + bob;
-          const z = camera.position.z + Math.sin(b.angle) * b.radius;
-          target.set(x - Math.sin(b.angle) * 2, y, z + Math.cos(b.angle) * 2);
-          dummy.position.set(x, y, z);
-          dummy.lookAt(target);
-          dummy.rotateZ(Math.sin(b.angle * 0.5 + b.phase) * 0.18);
-          dummy.scale.setScalar(b.species.size);
-        }
+    const activity = worldEcology.birdActivity;
+    let index = 0, visible = 0;
+    for (const species of SPECIES) {
+      const activeLimit = Math.round(species.limit * activity);
+      for (let i = 0; i < activeLimit; i++) {
+        const b = flock.birds[index + i];
+        b.angle += dt * b.speed;
+        const bob = Math.sin(lastTime * 1.4 + b.phase) * 1.4;
+        const x = camera.position.x + Math.cos(b.angle) * b.radius;
+        const y = camera.position.y + b.height + bob;
+        const z = camera.position.z + Math.sin(b.angle) * b.radius;
+        target.set(x - Math.sin(b.angle) * 2, y, z + Math.cos(b.angle) * 2);
+        dummy.position.set(x, y, z);
+        dummy.lookAt(target);
+        dummy.rotateZ(Math.sin(b.angle * 0.5 + b.phase) * 0.18);
+        dummy.scale.setScalar(species.size);
         dummy.updateMatrix();
-        flock.mesh.setMatrixAt(index, dummy.matrix);
+        flock.mesh.setMatrixAt(visible, dummy.matrix);
+        flock.mesh.setColorAt(visible++, b.color);
       }
+      index += species.limit;
     }
+    flock.mesh.count = visible;
     flock.mesh.instanceMatrix.needsUpdate = true;
+    if (flock.mesh.instanceColor) flock.mesh.instanceColor.needsUpdate = true;
     flock.mesh.computeBoundingSphere();
   }
 
@@ -311,8 +297,7 @@ export function createSkyLife(scene) {
       h.group.visible = h.active;
       if (h.active) {
         h.rotorSpeed = (h.rotorSpeed + dt * 14) % (Math.PI * 2);
-        h.mesh.rotation.x = h.rotorSpeed;
-        h.mesh.rotation.z = h.rotorSpeed * 0.15;
+        h.rotor.rotation.y = h.rotorSpeed;
       }
     }
     // Passenger planes.
@@ -335,9 +320,11 @@ export function createSkyLife(scene) {
   }
 
   function dispose() {
+    flock.mesh.dispose();
     flock.mesh.geometry.dispose();
     flock.mesh.material.dispose();
     for (const h of helicopters) {
+      h.rotor.geometry.dispose();
       h.mesh.geometry.dispose();
       h.mesh.material.dispose();
     }

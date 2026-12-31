@@ -218,6 +218,16 @@ assert.equal(contextualChat.run,null,'night-time dialogue should not play during
 contextualChat.update(0,{zone:'boxpark',anchor:{x:1,y:1.6,z:2},evening:true});
 assert.equal(contextualChat.run?.exchangeId,'boxpark');
 contextualChat.stop();contextualChat.cooldown=0;
+const sourcesBeforeRevisit=ctx.sources.length;
+const revisitCaptions=[];
+contextualChat.onCaption=cue=>revisitCaptions.push(cue.text);
+contextualChat.update(0,area);
+await setImmediate();
+assert.equal(contextualChat.run?.exchangeId,'boxpark-b');
+assert.equal(revisitCaptions.length,1);
+assert.notEqual(revisitCaptions[0],lines[0].text);
+assert.equal(ctx.sources.length,sourcesBeforeRevisit,'alternate captions must not replay the original recording');
+contextualChat.stop();contextualChat.cooldown=0;
 contextualChat.update(0,{zone:'thames',anchor:{x:1,y:1.6,z:2},evening:false,weather:{wet:true}});
 assert.equal(contextualChat.run,null,'morning river dialogue should be suppressed in wet weather');
 contextualChat.update(0,{zone:'thames',anchor:{x:1,y:1.6,z:2},evening:false,weather:{wet:false}});

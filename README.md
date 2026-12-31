@@ -1,6 +1,8 @@
-# LDN19 · London Walk & Graphics Engine (Release 1.0)
+# LDN19 · London Walk & Graphics Engine (Release 1.0.3)
 
-**[Play London 1.0 on GitHub Pages](https://ykz2111.github.io/LDN19/)** · [Releases](https://github.com/ykz2111/LDN19/releases)
+**[Play London 1.0.3 on GitHub Pages](https://ykz2111.github.io/LDN19/)** · [Releases](https://github.com/ykz2111/LDN19/releases)
+
+In 1.0.3, the bird flock changes with the seasons and helicopter rotors turn independently. Recorded conversations play first. On return visits, alternate dialogue appears as captions when it has no matching recording.
 
 Interactive zero-build Three.js (`0.188.0`) first-person London world set in **November 2019**, spanning **Wembley Park**, **Baker Street & Marylebone**, **University of Westminster (35 Marylebone Rd & Harrow)**, **Regent’s Park**, **Oxford Circus & Regent Street**, **Thames Walk**, **Canary Wharf (Reuters Plaza & Jubilee Place B1)**, **The O2 (North Greenwich)**, **Heathrow**, and the **Metropolitan, Jubilee, Bakerloo & Piccadilly Tube lines**.
 

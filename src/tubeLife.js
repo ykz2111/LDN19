@@ -5,7 +5,7 @@ import {
   PLATFORM_NAMES
 } from './railPlan.js';
 import { MUSIC_CHANNELS } from './tubeAudio.js';
-import { TUBE_EXCHANGES } from './npcChatter.js';
+import { TUBE_EXCHANGES, dialogueVariants } from './npcChatter.js';
 
 // Licensed TfL buskers stationed at major Jubilee interchanges and destinations.
 export const BUSKERS = {
@@ -69,6 +69,7 @@ export const BUSKERS = {
 // exchange holds its own per-line clips; Tube passes the exchange to
 // src/npcChatter.js for spatial playback and captions.
 export const CONVERSATIONS = TUBE_EXCHANGES;
+const dialogue = dialogueVariants(CONVERSATIONS);
 
 export const POEMS = [
   {
@@ -245,8 +246,8 @@ export class TubeLife {
 
   pickConversation(stop, mode = 'platform') {
     const train = mode === 'ride' || mode === 'arrived';
-    const local = CONVERSATIONS.filter(c => c.zone === 'platform' && c.stops?.includes(stop));
-    const carriage = CONVERSATIONS.filter(c => c.zone === 'train');
+    const local = dialogue.filter(c => c.zone === 'platform' && c.stops?.includes(stop));
+    const carriage = dialogue.filter(c => c.zone === 'train');
     const pool = !train && local.length ? local : carriage;
     const eligible = pool.filter(c => !this.heard.has(c.id));
     if (!eligible.length) for (const c of pool) this.heard.delete(c.id);

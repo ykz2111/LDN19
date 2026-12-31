@@ -74,7 +74,20 @@ When the owner says “redeploy the game” (optionally with a tag name):
 | Tag | Name | Commit | Published | State |
 | --- | --- | --- | --- | --- |
 | `v0.1.0` | London 2019 — Thames & Canary Wharf | `1f01c59` | 2026-12-29 | Frozen baseline |
-| `1.0` | London 1.0 — Legible London UI, Street Realism & Expanded 2019 World | `30a19b3` | 2026-12-31 | Current GitHub Pages deployment |
+| `1.0` | London 1.0 — Legible London UI, Street Realism & Expanded 2019 World | `30a19b3` | 2026-12-31 | Previous release |
+| `v1.0.3` | Seasonal birds, aircraft geometry and dialogue captions | [Tagged commit](https://github.com/ykz2111/LDN19/commit/v1.0.3) | 2026-12-31 | GitHub Pages |
+
+### Version 1.0.3 verification
+
+The local syntax sweep, all 141 Node tests and all 12 standalone checks passed.
+The audio audit checked 318 MP3s. Distribution permissions for 21 existing
+Tube announcements remain unverified. This version adds no recordings.
+
+Headless Chromium on macOS with Metal at 960 × 540 passed 109 checks. The
+eight captures cover the Wembley Park landing, Olympic Way, a Tube platform
+and both Jubilee and Metropolitan carriages. No console, page or network
+errors occurred. One existing warning flags seven overlapping wall bounds.
+Physical phones were not tested.
 
 ## Notes on the Pages host
 
