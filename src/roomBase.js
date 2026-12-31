@@ -73,7 +73,7 @@ export function doormat(kit, title, sub, accent = '#b08a54', w = 2.3, d = 0.82) 
     fitText(g, title, cw / 2, ch * 0.42, cw - 70, 48, '#f0ebe1', 800);
     fitText(g, sub, cw / 2, ch * 0.74, cw - 100, 22, accent, 700);
   });
-  kit.decal(tex, 0, 1.32, w, d, 0.014, 0, { roughness: 0.97 });
+  return kit.decal(tex, 0, 1.32, w, d, 0.014, 0, { roughness: 0.97 });
 }
 
 /// Warm linear ceiling light with a dark trim, as an instanced fitting.

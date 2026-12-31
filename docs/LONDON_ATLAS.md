@@ -2,7 +2,7 @@
 
 ## World overview · November 2019
 
-Start in [Wembley Park](../worldbuilding/locations/wembley-park.md), walk through Arena Square to the outlet or Quadrant Court, or take the Metropolitan or Jubilee to Baker Street for [Marylebone campus](../worldbuilding/locations/marylebone-campus.md). The Jubilee continues to North Greenwich. The older checks below are historical. The [area comparison and corrections](MAP_FIDELITY_PASS.md#real-world-comparison) use TfL station reference points for Westminster, Waterloo, Southwark and London Bridge. The connecting streets are simplified, not measured station footprints. Canary Wharf has a rail connection at B1 and street level.
+Start in [Wembley Park](../worldbuilding/locations/wembley-park.md), walk through Arena Square to the outlet or Quadrant Court, or take the Metropolitan or Jubilee to Baker Street for [Marylebone campus](../worldbuilding/locations/marylebone-campus.md). The Jubilee continues to North Greenwich, with playable street exits at Bond Street, Green Park, Westminster, Waterloo, Southwark, London Bridge, Bermondsey and Canada Water. The older checks below are historical. The [area comparison and corrections](MAP_FIDELITY_PASS.md#real-world-comparison) use TfL station reference points for Westminster, Waterloo, Southwark and London Bridge; the four additional street approaches use TfL StopPoints below. The connecting streets are simplified, not measured station footprints. Canary Wharf has a rail connection at B1 and street level.
 
 [Tesco’s store record](https://www.tesco.com/store-locator/wembley/quadrant-court) distinguishes the Empire Way shop from Wembley Stadium Express. The address is confirmed; the assumed period fit-out, exact threshold, walking distances and historical tenancy dates are not independently verified. Public interiors, stair landings and canopy placement are representative. The arcade display windows do not give access to independent shops; use the four existing outside shop doors.
 
@@ -75,3 +75,24 @@ These external photographs document pedestrian perspectives. Existing project PN
 | [Shop threshold](https://commons.wikimedia.org/wiki/File:Amazon_Fresh_Exterior,_Canary_Wharf.jpg) | 2021-08-22 © Y.ssk / Wikimedia Commons | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | Approximate 2–3 m entrance with recessed glass. Exterior analogue only for the B1 florist. |
 
 For photo reuse retain attribution, source and licence links, indicate changes and observe share-alike where applicable. Later images inform proportions only. They provide no evidence for 2019 tenants or permission to reuse branding.
+
+
+## Jubilee street approaches
+
+Checked 30 December 2026. The four Jubilee street approaches are documented in the dated, confidence-rated [London reference pack](LONDON_REFERENCE_PACK.md). [TfL Unified API StopPoint references](https://api.tfl.gov.uk/StopPoint/940GZZLUBND,940GZZLUGPK,940GZZLUBMY,940GZZLUCWR) now supply the station children and Underground entrance coordinates: Bond Street station child (51.514304, −0.149723), Green Park (51.506947, −0.142787), Bermondsey entrance 4900ZZLUBMY1 (51.49814, −0.06363) and Canada Water entrance 4900CNDAW1 (51.49806, −0.0499). The two 2022 Elizabeth line entrances at Bond Street (4900BONDST0/1) are recorded but excluded from the November 2019 depiction.
+
+Street centrelines and building footprints follow the OpenStreetMap snapshot of 30 December 2026 (ODbL): Oxford Street, New Bond Street, Old Bond Street, Piccadilly, St James's Street, James's Park and Storey's Gate, Tower Bridge Road, Jamaica Road and Lower Road/Moodkee Street to Canada Water. Supported buildings are limited to those the records establish: the Ritz (Grade II*), Royal Academy / Burlington House (Grade II*), Burlington Arcade (Grade II), Fortnum & Mason, St James's Church (Grade I), Handel & Hendrix House (Grade I), Green Park and St James's Park (registered), Southwark Park (registered Grade II), Canada Water Library (built 2011) and the Canada Water bus station. Burlington Arcade is a walk-through covered corridor; the library, Royal Academy and St James's Church have representative, estimated public interiors. Current LDO and OVO pages remain context only and are not proof of 2019 tenancy or layout. The 2020 hybrid permission (18/AP/1604) and the 2021 Canada Water Dockside permission (21/AP/2655) post-date November 2019 and are not depicted as built. Everything else in these blocks is illustrative estimate massing.
+
+Walkability is checked by `tools/thames.mjs` (continuous floor, stops, headroom raycasts) and `tools/approachDistricts.test.mjs` (footprints, entrances, interiors and evidence links). These checks validate the game’s simplified routes, not surveyed street geometry. The 30 December run also passed `tools/tube.mjs`, 88/88 unit tests and the full browser verifier with `--journey` (113 checks, 1 existing wall-overlap warning, 0 failures), covering both directions, `nearbyStation`, station exit/re-entry and both Finchley Road transfers; a reduced runtime/journey recheck after the approach edits reported 113 passes, and `tools/thames.mjs` sampled 155,786 floor points both ways (4,165.2 m).
+
+### Evidence limits · November 2019 reconstruction
+
+| Record | Confidence and permitted inference |
+|---|---|
+| TfL StopPoints above, live / undated | High for current station children, entrance coordinates and bus station position. Individual entrance status in 2019 is not dated. |
+| Canary Wharf art map, March 2019 | High for period plaza relationships, not underground dimensions. |
+| Westminster facilities, LDO directory and Arena visitor guides, current | Medium for public functions; no proof of 2019 tenancy, branding or circulation. Campus 1–3, outlet terraces, arena and cinema are representative estimated layouts; access/return tests passed, while visual, accessibility and period accuracy remain unverified. Cinema visit only, no film; a public lobby and concessions are still pending. |
+| Southwark Canada Water library plans, 2007–2017 | High for permission history, front/rear entrances and 2011 opening; plan dimensions are not surveyed into the game. |
+| Canada Water masterplan records, 2018–2023 | Excluded as evidence of built 2019 fabric. Jamaica Road, Moodkee Street and Surrey Quays Road forecourts remain illustrative, as do the West End foreground blocks. |
+
+Use factual relationships only; no licence to reproduce drawings, photographs or recordings is inferred. The NPC manifest documents generation provenance, not independent distribution clearance.

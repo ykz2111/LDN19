@@ -1,8 +1,10 @@
 import * as T from 'three';
 import {waterfowl} from './parkBirds.js';
 import {plantTree,plantRushes,roseBush} from './parkPlants.js';
+import {bindSeasonalTurfShader} from './vegetation.js';
 import { lakeLevel, lake, paths, roads, approach, spans, deckHeight, props, fences, garden, inLake, PARK_BOUNDARY_RAILS, parkRailSections } from './regentsPlan.js';
 import { createCellStreamer } from './districtCells.js';
+import { cleanMesh, revolve, roundedBoxMesh, toGeometry } from './procedural-mesh.js';
 import {
   WATER_PRESETS,
   createWaterMaterial,
@@ -217,6 +219,16 @@ function strip(root,line,width,y,material) {
 
 const cube=new T.BoxGeometry(), crown=new T.IcosahedronGeometry(1,1);
 const hardwood=new T.CylinderGeometry(.66,1,1,7);
+const parkSlat=toGeometry(cleanMesh(roundedBoxMesh([-.5,-.5,-.5,.5,.5,.5], .16, 1)));
+const parkLampPost=toGeometry(cleanMesh(revolve([
+  [0,0],[.19,0],[.19,.14],[.15,.72],[.105,.96],[.072,3.92],[.135,4.10],[.165,4.16],[0,4.16]
+], 16, { smooth: 42 })));
+const parkLanternGlass=toGeometry(cleanMesh(revolve([
+  [.12,4.16],[.22,4.56],[.18,4.67],[0,4.67]
+], 8, { smooth: 30 })));
+const parkLanternHood=toGeometry(cleanMesh(revolve([
+  [0,4.66],[.30,4.66],[.25,4.74],[.12,4.82],[.035,4.95],[0,5.02]
+], 8, { smooth: 30 })));
 const matte=new T.MeshStandardMaterial({roughness:.89});
 const metal=new T.MeshStandardMaterial({roughness:.54,metalness:.4});
 const glow=new T.MeshStandardMaterial({color:0xffe6b2,emissive:0xffbc66});
@@ -357,17 +369,18 @@ function dress({part,box,beam},items,detail){
         for(const v of [-.21,.21])beam(at(u,0,v),at(u,.48,v),.08,.08,iron);
         beam(at(u,.4,.21),at(u,1.04,.34),.06,.06,iron);
         beam(at(u,.43,-.26),at(u,.43,.28),.08,.08,iron);
+        beam(at(u,.45,-.23),at(u,.64,-.12),.055,.055,iron);
+        beam(at(u,.64,-.12),at(u,.64,.25),.055,.055,iron);
       }
       for(let j=0;j<5;j++)for(const back of [false,true]){
         const p=back?at(0,.61+j*.1,.23+j*.021):at(0,.5,-.21+j*.105);
-        box(p.x,p.y,-p.z,2.15,back?.084:.052,back?.052:.09,0x97633b,a);
+        part(parkSlat,matte,p,2.15,back?.084:.052,back?.052:.09,0x97633b,a);
       }
     }else{
-      box(x,2.15,s,.13,4.3,.13,iron,0,metal);
-      box(x,.41,s,.28,.82,.28,iron);
-      box(x,4.42,s,.36,.53,.36,0xffffff,0,glow);
-      box(x,4.72,s,.56,.11,.56,iron);
-      part(crown,metal,at(0,4.83,0),.32,.23,.32,iron);
+      const base = point([x,s],0);
+      part(parkLampPost,metal,base,1,1,1,iron);
+      part(parkLanternGlass,glow,base,1,1,1,0xffffff);
+      part(parkLanternHood,metal,base,1,1,1,iron);
     }
   }
 }
@@ -452,6 +465,7 @@ export function buildPark(root,lamps,renderer=null){
       diffuseColor.rgb*=vec3(1.+.14*shade,1.+.11*shade,1.+.05*shade);
     `);
   };
+  bindSeasonalTurfShader(grass,{isBlades:false});
   const gravel=surface(0xd0b890,4,.038), asphalt=surface(0x686865,4,.02);
   patch(root,[[-700,1500],[350,1500],[350,2370],[40,2370],[-56,2470],[-700,2470]],.006,grass);
 
@@ -536,7 +550,7 @@ export function buildPark(root,lamps,renderer=null){
       if(!active)return;
       t+=dt;
       if(envState)lastEnv=envState;
-      swim(t);
+      swim(t, env?.ecology);
       waterMat.userData.sync(t,lastEnv,reflector);
       glow.emissiveIntensity=env.evening?2:.05;
     },

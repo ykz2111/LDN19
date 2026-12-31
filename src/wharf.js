@@ -3,7 +3,15 @@ import { canopyRib } from '../assets/meshes/city.js';
 import * as T from 'three';
 import { origin, gates, towers, trees, tiles, clocks, beltRate } from './wharfPlan.js';
 import { stepsPerLane, treadPitch, treadOffset, treadTop, handrail, railOffset, railSegments, advanceEscalators } from './wharfEscalator.js';
-import { streetTreePrototypes, createFoliageMaterial, createBarkMaterial } from './vegetation.js';
+import {
+  streetTreePrototypes,
+  shrubPrototypes,
+  createFoliageMaterial,
+  createBlossomMaterial,
+  createBarkMaterial,
+  createShrubBarkMaterial,
+  bindSeasonalTurfShader
+} from './vegetation.js';
 import { metricBoxes, groundContacts } from './surfaceBoxes.js';
 import { KitMeshWriter, emitCompiledArchitecture } from './proceduralArchitecture.js';
 import { WATER_PRESETS, createWaterMaterial, createPlanarReflector } from './waterOptics.js';
@@ -315,16 +323,17 @@ export function buildWharf(surfaces = null, renderer = null) {
   const darkStone = mat(0x465451, 0.86);
   const leafMats = [0x526d42, 0x687a48, 0x77865a, 0x9a8b5a].map(c => mat(c, 0.82));
   const planterMat = mat(0xaaa79a, 0.74);
+  const tactileMat = mat(0xc9a55c, 0.86, 0.02, { name: 'wharf-tactile' });
   const benchWood = mat(0x594534, 0.48);
   const benchFrame = mat(0x34434a, 0.32, 0.72);
   const bark = createBarkMaterial();
+  const shrubBark = createShrubBarkMaterial();
+  const blossomMat = createBlossomMaterial();
   const foliage = {
     palmate: createFoliageMaterial('palmate'),
     ovate: createFoliageMaterial('ovate')
   };
-  const snowLeaf = foliage.palmate.clone();
-  snowLeaf.color.set(0xdce5e6);
-  snowLeaf.roughness = 0.9;
+  const bushPrototypes = shrubPrototypes(4);
 
   // Shared small primitive geometries for instanced architectural hardware.
   const unitBoxGeo = new T.BoxGeometry(1, 1, 1);
@@ -333,7 +342,10 @@ export function buildWharf(surfaces = null, renderer = null) {
   const smallRingGeo = new T.TorusGeometry(1, 0.16, 10, 28);
   const sphereGeo = new T.SphereGeometry(1, 14, 10);
   const grassBladeGeo = new T.ConeGeometry(0.14, 1.35, 6, 1);
-  const grassBladeMat = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.74 });
+  const grassBladeMat = bindSeasonalTurfShader(
+    new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.74, name: 'wharf-planter-grass' }),
+    { isBlades: true }
+  );
 
   // ------------------------------------------------ 1. Botanical London Planes (replacing dodecahedra)
   const treePrototypes = streetTreePrototypes(8);
@@ -362,7 +374,9 @@ export function buildWharf(surfaces = null, renderer = null) {
   }
   treeCollector.flush();
   for (const [proto, matrices] of treeBuckets) {
-    for (const [geo, material] of [[proto.woodGeo, bark], [proto.leafGeo, foliage[proto.foliage]]]) {
+    const pairs = [[proto.woodGeo, bark], [proto.leafGeo, foliage[proto.foliage]]];
+    if (proto.blossomGeo) pairs.push([proto.blossomGeo, blossomMat]);
+    for (const [geo, material] of pairs) {
       const batch = new T.InstancedMesh(geo, material, matrices.length);
       matrices.forEach((m, i) => batch.setMatrixAt(i, m));
       batch.instanceMatrix.setUsage(T.StaticDrawUsage);
@@ -431,12 +445,38 @@ export function buildWharf(surfaces = null, renderer = null) {
   // Subtle cut-stone slab expansion joints across the plaza
   for (let i = -176; i <= 176; i += 4) {
     for (const [n, s] of [[-110, -35], [-22, 55], [68, 113]]) {
-      box(i, 0.002, (n + s) / 2, 0.032, 0.003, s - n, 0x928e85);
+      box(i, 0.002, (n + s) / 2, 0.032, 0.003, s - n, 0x716d65);
     }
   }
   for (let z = -110; z <= 112; z += 4) {
     if (z < -35 || (z > -22 && z < 55) || z > 68) {
-      box(0, 0.002, z, 360, 0.003, 0.032, 0x928e85);
+      box(0, 0.002, z, 360, 0.003, 0.032, 0x716d65);
+    }
+  }
+
+  // Reuters Plaza threshold aprons: 1.5 m slab grid, dark granite landing band,
+  // brushed-steel sill, drainage channel, tactile strip and bronze guide lines.
+  // These give the paving a readable human scale at every canopy mouth.
+  for (const [gx, gz] of gates) {
+    const az0 = gz + 18.35, az1 = gz + 35.5;
+    for (let dx = -6; dx <= 6; dx += 1.5) {
+      box(gx + dx, 0.002, (az0 + az1) / 2, 0.03, 0.003, az1 - az0, 0x6a665f);
+    }
+    for (let dz = 1.5; dz < az1 - az0; dz += 1.5) {
+      box(gx, 0.002, az0 + dz, 13.5, 0.003, 0.03, 0x6a665f);
+    }
+    plazaBatch.add(unitBoxGeo, darkStone, gx, 0.012, gz + 18.95, 10.6, 0.024, 1.05, 0, 0, 0, null, false);
+    plazaBatch.add(unitBoxGeo, brushedSteel, gx, 0.018, gz + 18.26, 9.5, 0.03, 0.3, 0, 0, 0, null, false);
+    plazaBatch.add(unitBoxGeo, darkAnodized, gx, 0.014, gz + 18.66, 10.2, 0.022, 0.14, 0, 0, 0, null, false);
+    plazaBatch.add(unitBoxGeo, tactileMat, gx, 0.012, gz + 19.75, 6.2, 0.02, 0.44, 0, 0, 0, null, false);
+    for (let i = 0; i < 16; i++) {
+      const tx = gx - 2.9 + i * (5.8 / 15);
+      for (const tz of [gz + 19.64, gz + 19.86]) {
+        plazaBatch.add(unitCylGeo, tactileMat, tx, 0.024, tz, 0.03, 0.012, 0.03, 0, 0, 0, null, false);
+      }
+    }
+    for (const side of [-1, 1]) {
+      plazaBatch.add(unitBoxGeo, bronze, gx + side * 1.35, 0.004, gz + 31.4, 0.065, 0.004, 21.8, 0, 0, 0, null, false);
     }
   }
 
@@ -523,6 +563,12 @@ export function buildWharf(surfaces = null, renderer = null) {
 
   // Helper to emit local boxes into KitMeshWriter in estate local (x, y, s) coordinates
   const xfEstate = ([u, v, w]) => [u, v, -w];
+  const lobbyGlassMat = mat(0x4a7386, 0.08, 0.25, {
+    transparent: true, opacity: 0.42, envMapIntensity: 1.55, depthWrite: false, name: 'wharf-lobby-glass'
+  });
+  const lobbyWarmMat = mat(0x7a5c3f, 0.45, 0, {
+    emissive: 0xffd296, emissiveIntensity: 0.42, name: 'wharf-lobby-warm'
+  });
 
   towers.forEach(([x, z, w, d, h, name], tIdx) => {
     const pal = towerPalettes[tIdx % towerPalettes.length];
@@ -619,13 +665,20 @@ export function buildWharf(surfaces = null, renderer = null) {
     }
 
     // Recessed glazing screen, transom, revolving door drum, and interior security/desk silhouette
-    lobbyWriter.appendLocalBox('glass-dark', xfEstate, [porchX0 + 0.55, 0.12, glassZ - 0.08], [porchX1 - 0.55, podiumH - 1.05, glassZ + 0.06], C_SLATE);
+    lobbyWriter.appendLocalBox('glass', xfEstate, [porchX0 + 0.55, 0.12, glassZ - 0.08], [porchX1 - 0.55, podiumH - 1.05, glassZ + 0.06], C_SLATE);
     lobbyWriter.appendLocalBox(pal.trim, xfEstate, [porchX0 + 0.55, 3.15, glassZ], [porchX1 - 0.55, 3.30, glassZ + 0.18], C_WHITE);
     for (let mx = porchX0 + 2.2; mx < porchX1 - 1.2; mx += 2.2) {
       lobbyWriter.appendLocalBox(pal.trim, xfEstate, [mx - 0.04, 0.10, glassZ], [mx + 0.04, podiumH - 1.05, glassZ + 0.18], C_WHITE);
     }
     // Warm lit interior reception backdrop visible behind the recessed glazing
     lobbyWriter.appendLocalBox('window-warm', xfEstate, [porchX0 + 1.2, 0.9, southFace + 0.04], [porchX1 - 1.2, podiumH - 1.35, southFace + 0.14], C_WARM);
+    // Reception desk, columns and warm soffit read in silhouette behind the glass
+    lobbyWriter.appendLocalBox('metal-dark', xfEstate, [x - 2.6, 0.12, southFace + 0.16], [x + 2.6, 1.48, southFace + 0.3], C_DARK);
+    for (const side of [-1, 1]) {
+      const cx = x + side * porchW * 0.2;
+      lobbyWriter.appendLocalBox('metal-dark', xfEstate, [cx - 0.09, 0.12, southFace + 0.16], [cx + 0.09, podiumH - 1.35, southFace + 0.3], C_DARK);
+    }
+    lobbyWriter.appendLocalBox('window-warm', xfEstate, [porchX0 + 1.0, podiumH - 1.17, southFace + 0.35], [porchX1 - 1.0, podiumH - 1.09, porchOut - 0.35], C_WARM);
     // Walk-off entrance mat & threshold sill at ground level
     lobbyWriter.appendLocalBox('granite', xfEstate, [porchX0 + 0.5, 0.0, southFace], [porchX1 - 0.5, 0.05, porchOut + 0.15], C_DARK);
     plazaBatch.add(unitBoxGeo, rubberMat, x, 0.055, southFace + 1.35, 6.4, 0.02, 1.5, 0, 0, 0, null, false);
@@ -640,6 +693,62 @@ export function buildWharf(surfaces = null, renderer = null) {
     });
     addContactRect(x, southFace + 1.12, porchW + 0.9, 2.35);
 
+    // Street-level podium: plinth, recessed glazed bays, stone piers, projecting
+    // cornice and resolved corners wrap all four faces so the tower grid meets
+    // the pavement as a framed base rather than a curtain wall running to ground.
+    const podiumFace = (axis, pos, out, a0, a1, seed) => {
+      if (a1 - a0 < 1.4) return;
+      const span = (slot, lo, hi, y0, y1, d0, d1, rgb = C_WARM) => {
+        if (hi - lo < 0.04 || y1 - y0 < 0.04) return;
+        if (axis === 'x') {
+          const z0 = out > 0 ? pos + d0 : pos - d1;
+          const z1 = out > 0 ? pos + d1 : pos - d0;
+          lobbyWriter.appendLocalBox(slot, xfEstate, [lo, y0, z0], [hi, y1, z1], rgb);
+        } else {
+          const x0 = out > 0 ? pos + d0 : pos - d1;
+          const x1 = out > 0 ? pos + d1 : pos - d0;
+          lobbyWriter.appendLocalBox(slot, xfEstate, [x0, y0, lo], [x1, y1, hi], rgb);
+        }
+      };
+      span(pal.podium, a0, a1, 0, 0.5, -0.02, 0.27, C_DARK);
+      span(pal.podium, a0, a1, podiumH - 1.12, podiumH - 0.9, -0.01, 0.22, C_WARM);
+      span(pal.trim, a0, a1, podiumH - 0.9, podiumH + 0.06, 0.02, 0.35, C_WHITE);
+      const nb = Math.max(1, Math.round((a1 - a0) / 5.0));
+      const step = (a1 - a0) / nb;
+      for (let b = 1; b < nb; b++) {
+        const px = a0 + b * step;
+        span(pal.podium, px - 0.3, px + 0.3, 0.5, podiumH - 1.1, -0.01, 0.27, C_WARM);
+      }
+      for (let b = 0; b < nb; b++) {
+        const b0 = a0 + b * step + 0.24, b1 = a0 + (b + 1) * step - 0.24;
+        if (b1 - b0 < 0.9) continue;
+        const mid = (b0 + b1) * 0.5;
+        span('glass-dark', b0, b1, 0.5, podiumH - 1.12, -0.01, 0.085, C_SLATE);
+        span(pal.trim, mid - 0.04, mid + 0.04, 0.5, podiumH - 1.12, 0.05, 0.16, C_WHITE);
+        span(pal.trim, b0, b1, 2.5, 2.64, 0.025, 0.16, C_WHITE);
+        const kind = (tIdx * 31 + seed * 17 + b * 7) % 9;
+        if (kind === 3) {
+          for (let ly = 0.9; ly < podiumH - 1.5; ly += 0.27) {
+            span('metal-dark', b0 + 0.1, b1 - 0.1, ly, ly + 0.1, 0.085, 0.18, C_DARK);
+          }
+        } else if (kind === 6 && b1 - b0 > 1.9) {
+          const doorW = Math.min(1.5, (b1 - b0) * 0.52);
+          span('window-warm', mid - doorW, mid + doorW, 0.86, 2.86, 0.085, 0.13, C_WARM);
+          span('metal-dark', mid - 0.035, mid + 0.035, 0.86, 2.86, 0.12, 0.18, C_DARK);
+          span(pal.podium, mid - doorW - 0.22, mid + doorW + 0.22, 2.98, 3.2, 0.08, 0.42, C_WARM);
+        }
+      }
+    };
+    podiumFace('x', southFace, 1, x - w * 0.5, porchX0 - 0.25, 1);
+    podiumFace('x', southFace, 1, porchX1 + 0.25, x + w * 0.5, 2);
+    podiumFace('x', z - d * 0.5, -1, x - w * 0.5, x + w * 0.5, 3);
+    podiumFace('z', x + w * 0.5, 1, z - d * 0.5, z + d * 0.5, 4);
+    podiumFace('z', x - w * 0.5, -1, z - d * 0.5, z + d * 0.5, 2);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const cx = x + sx * (w * 0.5 - 0.12), cz = z + sz * (d * 0.5 - 0.12);
+      lobbyWriter.appendLocalBox(pal.podium, xfEstate, [cx - 0.42, 0, cz - 0.42], [cx + 0.42, podiumH + 0.14, cz + 0.42], C_WARM);
+    }
+
     if (isOneCanada) {
       // One Canada Square signature flanked planters & warm vertical sconce bars
       for (const sx of [-9.4, 9.4]) {
@@ -652,16 +761,18 @@ export function buildWharf(surfaces = null, renderer = null) {
           plazaBatch.add(unitBoxGeo, planterMat, x + sx, 0.38, southFace + 3.2, 2.6, 0.74, 1.1, 0, 0, 0, null, true);
         }
         addContactRect(x + sx, southFace + 3.2, 2.6, 1.1);
-        for (let j = 0; j < 7; j++) {
-          plazaBatch.add(
-            sphereGeo,
-            leafMats[j % leafMats.length],
-            x + sx - 0.9 + j * 0.3,
-            1.02,
-            southFace + 3.2 + ((j % 3) - 1) * 0.24,
-            0.16, 0.34, 0.18,
-            0, 0, 0, null, false
-          );
+        for (let j = 0; j < 2; j++) {
+          const bush = bushPrototypes[(j + (sx > 0 ? 1 : 0)) % bushPrototypes.length];
+          const bx = x + sx + (j === 0 ? -0.62 : 0.62);
+          const bz = southFace + 3.2;
+          const sc = 0.66;
+          for (const [bGeo, bMat] of [
+            [bush.woodGeo, shrubBark],
+            [bush.leafGeo, foliage.ovate],
+            ...(bush.blossomGeo ? [[bush.blossomGeo, blossomMat]] : [])
+          ]) {
+            plazaBatch.add(bGeo, bMat, bx, 0.72, bz, sc, sc, sc, 0, j * 2.1 + sx, 0, null, true);
+          }
         }
         for (const ly of [1.4, 2.8]) {
           plazaBatch.add(unitBoxGeo, foyerLightMat, x + sx * 0.55, ly, porchOut + 0.05, 1.15, 0.05, 0.04, 0, 0, 0, null, false);
@@ -678,7 +789,8 @@ export function buildWharf(surfaces = null, renderer = null) {
     metal: mat(0x7c8a92, 0.32, 0.76),
     'metal-dark': darkAnodized,
     'glass-dark': S['glass-dark'] ?? mat(0x1f3646, 0.10, 0.28, { envMapIntensity: 1.55 }),
-    'window-warm': mat(0x7a5c3f, 0.45, 0, { emissive: 0xffd296, emissiveIntensity: 0.42 })
+    glass: lobbyGlassMat,
+    'window-warm': lobbyWarmMat
   };
   emitCompiledArchitecture(architecture, lobbyMaterialMap, lobbyWriter);
 
@@ -801,6 +913,42 @@ export function buildWharf(surfaces = null, renderer = null) {
   const greenArrowMat = new T.MeshBasicMaterial({ map: makeLaneIndicatorTexture(true) });
   const redStopMat = new T.MeshBasicMaterial({ map: makeLaneIndicatorTexture(false) });
 
+  // Warm light spill in front of each canopy mouth. A single additive instanced
+  // quad keeps the route legible at dusk and in rain without adding a light.
+  const spillCanvas = document.createElement('canvas');
+  spillCanvas.width = spillCanvas.height = 128;
+  const spillCtx = spillCanvas.getContext('2d');
+  const spillGrad = spillCtx.createRadialGradient?.(64, 64, 6, 64, 64, 64);
+  if (spillGrad?.addColorStop) {
+    spillGrad.addColorStop(0, 'rgba(255,255,255,0.95)');
+    spillGrad.addColorStop(0.45, 'rgba(255,255,255,0.38)');
+    spillGrad.addColorStop(1, 'rgba(255,255,255,0)');
+    spillCtx.fillStyle = spillGrad;
+  } else {
+    spillCtx.fillStyle = '#404040';
+  }
+  spillCtx.fillRect(0, 0, 128, 128);
+  const spillTexture = new T.CanvasTexture(spillCanvas);
+  spillTexture.colorSpace = T.SRGBColorSpace;
+  const spillMat = new T.MeshBasicMaterial({
+    map: spillTexture, color: 0xffc27a, transparent: true, opacity: 0,
+    depthWrite: false, blending: T.AdditiveBlending, toneMapped: false
+  });
+  const spillMesh = new T.InstancedMesh(new T.PlaneGeometry(1, 1), spillMat, gates.length);
+  spillMesh.name = 'Wharf canopy light spill';
+  spillMesh.frustumCulled = false;
+  spillMesh.renderOrder = 2;
+  const spillPose = new T.Object3D();
+  gates.forEach(([gx, gz], i) => {
+    spillPose.position.set(gx, 0.035, -(gz + 20.4));
+    spillPose.rotation.set(-Math.PI / 2, 0, 0);
+    spillPose.scale.set(14.5, 10.8, 1);
+    spillPose.updateMatrix();
+    spillMesh.setMatrixAt(i, spillPose.matrix);
+  });
+  spillMesh.visible = false;
+  details.add(spillMesh);
+
   // Animated escalator treads: 4 gates x 2 lanes x 34 steps = 272 treads!
   const totalTreads = gates.length * 2 * stepsPerLane;
   const treadGeo = new T.BoxGeometry(2.42, 0.16, 0.34);
@@ -863,7 +1011,18 @@ export function buildWharf(surfaces = null, renderer = null) {
       box(x + k * 5.0, 0.42, z + 11.5, 0.52, 0.84, 14.4, stone);
       plazaBatch.add(unitBoxGeo, darkAnodized, x + k * 5.0, 0.85, z + 11.5, 0.58, 0.05, 14.5, 0, 0, 0, null, false);
       plazaBatch.add(unitBoxGeo, darkAnodized, x + k * 5.36, 0.015, z + 11.5, 0.20, 0.03, 14.5, 0, 0, 0, null, false);
-      box(x + k * 3.0, -2.5, z + 11.5, 0.14, 5.0, 13.2, steel);
+      box(x + k * 3.0, -2.5, z + 11.5, 0.14, 5.0, 13.2, 0x8a8c8b);
+      // Tiled stairwell lining: dark joints, steel dado rail and skirting give
+      // the side wall scale at walking height instead of a blank plane.
+      box(x + k * 2.93, -2.5, z + 11.5, 0.06, 4.82, 13.0, 0xb8b4aa);
+      for (const jy of [-4.35, -3.25, -2.15, -1.05]) {
+        box(x + k * 2.895, jy, z + 11.5, 0.02, 0.035, 13.0, 0x7b776f);
+      }
+      for (let dz = -4.8; dz <= 4.8; dz += 2.4) {
+        box(x + k * 2.895, -2.5, z + 11.5 + dz, 0.02, 4.82, 0.035, 0x7b776f);
+      }
+      box(x + k * 2.87, -2.95, z + 11.5, 0.06, 0.06, 13.0, silver);
+      box(x + k * 2.88, -4.85, z + 11.5, 0.05, 0.28, 13.0, 0x4a5054);
       addContactRect(x + k * 5.0, z + 11.5, 0.7, 14.6);
     }
 
@@ -925,16 +1084,30 @@ export function buildWharf(surfaces = null, renderer = null) {
       sign('LIFT', x + 6, y + 2.85, z + 5.4, 2.6);
     }
 
-    // Single crisp entrance tie-beam header mounted high under the arch crown so One Canada Square reads cleanly through
-    plazaBatch.add(unitBoxGeo, darkAnodized, x, 4.62, z + 18.5, 7.6, 0.12, 0.18, 0, 0, 0, null, false);
-    sign(!x ? 'Canary Wharf  ·  Jubilee line ↓' : name + '  ·  ↓', x, 4.66, z + 18.61, 6.2, true, {
+    // Portal header sits above the arch crown on a bracketed steel bar, clear of
+    // the opening so the view through to One Canada Square stays legible.
+    plazaBatch.add(unitBoxGeo, darkAnodized, x, 6.14, z + 18.45, 7.6, 0.12, 0.18, 0, 0, 0, null, false);
+    for (const sx of [-3.3, 3.3]) {
+      plazaBatch.add(unitBoxGeo, darkAnodized, x + sx, 6.02, z + 18.45, 0.12, 0.26, 0.12, 0, 0, 0, null, false);
+    }
+    sign(!x ? 'Canary Wharf  ·  Jubilee line ↓' : name + '  ·  ↓', x, 6.46, z + 18.55, 6.2, true, {
       bg: '#102842',
       fg: '#fff6df'
     });
-    sign(name + '  ·  Way out ↑', x, -1.7, z + 4.9, 7);
+    // B1 way-out sign hangs from the ceiling on two visible steel hangers.
+    plazaBatch.add(unitBoxGeo, darkAnodized, x, -1.27, z + 4.9, 7.1, 0.08, 0.12, 0, 0, 0, null, false);
+    for (const sx of [-2.5, 2.5]) {
+      plazaBatch.add(unitBoxGeo, darkAnodized, x + sx, -0.84, z + 4.9, 0.055, 0.86, 0.055, 0, 0, 0, null, false);
+    }
+    sign(name + '  ·  Way out ↑', x, -1.72, z + 4.93, 7);
+
+    // Warm linear downlights over the top landing so the mouth reads at night.
+    for (const sx of [-1.7, 1.7]) {
+      plazaBatch.add(unitBoxGeo, warmLedMat, x + sx, 4.95, z + 17.85, 2.2, 0.045, 0.16, 0, 0, 0, null, false);
+    }
 
     // Warm overhead canopy downlight illuminating the escalator landing & mouth at dusk/night
-    const cLight = new T.PointLight(0xffdfb0, 0.8, 22, 1.8);
+    const cLight = new T.PointLight(0xffdfb0, 0.8, 26, 1.8);
     cLight.position.set(x, 4.3, -(z + 15.2));
     details.add(cLight);
     canopyLights.push(cLight);
@@ -991,19 +1164,34 @@ export function buildWharf(surfaces = null, renderer = null) {
           const { x: cx, s: cz, w, d } = item;
           col.add(unitBoxGeo, planterMat, cx, 0.32, cz, w, 0.62, d, 0, 0, 0, null, true);
           col.add(unitBoxGeo, darkStone, cx, 0.66, cz, w - 1.3, 0.10, d - 1.3, 0, 0, 0, null, false);
-          for (let i = 0; i < 32; i++) {
+          // Multi-stem woody plaza shrubs seated in planter soil so winter leaves real bare wood
+          const shrubCount = Math.max(2, Math.round((w * d) / 6.5));
+          for (let k = 0; k < shrubCount; k++) {
+            const u = ((k + 0.5) / shrubCount - 0.5) * Math.max(0.4, w - 1.8);
+            const v = (((k * 37) % 11) / 10 - 0.5) * Math.max(0.3, d - 1.8);
+            const bush = bushPrototypes[(Math.abs(Math.round(cx + cz)) + k) % bushPrototypes.length];
+            const sc = 0.72 + (k % 3) * 0.08;
+            for (const [bGeo, bMat] of [
+              [bush.woodGeo, shrubBark],
+              [bush.leafGeo, foliage.ovate],
+              ...(bush.blossomGeo ? [[bush.blossomGeo, blossomMat]] : [])
+            ]) {
+              col.add(bGeo, bMat, cx + u, 0.68, cz + v, sc, sc, sc, 0, k * 2.39996, 0, null, true);
+            }
+          }
+          for (let i = 0; i < 18; i++) {
             const px = cx - w * 0.44 + (((i * 37) % 101) / 101) * w * 0.88;
             const pz = cz - d * 0.4 + (((i * 61) % 97) / 97) * d * 0.8;
-            for (let j = 0; j < 3; j++) {
-              const height = 0.55 + ((i * j) % 7) * 0.105;
+            for (let j = 0; j < 2; j++) {
+              const height = 0.45 + ((i * j) % 6) * 0.085;
               col.add(
                 grassBladeGeo,
                 grassBladeMat,
-                px + (j - 1) * 0.18,
-                0.76 + height * 0.45,
+                px + (j - 0.5) * 0.16,
+                0.70 + height * 0.45,
                 pz,
-                0.55, height, 0.55,
-                (j - 1) * 0.12, ((i * 7 + j * 3) % 11) * 0.4, (j - 1) * 0.3,
+                0.45, height, 0.45,
+                (j - 0.5) * 0.12, ((i * 7 + j * 3) % 11) * 0.4, (j - 0.5) * 0.25,
                 leafMats[(i + j) % leafMats.length].color.getHex(),
                 false
               );
@@ -1141,6 +1329,18 @@ export function buildWharf(surfaces = null, renderer = null) {
     }
     for (const k of [-1, 1]) box(x + k * 2.7, -4.996, z, 0.09, 0.003, 10, 0x76614c);
     pavingBox(mallPaving, x, -5.1, z, 10, 0.2, 10, 0xddd4c4);
+    // Suspended ceiling panels finish the slab underside and set out a readable
+    // bay rhythm above the shopfronts.
+    box(x, -0.4, z, 10, 0.06, 10, 0xcac2b2);
+    for (let i = -2.5; i <= 2.5; i += 2.5) {
+      box(x + i, -0.434, z, 0.022, 0.012, 10, 0x9d9688);
+      box(x, -0.434, z + i, 10, 0.012, 0.022, 0x9d9688);
+    }
+    for (const [sa, sb] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      if (tiles.some(([u, v]) => u === x + sa * 10 && v === z + sb * 10)) continue;
+      if (sb === 1 && gates.some(([u, v]) => x === u && z === v)) continue;
+      box(x + sa * 4.84, -0.56, z + sb * 4.84, sa ? 0.3 : 10, 0.34, sb ? 0.3 : 10, 0x5c5448);
+    }
     for (const k of [-1, 1]) {
       // Recessed aluminium channel and a small expansion joint at each bay.
       box(x + 3*k, -.417, z, .47, .12, 10, 0x48433e);
@@ -1180,6 +1380,12 @@ export function buildWharf(surfaces = null, renderer = null) {
           continue;
         }
         if (retail) {
+          if (j === 0) {
+            box(u - a * 0.06, -4.988, v - b * 0.06, a ? 0.2 : 1.94, 0.024, b ? 0.2 : 1.94, 0xb4925c);
+          } else {
+            box(u - a * 0.03, -4.82, v - b * 0.03, a ? 0.1 : 1.95, 0.36, b ? 0.1 : 1.95, 0x2f3539);
+            box(u - a * 0.055, -4.63, v - b * 0.055, a ? 0.11 : 1.95, 0.04, b ? 0.11 : 1.95, 0xb4925c);
+          }
           if (j && florist) floristDisplay(u, v, a);
           if (j && tailor) tailorDisplay(u, v, a);
           display(shop,u,v,a,b,j,florist||tailor);
@@ -1304,7 +1510,6 @@ export function buildWharf(surfaces = null, renderer = null) {
   const reflLook = new T.Vector3();
   let simTime = 0;
   let lastEnv = null;
-  let leafSnow = null;
 
   function updateEscalators(t) {
     let idx = 0;
@@ -1410,20 +1615,13 @@ export function buildWharf(surfaces = null, renderer = null) {
     puddleLights[1].intensity = glint * 0.7;
 
     // Warm overhead canopy downlights ramp smoothly at night & backlit clock dials brighten
-    const canopyIntensity = night ? 16.0 : (wet > 0.3 ? 3.5 : 1.0);
+    const canopyIntensity = night ? 46.0 : (wet > 0.3 ? 6.5 : 1.4);
     for (const light of canopyLights) light.intensity = outside * canopyIntensity;
     for (const dMat of clockDialMats) dMat.emissiveIntensity = night ? 0.65 : 0.08;
+    lobbyWarmMat.emissiveIntensity = night ? 1.35 : 0.38;
+    spillMesh.visible = outside > 0.02 && (night || wet > 0.3);
+    spillMat.opacity = outside * (night ? 0.36 : wet * 0.12);
 
-    const nowSnow = weather.snow > 0.06;
-    if (nowSnow !== leafSnow) {
-      leafSnow = nowSnow;
-      for (const child of details.children) {
-        if (child.isInstancedMesh) {
-          const tree = treePrototypes.find(p => p.leafGeo === child.geometry);
-          if (tree) child.material = nowSnow ? snowLeaf : foliage[tree.foliage];
-        }
-      }
-    }
     return weather;
   }
 
@@ -1440,8 +1638,8 @@ export function buildWharf(surfaces = null, renderer = null) {
       // The slab occludes window props from the plaza. Keep the four
       // entrance sightlines live for anyone looking down a flight.
       if(camera){
-        const show=camera.position.y<1 || gates.some(([x,z])=>
-          Math.abs(camera.position.x-x)<7 && Math.abs(-camera.position.z-origin-z-14)<16);
+        const show=camera.position.y<1 || gates.some((gate)=>
+          Math.abs(camera.position.x-gate[0])<7 && Math.abs(-camera.position.z-origin-gate[1]-14)<16);
         for(const m of windowMeshes)m.visible=show;
         for(const m of fascias)m.visible=show && !group.userData.hideFascias;
       }

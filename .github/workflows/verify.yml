@@ -12,9 +12,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Node geometry, physics, weather, park, Thames, Wharf, Tube and photo checks
+      - name: Ensure audio audit tools are available
         run: |
-          for f in tools/ai.mjs tools/physics.mjs tools/weather.mjs tools/flats.mjs tools/retailPark.mjs tools/regents.mjs tools/thames.mjs tools/wharf.mjs tools/tube.mjs tools/photoSurfaces.mjs; do
+          if ! command -v ffprobe || ! command -v ffmpeg; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+      - name: Node geometry, physics, weather, park, Thames, Wharf, Tube, audio and photo checks
+        run: |
+          for f in tools/ai.mjs tools/physics.mjs tools/weather.mjs tools/flats.mjs tools/retailPark.mjs tools/regents.mjs tools/thames.mjs tools/wharf.mjs tools/tube.mjs tools/audio_check.mjs tools/wembleyGraphics.mjs tools/photoSurfaces.mjs; do
             echo "=== $f ==="
             node "$f"
           done

@@ -63,7 +63,36 @@ export const PUBLIC_ROOMS = {
   'outlet-arcade':publicRoom('London Designer Outlet · Arcade',15200,30,44,'shops','outlet',9.4),
   'outlet-gallery':publicRoom('London Designer Outlet · Upper gallery',15400,30,44,'shops','outlet',9.4),
   'outlet-dining':publicRoom('London Designer Outlet · Dining terrace',15600,30,44,'food','outlet',9.4),
-  'outlet-cinema':publicRoom('Level Four · Cinema',15800,32,42,'cinema','outlet',9)
+  'outlet-cinema':publicRoom('Level Four · Cinema',15800,32,42,'cinema','outlet',9),
+  // Jubilee street approaches: dated public interiors reproduced from the
+  // records in docs/LONDON_REFERENCE_PACK.md. Layouts and dimensions are
+  // representative estimates, not measured 2019 floor plans.
+  'canada-water-library':{
+    name:'Canada Water Library · Ground floor',tag:'GROUND FLOOR · ESTIMATED VISITOR LAYOUT',
+    origin:[16000,0],width:24,depth:20,height:4.4,rot:0,entryX:0,entryS:2,entryYaw:0,
+    representative:true,pace:2.4,floor:'granite',floorTint:0xb8b5ac,wall:0xe8e3d7,
+    accent:0x8b6e45,kind:'library-ground',note:'Estimated visitor layout from 2007–2017 Southwark planning and library records. F returns to Surrey Quays Road.',
+    lift:{x:0,s:2,radius:2.6,target:'canada-water-library-floor',arrivalX:0,arrivalS:2,arrivalYaw:0,label:'Lift to main library floor'}
+  },
+  'canada-water-library-floor':{
+    name:'Canada Water Library · Main floor',tag:'MAIN LIBRARY FLOOR · ESTIMATED VISITOR LAYOUT',
+    origin:[16200,0],width:30,depth:28,height:4.4,rot:0,entryX:0,entryS:2,entryYaw:0,
+    representative:true,pace:2.4,floor:'granite',floorTint:0xc3bfb2,wall:0xeee9dc,
+    accent:0x7f8f6a,kind:'library-main',note:'Estimated single main library floor with study tables and performance space, following the 2011 CZWG/BBC programme. F returns to the plaza.',
+    lift:{x:0,s:2,radius:2.6,target:'canada-water-library',arrivalX:0,arrivalS:2,arrivalYaw:0,label:'Lift to ground floor & street'}
+  },
+  'royal-academy':{
+    name:'Royal Academy of Arts · Burlington House',tag:'ENTRANCE HALL & GALLERY · ESTIMATED VISITOR LAYOUT',
+    origin:[16400,0],width:26,depth:34,height:7.4,rot:0,entryX:0,entryS:2,entryYaw:0,
+    representative:true,pace:2.4,floor:'granite',floorTint:0xbcb6a8,wall:0xe7dfcf,
+    accent:0x8e7b5e,kind:'gallery',note:'Representative entrance hall, staircase and toplit gallery from the Grade II* listing and current visitor page. No artworks reproduced. F returns to the forecourt.'
+  },
+  'st-james-church':{
+    name:'St James’s Church · Piccadilly',tag:'NAVE & CHANCEL · ESTIMATED VISITOR LAYOUT',
+    origin:[16600,0],width:18,depth:32,height:10.5,rot:0,entryX:0,entryS:2,entryYaw:0,
+    representative:true,pace:2.4,floor:'stone',floorTint:0xb6b0a3,wall:0xeae5db,
+    accent:0x8a6c50,kind:'church',note:'Representative Wren nave with galleries and chancel from the Grade I listing. Dimensions and furnishings are estimates. F returns to Piccadilly.'
+  }
 };
 
 // Adjacent escalator connections are staged at a landing, with a continuous

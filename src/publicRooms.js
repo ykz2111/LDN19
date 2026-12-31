@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {baseRoom,finishRoom,ceilingLight} from './roomBase.js';
+import {baseRoom,finishRoom,ceilingLight,doormat} from './roomBase.js';
 import {plaque,fabricationLab} from './campus.js';
 import {campusLevel,escalatorFloor,onTread} from './publicAccessPlan.js';
 import {campusModel} from '../assets/meshes/campus.js';
@@ -56,9 +56,28 @@ function liftLobby(k,spec){
   k.ibox('matte',0x26323b,0,2.61,.14,3.1,.3,.2);
   plaque(k,spec.lift.group==='arena'?'PUBLIC SPACES':'LIFTS · ALL PUBLIC LEVELS',0,2.62,.26,3,Math.PI);
   if(spec.lift.group!=='campus'){
-    plaque(k,spec.name,0,3.35,spec.depth-.2,Math.min(11,spec.width-4));
-    plaque(k,'ESTIMATED VISITOR LAYOUT',0,2.8,spec.depth-.2,6);
+    plaque(k,spec.name,0,3.72,spec.depth-.2,Math.min(8.4,spec.width-6));
+    plaque(k,'ESTIMATED VISITOR LAYOUT',0,2.45,spec.depth-.2,5.6);
   }
+}
+
+// Every public room receives a threshold at the lift-bank / entry line: a metal
+// sill, a contrasting safety edge and a named entry mat. Checked by
+// tools/districtAudit.test.mjs so a new public room cannot omit one.
+function entryThreshold(k,spec,level){
+  const accent=level?.accent??'#b08a54';
+  const accentHex=parseInt(accent.slice(1),16);
+  const group=spec.lift?.group;
+  const title=level?`${level.code} · ${level.name}`
+    :group==='arena'?(spec.kind==='arena'?'SSE ARENA · AUDITORIUM':'SSE ARENA · FOYER')
+    :group==='outlet'?(spec.kind==='cinema'?'LEVEL 4 · CINEMA':spec.kind==='food'?'OUTLET · DINING TERRACE':'OUTLET · SHOPPING')
+    :spec.name.toUpperCase();
+  k.ibox('satin',0x9aa3a8,0,.008,.34,2.9,.016,.22);
+  k.ibox('matte',accentHex,0,.006,.49,2.6,.012,.055);
+  const mat=doormat(k,title,'REPRESENTATIVE INTERIOR · ESTIMATED',accent,2.35,.82);
+  mat.name='entry-threshold';
+  mat.userData.threshold=true;
+  return mat;
 }
 
 function campusSpaceBuilder(group,kit){
@@ -120,8 +139,13 @@ export function buildPublicRoom(id,surfaces,spec){
   const base=baseRoom(spec,surfaces,{glazed:false,ceiling:spec.kind==='cinema'?0x20232b:0xc9cbc5});
   const {kit:k,group,w,d,h}=base;
   group.name=id;
-  liftLobby(k,spec);
+  if(spec.lift)liftLobby(k,spec);
+  else {
+    plaque(k,spec.name.toUpperCase(),0,Math.min(h-.55,3.6),d-.17,Math.min(12,w-4));
+    plaque(k,'ESTIMATED VISITOR LAYOUT',0,Math.min(h-1.15,2.9),d-.17,6);
+  }
   const level=campusLevel(id);
+  entryThreshold(k,spec,level);
   const campusSpace=level?campusSpaceBuilder(group,k):null;
   const zones=[];
   // One door schedule drives the corridor plates, coloured reveals and room
@@ -227,8 +251,12 @@ export function buildPublicRoom(id,surfaces,spec){
         walls.push([outer,s,.14,6.8,3.05]);
         walls.push([side*10.4,s-3.4,10.4,.14,3.05],[side*10.4,s+3.4,10.4,.14,3.05]);
         walls.push([inner,s-2.4,.14,2.0,3.05],[inner,s+2.4,.14,2.0,3.05]);
+        // One desk row per room, set north of the door axis so the entrance
+        // from the corridor stays clear all the way to the teaching wall.
         for(const x of [side*8,side*13]){
-          table(k,x,s);seat(k,x,s+1.3);k.solid(x,s+1.3,.6,.7);
+          table(k,x,s-2.65);
+          const chairS=s-1.75;
+          seat(k,x,chairS);k.solid(x,chairS,.6,.7);
         }
         const name='Seminar '+(side>0?'B':'A')+(row+1);
         entrance(name,side,5.2,15.6,s-3.4,s+3.4,s,2.8);
@@ -290,14 +318,25 @@ export function buildPublicRoom(id,surfaces,spec){
     plaque(k,'LIFTS · STEP-FREE TO EVERY LEVEL',0,3.8,7.5,6);
   }else if(spec.kind==='arena'||spec.kind==='cinema'){
     const cinema=spec.kind==='cinema';
-    const start=cinema?11:16,rows=cinema?9:14;
+    const start=cinema?11:16,rows=cinema?9:14,rowStep=cinema?1.5:2.5;
     for(let row=0;row<rows;row++){
-      const s=start+row*(cinema?1.5:2.5),rise=row*.22;
+      const s=start+row*rowStep,rise=row*.22;
       for(const side of [-1,1]){
         const half=cinema?6:11,x=side*(half+2);
         k.ibox('matte',0x40434a,x,rise/2,s,half*2,rise+.02,cinema?1.4:2.3);
         k.solid(x,s,half+.2,cinema?.72:1.2);
         for(let i=0;i<(cinema?12:22);i++)seat(k,side*(3+i*.88),s,rise,true);
+        // Low-level step lights mark each tier edge along the central aisle.
+        k.ibox('glow',0xffd8a0,side*2.5,rise+.026,s-(cinema?.7:1.15)+.05,.34,.02,.035);
+      }
+    }
+    // Guarded handrails follow the two aisle edges from the entry to the top tier.
+    for(const side of [-1,1]){
+      const railX=side*2.25;
+      k.irod('metal',0x7d868c,railX,.94,start-1.3,railX,.94+(rows-1)*.22,start+(rows-1)*rowStep,.03);
+      for(let row=0;row<rows;row+=2){
+        const s=start+row*rowStep,rise=row*.22;
+        k.ibox('metal',0x5c656b,railX,rise+.47,s,.045,.94,.045);
       }
     }
     k.ibox('matte',0x20252d,0,cinema?4:1,d-8,cinema?23:32,cinema?8:2,cinema?.2:10);
@@ -305,6 +344,7 @@ export function buildPublicRoom(id,surfaces,spec){
     if(cinema){
       k.ibox('glow',0xb0bec3,0,4.6,d-8.15,21,5.5,.04);
       plaque(k,'CINEMA · NO FILM PLAYING',0,3.5,d-8.2,10);
+      plaque(k,'LOBBY & CONCESSIONS · EST.',0,2.6,4.1,6.5);
     }else{
       for(const x of [-16,16])k.ibox('metal',0x272d32,x,9,d-10,.5,18,.5);
       k.ibox('metal',0x272d32,0,18,d-10,32,.5,.5);
@@ -312,10 +352,125 @@ export function buildPublicRoom(id,surfaces,spec){
       for(let s=10;s<d;s+=10)k.ibox('matte',0xbcbab1,0,h-.6,s,w,.8,.6);
     }
     for(const side of [-1,1])plaque(k,'EXIT · FOYER',side*(w/2-3),2.5,2,4,Math.PI);
+  }else if(spec.kind==='library-ground'){
+    // Ground floor: café, quick-pick browsing, computers and station lobby.
+    for(const s of [6.2,10.4])shelf(k,-8.2,s);
+    counter(k,-6.6,15.4);plaque(k,'CAFÉ · GROUND FLOOR',-6.6,2.85,14.3,5,0,'#8b6e45');
+    for(const [x,s] of [[-6.4,8.2],[-3.4,8.2],[-6.4,11.6],[-3.4,11.6]]){
+      table(k,x,s,1.7);seat(k,x,s+1.1);k.solid(x,s+1.1,.5,.6);
+    }
+    for(const s of [6,12,17.4]){
+      k.ibox('satin',0x8d7a5f,8.6,.74,s,3.2,.08,1.1);k.solid(8.6,s,1.7,.7);
+      for(const x of [7.4,8.6,9.8]){
+        k.ibox('matte',0x242b30,x,1.2,s-.15,.55,.36,.06);
+        k.ibox('glow',0x9fc6d8,x,1.25,s-.12,.45,.24,.02);
+      }
+      seat(k,8.6,s+.85);
+    }
+    plaque(k,'COMPUTERS · WI-FI · PRINT',8.5,3.1,5.4,5,0,'#8b6e45');
+    for(const s of [4.2,8.6]){
+      k.ibox('satin',0x9a8b74,-8.3,.9,s,3.4,1.8,.5);k.solid(-8.3,s,1.8,.35);
+    }
+    plaque(k,'QUICK PICKS · NEW BOOKS',-8.2,3.1,5.4,5,0,'#8b6e45');
+    k.ibox('matte',0x3a5f7a,8.6,2.3,19.1,3.4,1.1,.08);
+    plaque(k,'STATION ENTRANCE · LIBRARY LOBBY',0,3.45,1.4,7,Math.PI,'#8b6e45');
+    for(const s of [6.4,12.2,17.4])ceilingLight(k,-5.8,s,h-.2,6,.2);
+  }else if(spec.kind==='library-main'){
+    // Single main library floor with study tables and performance space.
+    for(const x of [-11.4,11.4])for(const s of [5.6,11.4,17.2])shelf(k,x,s);
+    for(const [x,s] of [[-5.4,8.2],[5.4,8.2],[-5.4,14.2],[5.4,14.2],[-5.4,20.2]]){
+      table(k,x,s,2.2);seat(k,x,s+1.3);seat(k,x,s-1.3,0,true);k.solid(x,s,1.4,1.9);
+    }
+    table(k,7.2,20.2,2.6);seat(k,7.2,21.5);k.solid(7.2,21.5,.55,.62);
+    k.ibox('matte',0x6d6358,0,.24,25.4,11,.48,2.2);k.solid(0,25.4,5.6,1.2);
+    k.ibox('glow',0xffe3b4,0,1.6,27.72,7.5,2.6,.08);
+    plaque(k,'PERFORMANCE SPACE · EST. LAYOUT',0,2.3,27.5,7.4,0,'#7f8f6a');
+    for(let i=0;i<8;i++)seat(k,-4.2+i*1.2,23.1,0,true);
+    for(const side of [-1,1])for(let i=0;i<5;i++)k.ibox('glow',0xdcecf2,side*12.4,3.4,7+i*4.4,.06,1.5,3.2);
+    plaque(k,'MAIN LIBRARY FLOOR · STUDY SPACES',0,3.55,5.4,8,0,'#7f8f6a');
+    for(const s of [6.8,12.6,18.4,24.2])ceilingLight(k,0,s,h-.2,5,.2);
+  }else if(spec.kind==='gallery'){
+    // Entrance hall with Doric screen, staircase and toplit main gallery.
+    const marble=0xd8d0bf, gilt=0xc9a96a, canvas=[0x6d4b3d,0x334c5b,0x6f6a51,0x4f5944];
+    for(const x of [-3.1,3.1,-7.4,7.4]){
+      k.ibox('satin',marble,x,1.9,8.2,.56,3.8,.56);k.solid(x,8.2,.33,.33);
+      k.ibox('satin',marble,x,3.92,8.2,.8,.22,.8);
+    }
+    k.ibox('satin',marble,0,4.45,8.2,15.6,.6,.7);
+    plaque(k,'ENTRANCE HALL',0,4.45,8.6,6.4,0,'#8e7b5e');
+    for(let i=0;i<10;i++)k.ibox('satin',0xc3bbaa,-8.9,.16+i*.32,11+i*.42,4.6,.34,1.65);
+    k.solid(-8.9,13.5,2.35,5.2);
+    k.ibox('metal',0x3f464a,-6.55,1.8,13.5,.07,1,9.6);
+    plaque(k,'STONE STAIRCASE · UPPER GALLERIES (EST.)',-8.9,3.6,7.8,5.6,0,'#8e7b5e');
+    k.ibox('satin',0x9a835e,-7.4,.56,5.2,3.2,1.12,.9);k.solid(-7.4,5.2,1.75,.62);
+    plaque(k,'INFORMATION & FREE DISPLAYS',-7.4,2.35,4.5,4.4,0,'#8e7b5e');
+    counter(k,8.6,6.2);plaque(k,'CAFÉ',8.6,2.6,4,3,0,'#8e7b5e');
+    for(const x of [-6.8,6.8])for(const s of [15.6,23.4]){
+      k.ibox('satin',marble,x,2.4,s,.6,4.8,.6);k.solid(x,s,.36,.36);
+    }
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4+Math.PI/8, r=4.6;
+      k.ibox('glow',0xe7e2d3,Math.cos(a)*r,h-.24,19.5+Math.sin(a)*r,1.5,.05,1.5,Math.PI/4);
+    }
+    plaque(k,'OCTAGON · GLAZED DOME (EST.)',0,4.7,19.3,7.4,0,'#8e7b5e');
+    for(const side of [-1,1])for(let i=0;i<4;i++){
+      const s=20.2+i*2.6;
+      k.ibox('matte',gilt,side*12.55,4.2,s,.11,2.1,1.75);
+      k.ibox('matte',canvas[(i+(side>0?1:0))%4],side*12.48,4.2,s,.05,1.78,1.43);
+      k.ibox('matte',gilt,side*12.55,1.9,s,.11,1.55,1.25);
+      k.ibox('matte',canvas[(i+2)%4],side*12.48,1.9,s,.05,1.28,.98);
+    }
+    for(const [x,s] of [[-8.2,21.6],[8.2,21.6],[-8.2,27.2],[8.2,27.2]]){
+      k.ibox('satin',0xd6cec0,x,.62,s,.9,1.24,.9);k.solid(x,s,.55,.55);
+      k.ibox('metal',0x59606a,x,1.55,s,.42,1.08,.42);
+    }
+    for(let i=0;i<4;i++)k.ibox('glow',0xe9e4d6,-6.3+i*4.2,h-.16,25.6,.9,.05,8.4);
+    plaque(k,'MAIN GALLERIES · TOPLIT · EST. LAYOUT',0,4.2,30.8,9,0,'#8e7b5e');
+    for(const s of [5.6,12.4,19.6,26.8])ceilingLight(k,0,s,h-.2,4,.2);
+  }else if(spec.kind==='church'){
+    const stone=0xc9beaa, oak=0x6f533b, gold=0xcaa75f;
+    for(const side of [-1,1])for(const s of [8.4,14.4,20.4]){
+      k.ibox('satin',stone,side*3.4,2.8,s,.62,5.6,.62);k.solid(side*3.4,s,.42,.42);
+      k.ibox('satin',stone,side*3.4,5.72,s,.86,.24,.86);
+    }
+    for(const side of [-1,1])for(let i=0;i<8;i++){
+      const s=8.4+i*1.75;
+      k.ibox('satin',oak,side*6.4,.44,s,4.2,.92,.42);k.solid(side*6.4,s,2.2,.34);
+      k.ibox('matte',oak,side*6.4,1.05,s,.14,.5,4.2);
+    }
+    for(const side of [-1,1]){
+      k.ibox('satin',oak,side*8.35,4.8,13.6,1.7,.3,14);
+      k.ibox('metal',0x4a4f52,side*7.55,5.55,13.6,.08,.7,14);
+      for(const s of [7,10.4,13.8,17.2,20.6])k.ibox('satin',stone,side*7.55,5.15,s,.18,1.25,.18);
+    }
+    k.icyl('satin',stone,5.6,.55,4.2,.62,1.1);k.icyl('satin',stone,5.6,1.2,4.2,.82,.22);
+    k.solid(5.6,4.2,.78,.78);
+    k.ibox('satin',oak,4.8,1.15,22.6,1.25,2.3,1.25);k.solid(4.8,22.6,.78,.78);
+    k.ibox('satin',oak,4.8,3.1,22.6,1.45,.22,1.45);
+    k.ibox('satin',0x5e4632,0,.55,28.2,3.4,1.1,1.35);k.solid(0,28.2,1.9,.9);
+    k.ibox('satin',0xd0c4ae,0,1.2,28.25,3.6,.25,1.55);
+    k.ibox('satin',stone,0,3.1,31.6,9.2,5.2,.3);
+    for(let i=0;i<5;i++){
+      k.ibox('satin',gold,-3.6+i*1.8,2.85,31.35,.34,3.4,.34);
+      k.ibox('glow',0xf0d79f,-3.6+i*1.8,6.4,31.35,.7,2.1,.1);
+    }
+    k.ibox('glow',0xdfeaf2,0,7.2,31.3,3.2,3.6,.12);
+    k.ibox('matte',0x4a3b2e,0,7.2,31.36,.26,3.9,.14);
+    k.ibox('matte',0x4a3b2e,0,7.2,31.36,3.5,.26,.14);
+    plaque(k,'CHANCEL · REREDOS & EAST WINDOW · EST.',0,5.95,31.35,7.4,0,'#8a6c50');
+    k.ibox('satin',oak,0,6.4,3.6,6.4,3.6,1.1);
+    for(let i=0;i<9;i++){
+      const pipeH=1.2+Math.abs(4-i)*.28;
+      k.icyl('metal',gold,-2.4+i*.6,7.0+pipeH/2,3.6,.13,pipeH);
+    }
+    plaque(k,'ST JAMES’S CHURCH · PICCADILLY · 1684',0,9.1,31.7,9,0,'#8a6c50');
+    for(const s of [6,13,20,27])ceilingLight(k,0,s,h-.2,3,.2);
   }
   if(spec.escalators)escalators(base);
   if(spec.links?.some(link=>link.arrivalFloor>0))plaque(k,'DOWN ESCALATOR · USE ARROW',-8,2.8,5.5,4);
   const room=finishRoom(base);
+  room.threshold=Boolean(group.getObjectByName('entry-threshold'));
+  room.aisleCirculation=spec.kind==='arena'||spec.kind==='cinema';
   if(level)room.zoneAt=(x,s)=>{
     for(const z of zones)if(x*z.side>z.inner&&x*z.side<z.outer&&s>z.front&&s<z.rear)return z.name;
     return null;

@@ -16,6 +16,7 @@ const { SOUNDS, BUS_LEVELS, AMBIENCE_ZONES } = await import('../src/sounds.js');
 const { FOOTSTEP_POOLS } = await import('../src/soundPools.js');
 const { RADIO_STATIONS } = await import('../src/radio.js');
 const { NPC_EXCHANGES, BUSKER_REPLY_BY_STOP } = await import('../src/npcChatter.js');
+const { TELEVISION_CHANNELS } = await import('../src/television.js');
 const { MUSIC_CHANNELS } = await import('../src/tubeAudio.js');
 const { announcement } = await import('../src/announcements.js');
 const { serviceIndices } = await import('../src/railPlan.js');
@@ -50,6 +51,10 @@ for (const station of RADIO_STATIONS) {
   for (const url of [...station.tracks, station.static, ...(station.links || []), station.ident].filter(Boolean)) use(url);
 }
 for (const exchange of NPC_EXCHANGES) for (const line of exchange.lines) use(line.clip);
+for (const channel of TELEVISION_CHANNELS) {
+  assert.ok(channel.clips.length >= 2, `${channel.id}: a programme needs multiple clips`);
+  for (const clip of channel.clips) use(clip.clip);
+}
 for (const { key } of Object.values(BUSKER_REPLY_BY_STOP)) named(`buskerReply-${key}`, 'busker');
 for (const channel of MUSIC_CHANNELS) if (channel.sound) named(channel.sound, channel.id);
 const pa = new Set(['doors', 'gap']);
@@ -113,6 +118,13 @@ for (const exchange of NPC_EXCHANGES) {
     return row.source.voice_id;
   });
   assert.equal(new Set(voices).size, exchange.lines.length, `${exchange.id}: each turn uses a distinct voice`);
+}
+for (const channel of TELEVISION_CHANNELS) for (const clip of channel.clips) {
+  const row = rows.get(clip.clip.slice(assetRoot.length));
+  assert.ok(row, `${channel.id}: missing transcript entry for ${clip.clip}`);
+  assert.equal(row.speaker ?? row.source?.voice_name, clip.speaker, `${clip.clip}: television speaker must match`);
+  const transcript = row.text ?? row.source?.text;
+  assert.equal(transcript?.replace(/^\[[^\]]+\]\s*/, ''), clip.text, `${clip.clip}: subtitle must match the recording`);
 }
 
 function probe(file, loop) {

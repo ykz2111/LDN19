@@ -1,0 +1,75 @@
+# LDN19 · London Walk & Graphics Engine
+
+Interactive zero-build Three.js (`0.188.0`) first-person London world set in **November 2019**, spanning **Wembley Park**, **Baker Street & Marylebone**, **University of Westminster (35 Marylebone Rd)**, **Regent’s Park**, **Thames Walk**, **Canary Wharf (Reuters Plaza & Jubilee Place B1)**, **The O2 (North Greenwich)**, and the **Metropolitan & Jubilee Tube lines**.
+
+Runs directly over static HTTP with locally vendored Three.js modules, KTX2/Meshopt asset decoders, CC0 Poly Haven scans/models, procedural geometry/textiles, and offline audio.
+
+## Quick Start
+
+Serve the repository over HTTP (ES modules + WASM Basis transcoder require a web server, not `file://`):
+
+```sh
+python3 -m http.server 8080
+# Open http://127.0.0.1:8080/
+```
+
+Optional URL query flags:
+
+| Flag | Purpose |
+| --- | --- |
+| `?backend=webgpu` | Force native Three.js `WebGPURenderer` + TSL pipeline (falls back to WebGL2 if unavailable) |
+| `?phoneCheck=MODEL` | Enable the physical mobile walk benchmark overlay (`tools/phone.mjs`) |
+
+Additional standalone tools:
+
+- [tools/playground.html](tools/playground.html) — Live Finish / PostFX tuning lab (AgX, bloom, eye adaptation, film grade, C2.2 debug views).
+- [tools/preview-models.html](tools/preview-models.html) — Procedural model catalogue previewer (`POST_BOX`, `BUS-01`, `PERSON-03/04`, `SNOW-01`, `O2-01`).
+
+## Controls
+
+| Action | Keyboard | Touch / UI |
+| --- | --- | --- |
+| Walk / Look | `WASD` + Drag | Left stick + Drag |
+| Sprint | `Shift` | Bolt button |
+| Interact / Doors / Lifts | `F` / `E` | Context door / lift button |
+| Local Map & Wayfinding | `M` (`1–0` stops, `Backspace` clear) | Map button |
+| Teleport Directory | `G` (`Arrows` + `Enter`) | Pin button |
+| Cycle Weather | `C` | Weather toggle |
+| Toggle Day / Evening | `N` | Moon / Sun toggle |
+| Cycle Season (Autumn / Christmas / Spring / Summer) | `X` | Season toggle |
+| Bicycle / Shared E-Scooter / UK Car | `B` / `V` / `R` | Vehicle action buttons |
+| Tube Lounge & Radio | `K` (Tube) / `T` (Radio) | HUD toggles |
+| Quality / Presentation Menu | `Esc` | Pause / Settings button |
+
+## Districts & Transport
+
+- **Wembley Park (`HA9`)**: Wembley Park Underground Station, Bobby Moore Bridge mosaic underpass, Olympic Way, BOXPARK, Wembley Park Market, Troubadour Wembley Park Theatre, Stadium Retail Park (Lidl, JD Sports, Currys, McDonald’s), OVO Arena & Square of Fame, London Designer Outlet, Wembley Stadium podium & sunken pitch, Felda / Scape / Raffles residences, and Wealdstone Brook.
+- **Baker Street, Marylebone & Regent’s Park (`NW1`)**: Chiltern Court & Baker Street Station, 221B Sherlock Holmes Museum, Sherlock Holmes statue, Madame Tussauds & Planetarium dome, University of Westminster (35 Marylebone Rd: Ground foyer, Learning Platform, P3 Ambika, P1 CAT Lab/Print, 1F–3F Library/Café/Seminars, 4F/5F Studios), and Regent’s Park (Clarence & York Bridges, Boating Lake, Queen Mary’s Gardens).
+- **Canary Wharf (`E14`)**: One Canada Square, Foster glass canopies, animated dual-lane escalators, six Reuters Plaza world-time clocks, North & South Docks water optics, and Jubilee Place B1 shopfronts.
+- **Thames Walk & The O2 (`SE1 / SE10`)**: Westminster Bridge to Tower Bridge glass-floor walkways, Big Ben, London Eye, The Shard, riverboats with Kelvin wakes, and The O2 dome at North Greenwich.
+- **London Underground**: Metropolitan S8 Stock (semi-fast) and Jubilee 1996 Stock (20 stations Wembley Park ↔ North Greenwich) with cross-platform transfer at Finchley Road and 43 PA announcement clips.
+
+## Verification
+
+Run the automated Node verification suites (no browser required):
+
+```sh
+node --test tools/ai.mjs tools/physics.mjs tools/weather.mjs tools/flats.mjs tools/regents.mjs tools/thames.mjs tools/wharf.mjs tools/*.test.mjs
+node --test tools/tube.mjs tools/audio_check.mjs
+```
+
+Run headless Chromium visual & runtime verification (Metal on macOS):
+
+```sh
+node tools/verify.mjs --metal --strict --mode both --width 960 --height 540 --views 02-olympic-way-mid-day,wharf,bridge,thames-tower,traffic-car --out /tmp/ldn19-verify
+```
+
+## Documentation Index
+
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Engine, render pipelines, coordinate contract, assets, and module map
+- [docs/LONDON_REFERENCE_PACK.md](docs/LONDON_REFERENCE_PACK.md) — Dated, confidence-rated source register and public-interior records for the Jubilee street approaches
+- [docs/GRAPHICS_OVERHAUL_STATUS.md](docs/GRAPHICS_OVERHAUL_STATUS.md) — Milestone tracker (Chapters 1 & 2)
+- [docs/PLAIN_GUIDE.md](docs/PLAIN_GUIDE.md) — Plain-English walkthrough, next steps, and agent/skill playbook
+- [MODEL_CATALOGUE.md](MODEL_CATALOGUE.md) — Asset brief & delivery catalogue
+- [GRAPHICS.md](GRAPHICS.md) — Graphics pass, photo-relief notes, Phase VII visual bar and district audit links
+- [CREDITS.md](CREDITS.md) — Audio & asset licensing

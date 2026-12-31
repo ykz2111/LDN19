@@ -3,6 +3,7 @@ import { origin, walkable, gates, mallLoops, riderLoop, riderFloor, mallFloor, b
 import { eastBank, westBank, york, gardenRing } from './regentsPlan.js';
 import * as THREE from 'three';
 import { createCharacter, createPet } from './characters.js';
+import { createStaffCharacter, createWheelchairUser } from './staffCharacters.js';
 import { animatePerson, animatePet, leashes } from './crowdMotion.js';
 import { crowdBatches, distantCrowd, mallContacts } from './crowdBatches.js';
 import { groundAt } from './coords.js';
@@ -583,6 +584,27 @@ export class WorldPopulation {
       loop[1][0]-loop[0][0],loop[1][1]-loop[0][1])/16)*2,mallFloor);
     for(const gate of gates) addLoop(riderLoop(gate),4,riderFloor(gate),gate);
 
+    // High-detail TfL station staff and wheelchair commuters along station approaches & plazas
+    this.featuredActors = [];
+    const addFeatured = group => {
+      group.traverse(part => {if(part.isMesh)part.userData.range=100;});
+      this.featuredActors.push(group);
+      this.group.add(group);
+    };
+    for (const [sx, ss, yaw] of [[-6.8, 16.5, 0.25], [6.8, 16.5, -0.25], [6.2, 2544.5, Math.PI], [13.5, origin + 58, -0.6]]) {
+      const { group, scale } = createStaffCharacter(this.rng);
+      group.position.set(sx, groundAt(sx, ss), -ss);
+      group.rotation.y = yaw;
+      group.scale.multiplyScalar(scale);
+      addFeatured(group);
+    }
+    for (const [wx, ws, yaw] of [[-8.2, 124, Math.PI], [-16, origin + 44, Math.PI * 0.45]]) {
+      const { group, scale } = createWheelchairUser(this.rng);
+      group.position.set(wx, groundAt(wx, ws), -ws);
+      group.rotation.y = yaw;
+      group.scale.multiplyScalar(scale);
+      addFeatured(group);
+    }
   }
 
   _chat(spot,one,two) {
@@ -794,6 +816,14 @@ export class WorldPopulation {
                 this.queue.shift(); a.activity='collect'; a.purchased=true; a.until=now+1;
               }
             }else a.activity='carry';
+          }else if(a.river && a.role==='tourist' && rainFactor<.35){
+            // Look towards the nearest authored viewpoint before turning back.
+            let best=Infinity;
+            for(const stop of riverStops){
+              const d=(stop.x-a.x)**2+(stop.s-a.s)**2;
+              if(d<best){best=d;a.yaw=Math.PI-stop.yaw;}
+            }
+            a.until=now+(a.targetIdx?3.5:2);
           }else if(a.office && (a.targetIdx===0||a.targetIdx===4)){
             a.activity=a.targetIdx===0?'station':'office';
             a.until=now+2.5;
@@ -920,6 +950,10 @@ export class WorldPopulation {
         }
       }
       animatePet(p,Math.hypot(dx,ds),stepDt,now,lookYaw);
+    }
+    for(const rig of this.featuredActors){
+      const d2=cameraPos ? (rig.position.x-cameraPos.x)**2+(rig.position.z-cameraPos.z)**2 : 0;
+      rig.visible=Math.abs(viewerY-rig.position.y)<3 && d2<100**2;
     }
     this.mallContacts();
     this.pose(cameraPos);

@@ -66,6 +66,10 @@ The Phase IV blockout batches box instances in 128 m east-west strips, using the
 
 The estate is one lazy group named `Canary Wharf` in the profiler. The mall remains in the street scene with covered weather below the entrance. The new `wharf-landing`, `wharf-clocks`, `wharf-rain`, `wharf-night` and `wharf-mall-rain` views supplement the station and mall cameras. The dedicated retail lighting, segmented façade materials and streaming in the Phase VII guide are proposed work.
 
+## Phase VII visual bar and district audit
+
+The [Phase VII benchmark visual bar](docs/VISUAL_BAR.md) records the repeatable forward-render bar for the Reuters Plaza → Jubilee entrance → B1 walk, with matched before/after captures and a manifest from `node tools/visualBar.mjs`. It covers all-face tower podiums, transparent recessed lobby glazing with warm night reception, paving joins and threshold aprons, B1 suspended ceiling bays, shopfront thresholds, portal signage and canopy light spill using the existing material library and instancing. The [district route and interior audit](docs/DISTRICT_AUDIT.md) records the existing campus, arena, outlet and cinema checks and the thresholds, lit aisles and portal details added from `tools/districtAudit.test.mjs`. No second post-processing stack, new download or measured survey is claimed.
+
 ## Regent’s Park streaming and verification
 
 The lake and joined path strips share the same local metres as collision. Detail batches for trees, reeds, roses, benches and lamps stream by 128 m cell. Cell centres enter at 195 m and leave at 228 m. Unload disposes instance buffers and keeps shared material and primitive resources. Inactive cells contribute pruned tree variants to shared 384 m stands. A cell transition repacks the visible instances. The street architecture and bridge assembly remain resident.

@@ -1,6 +1,7 @@
 import { riverside, floor as riverFloor } from './thamesPlan.js';
 import { atWharf } from './wharfPlan.js';
 import { parkAt, parkFloor } from './regentsPlan.js';
+import { RETAIL_ZONE } from './retailParkPlan.js';
 import { m35Floor } from './bakerPlan.js';
 import { WEALDSTONE_BROOK, WEMBLEY_HILLS, brookCrossingAt, distanceToPolyline } from './brookPlan.js';
 
@@ -194,17 +195,32 @@ export function terrainY(x, s) {
   if (radial > 560) {
     const farBlend = smoothstep(560, 1400, radial);
     // Harrow-on-the-Hill rising to the WNW (+x, -s) and Barn Hill to the NE (-x, -s)
-    const harrow = 54 * Math.exp(-sq((x - 1400) / 620) - sq((s + 520) / 560));
-    const barnHill = 32 * Math.exp(-sq((x + 1100) / 520) - sq((s + 680) / 480));
-    const gentleHills = 16 * Math.sin(x * 0.0021) * Math.cos(s * 0.0018) + 10;
-    y += farBlend * (harrow + barnHill + Math.max(0, gentleHills) * 0.4);
+    const harrow = 54 * Math.exp(-sq((x - 1400) / 620) - sq((s + 520) / 560))
+      + 18 * Math.exp(-sq((x - 1080) / 360) - sq((s + 260) / 290));
+    const barnHill = 32 * Math.exp(-sq((x + 1100) / 520) - sq((s + 680) / 480))
+      + 22 * Math.exp(-sq((x + 680) / 320) - sq((s + 1140) / 360));
+    // Horsenden Hill / Perivale ridge to the WSW (+x, +s), kept north of s = 1480
+    const horsenden = (s < 1480 ? 1 : 1 - smoothstep(1480, 1650, s))
+      * 28 * Math.exp(-sq((x - 1540) / 420) - sq((s - 1060) / 360));
+    // Geological ridged undulation & gentle sedimentary benching on far slopes only
+    const outerBlend = smoothstep(780, 1460, radial) * (x > 640 && s > 420 && s < 780 ? 0.12 : 1.0);
+    const warpX = x + 190 * Math.sin(s * 0.0019);
+    const warpS = s + 190 * Math.cos(x * 0.0017);
+    const gentleHills = 16 * Math.sin(warpX * 0.0021) * Math.cos(warpS * 0.0018)
+      + 7 * (1 - Math.abs(Math.sin(warpX * 0.0034 + warpS * 0.0026))) + 10;
+    const rawRelief = harrow + barnHill + horsenden + Math.max(0, gentleHills) * (0.4 + 0.28 * outerBlend);
+    const terracedRelief = rawRelief + outerBlend * 1.45 * Math.sin(rawRelief * 0.42);
+    y += farBlend * terracedRelief;
   }
 
   // Estimated northern skyline relief. Barn Hill's 86 m figure is official;
   // its local placement and rendered rise are deliberately not a survey.
   const barn = WEMBLEY_HILLS.barnHill;
   if (Math.abs(x - barn.x) < barn.radiusX * 3 && Math.abs(s - barn.s) < barn.radiusS * 3) {
-    y += barn.rise * Math.exp(-sq((x - barn.x) / barn.radiusX) - sq((s - barn.s) / barn.radiusS));
+    const core = Math.exp(-sq((x - barn.x) / barn.radiusX) - sq((s - barn.s) / barn.radiusS));
+    const shoulder = Math.exp(-sq((x - (barn.x - 140)) / 240) - sq((s - (barn.s - 95)) / 180));
+    const ledge = 0.04 * Math.sin(x * 0.018 + s * 0.013);
+    y += barn.rise * (core + 0.34 * shoulder * (1 - 0.35 * smoothstep(-1340, -1210, s))) * (1 + ledge);
   }
   const ridge = WEMBLEY_HILLS.wembleyHillRoad;
   if (x > 500 && x < 1100 && s > -100 && s < 700) {
@@ -226,9 +242,11 @@ export function terrainY(x, s) {
   }
 
   // Stadium Retail Park platform: the retail park, its car park and the
-  // Wembley Park Drive frontage share one levelled deck.
-  const rpX = smoothstep(10, 22, x) * (1 - smoothstep(118, 132, x));
-  const rpS = smoothstep(84, 98, s) * (1 - smoothstep(212, 226, s));
+  // Wembley Park Drive frontage share one levelled deck. The blend sits
+  // outside RETAIL_ZONE so every walkable metre of the park is dead level.
+  const { x0, x1, s0, s1 } = RETAIL_ZONE;
+  const rpX = smoothstep(x0 - 12.4, x0, x) * (1 - smoothstep(x1, x1 + 14, x));
+  const rpS = smoothstep(s0 - 12, s0, s) * (1 - smoothstep(s1, s1 + 14, s));
   const rp = rpX * rpS;
   if (rp > 0) y = y * (1 - rp) + RETAIL_PARK_Y * rp;
 

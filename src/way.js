@@ -202,7 +202,7 @@ export function build(scene, renderer) {
 
   // ------------------------------------------------ Major World Layers
   addTerrain({ root: scene, textures: surfaces });
-  addWealdstoneBrook({ root: wembleyStatic, surfaces });
+  const brook = addWealdstoneBrook({ root: wembleyStatic, surfaces });
   const stadium=addStadium({ root: scene, textures: surfaces, registerNight });
   addWestPrecinct({ root: wembleyStatic, textures: surfaces, registerNight });
   const arenaX=SURVEY.ovoArena.x, arenaY=terrainY(arenaX,534);
@@ -1027,6 +1027,7 @@ export function build(scene, renderer) {
       if (park.generation !== prevParkGen) weather.bind(bakerStreet.group);
       env.cellGen = (park.generation || 0) + (env.wharfCellGen || 0) + (env.thamesCellGen || 0);
       wembleyStatic.visible=showWembley;
+      if (showWembley) brook.userData.update?.(dt, waterEnv);
       district.group.visible=showWembley;
       stadium.group.visible=!estate&&!river&&!baker;
       if(district.group.visible)district.update(camera,quality);

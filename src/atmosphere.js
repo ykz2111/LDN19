@@ -29,10 +29,12 @@ const skyFragment=/* glsl */`
     float transmission=1.;
     if(v.y>0. && leave>entry && inspection!=1){
       float ds=(leave-entry)/float(steps);
-      float forward=.22/pow(max(.08,1.49-1.4*mu),1.5);
-      vec3 direct=sunlight*cloudLight.y*(.84+forward);
+      float gFwd=.24/pow(max(.08,1.52-1.44*mu),1.5);
+      float gBack=.06/pow(max(.25,1.16+.72*mu),1.5);
+      vec3 direct=sunlight*cloudLight.y*(.82+gFwd+gBack);
+      float jitter=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
       for(int i=0;i<steps;i++){
-        float t=entry+(float(i)+.5)*ds;
+        float t=entry+(float(i)+jitter)*ds;
         vec3 p=cameraPosition+t*v;
         float h=(p.y-${cloudBase}.)/${cloudDepth}.;
         vec2 st=(p.xz-drift*(1.+.14*h))/${cloudPeriod}.;
@@ -43,16 +45,19 @@ const skyFragment=/* glsl */`
           float detail=textureLod(cloud,vec3(st*3.1-drift*.00012,h),0.).b;
           erosion=.24*detail*(1.-smoothstep(55.,105.,ds));
         }
-        float stepT=exp(-cloudLight.x*ds*max(0.,field.r-erosion));
-        vec3 ambient=cloudLight.z*mix(vec3(.34,.38,.45),vec3(.86,.91,1.),h);
-        vec3 source=ambient+direct*(field.g+.18*sqrt(field.g));
+        float density=max(0.,field.r-erosion);
+        float stepT=exp(-cloudLight.x*ds*density);
+        float powder=1.-.42*exp(-cloudLight.x*ds*density*2.2);
+        vec3 ambient=cloudLight.z*mix(vec3(.33,.37,.45),vec3(.88,.92,1.),h);
+        vec3 source=ambient+direct*(field.g+.20*sqrt(field.g))*powder;
         float haze=exp(-.000105*t)*(1.-smoothstep(6700.,9000.,t));
         radiance+=transmission*(1.-stepT)*mix(horizon,source,haze);
         transmission*=stepT;
         if(transmission<.008)break;
       }
     }
-    gl_FragColor=vec4(inspection==2?vec3(1.-transmission):radiance+transmission*clearSky,1.);
+    vec3 skyColor=mix(horizon,radiance+transmission*clearSky,smoothstep(-.004,.026,v.y));
+    gl_FragColor=vec4(inspection==2?vec3(1.-transmission):skyColor,1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`;
@@ -182,7 +187,8 @@ const compositeFragment=reconstruction+/* glsl */`
     float visibility=useShafts?upsample(distanceToSurface):1.;
     float phase=.079577*.51/pow(max(.09,1.49-1.4*mu),1.5);
     vec3 shafts=visibility*phase*sunlight*strength;
-    vec3 inscatter=(1.-T)*(horizon*(.92+.08*mu*mu)+shafts);
+    vec3 scatterTint=mix(horizon*vec3(.96,1.,1.04),horizon*vec3(1.10,1.02,.91)+sunlight*.022,pow(max(0.,mu),3.5));
+    vec3 inscatter=(1.-T)*(scatterTint*(.92+.08*mu*mu)+shafts);
     vec3 result=color.rgb*T+inscatter;
     if(inspection==3)result=T;
     if(inspection==4)result=(1.-T)*shafts*12.;

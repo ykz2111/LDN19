@@ -298,7 +298,7 @@ export class LocalMap {
     this.routeOrigin = null;
 
     const station = DOORS.find(door => door.id === 'station');
-    const residences = DOORS.filter(door => door.id !== 'station' && !door.stationBridge && !door.campus && !door.outlet && !door.shop && !door.theatre);
+    const residences = DOORS.filter(door => door.id !== 'station' && !door.stationBridge && !door.campus && !door.outlet && !door.shop && !door.theatre && !door.river);
     const outlets = DOORS.filter(door => door.outlet);
     const shops = DOORS.filter(door => door.shop);
     this.destinations = [
@@ -355,7 +355,7 @@ export class LocalMap {
     const estate=zone==='estate'||zone==='mall';
     this.destination = this.route = this.routeOrigin = null;
     this.destinations = zone==='mall' ? mallStops : estate ? surfaceStops : river ? riverStops : zone ? BAKER_STOPS : this.wembleyStops;
-    const map = this.map = estate ? {left:104,top:144,west:180,north:3840,scale:2.2} : river ? {left:32,top:50,west:-10700,north:5550,scale:.235} : zone ? ZONE_MAP : MAP;
+    const map = this.map = estate ? {left:104,top:144,west:180,north:3840,scale:2.2} : river ? {left:46,top:70,west:-9250,north:5400,scale:.13} : zone ? ZONE_MAP : MAP;
     const streets = estate ? (zone==='mall'?mallPaths:estatePaths) : river ? walks : zone ? ZONE_ROADS : MAP_PATHS;
     const water = river ? [...walks[0].points,...walks[1].points.slice().reverse()] : zone===true ? lake : null;
     const dockPlan = zone==='estate' ? [[-180,origin-134,360,24],[-180,origin+112,360,60]].map(([x,s,w,d])=>{
@@ -398,7 +398,7 @@ export class LocalMap {
             ${zone === true ? `<path class="map-park" d="${pathData(PARK_LAWN.map(([x,s])=>({x,s})),map)}Z"/>` : ''}
             ${estate ? '' : river ? `<path fill="#316681" d="${pathData([...walks[0].points,...walks[1].points.slice().reverse()].map(([x,s])=>({x,s})),map)}Z"/>` : zone ? `<path fill="#316681" d="${pathData(lake.map(([x,s])=>({x,s})),map)}Z"/>` : `<ellipse cx="${mapPoint(-1.4, 786.6).x.toFixed(1)}" cy="${mapPoint(-1.4, 786.6).y.toFixed(1)}" rx="${(151 * MAP.scale).toFixed(1)}" ry="${(128 * MAP.scale).toFixed(1)}" fill="rgba(166,29,36,0.12)" stroke="rgba(230,234,239,0.42)" stroke-width="2" aria-hidden="true"/>`}
             <g aria-hidden="true">${streetSvg(streets, map)}</g>
-            <g class="map-street-names" aria-hidden="true">${(zone==='estate' ? [['NORTH DOCK',29,3878],['SOUTH DOCK',-94,4132],['CABOT SQUARE',91,3937],['JUBILEE PARK',-111,4035]] : estate ? [] : river ? [['THAMES',-13000,5820],['SOUTH BANK',-11840,6380],['BANKSIDE',-12840,6100],['CITY OF LONDON',-13240,5620]] : zone ? ZONE_LABELS : STREET_LABELS).map(([name, x, s]) => {
+            <g class="map-street-names" aria-hidden="true">${(zone==='estate' ? [['NORTH DOCK',29,3878],['SOUTH DOCK',-94,4132],['CABOT SQUARE',91,3937],['JUBILEE PARK',-111,4035]] : estate ? [] : river ? [['WEST END',-10000,5300],['BERMONDSEY',-15100,6700],['CANADA WATER',-15750,7420],['THAMES',-13000,5820],['SOUTH BANK',-11840,6380],['BANKSIDE',-12840,6100],['CITY OF LONDON',-13240,5620]] : zone ? ZONE_LABELS : STREET_LABELS).map(([name, x, s]) => {
               const p = mapPoint(x, s, this.map);
               return `<text class="map-street-label" x="${p.x.toFixed(1)}" y="${p.y.toFixed(1)}">${name}</text>`;
             }).join('')}</g>
@@ -427,7 +427,7 @@ export class LocalMap {
           <div class="local-map-route-summary"><span class="local-map-route-label">Choose a destination to plot a route</span><strong class="local-map-distance">—</strong></div>
         </aside>
       </div>
-      <footer class="local-map-foot"><span>${zone ? '© OpenStreetMap contributors · ODbL' : 'NORTH UP · STREET DISTANCES'}</span><span>${touch ? 'TAP × TO CLOSE' : 'M OR ESC TO CLOSE'}</span></footer>
+      <footer class="local-map-foot"><span>${river ? 'THAMES WALK · EST. BLOCKS & PATHS' : zone ? '© OpenStreetMap contributors · ODbL' : 'NORTH UP · STREET DISTANCES'}</span><span>${touch ? 'TAP × TO CLOSE' : 'M OR ESC TO CLOSE'}</span></footer>
     </div>`;
 
     const card = this.panel.querySelector('.local-map-card');

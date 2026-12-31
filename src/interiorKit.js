@@ -399,6 +399,7 @@ export function tvScreen(kit, x, y, s, w, h, ry, draw, bezel = 0x15181b) {
     ry === 0 || Math.abs(ry) === Math.PI ? 0.08 : w + 0.1);
   const texture = canvasTexture(Math.round(512 * Math.min(2, w / h)), 512, (g, cw, ch) => draw(g, cw, ch));
   const offs = 0.048;
+  texture.userData.television = true;
   if (Math.abs(ry) < 0.01) kit.sign(texture, bx, y, bs - offs, w, h, 0);
   else if (Math.abs(Math.abs(ry) - Math.PI) < 0.01) kit.sign(texture, bx, y, bs + offs, w, h, Math.PI);
   else if (ry > 0) kit.sign(texture, bx + offs, y, bs, w, h, Math.PI / 2);

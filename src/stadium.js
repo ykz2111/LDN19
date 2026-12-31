@@ -1,5 +1,9 @@
 import { buildBowl } from './bowl.js';
 import * as THREE from 'three';
+
+// Scratch colour for the evening glow-hoop pulse in update(): hoisted so the
+// hot loop reuses one object instead of allocating a new Colour every frame.
+const glowTint = new THREE.Color();
 import {
   OLYMPIC_STEPS,
   OLYMPIC_FLIGHT_TREAD,
@@ -15,6 +19,9 @@ import {
   SURVEY,
   terrainY
 } from './coords.js';
+import {
+  cleanMesh, revolve, roundedBoxMesh, toGeometry, tubeAlong, circle
+} from './procedural-mesh.js';
 
 // Push a box with Y-bottom at y0 and height h, center (x, s) -> Three.js (x, y, -s)
 function pushBox(target, x, y0, s, w, h, d, ry = 0) {
@@ -346,31 +353,53 @@ export function addStadium({ root, textures, registerNight }) {
   }
 
   // ------------------------------------------------ 4. Bobby Moore Bronze Statue (6.1 m at (6.9, 628.6))
+  // Sculpted anatomical bronze figure on tiered beveled Portland stone & granite plinth
   const bm = new THREE.Group();
   bm.position.set(SURVEY.bobbyMoore.x, PODIUM_TOP_Y, -SURVEY.bobbyMoore.s);
-  const bmPlinth1 = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.9, 3.4), graniteMat);
-  bmPlinth1.position.y = 0.45;
-  const bmPlinth2 = new THREE.Mesh(new THREE.BoxGeometry(2.3, 2.2, 2.3), concreteMat);
-  bmPlinth2.position.y = 2.0;
-  const bmCap = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.25, 2.55), graniteMat);
-  bmCap.position.y = 3.22;
-  const bmTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.38, 1.45, 14), bronzeMat);
-  bmTorso.position.y = 4.55;
-  const bmLegs = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.44, 0.95, 12), bronzeMat);
-  bmLegs.position.y = 3.72;
-  const bmHead = new THREE.Mesh(new THREE.SphereGeometry(0.29, 14, 12), bronzeMat);
-  bmHead.position.y = 5.58;
-  const bmArmL = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.1, 0.95, 8), bronzeMat);
-  bmArmL.position.set(-0.56, 4.7, 0.12);
-  bmArmL.rotation.z = 0.32;
-  const bmArmR = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.1, 0.95, 8), bronzeMat);
-  bmArmR.position.set(0.56, 4.7, 0.12);
-  bmArmR.rotation.z = -0.32;
-  const bmShoulders = new THREE.Mesh(new THREE.SphereGeometry(0.54, 14, 10), bronzeMat);
-  bmShoulders.scale.set(1.12, 0.42, 0.68);
-  bmShoulders.position.y = 5.14;
-  const bmBall = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), bronzeMat);
-  bmBall.position.set(0.32, 3.54, 0.34);
+  const bmPlinth1 = new THREE.Mesh(toGeometry(cleanMesh(roundedBoxMesh([-1.7, -1.7, 0, 1.7, 1.7, 0.9], 0.08, 2))), graniteMat);
+  const bmPlinth2 = new THREE.Mesh(toGeometry(cleanMesh(roundedBoxMesh([-1.15, -1.15, 0.88, 1.15, 1.15, 3.1], 0.05, 2))), concreteMat);
+  const bmCap = new THREE.Mesh(toGeometry(cleanMesh(roundedBoxMesh([-1.28, -1.28, 3.08, 1.28, 1.28, 3.36], 0.055, 2))), graniteMat);
+
+  const legGeo = toGeometry(cleanMesh(revolve([
+    [0, 0], [0.15, 0], [0.16, 0.14], [0.13, 0.42], [0.17, 0.72], [0.22, 0.98], [0, 1.02]
+  ], 18, { smooth: 44 })));
+  const bmLegL = new THREE.Mesh(legGeo, bronzeMat);
+  bmLegL.position.set(-0.22, 3.36, 0.05);
+  bmLegL.rotation.x = 0.08;
+  const bmLegR = new THREE.Mesh(legGeo, bronzeMat);
+  bmLegR.position.set(0.22, 3.36, -0.05);
+  bmLegR.rotation.x = -0.10;
+  const bmBootGeo = toGeometry(cleanMesh(roundedBoxMesh([-0.14, -0.22, 0, 0.14, 0.18, 0.16], 0.045, 2)));
+  const bmBootL = new THREE.Mesh(bmBootGeo, bronzeMat);
+  bmBootL.position.set(-0.22, 3.35, 0.12);
+  const bmBootR = new THREE.Mesh(bmBootGeo, bronzeMat);
+  bmBootR.position.set(0.22, 3.35, -0.02);
+
+  const torsoGeo = toGeometry(cleanMesh(revolve([
+    [0, 0], [0.39, 0], [0.43, 0.18], [0.36, 0.48], [0.42, 0.92], [0.47, 1.18], [0.34, 1.38], [0.18, 1.46], [0, 1.48]
+  ], 24, { smooth: 44 })));
+  const bmTorso = new THREE.Mesh(torsoGeo, bronzeMat);
+  bmTorso.position.set(0, 4.12, 0);
+  bmTorso.scale.set(1.16, 1.0, 0.78);
+
+  const headGeo = toGeometry(cleanMesh(revolve([
+    [0, 0], [0.18, 0.02], [0.23, 0.14], [0.24, 0.30], [0.22, 0.44], [0.13, 0.54], [0, 0.56]
+  ], 22, { smooth: 45 })));
+  const bmHead = new THREE.Mesh(headGeo, bronzeMat);
+  bmHead.position.set(0, 5.42, 0.02);
+
+  const armSculpt = toGeometry(cleanMesh(tubeAlong([
+    [0, 0, 0], [0.06, -0.18, -0.34], [0.10, -0.44, -0.68]
+  ], circle(0.115, 10), { cap: true })));
+  const bmArmL = new THREE.Mesh(armSculpt, bronzeMat);
+  bmArmL.position.set(-0.54, 5.26, 0.02);
+  bmArmL.scale.x = -1;
+  const bmArmR = new THREE.Mesh(armSculpt, bronzeMat);
+  bmArmR.position.set(0.54, 5.26, 0.02);
+  bmArmR.rotation.x = -0.35;
+
+  const bmBall = new THREE.Mesh(new THREE.IcosahedronGeometry(0.22, 2), bronzeMat);
+  bmBall.position.set(0.32, 3.56, 0.34);
   const plaqueCanvas = document.createElement('canvas');
   plaqueCanvas.width = 512; plaqueCanvas.height = 160;
   const pg = plaqueCanvas.getContext('2d');
@@ -386,7 +415,7 @@ export function addStadium({ root, textures, registerNight }) {
     new THREE.MeshStandardMaterial({ map: bmPlaqueTex, roughness: 0.42, metalness: 0.62 })
   );
   bmPlaque.position.set(0, 2.15, 1.16);
-  [bmPlinth1, bmPlinth2, bmCap, bmTorso, bmShoulders, bmLegs, bmHead, bmArmL, bmArmR, bmBall, bmPlaque].forEach(m => {
+  [bmPlinth1, bmPlinth2, bmCap, bmTorso, bmLegL, bmLegR, bmBootL, bmBootR, bmHead, bmArmL, bmArmR, bmBall, bmPlaque].forEach(m => {
     m.castShadow = true;
     m.receiveShadow = true;
     bm.add(m);
@@ -479,6 +508,7 @@ export function addStadium({ root, textures, registerNight }) {
     nctx.beginPath(); nctx.moveTo(0, i); nctx.lineTo(64, i); nctx.stroke();
   }
   const netTex = new THREE.CanvasTexture(netCanvas);
+  netTex.colorSpace = THREE.SRGBColorSpace;
   netTex.wrapS = netTex.wrapT = THREE.RepeatWrapping;
   netTex.repeat.set(14, 6);
   const netMat = new THREE.MeshStandardMaterial({
@@ -1020,10 +1050,9 @@ export function addStadium({ root, textures, registerNight }) {
       const floodPower = env?.zone === 'pitch' && (env?.evening || match) ? (env?.evening && match ? 780 : 310) : 0;
       for (const fl of pitchFloods) fl.intensity = floodPower;
       if(env?.evening && glowHoops){
-        const tint=new THREE.Color();
         for(let i=0;i<glowHoops.count;i++){
           const red=match?Math.pow(.5+.5*Math.cos(i*.52-elapsed*1.35),2):0;
-          glowHoops.setColorAt(i,tint.setRGB(3.2,2.95-red*2.9,3.8-red*3.68));
+          glowHoops.setColorAt(i,glowTint.setRGB(3.2,2.95-red*2.9,3.8-red*3.68));
         }
         glowHoops.instanceColor.needsUpdate=true;
       }

@@ -52,14 +52,19 @@ export function nativeGrade(renderer, film) {
   meterScene.add(meterMesh);
   let meterBroken = false;
 
-  // Scene-linear colour grade before AgX. Contrast pivots about middle grey.
+  // Scene-linear colour grade before AgX. Contrast pivots about middle grey,
+  // with subtle filmic warm highlights / cool shadows instead of a global tint.
   const c = film.sample(uv()).rgb;
-  const yIn = luminance(c);
+  const gradeStrength = uniform(settings.grade);
   const balanced = c.add(c.mul(vec3(1.0, 1.0, 1.0).sub(c).mul(balance.mul(2.0))));
   const exposed = balanced.mul(exposure);
   const graded = exposed.mul(pow(max(luminance(exposed), 0.001).div(0.18), contrast.sub(1.0)));
   const gradedY = luminance(graded);
-  const outRgb = mix(vec3(gradedY), graded, 1.08);
+  const warmHigh = graded.mul(mix(vec3(0.985, 1.0, 1.025), vec3(1.038, 1.0, 0.928), smoothstep(0.12, 0.72, gradedY)));
+  const coolShadow = mix(warmHigh, warmHigh.mul(vec3(0.92, 0.985, 1.08)), float(1.0).sub(smoothstep(0.0, 0.34, gradedY)).mul(0.55));
+  const splitGraded = mix(graded, coolShadow, gradeStrength);
+  const splitY = luminance(splitGraded);
+  const outRgb = mix(vec3(splitY), splitGraded, 1.09);
   const color = vec4(max(outRgb, 0.0), 1.0);
 
   async function measure() {

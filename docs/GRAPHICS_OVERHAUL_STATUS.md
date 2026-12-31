@@ -80,27 +80,29 @@ The mall and ramp also passed the runtime checks in clay and subpixel inspection
 
 ---
 
-## Up Next (Paused for Model Switch)
-
-### C2.1 · Dual-backend Three.js r187+ (WebGPU/TSL + WebGL2) and velocity-buffer TAA
-
-**Suggested lead — GPT-6.3-Astra** with Gemini Neon for the renderer switch. Keep the vendored build and the existing WebGL2 path as fallback. Do not start this until C1.5 and C1.6 are committed.
-
 ---
+
+## Chapter 2 & World Graphics Overhaul (`C2.1 – C2.6` + `2026-12-30` Pass)
+
+> Chapters `C2.1–C2.6` are implemented in the repository (both WebGL2 default and `?backend=webgpu` TSL pipeline), followed by a terrain, lighting/atmosphere/water, high-poly procedural geometry, and curated CC0 Poly Haven asset pass.
+
+### ✅ `C2.1–C2.6` · Core Dual-Backend Graphics & Animation Engine
+- **WebGPU & TSL Pipeline**: [src/nativeRenderer.js](../src/nativeRenderer.js), [src/nativeLighting.js](../src/nativeLighting.js), [src/nativeGrade.js](../src/nativeGrade.js), [src/weatherNodes.js](../src/weatherNodes.js) — `PassNode` MRT + opaque `normalView` GTAO pre-pass (`builtinAOContext` indirect-only), `CSMShadowNode` (3 cascades, `196 m` maxFar), `TRAANode` + luminance reactive rejection, `BloomNode` (`threshold: 1.7`), `64×36` weighted log-luminance adaptation, film grade, and AgX transform.
+- **WebGL2 PostFX Pipeline**: [src/postfx.js](../src/postfx.js), [src/cityLighting.js](../src/cityLighting.js), [src/cityShadows.js](../src/cityShadows.js), [src/irradianceGrid.js](../src/irradianceGrid.js), [src/contactLight.js](../src/contactLight.js), [src/atmosphere.js](../src/atmosphere.js), [src/atmosphereFields.js](../src/atmosphereFields.js), [src/finish.js](../src/finish.js) — MSAA×4 scene target, 3-cascade CSM atlas, 3D GI probe grid, half-res GTAO + bent-normal buffer (`8` directions × `5` steps with minimum-difference edge-safe normal reconstruction and view-space thickness falloff), IGN-dithered dual-scattering clouds, Rayleigh/Mie aerial inscatter, HDR Karis bloom (`threshold: 1.7`, optional anamorphic streak & warm halation in wide mode), and `32³` 3D LUT film grade.
+- **Water Optics & Wealdstone Brook**: [src/waterOptics.js](../src/waterOptics.js), [src/brook.js](../src/brook.js), [src/way.js](../src/way.js) — Added `WATER_PRESETS.brook` + chromatic RGB shallow caustics, backlit wave crest subsurface scatter, flow windrow foam, and Cox–Munk horizon slope-variance roughness clamping; animated live in `way.js` alongside Thames, Regent's Park Lake, and Canary Wharf docks.
+- **Terrain & Geological Relief**: [src/coords.js](../src/coords.js), [src/terrain.js](../src/terrain.js) — Stratified Brent/Harrow/Horsenden outer ridge shoulders (preserving all walkable streets and core `radial <= 560` elevations), `152×152` adaptive grid with continuous North/East/West horizon closure skirts, causal 3-scale field shader (`slope`, `strata`, `macro/meso/detail` with distance-attenuated relief normals), jointed limestone/ragstone outcrops along Wealdstone Brook and cutting walls, and distant woodland ridge clusters (`NaN boundingSpheres: 0`).
+- **High-Poly Vehicles, Crowds, Furniture & Curated CC0 Poly Haven GLBs**: [src/heroProps.js](../src/heroProps.js), [assets/models/SOURCES.md](../assets/models/SOURCES.md), [src/traffic.js](../src/traffic.js), [src/busModel.js](../src/busModel.js), [src/characters.js](../src/characters.js), [src/staffCharacters.js](../src/staffCharacters.js), [src/crowdSkin.js](../src/crowdSkin.js), [src/crowdBatches.js](../src/crowdBatches.js), [assets/meshes/textiles.js](../assets/meshes/textiles.js), [src/furniture.js](../src/furniture.js), [src/marylebone.js](../src/marylebone.js), [src/regentsPark.js](../src/regentsPark.js), [src/stadium.js](../src/stadium.js), [src/bakerLandmarks.js](../src/bakerLandmarks.js) —
+  - Bundled 5 additional compressed CC0 Poly Haven GLBs (`street_lamp_01.glb`, `outdoor_table_chair_set_01.glb`, `metal_trash_can.glb`, `rock_09.glb`, `potted_plant_04.glb` — `161–336 KB` each via `Meshopt + WebP`).
+  - Upgraded car/bus shells, roofs, mirrors, bumpers, lamp clusters, revolved wheels, and chamfered distant LODs; upgraded pedestrian footwear, backpacks, briefcases, totes, caps, skinned textile weave bump relief, chamfered `distantCrowd` silhouettes, station staff uniforms, devolved park lamps/benches, all Olympic Way bollards, Royal Mail pillar boxes, and Bobby Moore / Holmes bronze statues.
+- **Verification**:
+  - Node suites (`ai`, `physics`, `weather`, `flats`, `regents`, `thames`, `wharf`, `tube`, `*.test.mjs`): **71 / 71 passing**.
+  - Chromium Metal WebGL2 (`1280×720`): **104 pass, 1 warn, 1 pre-existing fail (`tube-entertainment` check at headless audio/lounge gate), zero NaN errors, zero shader errors**.
+  - Chromium Metal WebGPU (`--backend webgpu`): **103 pass, zero page errors, zero shader errors**.
 
 ## Roadmap Tracker (Chapters 1 & 2)
 
-| ID | Work Item | Status | Suggested Lead Model |
+| ID | Work Item | Status | Lead / Recommended Agent |
 | --- | --- | --- | --- |
-| **C1.1** | Cross-District Binding, Shelter-Aware VFX & 128 m Spatial Streaming Contract | ✅ **Done** | GPT-6.3-Astra / Gemini Carbon |
-| **C1.2** | Canary Wharf Plaza, Foster Canopy, Animated Escalators & Live Dock Water | ✅ **Done** | Gemini Neon |
-| **C1.3** | Canary Wharf B1 (Jubilee Place) Distinct Shopfronts, Slab Lighting & Mall Crowd | ✅ **Done** | Codex |
-| **C1.4** | Regent’s Park Botanical Trees, Carved Lake Basin & Articulated Park Life | ✅ **Done** | Codex |
-| **C1.5** | Baker Street Night Glow, Street Props & Westminster Campus M35 Envelope | ✅ **Done** | Gemini Carbon *(+ GPT-6.2-Astra)* |
-| **C1.6** | Thames Walk & The O2 Material Split, Sculpted Boats, Landmarks & Dusk | ✅ **Done** | GPT-6.3-Astra *(+ Grok 4.6)* |
-| **C2.1** | Dual-Backend Three.js r187+ (WebGPU/TSL + WebGL2) & Velocity-Buffer Reactive TAA | ⏭️ **Next Up** | **GPT-6.3-Astra** *(+ Gemini Neon)* |
-| **C2.2** | 3-Cascade CSM, True Screen-Space GTAO + Bent Normals & GI Probe Grids | 📋 **Planned** | **GPT-6.3-Astra** *(+ Gemini Carbon)* |
-| **C2.3** | Rayleigh/Mie Sky, Aerial Perspective, Volumetric Clouds & Light Shafts | 📋 **Planned** | **Gemini Neon** *(+ GPT-6.3-Astra)* |
-| **C2.4** | Modern Asset Pipeline (Full KTX2 ORM, CC0/`img2threejs` GLB Props & Wet Glass) | 📋 **Planned** | **Gemini Carbon** *(+ Gemini Helium)* |
-| **C2.5** | GPU Crowd Skinning / VAT, Secondary Cloth Motion & Escalator/Transit IK | 📋 **Planned** | **Grok 4.6** *(+ GPT-6.2-Astra)* |
-| **C2.6** | Multi-Mip Veiling Bloom, Asymmetric Eye Adaptation, Filmic Grade & Playground | 📋 **Planned** | **Gemini Neon** *(+ Gemini Carbon)* |
+| **C1.1 – C1.6** | Districts, Shelters, Canary Wharf B1, Regent’s Park, Baker St/M35, Thames/O2 | ✅ **Done** | Multi-agent |
+| **C2.1 – C2.6** | Dual-Backend WebGPU/WebGL2, CSM+GTAO+GI, Sky/Clouds, KTX2/GLBs, Crowd Skinning, Bloom/AgX | ✅ **Done** | Multi-agent |
+| **G2.7** | Terrain Strata, Horizon Closure, Brook Optics, High-Poly Vehicles/Crowds/Statues & 5 CC0 Poly Haven GLBs | ✅ **Done** | Gemini Neon / Claude Sonnet |

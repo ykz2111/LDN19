@@ -1,8 +1,12 @@
 import * as THREE from 'three';
 import { SEASON_ORDER, resolveSeason } from './seasons.js';
+import { worldEcology } from './ecology.js';
 
-// Airborne spring/autumn foliage only. All solid winter dressings, indoors
-// and out, are placed by the shared festive layer (including the plaza tree).
+// Airborne drifting autumn/winter-dieback leaves and spring blossom petals.
+// Particle density follows the continuous phenology state (leafFall / petalFall)
+// rather than flipping instantaneously on season click: no petals fall while
+// spring branches are still bare wood, and falling leaves surge as winter kills
+// the canopy before stopping once the trees are completely bare.
 function randomSource(seed) {
   let state = seed >>> 0;
   return () => {
@@ -62,13 +66,16 @@ function particleField(parent, count, geometry, palette, seed, baseSize, fallRat
   }
   mesh.computeBoundingSphere();
   parent.add(mesh);
-  return { mesh, items, random, dummy, baseSize };
+  return { mesh, items, random, dummy, baseSize, maxCount: count };
 }
 
-function updateField(field, dt, camera, ground, elapsed, petals = false) {
-  const { mesh, items, random, dummy, baseSize } = field;
+function updateField(field, dt, camera, ground, elapsed, intensity, petals = false) {
+  const { mesh, items, random, dummy, baseSize, maxCount } = field;
+  const activeCount = Math.max(0, Math.min(maxCount, Math.round(maxCount * intensity)));
+  mesh.count = activeCount;
+  mesh.material.opacity = Math.min(0.9, 0.35 + 0.55 * intensity);
   const cameraPosition = camera.position;
-  for (let i = 0; i < items.length; i++) {
+  for (let i = 0; i < activeCount; i++) {
     const item = items[i];
     item.height -= dt * item.fall;
     item.x += dt * (item.drift + Math.sin(elapsed * 0.6 + item.angle) * (petals ? 0.13 : 0.2));
@@ -89,12 +96,15 @@ function updateField(field, dt, camera, ground, elapsed, petals = false) {
   mesh.instanceMatrix.needsUpdate = true;
 }
 
-export function createSeasonalDecorations(scene) {
+export function createSeasonalDecorations(scene, ecology = worldEcology) {
   const root = new THREE.Group();
   root.name = 'seasonalDecorations';
   scene.add(root);
-  const autumn = particleField(root, 74, leafGeometry(), [0xb84b2e, 0xd28a36, 0x9d672c, 0xc7a34c], 419, 0.34, 0.72);
-  const spring = particleField(root, 62, petalGeometry(), [0xf3b6ca, 0xffdce5, 0xfff0db, 0xe7a8c1], 814, 0.25, 0.52);
+  // Leaf size: a full-size unit shape scaled by baseSize × size. These tuned
+  // values keep leaves a few centimetres across; larger cards read as flat
+  // banners, and as edge-on slivers when they settle near the ground.
+  const autumn = particleField(root, 74, leafGeometry(), [0xb84b2e, 0xd28a36, 0x9d672c, 0xc7a34c, 0x6e4f31], 419, 0.19, 0.72);
+  const spring = particleField(root, 62, petalGeometry(), [0xf3b6ca, 0xffdce5, 0xfff0db, 0xe7a8c1], 814, 0.14, 0.52);
   autumn.mesh.visible = false;
   spring.mesh.visible = false;
 
@@ -102,20 +112,20 @@ export function createSeasonalDecorations(scene) {
   let elapsed = 0;
   function setSeason(next) {
     season = resolveSeason(next, SEASON_ORDER);
-    autumn.mesh.visible = false;
-    spring.mesh.visible = false;
-    elapsed = 0;
     return season;
   }
   function update(dt, camera, ground, outdoors) {
     elapsed += dt;
-    const showAutumn = outdoors && season === 'autumn';
-    const showSpring = outdoors && season === 'spring';
+    const eco = ecology?.state;
+    const leafIntensity = eco ? eco.leafFall : (season === 'autumn' ? 0.6 : 0);
+    const petalIntensity = eco ? eco.petalFall : (season === 'spring' ? 0.7 : 0);
+    const showAutumn = outdoors && leafIntensity > 0.03;
+    const showSpring = outdoors && petalIntensity > 0.03;
     autumn.mesh.visible = showAutumn;
     spring.mesh.visible = showSpring;
     if (!outdoors || !camera) return;
-    if (showAutumn) updateField(autumn, dt, camera, ground, elapsed);
-    if (showSpring) updateField(spring, dt, camera, ground, elapsed, true);
+    if (showAutumn) updateField(autumn, dt, camera, ground, elapsed, leafIntensity, false);
+    if (showSpring) updateField(spring, dt, camera, ground, elapsed, petalIntensity, true);
   }
   return { available: SEASON_ORDER, setSeason, update };
 }

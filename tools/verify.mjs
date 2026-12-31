@@ -613,6 +613,13 @@ const VIEWS = [
   { id: 'campus-library', type:'teleport', dest:'campus-1-interior', pose:[-2.3,23.5,-1.47,-.08] },
   { id: 'campus-cafe', type:'teleport', dest:'campus-2-interior', pose:[8.35,18.8,0,-.12] },
   { id: 'campus-teaching', type:'teleport', dest:'campus-3-interior', pose:[1.2,7.8,1.48,-.08] },
+  // District route and interior audit views (campus 1F-3F, arena, outlet, cinema).
+  { id: 'arena-foyer', label: 'SSE Arena foyer (estimated)', type:'teleport', dest:'wembley-arena-interior', pose:[0,3,0,.02] },
+  { id: 'arena-bowl', label: 'SSE Arena auditorium (estimated)', type:'teleport', dest:'wembley-arena-interior', room:'wembley-arena-bowl', pose:[0,4,0,.06] },
+  { id: 'outlet-arcade', label: 'LDO ground arcade (estimated)', type:'teleport', dest:'outlet-arcade-interior', pose:[0,10,0,.02] },
+  { id: 'outlet-gallery', label: 'LDO upper gallery (estimated)', type:'teleport', dest:'outlet-arcade-interior', room:'outlet-gallery', pose:[0,9,0,.02] },
+  { id: 'outlet-dining', label: 'LDO dining terrace (estimated)', type:'teleport', dest:'outlet-arcade-interior', room:'outlet-dining', pose:[0,12,0,.02] },
+  { id: 'outlet-cinema', label: 'LDO Level 4 cinema (estimated)', type:'teleport', dest:'outlet-arcade-interior', room:'outlet-cinema', pose:[0,3.5,0,.04] },
   { id: 'studio', type:'teleport', dest:'westminster-studio-interior', pose:[0,1.8,-.25,.17], compare:true },
   { id: 'lab', type:'teleport', dest:'westminster-studio-interior', pose:[15,5,.82,-.06] },
   { id: 'gallery', type:'teleport', dest:'westminster-studio-interior', pose:[-10.2,12.5,1.94,-.24,3.6] },
@@ -640,6 +647,12 @@ async function main() {
   fs.mkdirSync(opts.out, { recursive: true });
 
   const staticChecks = runStaticChecks();
+  if(process.argv.includes('--static-only')){
+    const failed=staticChecks.filter(c=>c.status==='fail');
+    console.log(`${staticChecks.length} static checks`,failed);
+    if(failed.length)process.exitCode=1;
+    return;
+  }
   const chromePath = findChrome(opts.chrome);
   const { server, url } = await startStaticServer(ROOT);
   const browser = await launchBrowser(chromePath, opts.width, opts.height, opts.metal);
@@ -684,6 +697,12 @@ async function main() {
     });
     cdp.on('Network.loadingFailed', (p) => {
       failedRequests.push({ url: p.requestId, errorText: p.errorText, type: p.type });
+    });
+    cdp.on('Network.responseReceived', (p) => {
+      const { response } = p;
+      if (response.status === 404 || response.status >= 500) {
+        console.error(`[PROBE NET ${response.status}] ${response.url} type=${response.resourceType}`);
+      }
     });
 
     // Keep comparisons local and deterministic. No remote media is required
@@ -1022,7 +1041,7 @@ async function main() {
         return true;
       });
       check('podium-route', clear && path.at(-1)?.s === 626, JSON.stringify(path));
-      const route=[[0,0],[0,21],[-7,21],[-42,45],[-92,77],[-117,109],[-137,138],[-144,149],[-144,155],[-139.7,155],[-144,155],[-151,171],[-149,190],[-149,234],[-113.3,231],[-113.3,225]];
+      const route=[[0,0],[0,21],[-7,21],[-7,44],[-42,45],[-92,77],[-117,109],[-137,138],[-144,149],[-144,155],[-139.7,155],[-144,155],[-151,171],[-149,190],[-149,234],[-113.3,231],[-113.3,225]];
       const obstructions=[];
       route.slice(1).forEach(([x,z],i)=>{
         const [u,v]=route[i], steps=Math.ceil(Math.hypot(u-x,v-z)*4);
@@ -1307,7 +1326,24 @@ async function main() {
       }
       // Verify functioning station exits & re-entries across all new districts.
       {
+        const {nearbyStation}=await import('./src/tube.js');
         const exitsOk = [
+          ...[10,11,16,17].map(idx=>[idx,()=>{
+            const x=s.x, s0=s.s;
+            if(nearbyStation(s)!==idx)return false;
+            for(let deg=0;deg<360;deg+=5){
+              const a=deg*Math.PI/180,dx=Math.cos(a),ds=Math.sin(a);
+              let clear=true;
+              for(let step=1;step<=32;step++){
+                const d=step<=16?step:32-step;
+                s.x=x+dx*d;s.s=s0+ds*d;
+                if(!s.allowed(s.x,s.s) || (step===16 && nearbyStation(s)!==null)){clear=false;break;}
+              }
+              if(clear){s.x=x;s.s=s0;return nearbyStation(s)===idx;}
+            }
+            s.x=x;s.s=s0;
+            return false;
+          }]),
           [12, () => s.x < -10000 && s.allowed(s.x, s.s)], // Westminster
           [13, () => s.x < -10000 && s.allowed(s.x, s.s)], // Waterloo
           [14, () => s.x < -10000 && s.allowed(s.x, s.s)], // Southwark
@@ -1334,21 +1370,19 @@ async function main() {
           'Functioning exits and re-entries at Westminster, Waterloo, Southwark, London Bridge, Canary Wharf and The O2 (North Greenwich).');
       }
       for(const back of [false,true]) {
-        s.teleportTo(back?'street-baker':'street-station');
-        tube.act(0);
-        if (!tube.met) tube.act(1);
+        tube.enterAt(back?7:0,{met:!back,back});
         depart(); tube.update(19,0,0);
         tube.act(1); tube.update(2.1,0,0);
         const island=tube.x, from=tube.car;
         tube.act(1);
         tube.update(0,0,0);
-        const across=tube.stop===6 && !tube.met && tube.back===back && tube.x===island &&
-          from.visible && tube.car.visible && Math.abs(from.position.x-tube.car.position.x)===8 && tube.nextStationIndex===(back?5:7);
+        const across=tube.stop===6 && tube.met===back && tube.back===back && tube.x===island &&
+          from.visible && tube.car.visible && Math.abs(from.position.x-tube.car.position.x)===8 && tube.nextStationIndex===(back?0:7);
         tube.act(1);
-        const reverseChange=tube.met && tube.back===back && tube.nextStationIndex===(back?0:9);
+        const reverseChange=tube.met!==back && tube.back===back && tube.nextStationIndex===(back?5:9);
         tube.act(1);
         depart(); tube.update(19,0,0);
-        check('finchley-'+(back?'north':'south'),across && reverseChange && tube.stop===(back?5:7),
+        check('finchley-'+(back?'north':'south'),across && reverseChange && tube.stop===(back?0:7),
           'Alight, change line across the island and continue in the same direction.');
         tube.exitToStreet();
       }
@@ -1357,20 +1391,72 @@ async function main() {
       press('KeyT'); press('KeyC'); press('KeyH');
       const keyboard=tube.mode==='heritage' && !tube.met;
       tube.actions[3].click();
+      tube.update(0, 0, 0); // Settle the platform camera after leaving the heritage vaults.
       const bounds=tube.info.getBoundingClientRect();
       // Also verify Tube Lounge entertainment, music channel switch, chatter, trivia & poems.
       press('KeyK');
       const loungeOpen = tube.loungeOpen && !tube.loungePanel.hidden;
-      const loungeRect = tube.loungePanel.querySelector('.tube-lounge-card').getBoundingClientRect();
-      const loungeFits = loungeRect.left >= 0 && loungeRect.right <= innerWidth && loungeRect.bottom <= innerHeight;
+      const loungeFits = {};
+      for (const tab of ['audio', 'chat', 'trivia', 'poems']) {
+        tube.life.activeTab = tab;
+        tube.renderLounge();
+        const rect = tube.loungePanel.querySelector('.tube-lounge-card').getBoundingClientRect();
+        loungeFits[tab] = rect.left >= 0 && rect.top >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight;
+      }
+      tube.life.activeTab = 'audio';
+      tube.renderLounge();
+      const previousChannel = tube.life.channel.id;
       tube.cycleMusic();
+      const musicChanged = tube.life.channel.id !== previousChannel &&
+        tube.loungePanel.querySelector('[data-channel="' + tube.life.channel.id + '"]')?.classList.contains('is-selected');
+      // Let the music announcement caption clear so the conversation caption is observable.
+      tube.paCaptionTimer = 0;
+      tube.paCaption = '';
       tube.listenConversation();
-      const hadChat = !!tube.life.currentChat && !tube.chatter.hidden;
-      tube.tipNearbyBusker();
-      const tipped = tube.life.tipsGiven >= 1;
+      const chat = tube.life.currentChat;
+      const hadChat = !!chat && !tube.chatter.hidden &&
+        tube.chatter.textContent.includes(chat.speaker) && tube.chatter.textContent.includes(chat.text);
+      tube.setLoungeOpen(true);
+      tube.life.activeTab = 'trivia';
+      tube.renderLounge();
+      const triviaBefore = tube.life.triviaIndex;
+      const answeredBefore = tube.life.triviaAnswered;
+      tube.loungePanel.querySelector('[data-choice]')?.click();
+      const triviaAnswered = tube.life.triviaAnswered === answeredBefore + 1 &&
+        !!tube.life.lastAnswer && !!tube.loungePanel.querySelector('.lounge-fact');
+      tube.loungePanel.querySelector('[data-next-trivia]')?.click();
+      const triviaAdvanced = tube.life.triviaIndex !== triviaBefore && !tube.life.lastAnswer;
+      tube.life.activeTab = 'poems';
+      tube.renderLounge();
+      const poemBefore = tube.life.poemIndex;
+      const poemTitle = tube.loungePanel.querySelector('.lounge-poem h3')?.textContent;
+      tube.loungePanel.querySelector('[data-next-poem]')?.click();
+      const poemAdvanced = tube.life.poemIndex !== poemBefore &&
+        tube.loungePanel.querySelector('.lounge-poem h3')?.textContent !== poemTitle;
       tube.setLoungeOpen(false);
-      check('tube-entertainment', loungeOpen && loungeFits && hadChat && tipped && !tube.loungeOpen,
-        'Tube Lounge fits viewport; music channels, overheard chatter, busker tipping and trivia/poems active.');
+      const busker = tube.life.buskerAt(tube.stop, tube.met, tube.matchDay);
+      const buskerPosition = tube.buskerPosition(busker);
+      const spawnDistance = buskerPosition ? tube.p.game.camera.position.distanceTo(buskerPosition) : null;
+      if (busker && buskerPosition) {
+        // Walk the verification camera to the rendered pitch; tipping is intentionally proximity-gated.
+        const sign = tube.side > 0 ? 1 : -1;
+        tube.x = sign * .58;
+        tube.s = sign * busker.s;
+        tube.update(0, 0, 0);
+      }
+      const tipsBefore = tube.life.tipsGiven;
+      tube.tipNearbyBusker();
+      const tipped = tube.life.tipsGiven === tipsBefore + 1 &&
+        tube.life.currentChat?.speaker.includes(busker?.name || '');
+      tube.setLoungeOpen(false);
+      const entertainmentPass = loungeOpen && Object.values(loungeFits).every(Boolean) &&
+        musicChanged && hadChat && triviaAnswered && triviaAdvanced && poemAdvanced && tipped && !tube.loungeOpen;
+      checks.push({
+        id: 'tube-entertainment', kind: 'runtime', status: entertainmentPass ? 'pass' : 'fail',
+        detail: 'Tube Lounge fits every tab; music channels, overheard chatter, busker tipping, trivia and poems are active.',
+        data: { loungeOpen, loungeFits, musicChanged, hadChat, triviaAnswered, triviaAdvanced, poemAdvanced, tipped,
+          spawnDistance, channel: tube.life.channel.id, tipsGiven: tube.life.tipsGiven }
+      });
       check('tube-input', keyboard && tube.mode==='platform' && s.touch===${!!opts.touch}
         && bounds.left>=0 && bounds.right<=innerWidth && tube.info.textContent.includes('H Visit')!==s.touch,
         'Keyboard and button controls visit and leave the vaults. Input hints and panel fit the viewport.');
@@ -1512,15 +1598,18 @@ async function main() {
       s.teleportTo('river-westminster');
       s.update(0);
       s.localMap.update(s.x,s.s,s.yaw);
-      const connected=s.localMap.destinations.every(stop=>{
+      const badDestination=s.localMap.destinations.find(stop=>{
         s.localMap.selectDestination(stop.id);
-        return s.allowed(stop.x,stop.s) && Number.isFinite(s.localMap.route?.distance);
+        return !(s.allowed(stop.x,stop.s) && Number.isFinite(s.localMap.route?.distance));
       });
+      const connected=!badDestination;
       const stationPins=s.localMap.destinations.filter(p=>p.type==='station');
       const {nearbyStation}=await import('./src/tube.js');
-      check('thames-stops',connected && s.localMap.destinations.length===18 &&
-        stationPins.map(p=>nearbyStation(p)).sort((a,b)=>a-b).join(',')==='12,13,14,15',
-        'River landmarks, approaches and Jubilee entrances are routable and walkable.');
+      const {stops: riverStops}=await import('./src/thamesPlan.js');
+      check('thames-stops',connected && s.localMap.destinations.length===riverStops.length &&
+        stationPins.map(p=>nearbyStation(p)).sort((a,b)=>a-b).join(',')==='10,11,12,13,14,15,16,17',
+        'River landmarks, approaches and Jubilee entrances are routable and walkable.' +
+        (badDestination?' Blocked destination: '+badDestination.id+' at '+badDestination.x+','+badDestination.s:''));
       s.localMap.selectDestination('river-engines');
       check('thames-route',s.localMap.zone==='river' && s.localMap.route?.distance>3500,
         'Route from Westminster to the Engine Rooms using the bank and bridge network.');
@@ -1626,6 +1715,7 @@ async function main() {
       s.free=priorFree;
       Object.assign(s.walk,priorWalk);
       s.update(0);
+      await window.__verify.waitFrames(2);
 
       // Verify the requested backend actually rendered, not just its fallback.
       const backend = g.renderer.backend?.isWebGPUBackend ? 'webgpu' : 'webgl';
@@ -1638,12 +1728,21 @@ async function main() {
         detail: g.postfx ? 'Half-float '+backend+' postfx pipeline initialized.' : 'postfx returned null (using direct forward fallback).'
       });
 
+      // Adaptive quality can step down during the long input journey. Restore
+      // the baseline profile before C2 diagnostics and captures so their
+      // detailed-tier checks are deterministic.
+      if (g.quality?.profile?.level) {
+        g.setQuality('auto');
+        await window.__verify.waitFrames(2);
+      }
+
       // C2 execution evidence (only when the composite pipeline is active).
       const cityDiag = g.postfx?.diagnostics?.city;
       if (backend === 'webgl') {
         check('c2-city-lighting', Boolean(cityDiag?.active && cityDiag?.gridReady && cityDiag?.horizonReady &&
           cityDiag?.split?.[2] > 50),
-          'cityLighting: CSM splits=' + JSON.stringify(cityDiag?.split ?? null) +
+          'cityLighting: quality=' + g.quality?.name + '/' + g.quality?.profile?.level +
+          ' CSM splits=' + JSON.stringify(cityDiag?.split ?? null) +
           ' grid=' + cityDiag?.gridReady + ' horizon=' + cityDiag?.horizonReady);
         const csm = s.root.children.find(o => o.isDirectionalLight)?.shadow;
         check('c2-csm-atlas', csm?.isCityShadow === true && csm?.mapSize?.x > 0,
@@ -1736,6 +1835,10 @@ async function main() {
           } else if (v.type === 'teleport') {
             s.setEvening(!!v.evening);
             s.teleportTo(v.dest, s.teleport.destination(v.dest));
+            if (v.room && s.interiors?.active) {
+              s.interiors.takeLift({ target: v.room });
+              s.yaw = 0; s.pitch = 0.02;
+            }
             if (v.pose) [s.interiors.x,s.interiors.s,s.yaw,s.pitch,s.interiors.floorY=0] = v.pose;
           } else if (v.type === 'tube') {
             if (s.interiors?.active) s.leaveBuilding();

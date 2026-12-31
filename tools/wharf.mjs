@@ -47,7 +47,7 @@ const {registerHooks}=await import('node:module');
 registerHooks({resolve(id,ctx,next){
   return next(id==='three'?new URL('../vendor/three/three.module.min.js',import.meta.url).href:id,ctx);
 }});
-const canvasContext=new Proxy({createLinearGradient:()=>({addColorStop(){}})},{get:(target,key)=>target[key]??(()=>{})});
+const canvasContext=new Proxy({createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}})},{get:(target,key)=>target[key]??(()=>{})});
 globalThis.document={createElement:()=>({getContext:()=>canvasContext})};
 const {buildWharf}=await import('../src/wharf.js');
 const estate=buildWharf();
@@ -161,6 +161,29 @@ estate.update(0.016, {}, null, streamCam, true);
 assert(estate.generation > gen0 && streamedRoot.children.length > 0, 'Canary Wharf cells should stream in near camera');
 estate.update(0.016, {}, null, streamCam, false);
 assert.equal(streamedRoot.children.length, 0, 'Canary Wharf cells should unload cleanly when inactive');
+
+// Visual-bar regression checks for the Phase VII benchmark walk:
+// transparent recessed lobby glazing, warm night glow, canopy light spill and
+// the podium base on all four tower faces.
+const lobbyGlass=estate.group.getObjectByName('arch:glass');
+const lobbyWarm=estate.group.getObjectByName('arch:window-warm');
+assert(lobbyGlass?.isMesh && lobbyGlass.material.transparent && lobbyGlass.material.opacity<.8,
+  'Recessed tower lobbies need transparent glazing');
+assert(lobbyWarm?.isMesh && lobbyWarm.geometry.attributes.position.count>800 &&
+  estate.group.getObjectByName('arch:stone').geometry.attributes.position.count>3000 &&
+  estate.group.getObjectByName('arch:granite').geometry.attributes.position.count>3000,
+  'Podium bays and warm lobby interiors should emit through the compiled architecture slots');
+const spillMesh=estate.details.getObjectByName('Wharf canopy light spill');
+assert(spillMesh?.isInstancedMesh && spillMesh.count===gates.length && spillMesh.material.transparent,
+  'Canopy light spill must reuse one instanced additive quad per gate');
+estate.updateWeather({evening:false,film:0,puddles:0,snow:0,rain:0});
+const dayWarm=lobbyWarm.material.emissiveIntensity;
+assert.equal(spillMesh.visible,false);
+estate.updateWeather({evening:true,film:.95,puddles:.7,snow:0,rain:1});
+assert.equal(spillMesh.visible,true);
+assert(spillMesh.material.opacity>.1);
+assert(lobbyWarm.material.emissiveIntensity>dayWarm*2,'Night lobby glow must brighten visibly');
+estate.updateWeather({evening:false,film:0,puddles:0,snow:0,rain:0});
 estate.dispose();
 console.log('Wharf metric surfaces, evening windows, live docks, escalators, clocks and cells passed');
 

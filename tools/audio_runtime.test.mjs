@@ -11,17 +11,21 @@ class Param {
   setValueAtTime(value) { this.value = value; }
   setTargetAtTime(value) { this.value = value; }
   linearRampToValueAtTime(value) { this.target = value; }
+  exponentialRampToValueAtTime(value, time) {
+    assert(value > 0 && this.target > 0, 'Exponential fades need positive endpoints');
+    this.fadeEnd = time;
+  }
   cancelScheduledValues() {}
 }
 class Node {
   constructor() {
-    for (const k of ['gain', 'pan', 'threshold', 'knee', 'ratio', 'attack', 'release', 'frequency', 'Q', 'delayTime', 'playbackRate', 'positionX', 'positionY', 'positionZ']) this[k] = new Param();
+    for (const k of ['gain', 'pan', 'threshold', 'knee', 'ratio', 'attack', 'release', 'frequency', 'detune', 'Q', 'delayTime', 'playbackRate', 'positionX', 'positionY', 'positionZ']) this[k] = new Param();
   }
   connect(node) { (this.outputs ??= []).push(node); return node; }
   disconnect() { this.outputs = []; }
 }
 class Context {
-  state = 'suspended'; currentTime = 0; destination = new Node(); sources = []; gains = []; panners = [];
+  state = 'suspended'; currentTime = 0; destination = new Node(); sources = []; gains = []; panners = []; oscillators = [];
   constructor() { contexts.push(this); }
   resume() { this.state = 'running'; return Promise.resolve(); }
   suspend() { this.state = 'suspended'; return Promise.resolve(); }
@@ -32,6 +36,14 @@ class Context {
   createDelay() { return new Node(); }
   createStereoPanner() { return new Node(); }
   createPanner() { const panner = new Node(); this.panners.push(panner); return panner; }
+  createOscillator() {
+    const osc = new Node();
+    osc.type = 'sine';
+    osc.start = time => { osc.startTime = time; };
+    osc.stop = time => { osc.stopTime = time; };
+    this.oscillators.push(osc);
+    return osc;
+  }
   createBufferSource() {
     const source = new Node();
     source.start = time => { source.startTime = time; };
@@ -55,7 +67,8 @@ class Context {
 
 const contexts = [], requests = [], pending = new Map(), missing = new Set();
 const response = src => ({ ok: !missing.has(src), status: 404, arrayBuffer: async () => src });
-globalThis.window = { AudioContext: Context };
+globalThis.window = new EventTarget();
+window.AudioContext = Context;
 globalThis.document = new EventTarget();
 document.hidden = false;
 globalThis.fetch = async src => {
@@ -68,7 +81,9 @@ globalThis.fetch = async src => {
 const audio = await import('../src/sounds.js');
 const radio = await import('../src/radio.js');
 const { NpcChatter, WORLD_EXCHANGES } = await import('../src/npcChatter.js');
+const { television, TELEVISION_CHANNELS } = await import('../src/television.js');
 const { BootScene } = await import('../src/scenes/BootScene.js');
+const { createSeasonalAudio } = await import('../src/seasonalAudio.js');
 const click = audio.SOUNDS.click.src;
 const clickCount = ctx => ctx.sources.filter(s => s.buffer?.src === click).length;
 
@@ -166,7 +181,7 @@ assert.equal(ctx.sources.length, pendingCount, `Late assets from ${stationReques
 // interrupts it without allowing another line or hidden caption to leak.
 const heard = [];
 const chatter = new NpcChatter({ onCaption: cue => heard.push(cue.speaker) });
-const area = { zone: 'boxpark', anchor: { x: 1, y: 1.6, z: 2 } };
+const area = { zone: 'boxpark', anchor: { x: 1, y: 1.6, z: 2 }, evening: true };
 const lines = WORLD_EXCHANGES.find(e => e.id === 'boxpark').lines;
 chatter.update(8, { ...area, menuOpen: true });
 await setImmediate(); assert.deepEqual(heard, []);
@@ -181,12 +196,116 @@ assert.ok(audio.busGain('music') < .5);
 audio.silencePA(); assert.equal(audio.busGain('music'), .85);
 chatter.dispose();
 
+// Chatter uses a seeded draw and will not replay one of the five most recent
+// exchanges, even when the same place is the only nearby candidate.
+const streetContext={zone:'street',x:-4,s:246,y:1.6,anchor:{x:0,y:1.6,z:-246}};
+const firstChat=new NpcChatter({seed:917,onCaption:()=>{}});
+const secondChat=new NpcChatter({seed:917,onCaption:()=>{}});
+firstChat.cooldown=secondChat.cooldown=0;
+firstChat.update(0,streetContext);secondChat.update(0,streetContext);
+const firstId=firstChat.run?.exchangeId;
+assert.equal(firstId,secondChat.run?.exchangeId,'same seed and context should select the same exchange');
+firstChat.stop();secondChat.stop();
+firstChat.cooldown=secondChat.cooldown=0;
+firstChat.update(0,streetContext);secondChat.update(0,streetContext);
+assert.notEqual(firstChat.run?.exchangeId,firstId,'recent conversation should not repeat');
+assert.equal(firstChat.run?.exchangeId,secondChat.run?.exchangeId);
+firstChat.dispose();secondChat.dispose();
+const contextualChat=new NpcChatter({seed:22,onCaption:()=>{}});
+contextualChat.cooldown=0;
+contextualChat.update(0,{zone:'boxpark',anchor:{x:1,y:1.6,z:2},evening:false});
+assert.equal(contextualChat.run,null,'night-time dialogue should not play during the day');
+contextualChat.update(0,{zone:'boxpark',anchor:{x:1,y:1.6,z:2},evening:true});
+assert.equal(contextualChat.run?.exchangeId,'boxpark');
+contextualChat.stop();contextualChat.cooldown=0;
+contextualChat.update(0,{zone:'thames',anchor:{x:1,y:1.6,z:2},evening:false,weather:{wet:true}});
+assert.equal(contextualChat.run,null,'morning river dialogue should be suppressed in wet weather');
+contextualChat.update(0,{zone:'thames',anchor:{x:1,y:1.6,z:2},evening:false,weather:{wet:false}});
+assert.equal(contextualChat.run?.exchangeId,'thames-walk');
+contextualChat.dispose();
+
+// The nearby TV uses local recorded dialogue, keeps the exact line position
+// through pause/resume, switches channels from controls and pauses off-screen.
+class MockElement extends EventTarget {
+  style={setProperty(){}}; classList={add(){}}; children=[]; attributes={}; hidden=false; className=''; textContent=''; parent=null;
+  appendChild(child){child.parent=this;this.children.push(child);return child;}
+  remove(){if(this.parent)this.parent.children=this.parent.children.filter(child=>child!==this);}
+  setAttribute(name,value){this.attributes[name]=String(value);}
+  getAttribute(name){return this.attributes[name]??null;}
+  click(){const event=new Event('click');Object.defineProperty(event,'detail',{value:1});this.dispatchEvent(event);}
+}
+const hudRoot=new MockElement();
+document.documentElement=new MockElement();
+document.getElementById=()=>hudRoot;
+document.createElement=tag=>new MockElement(tag);
+const canvasContext={save(){},restore(){},setTransform(){},fillRect(){},beginPath(){},arc(){},fill(){},stroke(){},moveTo(){},lineTo(){},quadraticCurveTo(){},fillText(){}};
+const canvas={width:640,height:360,getContext:()=>canvasContext};
+const tvAudios=[];
+class MockAudio extends EventTarget {
+  src='';currentTime=0;duration=8;paused=true;preload='';volume=1;
+  constructor(){super();tvAudios.push(this);}
+  play(){this.paused=false;return Promise.resolve();}
+  pause(){this.paused=true;}
+  load(){this.currentTime=0;}
+  removeAttribute(name){if(name==='src')this.src='';}
+}
+globalThis.Audio=MockAudio;
+const THREE=await import('three');
+const tvTexture=new THREE.CanvasTexture(canvas);tvTexture.userData.television=true;
+const tvScreen=new THREE.Mesh(new THREE.PlaneGeometry(2,1),new THREE.MeshBasicMaterial({map:tvTexture}));
+tvScreen.position.z=-5;
+const tvRoom=new THREE.Group();tvRoom.add(tvScreen);
+const tvCamera=new THREE.PerspectiveCamera(50,1,.1,100);tvCamera.position.set(0,0,0);tvCamera.updateMatrixWorld(true);
+const tvSignal=new AbortController();
+const updateTv=television(tvCamera,tvSignal.signal);
+assert.equal(TELEVISION_CHANNELS.length,3);
+assert.equal(updateTv(0,tvRoom,false,{weather:{label:'Rain',wet:true},evening:true}),true);
+const controls=hudRoot.children.filter(child=>child.className.includes('tv-control'));
+const tvAudio=tvAudios.at(-1);
+assert.equal(controls.length,3);
+controls[1].click();await Promise.resolve();
+assert.equal(tvAudio.paused,false);
+assert.equal(tvAudio.src,TELEVISION_CHANNELS[0].clips[0].clip);
+tvAudio.currentTime=2.35;controls[1].click();
+assert.equal(tvAudio.paused,true);assert.equal(tvAudio.currentTime,2.35);
+controls[1].click();assert.equal(tvAudio.paused,false);assert.equal(tvAudio.currentTime,2.35);
+controls[2].click();assert.equal(tvAudio.src,TELEVISION_CHANNELS[1].clips[0].clip);assert.equal(tvAudio.paused,false);
+assert.equal(updateTv(0,tvRoom,true,{}),false);assert.equal(tvAudio.paused,true);
+tvSignal.abort();
+
 document.hidden = true; document.dispatchEvent(new Event('visibilitychange'));
 assert.equal(ctx.state, 'suspended');
 audio.sound('click'); await setImmediate(); assert.equal(clickCount(ctx), 0);
 document.hidden = false; document.dispatchEvent(new Event('visibilitychange'));
 assert.equal(ctx.state, 'running');
 audio.sound('click'); await setImmediate(); assert.equal(clickCount(ctx), 1);
+// Seasonal chimes are synthesized into the shared sfx bus and must not depend
+// on a recorded asset. Entries without a src are ignored rather than fetched.
+const phraseFrom = ctx.oscillators.length;
+const season = createSeasonalAudio('autumn');
+season.select('christmas');
+const notes = ctx.oscillators.slice(phraseFrom);
+assert.equal(notes.length, 5, 'Christmas phrase should schedule five notes');
+const phraseBus = notes[0].outputs[0].outputs[0];
+assert.ok(phraseBus);
+for (const [i, osc] of notes.entries()) {
+  const gain = osc.outputs[0];
+  assert.equal(osc.type, 'sine');
+  assert.equal(gain.outputs[0], phraseBus);
+  assert.ok(Math.abs(osc.startTime - notes[0].startTime - i * .19) < 1e-6);
+  assert.ok(osc.startTime < gain.gain.fadeEnd && gain.gain.fadeEnd < osc.stopTime);
+  osc.onended();
+  assert.deepEqual(osc.outputs, []);
+  assert.deepEqual(gain.outputs, []);
+}
+season.update(28, false);
+assert.equal(ctx.oscillators.length, phraseFrom + 5, 'No indoor repeat');
+season.update(28, true);
+assert.equal(ctx.oscillators.length, phraseFrom + 10, 'Outdoor repeat');
+season.dispose();
+const beforeInvalid = requests.length;
+audio.soundNow(null); audio.soundNow({});
+assert.equal(requests.length, beforeInvalid);
 radio.radioDispose(); audio.soundDispose();
 assert.equal(ctx.state, 'closed');
 assert.equal(radio.radioStation('outlet').id, 'outlet');
@@ -196,4 +315,4 @@ assert.equal(clickCount(contexts.at(-1)), 1);
 assert.equal(clickCount(ctx), 1);
 audio.soundDispose();
 assert.equal(typeof BootScene.prototype.update, 'function');
-console.log('Audio runtime checks passed: unlock, asynchronous loops, weather changes, radio tuning, voice order, PA priority, visibility and restart.');
+console.log('Audio runtime checks passed: unlock, asynchronous loops, weather changes, radio tuning, deterministic chatter, TV pause/resume and channel controls, PA priority, visibility and restart.');

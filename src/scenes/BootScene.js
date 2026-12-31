@@ -1,3 +1,5 @@
+import { television } from '../television.js';
+
 import {buildThames} from '../thames.js';
 import {stops as riverStops, riverside, floor as riverFloor, lift as riverLift, riverPlace} from '../thamesPlan.js';
 import {atWharf,mallStops,surfaceStops,walkable,floor,wharfAction,beltSpeed,gates as wharfGates,origin as wharfOrigin} from '../wharfPlan.js';
@@ -11,6 +13,7 @@ import { readPreference, savePreference } from '../quality.js';
 import { BAKER_STOPS } from '../bakerPlan.js';
 import {forecasts} from '../weather.js';
 import {SEASONS,DEFAULT_SEASON,resolveSeason} from '../seasons.js';
+import { worldEcology, SLEEP_HALF_DAY_SECONDS, SLEEP_REAL_SECONDS } from '../ecology.js';
 import {createSeasonalDecorations} from '../seasonalDecorations.js';
 import {createSeasonalAudio} from '../seasonalAudio.js';
 import {Scene} from '../scene.js';
@@ -263,6 +266,8 @@ export class BootScene extends Scene {
   try{
    this.weatherIndex=saved.weatherIndex;this.world.setWeather(forecasts[this.weatherIndex]);this.weatherLabel();
    this.season=this.seasonDecorations.setSeason(saved.season??(saved.festive?'christmas':DEFAULT_SEASON));
+   if(saved.ecology)worldEcology.restore(saved.ecology);
+   else worldEcology.setTargetSeason(this.season);
    this.seasonAudio.dispose();this.seasonAudio=createSeasonalAudio(this.season);this.seasonLabel();
    this.setFestive(this.season==='christmas'||!!forecasts[this.weatherIndex].snow);
    this.setEvening(!!saved.evening);this.world.restoreWeatherCoverage(saved.coverage);
@@ -311,7 +316,7 @@ export class BootScene extends Scene {
     {id:'street-arena',group:'STREET & LANDMARKS',kind:'Landmark',name:'Arena Square · The SSE Arena, Wembley',type:'street',x:224,s:562,yaw:Math.atan2(SURVEY.ovoArena.x-224,538-562)},
     {id:'street-ldo',group:'STREET & LANDMARKS',kind:'Retail',name:'London Designer Outlet',type:'street',x:365,s:663,yaw:Math.PI},
     ...surfaceStops.map(point=>({...point,type:'street',group:'CANARY WHARF',kind:'Isle of Dogs'})),
-    ...riverStops.map(stop=>({...stop,group:'THAMES WALK',kind:stop.type==='station'?'Station entrance':'Landmark',type:'street'})),
+    ...riverStops.map(stop=>({...stop,group:stop.type==='station'?'JUBILEE · STREET ENTRANCES':'THAMES WALK',kind:stop.type==='station'?'Station entrance':'Landmark',type:'street'})),
     ...BAKER_STOPS.slice(0,-2).map(({id,name,x,s},i)=>({
       id:i===0?'street-baker':i===1?'street-westminster':'street-'+id,
       group:'MARYLEBONE & BAKER STREET',kind:i===0?'Station':i===1?'Campus':'Landmark',
@@ -538,6 +543,7 @@ export class BootScene extends Scene {
    const id=resolveSeason(requested,this.seasonDecorations.available);
    const mode=SEASONS.find(entry=>entry.id===id)||SEASONS.find(entry=>entry.id===DEFAULT_SEASON);
    this.season=id;
+   worldEcology.setTargetSeason(id);
    this.seasonDecorations.setSeason(id);
    this.setFestive(id==='christmas');
    const forecastIndex=forecasts.findIndex(entry=>entry.label===mode.forecast);
@@ -556,7 +562,7 @@ export class BootScene extends Scene {
    this.npcChatter.stop();
    // Preserve the active visit context before transitioning into rest.
    sound('sleep');
-   try{localStorage.setItem('ldn19.sleep',JSON.stringify({suiteId:this.interiors.activeId,buildingId:this.interiors.parentId,pose:{x:this.interiors.x,s:this.interiors.s,yaw:this.yaw,pitch:this.pitch},weatherIndex:this.weatherIndex,season:this.season,evening:this.evening,festive:this.festive.enabled,coverage:this.world.groundWeather.snapshot()}))}catch{}
+   try{localStorage.setItem('ldn19.sleep',JSON.stringify({suiteId:this.interiors.activeId,buildingId:this.interiors.parentId,pose:{x:this.interiors.x,s:this.interiors.s,yaw:this.yaw,pitch:this.pitch},weatherIndex:this.weatherIndex,season:this.season,evening:this.evening,festive:this.festive.enabled,ecology:worldEcology.snapshot(),coverage:this.world.groundWeather.snapshot()}))}catch{}
    this.release();
    this.sleeping={elapsed:0,evening:!this.evening};
    this.restScreen.hidden=false;
@@ -565,7 +571,10 @@ export class BootScene extends Scene {
   }
   updateSleep(dt){
    const rest=this.sleeping;
-   rest.elapsed+=dt;
+   const sleepDt=Math.min(Math.max(0,dt),Math.max(0,SLEEP_REAL_SECONDS-rest.elapsed));
+   const forecast=forecasts[this.weatherIndex];
+   worldEcology.advance(sleepDt*SLEEP_HALF_DAY_SECONDS/SLEEP_REAL_SECONDS,{snow:!!forecast.snow||this.festive.enabled,wet:!!forecast.wet});
+   rest.elapsed+=sleepDt;
    const t=rest.elapsed;
    this.restScreen.style.opacity=String(Math.max(0,Math.min(1,t*3,(1.8-t)*2)));
    if(t>=.65&&rest.evening!==this.evening){
@@ -573,7 +582,7 @@ export class BootScene extends Scene {
     const toppedUp=!rest.evening&&this.groceries.morning();
     this.restScreen.textContent=rest.evening?'Good evening':toppedUp?'Good morning · Grocery budget refilled':'Good morning';
    }
-   if(t>=1.8){
+   if(t>=SLEEP_REAL_SECONDS-1e-9){
     sound('wake');
     this.sleeping=null;
     this.restScreen.hidden=true;
@@ -992,6 +1001,10 @@ export class BootScene extends Scene {
    this.showSprint();
    const forecast=forecasts[this.weatherIndex],rainFactor=forecast.wet?1:0;
    const winter=!!forecast.snow||this.festive.enabled;
+   // Continuous multi-day phenology: foliage, turf and the fauna guilds evolve
+   // with the shared ecology state every frame, responding to snow and rain.
+   // A sleep cycle spans half an in-game day, so sleeping stretches game time.
+   if(!this.sleeping)worldEcology.advance(dt,{snow:winter,wet:!!forecast.wet});
    this.traffic.setWeather?.(rainFactor,this.evening);
    this.scooters.setWeather?.(rainFactor,this.evening);
    this.bicycle.setWeather?.(rainFactor,this.evening);
@@ -1009,11 +1022,12 @@ export class BootScene extends Scene {
    this.seasonDecorations?.update(dt,this.game.camera,this.y||0,seasonalOutdoors&&!winter&&!room?.spec.courtyard?.campus);
    this.population.group.visible=zone==='street';
    if(this.population.group.visible)this.population.update(dt,this.game.camera.position,rainFactor,this.traffic.items,this.game.camera,inEstate?this.y:0,this.estate?.elapsed??0);
-   const env=this.root.userData.environment??={};
+   const env=this.root.userData.environment??={};this.root.userData.environment=env;
    env.zone=zone;env.covered=covered;env.mallBlend=mallBlend;env.evening=this.evening;
    env.film=this.world.groundWeather.film.value;env.rain=rainFactor;env.winter=winter;
    env.wind=forecast.wet?1.7:forecast.snow?.72:1;env.mode=this.stadiumMode;
    env.quality=this.game.quality.profile;env.destination=this.interiors.activeId;env.coverHeight=coverHeight;
+   env.ecology=worldEcology;
    if(inEstate&&!this.estate){
     this.estate=buildWharf(this.world?.surfaces,this.game.renderer);this.root.add(this.estate.group);
     this.world.bindWeather(this.estate.group);
@@ -1071,11 +1085,14 @@ export class BootScene extends Scene {
    const menuOpen=!!(this.teleport.isOpen||this.localMap.isOpen||this.tube.loungeOpen||this.presentation?.dialog.open||this.done);
    this.radioButton.hidden=!radio||menuOpen||!!this.sleeping;
    const mounted=this.bicycle.mounted||this.scooters.mounted||this.traffic.mounted;
-   const canFindVoice=!menuOpen&&!mounted&&!this.npcChatter.playing&&this.npcChatter.cooldown<=dt;
+   this.tv??=television(this.game.camera,this.ctrl.signal);
+   const watching=this.tv(dt,room?.group,menuOpen||mounted||this.sleeping||courtView,{weather:forecast,evening:this.evening});
+   const canFindVoice=!watching&&!menuOpen&&!mounted&&!this.npcChatter.playing&&this.npcChatter.cooldown<=dt;
    const near=canFindVoice&&this.population.group.visible?this.population.nearbyVoices(this.x,this.s,12,this.y):[];
    const anchor=canFindVoice&&room&&!courtView?this.interiors.activity?.nearbyVoice(this.interiors.x,this.interiors.s,this.interiors.floorY):null;
    this.npcChatter.update(dt,{x:this.x,s:this.s,y:this.y,zone:soundZone,
     place:roomId||soundZone,sleeping:!!this.sleeping,menuOpen,
+    weather:forecast,evening:this.evening,
     disableWorld:this.tube.mode!=='street'||mounted,nearby:near,anchor});
    if(courtView && !room.weatherBound){
     this.world.bindWeather(room.group.getObjectByName(this.interiors.activeId+'-resident-courtyard'));

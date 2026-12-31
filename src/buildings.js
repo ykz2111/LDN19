@@ -2,6 +2,15 @@ import * as THREE from 'three';
 import { SURVEY, terrainY, minFootprintY } from './coords.js';
 import { groundContacts } from './surfaceBoxes.js';
 import {
+  streetTreePrototypes,
+  shrubPrototypes,
+  createBarkMaterial,
+  createShrubBarkMaterial,
+  createFoliageMaterial,
+  createBlossomMaterial,
+  bindSeasonalTurfShader
+} from './vegetation.js';
+import {
   districtImpostor,
   createArchitecturePlan,
   compileArchitecturePlan,
@@ -178,13 +187,62 @@ export function addDistrictBuildings({ root, textures }) {
     balconyDensity: 0.40
   });
 
-  // --------------------------------------------------- 4. Elvin Gardens Park Lawn & Stone Kerb Plinth
+  // --------------------------------------------------- 4. Elvin Gardens Park Lawn, Trees & Bushes
   {
     const ex = 114, es = 372, ey = terrainY(ex, es);
-    const lawn = new THREE.Mesh(new THREE.BoxGeometry(44, 0.56, 26), S.planting);
+    const elvinLawnMat = bindSeasonalTurfShader(S.planting.clone(), { isBlades: false });
+    elvinLawnMat.name = 'elvin-gardens-lawn';
+    const lawn = new THREE.Mesh(new THREE.BoxGeometry(44, 0.56, 26), elvinLawnMat);
     lawn.position.set(ex, ey - 0.12, -es);
     lawn.receiveShadow = true;
     group.add(lawn);
+
+    const trees = streetTreePrototypes(4);
+    const bushes = shrubPrototypes(4);
+    const bark = createBarkMaterial();
+    const shrubBark = createShrubBarkMaterial();
+    const foliagePalmate = createFoliageMaterial('palmate');
+    const foliageOvate = createFoliageMaterial('ovate');
+    const blossom = createBlossomMaterial();
+    const pose = new THREE.Object3D();
+    const treePlacements = [[-14, -7], [14, -7], [-13, 7], [13, 7]];
+    treePlacements.forEach(([dx, ds], idx) => {
+      const proto = trees[idx % trees.length];
+      pose.position.set(ex + dx, ey + 0.16, -(es + ds));
+      pose.rotation.set(0, idx * 2.1, 0);
+      pose.scale.setScalar(0.88 + idx * 0.05);
+      pose.updateMatrix();
+      for (const [geo, mat] of [
+        [proto.woodGeo, bark],
+        [proto.leafGeo, proto.foliage === 'ovate' ? foliageOvate : foliagePalmate],
+        ...(proto.blossomGeo ? [[proto.blossomGeo, blossom]] : [])
+      ]) {
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.applyMatrix4(pose.matrix);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        group.add(mesh);
+      }
+    });
+    const bushPlacements = [[-18, 0], [18, 0], [-7, -9], [7, -9], [-7, 9], [7, 9], [0, -8], [0, 8]];
+    bushPlacements.forEach(([dx, ds], idx) => {
+      const proto = bushes[idx % bushes.length];
+      pose.position.set(ex + dx, ey + 0.16, -(es + ds));
+      pose.rotation.set(0, idx * 2.39996, 0);
+      pose.scale.setScalar(0.86 + (idx % 3) * 0.12);
+      pose.updateMatrix();
+      for (const [geo, mat] of [
+        [proto.woodGeo, shrubBark],
+        [proto.leafGeo, foliageOvate],
+        ...(proto.blossomGeo ? [[proto.blossomGeo, blossom]] : [])
+      ]) {
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.applyMatrix4(pose.matrix);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        group.add(mesh);
+      }
+    });
   }
 
   // --------------------------------------------------- 5. Alto (NW06, Fulton Rd & Empire Way)

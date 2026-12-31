@@ -5,8 +5,12 @@ import { terrainY } from './coords.js';
 import { batchFittings, silhouette } from './vehicleKit.js';
 import { buildBus } from './busModel.js';
 import { canvasTexture } from './interiorKit.js';
+import { cleanMesh, roundedBoxMesh, toGeometry } from './procedural-mesh.js';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+// The four bumper corners probed in update(); hoisted so the driving loop
+// reuses one array instead of allocating five fresh arrays every frame.
+const DRIVE_CORNERS=[[-1,-1],[1,-1],[-1,1],[1,1]];
 const colours=[0x243b53,0x646c70,0xd4d7d2,0x8e3337,0x292d31,0xb7a58d,0x1f4d3a,0xc5c9ce];
 const material=(color,metalness=.12,roughness=.36)=>new THREE.MeshStandardMaterial({color,metalness,roughness});
 const hermite=(a,b,before,after,t)=>{
@@ -152,17 +156,42 @@ function rainGlass() {
   return droplets;
 }
 
+let treadBump;
+function rubberTreadMap() {
+  if (!treadBump) {
+    treadBump = canvasTexture(128, 128, (g, w, h) => {
+      g.fillStyle = '#808080';
+      g.fillRect(0, 0, w, h);
+      g.fillStyle = '#383838';
+      for (let x = 18; x < w; x += 28) g.fillRect(x, 0, 6, h);
+      g.strokeStyle = '#525252';
+      g.lineWidth = 3;
+      for (let y = 0; y < h; y += 16) {
+        g.beginPath(); g.moveTo(0, y); g.lineTo(w, y + 10); g.stroke();
+      }
+    });
+    treadBump.wrapS = treadBump.wrapT = THREE.RepeatWrapping;
+    treadBump.repeat.set(6, 2);
+    treadBump.colorSpace = THREE.NoColorSpace;
+  }
+  return treadBump;
+}
+
 function distantCar(colour,length,roof,axles) {
-  const wheel=new THREE.CylinderGeometry(.35,.35,.19,10).rotateZ(Math.PI/2);
-  const h=roof-.94;
+  const wheel=new THREE.CylinderGeometry(.35,.35,.19,14).rotateZ(Math.PI/2);
+  const half=length/2;
+  const bodyGeo=toGeometry(cleanMesh(roundedBoxMesh([-.93, -half, .32, .93, half, .94], .085, 2)));
+  const cabinGeo=toGeometry(cleanMesh(roundedBoxMesh([-.76, -1.04, .92, .76, 1.12, roof], .095, 2)));
+  const roofGeo=toGeometry(cleanMesh(roundedBoxMesh([-.72, -.88, roof-.06, .72, .92, roof+.03], .04, 2)));
+  const lensGeo=toGeometry(cleanMesh(roundedBoxMesh([-.21, -.04, -.07, .21, .04, .07], .02, 1)));
   return silhouette([
-    [new THREE.BoxGeometry(1.86,.62,length),colour,0,.63,0],
-    [new THREE.BoxGeometry(1.52,h,2.1),0x223843,0,.94+h/2,.08],
-    [new THREE.BoxGeometry(1.49,.07,1.82),colour,0,roof,.08],
+    [bodyGeo,colour,0,0,0],
+    [cabinGeo,0x223843,0,0,.04],
+    [roofGeo,colour,0,0,.04],
     ...axles.flatMap(z=>[-1,1].map(side=>[wheel,0x151515,side*.885,.35,z])),
     ...[-1,1].flatMap(side=>[
-      [new THREE.BoxGeometry(.42,.14,.08),0xf5ebca,side*.6,.72,-length/2],
-      [new THREE.BoxGeometry(.42,.14,.08),0xdf3030,side*.6,.72,length/2]
+      [lensGeo,0xf5ebca,side*.6,.72,-length/2],
+      [lensGeo,0xdf3030,side*.6,.72,length/2]
     ])
   ]);
 }
@@ -172,7 +201,7 @@ export function buildUKCar(style='saloon',colour=0x243b53,plate='LN19 WBY'){
   const paint=new THREE.MeshPhysicalMaterial({color:colour,metalness:.37,roughness:.31,clearcoat:.65,clearcoatRoughness:.17});
   const chassis=new THREE.Group();
   chassis.name='Suspended body';
-  const rubber=material(0x171a1c,0,.92);
+  const rubber=new THREE.MeshStandardMaterial({color:0x171a1c,metalness:0,roughness:.92,bumpMap:rubberTreadMap(),bumpScale:.006});
   const trim=material(0x252c31,.4,.36);
   const chrome=material(0xb7c0c3,.86,.18);
   const glass=new THREE.MeshPhysicalMaterial({
@@ -218,8 +247,8 @@ export function buildUKCar(style='saloon',colour=0x243b53,plate='LN19 WBY'){
   const rearZ=taxi?1.55:hatch?1.48:1.12;
   const roofFront=taxi?-1.05:hatch?-.72:-.68;
   const roofRear=taxi?1.28:hatch?1.32:.78;
-  const roofLength=roofRear-roofFront;
-  part(chassis,box,paint,0,roofY-.044,(roofFront+roofRear)/2,1.49,.091,roofLength+.07);
+  const roofGeo=toGeometry(cleanMesh(roundedBoxMesh([-.745, roofFront-.035, roofY-.09, .745, roofRear+.035, roofY+.018], .042, 2)));
+  part(chassis,roofGeo,paint,0,0,0);
   // Raked windscreens with a dark ceramic border.
   poly([[-.837,1.014,frontZ],[.837,1.014,frontZ],[.74,roofY-.061,roofFront],[-.74,roofY-.061,roofFront]],glass,chassis);
   poly([[.837,1.014,rearZ],[-.837,1.014,rearZ],[-.74,roofY-.061,roofRear],[.74,roofY-.061,roofRear]],glass,chassis);
@@ -241,10 +270,10 @@ export function buildUKCar(style='saloon',colour=0x243b53,plate='LN19 WBY'){
     }
     part(chassis,box,trim,side*.79,(roofY+1)/2,.08,.063,roofY-.995,.124,0,0,side*.195);
     part(chassis,box,chrome,side*.852,1.017,(rearZ+frontZ)/2,.044,.024,rearZ-frontZ);
-    for(const hz of [-.20,.872])part(chassis,box,chrome,side*(taxi?1.005:.966),.868,hz,.041,.028,.158);
+    for(const hz of [-.20,.872])part(chassis,toGeometry(cleanMesh(roundedBoxMesh([-.022, -.079, -.016, .022, .079, .016], .009, 2))),chrome,side*(taxi?1.005:.966),.868,hz);
     part(chassis,box,dark,side*(taxi?1.006:.965),.578,.08,.027,.655,.012);
-    part(chassis,box,trim,side*1.005,1.071,-.92,.21,.115,.176);
-    part(chassis,box,chrome,side*1.04,1.071,-.828,.14,.078,.01);
+    part(chassis,toGeometry(cleanMesh(roundedBoxMesh([-.105, -.088, -.058, .105, .088, .058], .028, 2))),trim,side*1.005,1.071,-.92);
+    part(chassis,toGeometry(cleanMesh(roundedBoxMesh([-.07, -.005, -.039, .07, .005, .039], .003, 1))),chrome,side*1.04,1.071,-.828);
     part(chassis,box,signal,side*1.057,1.056,-1.013,.09,.017,.007);
     // Wheels
     for(const wz of axles){
@@ -253,22 +282,25 @@ export function buildUKCar(style='saloon',colour=0x243b53,plate='LN19 WBY'){
       (car.userData.wheels??=[]).push(wheel);
     }
 
+    const lampHousing=toGeometry(cleanMesh(roundedBoxMesh([-.24, -.032, -.087, .24, .032, .087], .024, 2)));
+    const mainLens=toGeometry(cleanMesh(roundedBoxMesh([-.183, -.014, -.061, .183, .014, .061], .012, 2)));
     for(const dir of [-1,1]){
       const z=dir*(half+.014);
-      part(chassis,box,trim,side*.556,.671,z,.481,.174,.064);
-      part(chassis,box,dir<0?lamp:tail,side*.522,.67,dir*(half+.053),.366,.122,.028);
+      part(chassis,lampHousing,trim,side*.556,.671,z);
+      part(chassis,mainLens,dir<0?lamp:tail,side*.522,.67,dir*(half+.053));
       part(chassis,box,signal,side*.743,.67,dir*(half+.055),.062,.121,.023);
       part(chassis,box,chrome,side*.519,.724,dir*(half+.07),.36,.015,.013);
     }
     part(chassis,box,trim,side*.94,.237,0,.053,.064,1.73);
   }
 
-  // Front grille, chrome bar and number plates.
-  part(chassis,box,trim,0,.48,-half-.04,1.55,.14,.1);
-  part(chassis,box,chrome,0,.697,-half-.035,.58,.161,.05);
+  // Front grille, sculpted bumpers and number plates.
+  const bumperGeo=toGeometry(cleanMesh(roundedBoxMesh([-.78, -.05, -.07, .78, .05, .07], .038, 2)));
+  part(chassis,bumperGeo,trim,0,.48,-half-.04);
+  part(chassis,toGeometry(cleanMesh(roundedBoxMesh([-.29, -.025, -.08, .29, .025, .08], .022, 2))),chrome,0,.697,-half-.035);
   for(let i=-3;i<=3;i++)part(chassis,box,dark,i*.085,.74,-half-.055,.03,.16,.02);
-  part(chassis,box,trim,0,.48,half+.04,1.55,.14,.1);
-  part(chassis,box,chrome,0,.72,half+.035,.7,.16,.04);
+  part(chassis,bumperGeo,trim,0,.48,half+.04);
+  part(chassis,toGeometry(cleanMesh(roundedBoxMesh([-.35, -.02, -.08, .35, .02, .08], .018, 2))),chrome,0,.72,half+.035);
   for(const [z,front] of [[-half-.06,true],[half+.06,false]]){
     const map=plateTexture(plate,front);
     const plaque=new THREE.Mesh(new THREE.PlaneGeometry(.74,.18),new THREE.MeshBasicMaterial({map,side:THREE.DoubleSide}));
@@ -417,7 +449,7 @@ export class Traffic {
     let yaw=car.yaw+turn*dt*clamp(Math.abs(car.speed)*.085,0,.68)*Math.sign(car.speed);
     const step=car.speed*dt,nx=car.x+Math.sin(yaw)*step,ns=car.s+Math.cos(yaw)*step;
     const sideX=Math.cos(yaw)*.82,sideS=-Math.sin(yaw)*.82,frontX=Math.sin(yaw)*1.95,frontS=Math.cos(yaw)*1.95;
-    const clear=[[-1,-1],[1,-1],[-1,1],[1,1]].every(([side,end])=>onRoad(nx+side*sideX+end*frontX,ns+side*sideS+end*frontS));
+    const clear=DRIVE_CORNERS.every((corner)=>onRoad(nx+corner[0]*sideX+corner[1]*frontX,ns+corner[0]*sideS+corner[1]*frontS));
     if(clear&&!this.blocks(nx,ns,car)){car.x=nx;car.s=ns;car.yaw=yaw;}else car.speed=0;
     this.place(car,dt,turn,b);
   }
@@ -443,7 +475,9 @@ export class Traffic {
     lamp.emissiveIntensity=lit?2.45:.03;
     instrument.emissiveIntensity=active?.9:0;
     tail.emissiveIntensity=active&&(brake>.1||decel>.6)?2.4:lit?.68:.02;
-    signals.forEach((light,i)=>light.emissiveIntensity=(i?turn:-turn)>.28&&this.time%1<.52?2.4:0);
+    // Indexed loop: a forEach callback closure here is one allocation per car
+    // per frame.
+    for(let i=0;i<signals.length;i++)signals[i].emissiveIntensity=(i?turn:-turn)>.28&&this.time%1<.52?2.4:0;
     paint.roughness=.31-.15*this.rain;
     paint.clearcoatRoughness=.17-.1*this.rain;
     glass.bumpScale=.009*this.rain;

@@ -5,10 +5,10 @@ import * as THREE from 'three/webgpu';
 import {
   attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, cos, dot,
   exp, float, fract, fwidth, getViewPosition, instanceIndex, length, max, min, mix,
-  mod, normalize, positionLocal, pow, screenUV, select, sin, smoothstep, sqrt, step,
+  mod, normalize, positionLocal, pow, screenCoordinate, screenUV, select, sin, smoothstep, sqrt, step,
   texture, texture3D, uniform, uv, varying, vec2, vec3, vec4, If, Fn, Loop
 } from 'three/tsl';
-import { cloudBase, cloudDepth, cloudPeriod } from './atmosphereFields.js';
+import { cloudBase, cloudDepth, cloudPeriod, rayleigh } from './atmosphereFields.js';
 import { atmosphereState } from './atmosphere.js';
 
 const live = (holder, fallback = 0) => uniform(fallback).onRenderUpdate(() => holder.value);
@@ -181,18 +181,22 @@ function skyNode(source) {
       v.y.greaterThan(0.0).and(leave.greaterThan(entry)).and(inspection.notEqual(1)),
       () => {
         const ds = leave.sub(entry).div(16.0).toVar();
-        const forward = float(0.22).div(pow(max(0.08, float(1.49).sub(mu.mul(1.4))), 1.5)).toVar();
-        const direct = sunlight.mul(cloudLight.y).mul(forward.add(0.84)).toVar();
+        const gFwd = float(0.24).div(pow(max(0.08, float(1.52).sub(mu.mul(1.44))), 1.5)).toVar();
+        const gBack = float(0.06).div(pow(max(0.25, float(1.16).add(mu.mul(0.72))), 1.5)).toVar();
+        const direct = sunlight.mul(cloudLight.y).mul(gFwd.add(gBack).add(0.82)).toVar();
+        const jitter = fract(float(52.9829189).mul(fract(dot(screenCoordinate.xy, vec2(0.06711056, 0.00583715))))).toVar();
         Loop(16, ({ i }) => {
-          const t = entry.add(float(i).add(0.5).mul(ds)).toVar();
+          const t = entry.add(float(i).add(jitter).mul(ds)).toVar();
           const p = cameraPosition.add(v.mul(t)).toVar();
           const h = p.y.sub(cloudBase).div(cloudDepth).toVar();
           const st = p.xz.sub(drift.mul(h.mul(0.14).add(1.0))).div(cloudPeriod).toVar();
           const field = cloudTex.sample(vec3(st.x, st.y, h)).rgb.toVar();
           If(field.r.greaterThan(0.002), () => {
-            const stepT = exp(cloudLight.x.mul(ds).mul(max(0.0, field.r)).negate()).toVar();
-            const ambient = cloudLight.z.mul(mix(vec3(0.34, 0.38, 0.45), vec3(0.86, 0.91, 1.0), h)).toVar();
-            const src = ambient.add(direct.mul(field.g.add(sqrt(field.g).mul(0.18)))).toVar();
+            const dens = max(0.0, field.r).toVar();
+            const stepT = exp(cloudLight.x.mul(ds).mul(dens).negate()).toVar();
+            const powder = float(1.0).sub(float(0.42).mul(exp(cloudLight.x.mul(ds).mul(dens).mul(2.2).negate()))).toVar();
+            const ambient = cloudLight.z.mul(mix(vec3(0.33, 0.37, 0.45), vec3(0.88, 0.92, 1.0), h)).toVar();
+            const src = ambient.add(direct.mul(field.g.add(sqrt(field.g).mul(0.20))).mul(powder)).toVar();
             const haze = exp(float(-0.000105).mul(t)).mul(float(1.0).sub(smoothstep(6700.0, 9000.0, t))).toVar();
             radiance.addAssign(transmission.mul(float(1.0).sub(stepT)).mul(mix(horizon, src, haze)));
             transmission.mulAssign(stepT);
@@ -200,7 +204,7 @@ function skyNode(source) {
         });
       }
     );
-    const out = radiance.add(transmission.mul(clearSky));
+    const out = mix(horizon, radiance.add(transmission.mul(clearSky)), smoothstep(-0.004, 0.026, v.y));
     return vec4(select(inspection.equal(2), vec3(1.0).sub(transmission), out), 1.0);
   })();
   return material;
@@ -228,15 +232,32 @@ export function weatherNode(source) {
 export function nativeAtmosphere(world, scene, camera, color) {
   const depthNode = world.getTextureNode('depth');
   const inverseProjection = uniform(camera.projectionMatrixInverse);
+  const cameraWorld = uniform(camera.matrixWorld);
   const density = uniform(0);
   const horizon = uniform(new THREE.Vector3(0.75, 0.8, 0.85));
+  const sunDir = uniform(new THREE.Vector3(0.4, 0.5, 0.6));
+  const sunlight = uniform(new THREE.Vector3(1.0, 0.9, 0.8));
+  const betaR = uniform(rayleigh);
+  const strength = uniform(0.4);
   let savedFog = null;
   const sampleDepth = depthNode.sample(screenUV).x;
   const viewPos = getViewPosition(screenUV, sampleDepth, inverseProjection);
-  const dist = length(viewPos);
-  const transmittance = exp(dist.mul(density).negate());
+  const worldVec = cameraWorld.mul(vec4(viewPos, 0.0)).xyz;
+  const dist = length(worldVec);
+  const dirW = worldVec.div(max(dist, 0.0001));
+  const mu = dot(dirW, normalize(sunDir));
+  const height = max(0.0, cameraPosition.y.add(worldVec.y.mul(0.5)));
+  const extinction = betaR.mul(0.001).mul(exp(height.div(8000.0).negate())).add(density.mul(exp(height.div(140.0).negate())));
+  const transmittance = exp(extinction.mul(dist).negate());
+  const phase = float(0.079577 * 0.51).div(pow(max(0.09, float(1.49).sub(mu.mul(1.4))), 1.5));
+  const scatterTint = mix(
+    horizon.mul(vec3(0.96, 1.0, 1.04)),
+    horizon.mul(vec3(1.10, 1.02, 0.91)).add(sunlight.mul(0.022)),
+    pow(max(0.0, mu), 3.5)
+  );
+  const inscatter = vec3(1.0).sub(transmittance).mul(scatterTint.mul(float(0.92).add(mu.mul(mu).mul(0.08))).add(sunlight.mul(phase).mul(strength)));
   const sky = sampleDepth.greaterThanEqual(0.99999);
-  const fogged = color.rgb.mul(transmittance).add(horizon.mul(float(1.0).sub(transmittance)));
+  const fogged = color.rgb.mul(transmittance).add(inscatter);
   const output = select(sky, color.rgb, fogged);
 
   function update() {
@@ -244,9 +265,16 @@ export function nativeAtmosphere(world, scene, camera, color) {
     const env = scene.userData.environment;
     density.value = fog ? fog.density * 0.78 : 0;
     const state = atmosphereState(scene);
-    if (state?.uniforms?.horizon) horizon.value.copy(state.uniforms.horizon.value);
-    else if (fog?.color) horizon.value.set(fog.color.r, fog.color.g, fog.color.b);
-    else if (env?.evening) horizon.value.set(0.055, 0.075, 0.13);
+    if (state?.uniforms?.horizon) {
+      horizon.value.copy(state.uniforms.horizon.value);
+      sunDir.value.copy(state.uniforms.sunDir.value);
+      sunlight.value.copy(state.uniforms.sunlight.value);
+      strength.value = state.uniforms.cloudLight.value.y * 0.55;
+    } else if (fog?.color) {
+      horizon.value.set(fog.color.r, fog.color.g, fog.color.b);
+    } else if (env?.evening) {
+      horizon.value.set(0.055, 0.075, 0.13);
+    }
   }
   return {
     color: vec4(output, 1.0),

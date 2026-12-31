@@ -168,6 +168,13 @@ test('campus teaching floors contain separate modeled rooms off a clear lift rou
     }
     const i=manager();i.active=room;i.floorY=0;
     for(let s=1.1;s<=spec.depth-1;s+=.5)assert(i.walkable(0,s),`${id} lift route blocked at ${s}`);
+    if(id!=='westminster-teaching')continue;
+    // Follow the centre and both sides of a 1.8 m aisle into all six rooms.
+    for(const row of [8,17,26])for(const side of [-1,1]){
+      for(const s of [row-.9,row,row+.9])for(let x=0;x<=15;x+=.25){
+        assert(i.walkable(side*x,s),`${id} seminar aisle blocked at ${side*x},${s}`);
+      }
+    }
   }
 });
 

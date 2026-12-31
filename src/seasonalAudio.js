@@ -1,4 +1,4 @@
-import { soundNow } from './sounds.js';
+import { soundPhrase } from './sounds.js';
 
 const PHRASES = {
   christmas: [784, 988, 1175, 1568, 1175],
@@ -10,13 +10,7 @@ const PHRASES = {
 function playPhrase(season) {
   const notes = PHRASES[season] || PHRASES.autumn;
   const christmas = season === 'christmas';
-  for (let i = 0; i < notes.length; i++) {
-    soundNow({
-      volume: christmas ? 0.045 : 0.026,
-      oscillator: { type: christmas ? 'sine' : 'triangle', frequency: notes[i], detune: 0 },
-      envelope: { attack: 0.008, decay: 0.28, sustain: 0.035, release: 0.36 }
-    }, undefined, i * (christmas ? 0.19 : 0.22));
-  }
+  soundPhrase(notes, { spacing: christmas ? .19 : .22, volume: christmas ? .045 : .026, bell: christmas });
 }
 
 // Short synthesized seasonal motifs use the shared, user-unlocked audio mixer;

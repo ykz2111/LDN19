@@ -50,7 +50,9 @@ vec3 glare(vec2 uv) {
               + texture2D(tNear, uv + dy).rgb + texture2D(tNear, uv - dy).rgb) * .25;
   vec3 halo = texture2D(tMid, uv).rgb;
   if (uWide) {
-    halo = .52 * halo + .31 * texture2D(tFar, uv).rgb + .17 * texture2D(tVeil, uv).rgb;
+    vec2 sx = vec2(uRadius.x * 7.5, 0.);
+    vec3 streak = (texture2D(tMid, uv + sx).rgb + texture2D(tMid, uv - sx).rgb) * .5;
+    halo = .48 * halo + .29 * texture2D(tFar, uv).rgb + .15 * texture2D(tVeil, uv).rgb + .14 * streak * vec3(1.05, .95, .86);
   }
   return mix(tight, halo, .53) * uGlow;
 }`;
@@ -109,7 +111,11 @@ const OUTPUT = LINEAR_OUTPUT + /* glsl */`
   if (uView == 0 || uView == 9) {
     vec3 display = gl_FragColor.rgb;
     vec3 balanced = display + display * (1. - display) * uBalance;
-    vec3 film = texture(tFilm, (clamp(balanced, 0., 1.) * 31. + .5) / 32.).rgb;
+    float lumaD = dot(balanced, REC709);
+    // Gentle cinema curve: warm sunlit highlights, cool slate shadow shadows without sepia wash.
+    vec3 splitTone = balanced * mix(vec3(.965, .992, 1.035), vec3(1.030, 1.0, .945), smoothstep(.10, .70, lumaD));
+    vec3 film = texture(tFilm, (clamp(splitTone, 0., 1.) * 31. + .5) / 32.).rgb;
+    film = mix(film, film * film * (3. - 2. * film), .14);
     film *= 1. - .065 * smoothstep(.12, .55, dot(vUv - .5, vUv - .5));
     gl_FragColor.rgb = mix(display, film, uGrade);
   }

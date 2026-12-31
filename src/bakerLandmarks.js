@@ -9,6 +9,7 @@
 // consulted as photographs, never redistributed as textures.
 
 import * as THREE from 'three';
+import { cleanMesh, roundedBoxMesh, smoothShade, toGeometry } from './procedural-mesh.js';
 import { BAKER } from './bakerPlan.js';
 import { isMetricSurface, metricBoxes } from './surfaceBoxes.js';
 import { STYLE_FAMILIES, PALETTE } from './palette.js';
@@ -397,10 +398,11 @@ export function addBakerLandmarks(scene, S, walls) {
   );
   glass.position.set(0.31, 0.6, 0.13);
   figure.add(glass);
-  // Boots below the coat hem.
+  // Sculpted boots below the coat hem.
+  const bootGeo = toGeometry(cleanMesh(roundedBoxMesh([-.075, -.15, -.05, .075, .15, .07], 0.032, 2)));
   for (const side of [-1, 1]) {
-    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.12, 0.3), bronze);
-    boot.position.set(side * 0.1, 0.03, 0.06);
+    const boot = new THREE.Mesh(bootGeo, bronze);
+    boot.position.set(side * 0.1, 0.04, 0.06);
     figure.add(boot);
   }
   group.add(figure);

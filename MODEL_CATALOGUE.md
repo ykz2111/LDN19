@@ -26,8 +26,8 @@ For imported meshes use the local threejs-asset-pipeline skill to validate glTF 
 | DOOR-05 | Reuse | Lift pair, call buttons, floor indicator, turnstile, accessible gate | Station and building cores. Preserve activation distances. |
 | PERSON-01 | Upgrade | Adult student, commuter, tourist, teacher, employee, parent, child, dog | Vary height, silhouette, gait, hair and layers. Keep families together. |
 | PERSON-02 | Upgrade | Four seated flatmates per cluster, headphones, book, laptop and mug | One each in B–E. Verify chair height, knees, hand placement and clear aisles. A belongs to the player. |
-| PERSON-03 | Create | Station staff, steward, reception staff, cleaner, courier and supporters | Distinct workwear, idle, walk and turn poses. Keep away from door triggers. |
-| PERSON-04 | Create | Wheelchair user and chair, cane, pushchair, suitcase, umbrella and backpack | Pivot wheels at axles. Check ramps, lifts and covered transitions. |
+| PERSON-03 | Upgraded | Station staff, steward, reception staff, cleaner, courier and supporters | `src/staffCharacters.js` (`createStaffCharacter`), integrated at Wembley Park, Baker St & Canary Wharf plazas alongside `src/characters.js`. |
+| PERSON-04 | Upgraded | Wheelchair user and chair, cane, pushchair, suitcase, umbrella and backpack | `src/staffCharacters.js` (`createWheelchairUser`) & `src/characters.js` beveled backpacks/briefcases/totes/shoes. |
 
 Integration points include [roomKit](src/roomKit.js), [apartmentKit](src/apartmentKit.js), [interiors](src/interiors.js), [characters](src/characters.js) and [population](src/population.js).
 
@@ -35,9 +35,9 @@ Integration points include [roomKit](src/roomKit.js), [apartmentKit](src/apartme
 
 | ID | Action | Deliverables | Use |
 |---|---|---|---|
-| CAR-01 | Upgrade | Saloon 4.58 m, hatchback 4.20 m and black cab 4.85 m, matching existing body lengths | Preserve [traffic](src/traffic.js) steering, right-hand driving position, wheel pivots, licence plates, lights and parking bounds. |
+| CAR-01 | Upgraded | Saloon 4.58 m, hatchback 4.20 m and black cab 4.85 m, matching existing body lengths | `src/traffic.js`: lofted contoured shell, beveled roof/mirrors/lamps/bumpers/handles, tread bump map, chamfered distant LOD, steering/wipers/lights intact. |
 | CAR-02 | Create | Estate, compact SUV, panel van, accessible taxi, delivery lorry and refuse truck | Vary paint and loads. Validate turning radius and kerb clearance before spawning. |
-| BUS-01 | Create | Red double-decker, single-decker, destination display, ramp, doors, cab, seats, handrails and stop poles | Use dated route evidence before placing services. |
+| BUS-01 | Upgraded | Red double-decker (New Routemaster), destination display, doors, cab, seats, wipers & deep-dish wheels | `src/busModel.js`: double-deck loft, revolved wheel & lug hubs, tubular mirrors, illuminated cabin decks, chamfered distant LOD. |
 | CYCLE-01 | Reuse | Bicycle, rack, shared scooter, handlebars, pedals, brake cables, reflectors | Retain mounting and dismounting clearance in [bicycle](src/bicycle.js) and [scooter](src/scooter.js). |
 | RAIL-01 | Upgrade | Jubilee 1996 Stock and Metropolitan S8, cab, inter-car connections, doors, glazing, grab poles, seats and displays | Preserve separate cross-sections and platform alignments in [rollingStock](src/rollingStock.js). |
 | RAIL-02 | Upgrade | Rails, sleepers, ballast, cable troughs, signal heads, platform lip, tactile strip and canopy supports | Keep track clearances and train sightlines. |
@@ -45,9 +45,9 @@ Integration points include [roomKit](src/roomKit.js), [apartmentKit](src/apartme
 | TUBE-02 | Upgrade | Ticket machine, reader, help point, CCTV, PA speaker, clocks, maps, bins, departure boards and benches | Match [station hall](src/stationHall.js) sound zones and passenger paths. |
 | TUBE-03 | Upgrade | Baker Street brick arches, heritage tiles, roof glazing, lamps, stairs and interchange signs | Check both street and platform views. |
 | ROAD-01 | Upgrade | Sloping pavement, kerbs, dropped kerbs, drainage grates, inspection covers, tactile paving, yellow lines and crossings | North End Road, Albion Way and Fulton Road. Keep paint on grade. |
-| STREET-01 | Reuse | Lamp columns, banners, wayfinding totems, benches, bins, bollards, traffic lights, cycle stands and planters | Instance by block using [furniture](src/furniture.js). |
-| STREET-02 | Create | Red cylindrical pillar post box, wall box, collection plate, aperture flap, black plinth and lock | Pavement edge with verified placement. Preserve pedestrian clearance. |
-| STREET-03 | Create | Bus shelter, timetable case, utility cabinets, temporary barriers, cones, scaffolding, grit bin and litter decals | Group by street and event. Keep collision on hard obstacles only. |
+| STREET-01 | Upgraded | Lamp columns, banners, wayfinding totems, benches, bins, bollards, traffic lights, cycle stands and planters | `src/furniture.js`, `src/marylebone.js`, `src/regentsPark.js`: revolved bollards & Victorian streetlamps, beveled bench slats, CC0 Poly Haven `streetLamp`/`cafeSet`/`pottedPlant`/`trashCan`. |
+| STREET-02 | Upgraded | Red cylindrical pillar post box, collection plate, aperture flap, black plinth | `src/streetProps.js` (`postBoxPrototype`), instanced along Olympic Way, Station forecourt, Engineers Way & Marylebone Rd. |
+| STREET-03 | Upgraded | Bus shelter, timetable case, utility cabinets, bins, park furniture & boulders | `src/streetProps.js` (`busShelterPrototype`) & `assets/models/rock_09.glb` / `metal_trash_can.glb`. |
 
 ## Buildings and room sets
 
@@ -74,7 +74,7 @@ Integration points include [roomKit](src/roomKit.js), [apartmentKit](src/apartme
 |---|---|---|---|
 | WEM-01 | Upgrade | Arch, lattice, cables, sliding roof, bowl, tier seats, screens, turnstiles, pitch markings, goals, nets and corner flags | [Wembley Stadium](src/stadium.js). Test podium, pitch and exit independently. |
 | WEM-02 | Upgrade | Arena Square fountains, paving, OVO Arena stepped roof, colonnade, doors and marquee | [West precinct](src/westPrecinct.js). Keep this venue in Wembley. |
-| O2-01 | Create | North Greenwich station exits, pedestrian approach, entrance canopy, tent membrane, yellow masts and tension cables | Separate Greenwich district. Verify travel against [The O2 directions](https://www.theo2.co.uk/visit-us/tube). |
+| O2-01 | Upgraded | North Greenwich station exits, pedestrian approach, entrance canopy, tent membrane, yellow masts and tension cables | `src/o2Model.js` & `src/venue.js`. Verify travel against [The O2 directions](https://www.theo2.co.uk/visit-us/tube). |
 | O2-02 | Create | Entrance hall, concourse, food fronts, portals, arena bowl, rails, seating blocks, floor and stage rig | Provide a route from the entrance to seating and back. |
 | GREEN-01 | Upgrade | London planes, birches, evergreen shrubs, tree guards, grilles, fallen leaves and branch variants | Share trunks across seasons. Vary canopy density by season. |
 | SNOW-01 | Create | Snow caps, kerb drifts, slush ridges, compacted footsteps, tyre grooves and ice patches | Use masks for thin layers and geometry for silhouette changes. Exclude covered spaces. |

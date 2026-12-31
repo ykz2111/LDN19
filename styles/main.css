@@ -793,3 +793,33 @@ html, body {
 #hud .level-directory .level-stop:hover {background-color:#25435a}
 #hud .level-directory .teleport-list {touch-action:pan-y;overscroll-behavior:contain}
 #hud .level-directory h2 {font-size:clamp(17px,5vw,24px);overflow-wrap:anywhere}
+
+
+
+/* Diegetic television controls and dialogue captions. */
+#hud .tv-control {
+  position: absolute;
+  z-index: 21;
+  border: 1px solid #f2ca7880;
+  background-color: #10243beF;
+  box-shadow: 0 5px 18px #06142699;
+}
+#hud .tv-control[hidden] { display: none; }
+#hud .tv-caption {
+  z-index: 20;
+  width: max-content;
+  padding: 10px 15px;
+  border: 1px solid #f2ca7855;
+  border-radius: 14px;
+  background: #0d192bf2;
+  color: #fff;
+  font: 600 13px/1.45 system-ui, sans-serif;
+  text-align: center;
+  box-shadow: 0 6px 24px #06142680;
+  pointer-events: none;
+}
+#hud .tv-caption[hidden] { display: none; }
+@media (max-height: 430px) {
+  #hud .tv-caption { bottom: calc(82px + env(safe-area-inset-bottom)); max-width: 82vw; font-size: 11px; }
+  #hud .tv-control { width: 44px !important; height: 44px !important; }
+}

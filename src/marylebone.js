@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { BAKER } from './bakerPlan.js';
 import { addMaryleboneGrid } from './maryleboneGrid.js';
+import { createHeroProp } from './heroProps.js';
+import { postBoxPrototype } from './streetProps.js';
 
 // The northern blocks meet the Park Road fork. All box
 // details feed the street's existing material batches, including the railings.
@@ -142,10 +144,10 @@ export function addMaryleboneDetails({ group, box, addBakerBuilding, signPlane, 
   // The ticket kiosk, entrance and canopy are fitted once by bakerLandmarks.
 
   addMaryleboneGrid({ box });
-  addStreetFurniture({ box, label });
+  addStreetFurniture({ box, label, group });
 }
 
-function addStreetFurniture({ box, label }) {
+function addStreetFurniture({ box, label, group }) {
   const { bakerX, roadS, s0, s1 } = BAKER;
   const steel = 0x30353b, red = 0xd82536, white = 0xf8f5e9, south = Math.PI;
   box(94.1, 0.032, (s0 + 2536) / 2, 7.8, 0.044, 2536 - s0, white, 'paving');
@@ -222,4 +224,33 @@ function addStreetFurniture({ box, label }) {
       label(x, 1.08, s + 0.1*face, 1, 0.55, angle, 'Marylebone Rd', s < 2500 ? 'SOUTH   2 min' : 'Chiltern St   1 min');
     }
   }
+
+  // CC0 Poly Haven heritage street lanterns along Baker Street north footway curb
+  for (const ls of [2386, 2404, 2422, 2440]) {
+    const lamp = createHeroProp('streetLamp');
+    if (lamp) {
+      lamp.position.set(90.4, 0.04, -ls);
+      lamp.rotation.y = Math.PI / 2;
+      group.add(lamp);
+    }
+  }
+  // Cafe sidewalk table set & potted accent outside The Corner Cafe (s = 2423)
+  const cafe = createHeroProp('cafeSet');
+  if (cafe) {
+    cafe.position.set(95.9, 0.04, -2423);
+    cafe.rotation.y = -Math.PI / 2;
+    group.add(cafe);
+  }
+  const pot = createHeroProp('pottedPlant');
+  if (pot) {
+    pot.position.set(96.6, 0.04, -2421.3);
+    group.add(pot);
+  }
+  // Royal Mail Type K pillar box on Marylebone Road south pavement
+  const pb = postBoxPrototype();
+  const postBox = new THREE.Mesh(pb.geometry, pb.material);
+  postBox.position.set(-30, 0.04, -2586);
+  postBox.rotation.y = Math.PI / 2;
+  postBox.castShadow = postBox.receiveShadow = true;
+  group.add(postBox);
 }

@@ -69,6 +69,7 @@ export function groundFittings({group,obstacles,spec}) {
     ctx.fillRect(j,j,64-2*j,64-2*j);
   }
   const map=new THREE.CanvasTexture(canvas);
+  map.colorSpace=THREE.SRGBColorSpace;
   const shade=new THREE.MeshBasicMaterial({map,transparent:true,opacity:.38,depthWrite:false,
     polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
   const shadows=new THREE.InstancedMesh(new THREE.PlaneGeometry(),shade,items.length);

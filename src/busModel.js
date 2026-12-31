@@ -4,8 +4,8 @@
 // Spawned by traffic.js on routes with dated evidence.
 import * as THREE from 'three';
 import {
-  revolve, loft, roundedBox, buildGroup, smoothShade,
-  translate, BEVEL
+  revolve, loft, roundedBox, roundedBoxMesh, cleanMesh, tubeAlong, circle, buildGroup, smoothShade,
+  translate, BEVEL, toGeometry
 } from './procedural-mesh.js';
 import { batchFittings, silhouette } from './vehicleKit.js';
 
@@ -27,15 +27,19 @@ function busSection(z, w, sillY, beltY, roofY) {
 }
 
 function distantBus(L, W, H2) {
-  const wheel = new THREE.CylinderGeometry(.44, .44, .24, 10).rotateZ(Math.PI / 2);
+  const wheel = new THREE.CylinderGeometry(.44, .44, .24, 14).rotateZ(Math.PI / 2);
+  const body = toGeometry(cleanMesh(roundedBoxMesh([-W / 2, -L / 2, .38, W / 2, L / 2, H2], .18, 2)));
+  const glassLow = toGeometry(cleanMesh(roundedBoxMesh([-(W / 2 + .012), -L * .45, 1.05, W / 2 + .012, L * .45, 1.9], .06, 1)));
+  const glassHigh = toGeometry(cleanMesh(roundedBoxMesh([-(W / 2 + .012), -L * .43, 3.0, W / 2 + .012, L * .43, 3.9], .06, 1)));
+  const lens = toGeometry(cleanMesh(roundedBoxMesh([-.18, -.04, -.08, .18, .04, .08], .025, 1)));
   return silhouette([
-    [new THREE.BoxGeometry(W, H2 - .4, L), 0xc8102e, 0, H2 / 2 + .18, 0],
-    [new THREE.BoxGeometry(W + .02, .8, L * .9), 0x223843, 0, 1.5, 0],
-    [new THREE.BoxGeometry(W + .02, .85, L * .86), 0x223843, 0, 3.45, 0],
+    [body, 0xc8102e, 0, 0, 0],
+    [glassLow, 0x223843, 0, 0, 0],
+    [glassHigh, 0x223843, 0, 0, 0],
     ...[-3.2, 3.6].flatMap(z => [-1, 1].map(side => [wheel, 0x151515, side * 1.15, .44, z])),
     ...[-1, 1].flatMap(side => [
-      [new THREE.BoxGeometry(.36, .16, .08), 0xf5ebca, side * .85, .82, -L / 2],
-      [new THREE.BoxGeometry(.36, .16, .08), 0xdf3030, side * .85, .82, L / 2]
+      [lens, 0xf5ebca, side * .85, .82, -L / 2],
+      [lens, 0xdf3030, side * .85, .82, L / 2]
     ])
   ]);
 }
@@ -161,31 +165,32 @@ export function buildBus(route = '18', destination = 'Baker Street') {
     chassis.add(plate);
   }
 
-  // Headlights, tail lights, wipers, steering wheel & driver
-  const box = new THREE.BoxGeometry(1, 1, 1);
+  // Contoured headlights, tail lights, indicators, contoured mirrors, wipers & steering
+  const lensGeo = toGeometry(cleanMesh(roundedBoxMesh([-.17, -.02, -.08, .17, .02, .08], .018, 2)));
+  const indGeo = toGeometry(cleanMesh(roundedBoxMesh([-.045, -.02, -.08, .045, .02, .08], .012, 2)));
+  const mirrorGeo = toGeometry(cleanMesh(roundedBoxMesh([-.06, -.045, -.14, .06, .045, .14], .028, 2)));
+  const stalkGeo = toGeometry(cleanMesh(tubeAlong([[0, 0, 0], [.10, -.04, .06]], circle(.014, 6), { cap: true })));
   const wipers = [];
   for (const side of [-1, 1]) {
-    const hl = new THREE.Mesh(box, lamp);
+    const hl = new THREE.Mesh(lensGeo, lamp);
     hl.position.set(side * .86, .78, -hL - .02);
-    hl.scale.set(.34, .16, .04);
-    const tl = new THREE.Mesh(box, tail);
+    const tl = new THREE.Mesh(lensGeo, tail);
     tl.position.set(side * .86, .78, hL + .02);
-    tl.scale.set(.34, .16, .04);
-    const ind = new THREE.Mesh(box, signals[side > 0 ? 1 : 0]);
+    const ind = new THREE.Mesh(indGeo, signals[side > 0 ? 1 : 0]);
     ind.position.set(side * 1.06, .78, -hL - .02);
-    ind.scale.set(.09, .16, .04);
-    const rearInd = new THREE.Mesh(box, signals[side > 0 ? 1 : 0]);
+    const rearInd = new THREE.Mesh(indGeo, signals[side > 0 ? 1 : 0]);
     rearInd.position.set(side * 1.06, .78, hL + .02);
-    rearInd.scale.set(.09, .16, .04);
-    const mirror = new THREE.Mesh(box, trim);
+    const mirror = new THREE.Mesh(mirrorGeo, trim);
     mirror.position.set(side * (hW + .12), 1.95, -hL + .22);
-    mirror.scale.set(.12, .28, .09);
+    const stalk = new THREE.Mesh(stalkGeo, trim);
+    stalk.position.set(side * hW, 1.90, -hL + .18);
+    if (side < 0) stalk.scale.x = -1;
     const wiperPivot = new THREE.Group();
     wiperPivot.position.set(side * .42, .96, -hL - .035);
     const blade = new THREE.Mesh(new THREE.BoxGeometry(.025, .62, .02).translate(0, .31, 0), trim);
     wiperPivot.add(blade);
     wipers.push(blade);
-    chassis.add(hl, tl, ind, rearInd, mirror, wiperPivot);
+    chassis.add(hl, tl, ind, rearInd, mirror, stalk, wiperPivot);
   }
   const driver = new THREE.Group();
   const seatMat = new THREE.MeshStandardMaterial({ color: 0x262b30, roughness: .9 });
@@ -205,22 +210,25 @@ export function buildBus(route = '18', destination = 'Baker Street') {
   batchFittings(driver);
   batchFittings(chassis);
 
-  // Spinning wheel assemblies (rotated around X)
+  // Spinning deep-dish revolved wheel assemblies (rotated around X)
   const bus = new THREE.Group();
   bus.name = `London Bus ${route}`;
   bus.add(chassis);
   const wheels = [], frontWheels = [];
-  const tyreGeo = new THREE.TorusGeometry(.34, .11, 12, 28);
-  const hubGeo = new THREE.CylinderGeometry(.22, .22, .24, 16);
+  const tyreGeo = toGeometry(cleanMesh(revolve([
+    [.23, -.12], [.42, -.12], [.45, -.09], [.45, .09], [.42, .12], [.23, .12]
+  ], 28, { axis: 'x', smooth: 42 })));
+  const hubGeo = toGeometry(cleanMesh(revolve([
+    [0, -.09], [.235, -.09], [.235, -.05], [.16, -.03], [.16, .06], [.22, .08], [.22, .11], [0, .11]
+  ], 20, { axis: 'x', smooth: 38 })));
   for (const wz of [-3.2, 3.6]) {
     for (const side of [-1, 1]) {
       const wheel = new THREE.Group();
       wheel.position.set(side * 1.15, .44, wz);
       wheel.rotation.order = 'YXZ';
       const tyre = new THREE.Mesh(tyreGeo, rubber);
-      tyre.rotation.y = Math.PI / 2;
       const hub = new THREE.Mesh(hubGeo, chrome);
-      hub.rotation.z = Math.PI / 2;
+      if (side < 0) hub.scale.x = -1;
       wheel.add(tyre, hub);
       bus.add(wheel);
       wheels.push(wheel);
