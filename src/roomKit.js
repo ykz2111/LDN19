@@ -29,6 +29,7 @@ export function roomKit(spec, surfaces) {
     m.envMapIntensity = metalness ? .95 : .39;
     if (m.normalMap) m.normalScale.setScalar(.32);
     m.vertexColors = true;
+    m.userData.roomFinish = metalness ? 'metal' : roughness >= .9 ? 'fabric' : roughness <= .3 ? 'gloss' : 'paint';
     return m;
   }
   const S = surfaces.materials;
@@ -43,6 +44,12 @@ export function roomKit(spec, surfaces) {
       opacity: .21, depthWrite: false, side: THREE.DoubleSide, vertexColors: true }),
     light: new THREE.MeshBasicMaterial({ color: 0xfff9e9, toneMapped: false, vertexColors: true })
   };
+  m.glass.userData.roomFinish = 'glass';
+  m.window = m.glass.clone();
+  m.window.userData.roomFinish = 'window';
+  m.window.opacity = .115;
+  m.window.envMapIntensity = 1.24;
+  m.light.color.multiplyScalar(2.15);
   // Reuse the woven material but shift the muted yarn to the Scape cobalt.
   m.blue.color.setRGB(.12, .59, 2.05);
   m.oak.color.setRGB(1.33, 1.26, 1.21);
@@ -110,14 +117,22 @@ export function roomKit(spec, surfaces) {
   // over the fillet, not the flat centre of each face.
   function rounded(mat, x, y, s, w, h, d, radius, yaw, tilt, pitch) {
     const r = Math.min(radius, w / 2, h / 2, d / 2);
-    const geo = new THREE.BoxGeometry(1, 1, 1, 8, 8, 8);
-    const { position: p, normal: n } = geo.attributes;
+    // Odd segment count: the middle quad spans the flat face. Only the
+    // three strips on either side turn the normal around the edge.
+    const geo = new THREE.BoxGeometry(1, 1, 1, 7, 7, 7);
+    const { position: p, normal: n, uv } = geo.attributes;
+    const fillet = a => Math.sign(a) * Math.max(0, Math.round(Math.abs(a) * 14) - 1);
     for (let i = 0; i < p.count; i++) {
       const a = p.getX(i), b = p.getY(i), c = p.getZ(i);
-      v.set(a - Math.sign(a) * .1, b - Math.sign(b) * .1, c - Math.sign(c) * .1).normalize();
+      v.set(fillet(a), fillet(b), fillet(c)).normalize();
+      const px = Math.sign(a) * (w / 2 - r) + v.x * r;
+      const py = Math.sign(b) * (h / 2 - r) + v.y * r;
+      const pz = Math.sign(c) * (d / 2 - r) + v.z * r;
+      // Project each face in proportion to its real width, not its edge count.
+      const u = n.getX(i) ? -n.getX(i)*pz/d : (n.getZ(i) || 1)*px/w;
+      uv.setXY(i, u + .5, (n.getY(i) ? -n.getY(i)*pz/d : py/h) + .5);
       n.setXYZ(i, v.x, v.y, v.z);
-      p.setXYZ(i, Math.sign(a) * (w / 2 - r) + v.x * r,
-        Math.sign(b) * (h / 2 - r) + v.y * r, Math.sign(c) * (d / 2 - r) + v.z * r);
+      p.setXYZ(i, px, py, pz);
     }
     put(mat, geo, x, y, s, 1, 1, 1, rotate(yaw, tilt, pitch));
   }
@@ -128,6 +143,7 @@ export function roomKit(spec, surfaces) {
     put(mat, geo, (x + x2) / 2, (y + y2) / 2, (s + s2) / 2, 1, 1, 1, q);
   }
   function disc(mat, x, y, s, r, h, top = r) {
+    if (mat === m.light && r >= .04 && y > 1.55) (group.userData.downlights ??= []).push([x, y, s, r]);
     rod(mat, x, y - h / 2, s, x, y + h / 2, s, r, top, 32);
   }
   function ring(mat, x, y, s, r, thickness, yaw = 0, pitch = 0) {
@@ -179,8 +195,15 @@ export function roomKit(spec, surfaces) {
     return material;
   }
   function panel(mat, x, y, s, w, h, yaw = 0, pitch = 0) {
-    const outsideView = spec.suite && (s > spec.depth || s < -1 || (spec.bounds && x > spec.bounds.maxX));
-    if (outsideView && mat.isMeshBasicMaterial && !mat.transparent) (group.userData.views ??= []).push(mat);
+    const facingOut = s >= spec.depth || (spec.bounds && x > spec.bounds.maxX);
+    if (spec.suite && facingOut && mat === m.glass) {
+      mat = m.window;
+      (group.userData.windowBays ??= []).push([x, s, w, Math.abs(Math.sin(yaw)) > .5]);
+    }
+    if (spec.suite && (facingOut || s < -1) && mat.isMeshBasicMaterial && !mat.transparent) {
+      const views = group.userData.views ??= [];
+      if (!views.includes(mat)) views.push(mat);
+    }
     put(mat, plane, x, y, s, w, h, 1, rotate(yaw, 0, pitch));
   }
   const contact = print(64, 64, ctx => {
@@ -210,6 +233,11 @@ export function roomKit(spec, surfaces) {
     const light = new THREE.PointLight(color, power, range, 2);
     light.position.set(x, y, -s);
     group.add(light);
+    return light;
+  }
+  function windowLight(...args) {
+    const light = lamp(...args);
+    light.userData.windowFill = true;
   }
   // Evaluated once on the floor grid, not per frame. Use a short falloff for
   // the hard contact line and a wider penumbra under the cantilevered tops.
@@ -373,6 +401,6 @@ export function roomKit(spec, surfaces) {
 
   return {
     group, m, box, rounded, rod, disc, ring, oval, lathe, tube, patch, panel, print,
-    shadow, solid, bed, lamp, floorShade, flush, hingedDoor
+    shadow, solid, bed, lamp, windowLight, floorShade, flush, hingedDoor
   };
 }

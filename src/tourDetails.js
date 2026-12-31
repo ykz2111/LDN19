@@ -15,6 +15,7 @@ export function cloth(k, colour, pattern) {
   });
   mat.map.wrapS = mat.map.wrapT = THREE.RepeatWrapping;
   mat.roughness = .92;
+  mat.userData.roomFinish = 'fabric';
   mat.side = THREE.DoubleSide;
   return mat;
 }

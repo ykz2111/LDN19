@@ -292,7 +292,7 @@ export function buildWharf(surfaces = null, renderer = null) {
 
   // Shared Wembley/London material library with distinct specular profiles.
   const pavingMaterial = S.paving ?? mat(0xffffff, 0.86);
-  const mallPavingMaterial = S.granite ?? S.paving ?? mat(0xffffff, 0.82);
+  const mallPavingMaterial = S['honed-stone'] ?? S.granite ?? S.paving ?? mat(0xffffff, 0.44);
   const towerWindowMaterial = S['window-warm'] ?? new T.MeshBasicMaterial({ color: gold });
   const brushedSteel = mat(0xc2ced4, 0.24, 0.82, { envMapIntensity: 1.45, name: 'wharf-brushed-steel' });
   const darkAnodized = mat(0x28333b, 0.36, 0.72, { envMapIntensity: 1.15, name: 'wharf-anodized' });
@@ -1136,12 +1136,17 @@ export function buildWharf(surfaces = null, renderer = null) {
   const display=displayKit(windowBatch,box);
   for (const [x, z] of tiles) {
     for (let i = -4; i <= 4; i += 2) {
-      box(x + i, -4.999, z, 0.022, 0.002, 10, 0x948679);
-      box(x, -4.999, z + i, 10, 0.002, 0.022, 0x948679);
+      box(x + i, -4.999, z, 0.006, 0.002, 10, 0xada293);
+      box(x, -4.999, z + i, 10, 0.002, 0.006, 0xada293);
     }
     for (const k of [-1, 1]) box(x + k * 2.7, -4.996, z, 0.09, 0.003, 10, 0x76614c);
     pavingBox(mallPaving, x, -5.1, z, 10, 0.2, 10, 0xddd4c4);
-    for (const k of [-1, 1]) box(x + 3 * k, -0.45, z, 0.34, 0.08, 10, 0xffefd0, true);
+    for (const k of [-1, 1]) {
+      // Recessed aluminium channel and a small expansion joint at each bay.
+      box(x + 3*k, -.417, z, .47, .12, 10, 0x48433e);
+      box(x + 3*k, -.479, z, .32, .036, 9.91, 0xffefd0, true);
+      box(x + 3.26*k, -.458, z, .045, .045, 10, 0xb9ac98);
+    }
     for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       if (tiles.some(([u, v]) => u === x + a * 10 && v === z + b * 10)) continue;
       const gate = b === 1 && gates.some(([u, v]) => x === u && z === v);
@@ -1251,6 +1256,28 @@ export function buildWharf(surfaces = null, renderer = null) {
 
   const mallPavingMesh = metricBoxes(unit, mallPavingMaterial, mallPaving);
   mallPavingMesh.name = 'Wharf mall paving';
+  // B1 shares the street scene, not a room light plan. The two luminous
+  // slots are periodic, so reflect them analytically in the polished aggregate.
+  if (S['honed-stone']) {
+    const floor = mallPavingMesh.material;
+    floor.customProgramCacheKey = () => 'jubilee-strip-reflection';
+    floor.onBeforeCompile = shader => {
+      const varying = 'varying float vMallX;\n';
+      shader.vertexShader = varying + shader.vertexShader.replace('#include <begin_vertex>', `
+        #include <begin_vertex>
+        vMallX = position.x;`);
+      shader.fragmentShader = varying + shader.fragmentShader.replace('#include <aomap_fragment>', `
+        vec3 mallRay = reflect(-normalize(vViewPosition + vec3(1e-6)),normal) * mat3(viewMatrix);
+        float mallHit = vMallX + 4.5 * mallRay.x / max(mallRay.y,.1);
+        float slotGap = abs(abs(mod(mallHit+5.,10.)-5.)-3.);
+        float blur = .22 + material.roughness * 1.55 + min(1.,fwidth(mallHit));
+        float slotGlow = (1.-smoothstep(.0,blur,slotGap)) * smoothstep(.1,.32,mallRay.y);
+        float underLamp = abs(abs(mod(vMallX+5.,10.)-5.)-3.);
+        reflectedLight.indirectDiffuse *= .87+.27*(1.-smoothstep(.0,2.7,underLamp));
+        reflectedLight.indirectSpecular += vec3(.19,.16,.12)*slotGlow;
+        #include <aomap_fragment>`);
+    };
+  }
   mallPavingMesh.castShadow = false;
   mallPavingMesh.receiveShadow = true;
   group.add(mallPavingMesh);

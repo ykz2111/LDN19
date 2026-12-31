@@ -1,6 +1,7 @@
 import {suiteReturn} from './suiteReturn.js';
 
-import { finishWalls,groundFittings } from './roomFinishes.js';
+import { finishWalls,groundFittings,interiorShell } from './roomFinishes.js';
+import { createRoomLight } from './roomLight.js';
 import { roomActivity } from './roomActivity.js';
 import { createInteriorPopulation } from './interiorPopulation.js';
 import { buildArena } from './venue.js';
@@ -153,25 +154,8 @@ function buildRoom(id, surfaces) {
     obstacles.push([x - halfX, x + halfX, s - halfS, s + halfS]);
   }
 
-  // Surfaces. Interior finishes are their own materials so a lobby's pale
-  // plaster does not recolour anything on the street outside. Each keeps the
-  // street material's normal and roughness maps — a polished lobby floor and a
-  // painted wall both catch the light unevenly, and a flat colour reads as
-  // plastic next to the paving outside.
-  const floorSource = S[spec.floor];
-  const floor = new THREE.MeshStandardMaterial({
-    map: floorSource.map, normalMap: floorSource.normalMap, roughnessMap: floorSource.roughnessMap,
-    aoMap: floorSource.aoMap, aoMapIntensity: .65, dithering: true,
-    color: spec.floorTint, roughness: 0.68, metalness: 0, envMapIntensity: 0.7,
-    normalScale: new THREE.Vector2(0.45, 0.45)
-  });
-  const wall = new THREE.MeshStandardMaterial({
-    map: S.render.map, normalMap: S.render.normalMap,
-    aoMap: S.render.aoMap, aoMapIntensity: .65, dithering: true,
-    color: spec.wall, roughness: 0.92, metalness: 0, envMapIntensity: 0.35,
-    normalScale: new THREE.Vector2(0.3, 0.3)
-  });
-  const ceiling = new THREE.MeshStandardMaterial({ color: 0xf2efe8, roughness: 0.95, envMapIntensity: 0.25 });
+  const { floor, wall, ceiling } = interiorShell(S, spec, 0xf2efe8);
+  group.userData.glazedFront = true;
   const dark = new THREE.MeshStandardMaterial({ color: 0x24282c, roughness: 0.55, metalness: 0.3 });
   const glass = S.glass;
 
@@ -313,6 +297,8 @@ export class Interiors {
 
   dispose() {
     this.activity?.dispose();
+    for (const room of this.rooms.values()) room.lighting?.dispose();
+    for (const suite of this.suites.values()) suite.lighting?.dispose();
     this.daylight.dispose();
   }
 
@@ -326,6 +312,7 @@ export class Interiors {
         : id === 'westminster-studio' ? buildWestminsterRoom(this.surfaces, SPECS[id])
         : SPECS[id]?.outlet ? buildOutletRoom(id, this.surfaces, SPECS[id])
         : MARKET_SPECS[id] ? buildMarketRoom(id, this.surfaces) : buildRoom(id, this.surfaces);
+      built.lighting = createRoomLight(built, this.surfaces.roomGrain, this.mobile);
       built.group.visible = false;
       built.people = createInteriorPopulation(id, built.group);
       if (this.festive) this.festive.attachTo(built.group, 'interior',{id,spec:built.spec});
@@ -339,6 +326,7 @@ export class Interiors {
     if (!this.suites.has(id)) {
       const built = buildStudentRoom(id, this.surfaces);
       if (!built) return null;
+      built.lighting = createRoomLight(built, this.surfaces.roomGrain, this.mobile);
       built.group.visible = false;
       if (this.festive) this.festive.attachTo(built.group, 'suite',{id,spec:built.spec});
       this.root.add(built.group);
@@ -359,10 +347,7 @@ export class Interiors {
     const { userData } = group;
     userData.setCourtNight?.(evening);
     if (userData.taskLights) for (const light of userData.taskLights) light.intensity=evening?2.45:.72;
-    if (userData.views && userData.evening !== evening) {
-      userData.evening = evening;
-      for (const mat of userData.views) mat.color.setHex(evening ? 0x384e78 : 0xffffff);
-    }
+    this.active.lighting?.update(evening, mode);
     if (!userData.daylight) return;
     const sun = this.daylight;
     if (spec.suite) {

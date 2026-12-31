@@ -68,24 +68,42 @@ export function tourWindow(k, spec) {
 
   // Distant terraces and a separate nearer elevation give the view parallax.
   // The camera never leaves the room; there are no exterior scene dependencies.
-  const distant = print(1024, 512, skyline, true);
+  const distant = windowView(print, 1024, 512, skyline);
   panel(distant, x, 1.36, d + 6, 48, 24);
-  const facade = print(512, 512, (g, W, H) => elevation(g, W, H, studio), true);
+  const facade = windowView(print, 512, 512, (g, W, H, evening) => elevation(g, W, H, studio, evening));
   if (studio) panel(facade, 2.71, -.98, d + 2.52, 4.8, 4.42);
   else panel(facade, -.39, 1, d + 2.23, 3.72, 4.72);
 }
 
-function skyline(g, W, H) {
+// Redraw the same canvas only on an actual day/night transition. The
+// perspective, skyline and occupied flats are stable between visits.
+export function windowView(print, width, height, paint) {
+  const view = print(width, height, paint, true);
+  let night = false;
+  view.userData.drawEvening = evening => {
+    if (evening === night) return;
+    night = evening;
+    paint(view.map.image.getContext('2d'), width, height, evening);
+    view.map.needsUpdate = true;
+    view.color.setHex(0xffffff);
+  };
+  return view;
+}
+
+function skyline(g, W, H, evening = false) {
   let seed = 431;
   const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   const sky = g.createLinearGradient(0, 88, 0, H);
-  sky.addColorStop(0, '#b8d5ea'); sky.addColorStop(.47, '#fbfcfc');
-  sky.addColorStop(.48, '#bac6c6'); sky.addColorStop(1, '#726e69');
+  sky.addColorStop(0, evening ? '#142442' : '#b8d5ea');
+  sky.addColorStop(.42, evening ? '#585977' : '#fbfcfc');
+  sky.addColorStop(.47, evening ? '#987267' : '#eff0ec');
+  sky.addColorStop(.48, evening ? '#323749' : '#bac6c6');
+  sky.addColorStop(1, evening ? '#181b25' : '#726e69');
   g.fillStyle = sky; g.fillRect(0, 0, W, H);
   for (let i = 0; i < 85; i++) {
     const x = rand() * W, y = 116 + rand() * 137;
     const haze = g.createRadialGradient(x, y, 0, x, y, 57);
-    haze.addColorStop(0, '#ffffff36'); haze.addColorStop(1, '#ffffff00');
+    haze.addColorStop(0, evening ? '#c7898911' : '#ffffff36'); haze.addColorStop(1, '#ffffff00');
     g.fillStyle = haze; g.fillRect(x - 58, y - 58, 116, 116);
   }
   for (let row = 0; row < 32; row++) {
@@ -102,30 +120,51 @@ function skyline(g, W, H) {
       }
     }
   }
-  g.fillStyle = '#faffff60'; g.fillRect(0, 255, W, H - 255);
+  g.fillStyle = evening ? '#12203adb' : '#faffff60'; g.fillRect(0, 255, W, H - 255);
+  if (evening) for (let i=0;i<220;i++) {
+    g.fillStyle = i%3 ? '#ffcf8380' : '#ffe5ae';
+    g.fillRect(W*rand(),292+rand()*138,1+rand()*2,1.3);
+  }
 }
 
-function elevation(g, W, H, brick) {
-  g.fillStyle = brick ? '#bea694' : '#cdd5d4'; g.fillRect(0, 0, W, H);
+function elevation(g, W, H, brick, evening) {
+  g.fillStyle = evening ? (brick ? '#3d3341' : '#374259') : brick ? '#bea694' : '#cdd5d4';
+  g.fillRect(0,0,W,H);
+  if (brick) {
+    g.fillStyle = evening ? '#181e2933' : '#7b5c462a';
+    for(let j=0;j<H;j+=3){
+      g.fillRect(0,j,W,.45);
+      for(let x=j%6?0:4;x<W;x+=9)g.fillRect(x,j,.45,3);
+    }
+  }
   for (let i = 0; i < 8; i++) {
     const x = i * 64;
     if (!brick) {
-      g.fillStyle = i % 3 ? '#cbdcde' : '#8db7bd'; g.fillRect(x, 0, 23, H);
+      g.fillStyle = evening ? '#233049' : i % 3 ? '#cbdcde' : '#8db7bd';
+      g.fillRect(x, 0, 23, H);
     }
     for (let j = 0; j < 10; j++) {
-      const y = j * 54;
-      g.fillStyle = '#887e75'; g.fillRect(x + 20, y, 34, 39);
-      g.fillStyle = ['#9ca8a9', '#7c9097', '#b6c8c9', '#799599'][(j * 17 + i * 5 + i * j) % 4];
-      g.fillRect(x + 22, y + 3, 32, 36);
-      g.fillStyle = '#e9e7e1'; g.fillRect(x + 34, y + 3, 2, 36);
+      const y = j * 54, seed = (j*17+i*29+i*j*11)%37;
+      const awake = evening && seed<11;
+      g.fillStyle = evening ? '#182032' : '#70665d'; g.fillRect(x+20,y,35,40);
+      const pane = g.createLinearGradient(x+22,y+3,x+32,y+39);
+      pane.addColorStop(0, awake ? '#ffe3a2' : evening ? '#334561' : '#c1d5dd');
+      pane.addColorStop(1, awake ? '#b67547' : evening ? '#102032' : ['#77858e','#526872','#879398','#546972'][seed%4]);
+      g.fillStyle = pane; g.fillRect(x+22,y+3,32,36);
+      // Rolled and drawn blinds break up the repeating bays.
+      g.fillStyle = awake ? '#81452670' : evening ? '#1420317e' : '#edf1e8a4';
+      g.fillRect(x+22,y+3,32,2+(seed*13)%19);
+      if (seed%4===0) g.fillRect(x+40,y+3,14,36);
+      g.fillStyle = evening ? '#242939' : '#e9e7e1'; g.fillRect(x+34,y+3,2,36);
       if (brick || i % 3 === 1) {
-        g.fillStyle = '#625f5f'; g.fillRect(x + 7, y + 39, 53, 6);
-        for (let n = 0; n < 9; n++) g.fillRect(x + 9 + n * 6, y + 23, 1.3, 16);
-        g.fillRect(x + 7, y + 22, 53, 2);
+        g.fillStyle = '#11162238'; g.fillRect(x+8,y+46,52,5);
+        g.fillStyle = evening ? '#1c202b' : '#625f5f'; g.fillRect(x+7,y+39,53,6);
+        for (let n=0;n<9;n++) g.fillRect(x+9+n*6,y+23,1.3,16);
+        g.fillRect(x+7,y+22,53,2);
       } else {
-        g.fillStyle = '#f6f7f4'; g.fillRect(x, y + 41, 64, 5);
+        g.fillStyle = evening ? '#565369' : '#f6f7f4'; g.fillRect(x,y+41,64,5);
       }
     }
   }
-  g.fillStyle = '#faffff66'; g.fillRect(0, 0, W, H);
+  g.fillStyle = evening ? '#4756791c' : '#faffff34'; g.fillRect(0,0,W,H);
 }

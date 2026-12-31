@@ -248,6 +248,8 @@ export const AMBIENCE_ZONES = {
   theatre: { bed: 'ambient-theatre', spots: ['spot-crowd', 'spot-door'] },
   gallery: { bed: 'ambient-gallery', spots: ['spot-creak', 'spot-door'] },
   retail: { bed: 'ambient-retail', spots: ['spot-till', 'spot-door'] },
+  dining: { bed: 'ambient-market', spots: ['spot-cutlery', 'spot-door', 'spot-till'], level: .59 },
+  library: { bed: 'ambient-gallery', spots: ['spot-creak', 'spot-door'], level: .46 },
   student: { bed: 'ambient-student', spots: ['spot-door', 'spot-creak'] },
   boxpark: { bed: 'ambient-boxpark', spots: ['spot-cutlery', 'spot-till', 'spot-shout'], roofRain: true },
   market: { bed: 'ambient-market', spots: ['spot-shout', 'spot-till'], roofRain: true },
@@ -522,7 +524,27 @@ function normalizeAmbientRequest(input) {
     zone: input.zone || LEGACY_AMBIENCE[input.context] || 'street',
     weather: input.weather || null,
     evening: !!input.evening,
+    windowed: !!input.windowed,
   };
+}
+
+// Move within a room without starting another loop or invalidating an
+// in-flight decode. The same sky-access field drives visual and acoustic spill.
+let windowMix = 0;
+function ambientLevel(slot, level) {
+  if (slot === 'exterior') return level * (.14 + .86 * windowMix);
+  if (slot === 'weather' && ambientRequested?.windowed) return level * (.63 + .83 * windowMix);
+  return level;
+}
+export function soundWindowMix(value) {
+  const mix = Math.round(Math.max(0, Math.min(1, value)) * 64) / 64;
+  if (mix === windowMix) return;
+  windowMix = mix;
+  if (!ambientRequested?.windowed) return;
+  for (const [slot, bed] of ambientBeds) {
+    if (slot !== 'exterior' && slot !== 'weather') continue;
+    bed.voice.update({volume:SOUNDS[bed.name].volume * ambientLevel(slot,bed.level), smoothing:.23});
+  }
 }
 
 /// Plays (or crossfades to) a layered ambience bed. Accepts the legacy string
@@ -536,7 +558,7 @@ export function soundAmbient(input) {
     cancelAmbient();
     return false;
   }
-  const key = `${request.zone}|${request.weather || ''}|${request.evening ? 1 : 0}`;
+  const key = `${request.zone}|${request.weather || ''}|${request.evening ? 1 : 0}|${request.windowed ? 1 : 0}`;
   if (key === ambientKey) return true;
   const audio = playbackContext();
   if (!audio) return false;
@@ -547,7 +569,8 @@ export function soundAmbient(input) {
   ambientZone = request.zone;
   ambientSpotPool = config.spots;
 
-  const desired = new Map([['base', [config.bed, request.evening && config.outdoor ? .72 : .9]]]);
+  const desired = new Map([['base', [config.bed, config.level ?? (request.evening && config.outdoor ? .72 : .9)]]]);
+  if (request.windowed && !config.outdoor) desired.set('exterior', ['ambient-street', request.evening ? .085 : .15]);
   if (!config.skipWeather && request.zone !== 'platform') {
     if (request.evening) desired.set('evening', ['ambient-evening', config.eveningLevel ?? (config.outdoor ? .62 : .28)]);
     if (request.weather === 'rain') {
@@ -565,20 +588,24 @@ export function soundAmbient(input) {
   }
   for (const [slot, [name, level]] of desired) {
     const entry = SOUNDS[name], previous = ambientBeds.get(slot);
+    const volumeScale = ambientLevel(slot, level);
     if (previous?.name === name) {
-      if (previous.level !== level) {
+      if (previous.level !== level || slot === 'weather' || slot === 'exterior') {
         previous.level = level;
-        previous.voice.update({ volume: entry.volume * level });
+        previous.voice.update({ volume: entry.volume * volumeScale, smoothing: .24 });
       }
       continue;
     }
     void playBuffer(entry, audio.currentTime, null, true, audio, {
-      volumeScale: level, fadeIn: 1.4, valid: () => token === ambientRequest,
+      volumeScale, fadeIn: 1.4, valid: () => token === ambientRequest,
+      lowpass: slot === 'exterior' ? 760 : 0,
     }).then(voice => {
       if (token !== ambientRequest) { voice?.stop(0); return; }
       if (!voice) return;
       previous?.voice.stop(1.4);
       ambientBeds.set(slot, { name, voice, level });
+      const current = ambientLevel(slot, level);
+      if (current !== volumeScale) voice.update({volume:entry.volume * current, smoothing:.32});
     });
   }
   return true;
@@ -621,7 +648,7 @@ function playPositionalBuffer(entry, start, id, x, y, z, loop, audio, options = 
   return playBuffer(entry, start, id, loop, audio, { ...options, position: { x, y, z } });
 }
 
-function startBuffer(audio, buffer, { bus, at, loop = false, position, pan,
+function startBuffer(audio, buffer, { bus, at, loop = false, position, pan, lowpass = 0,
   playbackRate = 1, volume = 1, fadeIn = 0, fadeOut = 0, duration } = {}) {
   if (!buffer || context !== audio || audio.state === 'closed' || !masterGain) return null;
   const t = Math.max(at ?? audio.currentTime, audio.currentTime);
@@ -652,8 +679,15 @@ function startBuffer(audio, buffer, { bus, at, loop = false, position, pan,
     spatial = audio.createStereoPanner();
     spatial.pan.value = pan;
   }
-  if (spatial) source.connect(spatial).connect(gain);
-  else source.connect(gain);
+  const filter = lowpass && audio.createBiquadFilter ? audio.createBiquadFilter() : null;
+  if (filter) {
+    filter.type = 'lowpass';
+    filter.frequency.value = lowpass;
+    filter.Q.value = .55;
+  }
+  const signal = filter ? source.connect(filter) : source;
+  if (spatial) signal.connect(spatial).connect(gain);
+  else signal.connect(gain);
   gain.connect(busFor(bus));
 
   let finish, stopAt = end;
@@ -661,7 +695,7 @@ function startBuffer(audio, buffer, { bus, at, loop = false, position, pan,
   const voice = { source, gain, ended, stop, update };
   function cleanup() {
     playing.delete(voice);
-    disconnectNodes([source, gain, spatial]);
+    disconnectNodes([source, gain, spatial, filter]);
     finish();
   }
   function stop(fade = 0) {
@@ -686,7 +720,7 @@ function startBuffer(audio, buffer, { bus, at, loop = false, position, pan,
     const now = audio.currentTime;
     if (Number.isFinite(params.volume)) {
       gain.gain.cancelScheduledValues(now);
-      gain.gain.setTargetAtTime(Math.max(0, Math.min(1, params.volume)), now, .045);
+      gain.gain.setTargetAtTime(Math.max(0, Math.min(1, params.volume)), now, params.smoothing ?? .045);
     }
     if (Number.isFinite(params.playbackRate)) {
       source.playbackRate.cancelScheduledValues(now);
@@ -761,6 +795,7 @@ export function soundDispose() {
   cacheBytes = 0;
   buffers.clear(); fetching.clear(); failedUntil.clear();
   ambientRequested = null;
+  windowMix = 0;
   lastStepAt.clear();
   listener = listenerCamera = null;
   audioUnlocked = false;
