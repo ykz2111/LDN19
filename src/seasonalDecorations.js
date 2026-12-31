@@ -126,7 +126,7 @@ export function createSeasonalDecorations(scene, ecology = worldEcology) {
     season = resolveSeason(next, SEASON_ORDER);
     return season;
   }
-  function update(dt, camera, ground, outdoors) {
+  function update(dt, camera, ground, outdoors, shelter = null, ceiling = 0, rain = 0, evening = false) {
     elapsed += dt;
     const eco = ecology?.state;
     const leafIntensity = eco ? eco.leafFall : (season === 'autumn' ? 0.6 : 0);
@@ -136,8 +136,9 @@ export function createSeasonalDecorations(scene, ecology = worldEcology) {
     autumn.mesh.visible = showAutumn;
     spring.mesh.visible = showSpring;
     if (!outdoors || !camera) return;
-    if (showAutumn) updateField(autumn, dt, camera, ground, elapsed, leafIntensity, false);
-    if (showSpring) updateField(spring, dt, camera, ground, elapsed, petalIntensity, true);
+    // Wet air carries fewer leaves: rain thins the field without changing its density state.
+    if (showAutumn) updateField(autumn, camera, ground, elapsed, leafIntensity * (1 - .35 * Math.min(1, rain)), shelter, ceiling, evening);
+    if (showSpring) updateField(spring, camera, ground, elapsed, petalIntensity * (1 - .35 * Math.min(1, rain)), shelter, ceiling, evening);
   }
   return { available: SEASON_ORDER, setSeason, update };
 }

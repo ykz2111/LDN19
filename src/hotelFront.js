@@ -71,6 +71,16 @@ export function buildHotelFront(scene, surfaces, walls) {
   // Real 19-storey (57 m) oval residential tower behind the Novotel wing
   k.icyl('panel-grey', 0xb6bec4, -36.5, 45.5, 178.0, 9.8, 22.5);
   k.icyl('glass-dark', 0x5d7686, -36.5, 45.5, 178.0, 9.95, 18.0);
+  // Estimated upper-storey divisions: continuous slab edges and glazing bars
+  // wrap the drum so the side elevation still reads from Fulton Road.
+  for (let floor = 0; floor <= 6; floor++) {
+    k.icyl('panel-grey', 0x9ca7ac, -36.5, 36.5 + floor * 3, 178, 10.1, .48);
+  }
+  for (let bay = 0; bay < 24; bay++) {
+    const a = bay * Math.PI / 12;
+    k.ibox('metal', 0x849399, -36.5 + 9.91 * Math.sin(a), 45.5,
+      178 - 9.91 * Math.cos(a), bay % 3 === 0 ? .42 : .18, 18, .24, a);
+  }
   walls.push([-43.58, -24.68, 158.01, 223.79]);
 
   walls.push([-25, -23.62, hotelFront.hotel - 1.36, hotelFront.hotel + 1.36]);
