@@ -6,6 +6,7 @@ import { SceneManager } from './scene.js';
 import { BootScene } from './scenes/BootScene.js';
 import { themeColor } from './theme.js';
 import { preloadWembleyTextures } from './photoSurfaces.js';
+import { createSpawnSetup } from './spawnSetup.js';
 
 import { initCityTextures } from './cityTextures.js';
 import { preloadHeroModels } from './heroProps.js';
@@ -40,6 +41,9 @@ try {
 }
 
 if (renderer) {
+  // The arrival overlay becomes the spawn set-up: the place to start, the time
+  // of day, the season and the weather are chosen while the city loads.
+  const setup = createSpawnSetup({ search: location.search });
   initCityTextures(renderer);
   await Promise.all([preloadWembleyTextures(), preloadHeroModels(renderer)]);
 
@@ -63,9 +67,16 @@ if (renderer) {
   camera.position.set(0, 3, 7);
   camera.lookAt(0, 0, 0);
 
+  setup.loaded();
+  const spawn = await setup.ready();
+  setup.setStatus('Building London…');
+  // One painted frame of the status before the world is built in a single task.
+  await new Promise(resolve => setTimeout(resolve, 32));
+
   // On window so the running game can be inspected from outside the module graph.
   window.game = new SceneManager(renderer, camera, stage);
-  window.game.start(BootScene);
+  window.game.start(BootScene, spawn);
+  setup.close();
   document.getElementById('arrival')?.remove();
   window.game.run();
 

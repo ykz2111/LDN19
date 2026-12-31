@@ -472,7 +472,9 @@ async function runViewport(opts, name) {
     await cdp.send('Emulation.setUserAgentOverride', {
       userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
     });
-    await cdp.send('Page.navigate', { url });
+    // The load screen's spawn set-up is skipped with the default pick so the
+    // audit reaches the scene without a tap.
+    await cdp.send('Page.navigate', { url: `${url}?quickstart=1` });
     // Wait for scene to boot.
     const bootStart = Date.now();
     let ready = false;

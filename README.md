@@ -15,12 +15,16 @@ python3 -m http.server 8080
 # Open http://127.0.0.1:8080/
 ```
 
+The load screen is also the **spawn set-up**: choose where the visit starts (Wembley Park station by default, plus Olympic Way, the stadium podium, Baker Street, the Marylebone and Harrow campuses, Regent Street, Regent’s Park, the Thames bridges, Canary Wharf, Paddington and Heathrow), the time of day (day or evening), the season and the weather, then press **Enter London**. Every offered place is a real destination from the in-game travel directory.
+
 Optional URL query flags:
 
 | Flag | Purpose |
 | --- | --- |
 | `?backend=webgpu` | Force native Three.js `WebGPURenderer` + TSL pipeline (falls back to WebGL2 if unavailable) |
 | `?phoneCheck=MODEL` | Enable the physical mobile walk benchmark overlay (`tools/phone.mjs`) |
+| `?spawn=street-baker&time=evening&season=winter&weather=snow` | Pre-select the spawn set-up (any travel-directory id; `winter`/`snow`/`snowy` accepted) |
+| `?quickstart=1` | Skip the spawn set-up with the default or the flags above, straight into the world |
 
 Additional standalone tools:
 
