@@ -3,15 +3,10 @@ import { createOutdoorFinish } from './outdoorFinish.js';
 import { createSky } from './atmosphere.js';
 import { worldEcology } from './ecology.js';
 import { OVERHEAD_SHELTERS } from './districtCells.js';
+import { forecasts } from './forecasts.js';
 import * as THREE from 'three';
 
-export const forecasts = [
-  { label: 'Clear', icon: 'cloud-sun', cloudCover:.42, towers:.65, precipitation:0 },
-  { label: 'Overcast', icon: 'cloudy', fog:.0029, horizon:0xb3c2ca, sky:0x8293a5, sun:.26, cloudCover:.85, towers:.28, precipitation:.36 },
-  { label: 'Rain', icon: 'cloud-rain', fog:.0026, horizon:0x8b9eae, sky:0x4d6278, sun:.16, wet:true, cloudCover:.95, towers:.83, precipitation:1 },
-  { label: 'Fog', icon: 'cloud-fog', fog:.016, horizon:0xc6cece, sky:0xc0caca, sun:.1, cloudCover:.93, towers:.08, precipitation:.24 },
-  { label: 'Snow', icon: 'snowflake', fog:.0075, horizon:0xd7dfe6, sky:0x9aabba, sun:.22, snow:true, cloudCover:.88, towers:.35, precipitation:.41 }
-];
+export { forecasts };
 
 // Wrap a world-space volume around the camera. Each streak has a single
 // seed so the two ends recycle together, even across a teleport.

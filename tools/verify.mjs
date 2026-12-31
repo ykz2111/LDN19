@@ -721,7 +721,11 @@ async function main() {
       } });
     ` });
     if (opts.touch) await cdp.send('Emulation.setTouchEmulationEnabled', {enabled:true, maxTouchPoints:5});
-    await cdp.send('Page.navigate', { url: opts.backend ? `${url}?backend=${opts.backend}` : url });
+    // quickstart skips the load screen's spawn set-up with its default pick, so
+    // the harness measures the same world without a hand on the controls.
+    const query = new URLSearchParams({ quickstart: '1' });
+    if (opts.backend) query.set('backend', opts.backend);
+    await cdp.send('Page.navigate', { url: `${url}?${query}` });
 
     // Wait for game scene initialization
     const bootStart = Date.now();

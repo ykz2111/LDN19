@@ -1,9 +1,11 @@
-import {WestTrips,westStops} from '../westTrips.js';
+import {WestTrips} from '../westTrips.js';
+import {teleportDestinations} from '../destinations.js';
+import {normalizeSpawn} from '../spawnConfig.js';
 
 import { television } from '../television.js';
 
 import {buildThames} from '../thames.js';
-import {stops as riverStops, riverside, floor as riverFloor, lift as riverLift, riverPlace} from '../thamesPlan.js';
+import {riverside, floor as riverFloor, lift as riverLift, riverPlace} from '../thamesPlan.js';
 import {atWharf,mallStops,surfaceStops,walkable,floor,wharfAction,beltSpeed,gates as wharfGates,origin as wharfOrigin} from '../wharfPlan.js';
 import {buildWharf} from '../wharf.js';
 import {presentation} from '../presentation.js';
@@ -13,7 +15,6 @@ import { Shopping, SHOPS } from '../shopping.js';
 import { shoppingMenu } from '../shoppingMenu.js';
 import { WembleyWalk, walkTime as time } from '../wembleyWalk.js';
 import { readPreference, savePreference } from '../quality.js';
-import { BAKER_STOPS } from '../bakerPlan.js';
 import {forecasts} from '../weather.js';
 import {SEASONS,DEFAULT_SEASON,resolveSeason} from '../seasons.js';
 import { worldEcology, SLEEP_HALF_DAY_SECONDS, SLEEP_REAL_SECONDS } from '../ecology.js';
@@ -23,12 +24,9 @@ import {Scene} from '../scene.js';
 import {addText,addButton,clearHUD,addToast,hide,label,text,routeReadout} from '../hud.js';
 import {registerIcons} from '../icons.js';
 import {Tube, nearbyStation} from '../tube.js';
-import {destinations as precinctStops} from '../precinctPlan.js';
 import {JUB_STOPS, WEMBLEY_INDEX, NORTH_GREENWICH_INDEX} from '../railPlan.js';
 import {levelDirectory} from '../levelDirectory.js';
-import {campusDestinations} from '../publicAccessPlan.js';
 import {Interiors,DOORS,TOURS} from '../interiors.js';
-import {COURTYARD_PROFILES} from '../courtyards.js';
 import {tourMenu} from '../tourMenu.js';
 import {build} from '../way.js';
 import {
@@ -60,6 +58,12 @@ import {parkAt, parkFloor, paths as parkPaths, nearLine} from '../regentsPlan.js
 const walkTip = touch => touch ? 'Stick to walk · Tap ⚡ to sprint · Drag to look' : 'WASD to walk · Shift toggles sprint · Drag to look';
 const BIKE_CORNERS=[[-1,-1],[1,-1],[-1,1],[1,1],[0,0]];
 export class BootScene extends Scene {
+ /// The optional second argument is the spawn set-up's pick from the load
+ /// screen (see src/spawnConfig.js); without it the visit starts as before.
+ constructor(game,spawn=null){
+  super(game);
+  this.spawn=spawn;
+ }
  create(){
   const world=build(this.root,this.game.renderer);this.world=world;
   this.walls=world.walls.slice();this.furniture=world.furniture;this.surfaces=world.surfaces;
@@ -256,14 +260,17 @@ export class BootScene extends Scene {
   this.interiors.mobile=this.game.quality.profile.mobile;
   this.interiors.setFestive(this.festive);
   this.localMap=new LocalMap(this.bicycle,open=>this.setMapOpen(open),touch,this.walls);
-  this.teleport=new TeleportMenu(this.teleportDestinations(),touch,open=>this.setTeleportOpen(open),(id,destination)=>this.teleportTo(id,destination));
+  this.destinations=teleportDestinations();
+  this.teleport=new TeleportMenu(this.destinations,touch,open=>this.setTeleportOpen(open),(id,destination)=>this.teleportTo(id,destination));
   this.shopping=shoppingMenu(this);
   this.tuesday=tuesdayMode(this);
   this.presentation=presentation(this);
   this.restoreSleepSave();
   this.shopping.sync(true);
+  this.applySpawnChoice(this.spawn,this.restoredRoom);
  }
  restoreSleepSave(){
+  this.restoredRoom=false;
   let saved;try{saved=JSON.parse(localStorage.getItem('ldn19.sleep')||'null')}catch{return}
   if(!saved||!Number.isInteger(saved.weatherIndex)||saved.weatherIndex<0||saved.weatherIndex>=forecasts.length||!saved.suiteId||!saved.buildingId||!Number.isFinite(saved.pose?.x)||!Number.isFinite(saved.pose?.s))return;
   const door=DOORS.find(item=>item.id===saved.buildingId);
@@ -283,6 +290,7 @@ export class BootScene extends Scene {
    if(!this.enterAccommodationRoom(saved.suiteId)){this.leaveBuilding();return}
    this.interiors.x=saved.pose.x;this.interiors.s=saved.pose.s;this.yaw=saved.pose.yaw||0;this.pitch=saved.pose.pitch||0;
    this.resetView();this.syncNight();
+   this.restoredRoom=true;
   }catch{this.leaveBuilding?.()}
  }
  setFestive(on){
@@ -307,55 +315,25 @@ export class BootScene extends Scene {
  }
   setMapOpen(open){if(!this.localMap||open===this.localMap.isOpen)return;if(open){this.release();haptic('tick')}this.localMap.setOpen(open)}
   setTeleportOpen(open){if(!this.teleport||open===this.teleport.isOpen)return;if(open){if(this.localMap?.isOpen)this.setMapOpen(false);this.release();haptic('tick')}this.teleport.setOpen(open)}
-  teleportDestinations(){
-   const door=id=>DOORS.find(item=>item.id===id);
-   const list=[
-    {id:'street-station',group:'STREET & LANDMARKS',kind:'Station',name:'Wembley Park station · Bridge Road',type:'street',x:0,s:0,yaw:0},
-    {id:'street-bridge-road',group:'STREET & LANDMARKS',kind:'Street',name:'Bridge Road (above station)',type:'street',x:10,s:-15.5,yaw:Math.PI},
-    {id:'street-olympic',group:'STREET & LANDMARKS',kind:'Street',name:'Olympic Way',type:'street',x:0,s:230,yaw:0},
-    {id:'street-retailpark',group:'STREET & LANDMARKS',kind:'Retail',name:'Stadium Retail Park · Wembley Park Drive',type:'street',x:60,s:163.4,yaw:0},
-    {id:'stadium-pitch',group:'STREET & LANDMARKS',kind:'Stadium interior',name:'Wembley Stadium · Pitch',type:'street',x:STADIUM_CX,s:STADIUM_CS-32,yaw:0},
-    {id:'street-stadium',group:'STREET & LANDMARKS',kind:'Landmark',name:'Wembley Stadium podium',type:'street',x:0,s:626,yaw:0},
-    {id:'street-steps',group:'STREET & LANDMARKS',kind:'Landmark',name:'Spanish Steps',type:'street',x:58,s:604,yaw:-Math.PI/2},
-    {id:'greenwich',group:'STREET & LANDMARKS',kind:'North Greenwich',name:'The O2 · Peninsula Square',type:'venue'},
-    {id:'street-arena',group:'STREET & LANDMARKS',kind:'Landmark',name:'Arena Square · The SSE Arena, Wembley',type:'street',x:224,s:562,yaw:Math.atan2(SURVEY.ovoArena.x-224,538-562)},
-    {id:'street-ldo',group:'STREET & LANDMARKS',kind:'Retail',name:'London Designer Outlet',type:'street',x:365,s:663,yaw:Math.PI},
-    ...westStops,
-    ...precinctStops,
-    ...surfaceStops.map(point=>({...point,type:'street',group:'CANARY WHARF',kind:'Isle of Dogs'})),
-    ...riverStops.map(stop=>({...stop,group:stop.type==='station'?'JUBILEE · STREET ENTRANCES':'THAMES WALK',kind:stop.type==='station'?'Station entrance':'Landmark',type:'street'})),
-    ...BAKER_STOPS.slice(0,-2).map(({id,name,x,s},i)=>({
-      id:i===0?'street-baker':i===1?'street-westminster':'street-'+id,
-      group:'MARYLEBONE & BAKER STREET',kind:i===0?'Station':i===1?'Campus':'Landmark',
-      name,type:'street',x,s,yaw:i===1?0:id==='museum'?Math.PI/2:id==='park'?-2.33:id==='bridge'?.88:Math.PI
-    }))
-   ];
-   for(const [id,profile] of Object.entries(COURTYARD_PROFILES)){
-    const {label}=door(id);
-    list.push({id:`${id}-reception`,group:'RESIDENCES & COURTYARDS',kind:'Reception',name:`${label} reception`,type:'reception',building:id,door:door(id)});
-    list.push({id:`${id}-court`,group:'RESIDENCES & COURTYARDS',kind:'Courtyard',name:`${label} ${profile.space}`,type:'courtyard',building:id,court:id,door:door(id),turn:id==='felda'?-0.78:id==='raffles'?-.365:0});
-   }
-   for(const [building,tours] of Object.entries(TOURS)){
-    for(const tour of tours){
-     list.push({id:tour.id,group:'ROOM TOURS',kind:tour.amenity?'Common rooms':tour.studio?'Studio':tour.hotel?'Hotel':tour.id==='raffles-block-a'?'Event kitchen':'En-suite',name:tour.name,type:'suite',building,door:door(building),keywords:tour.amenity?'':'fridge kitchen'});
-    }
-   }
-   // Every other walkable interior is reachable in one step from the map-pin
-   // directory as well as on foot: station ticket hall, market halls, hotel,
-   // shops and the outlet row.
-   const interiorKinds={station:'Station',troubadour:'Theatre',boxpark:'Food hall',market:'Market',novotel:'Hotel',butlers:'Shop',sainsburys:'Shop',quadrant:'Shop','wembley-arena':'Arena foyer',lidl:'Supermarket',mcdonalds:'Restaurant'};
-   for(const id of Object.keys(interiorKinds)){
-    const item=door(id);if(!item)continue;
-    list.push({id:`${id}-interior`,group:'STATION, MARKETS & SHOPS',kind:interiorKinds[id]||'Interior',name:item.label,type:'interior',building:id,door:item});
-   }
-   list.push(...campusDestinations(door('westminster')));
-   for(const item of DOORS.filter(entry=>entry.outlet)){
-    list.push({id:`${item.id}-interior`,group:'LONDON DESIGNER OUTLET · 2019',kind:item.address,name:item.label,type:'interior',building:item.id,door:item});
-   }
-   for(const place of list){
-    if(place.type==='interior'&&SHOPS[place.building])place.keywords='groceries food shopping';
-   }
-   return list;
+  /// The load screen's spawn pick: a place from the shared travel directory
+  /// plus the time of day, season and weather the visit opens in. Applied
+  /// after the sleep save so an explicit choice always wins over an old room.
+  applySpawnChoice(request,restored=false){
+   if(!request)return false;
+   const pick=normalizeSpawn(request,this.destinations);
+   if(!pick.spawnId)return false;
+   this.selectSeason(pick.season);
+   this.weatherIndex=pick.weatherIndex;
+   this.world.setWeather(forecasts[this.weatherIndex]);
+   this.setFestive(this.season==='christmas'||!!forecasts[this.weatherIndex].snow);
+   this.weatherLabel();
+   this.setEvening(pick.evening);
+   // choose(0) already stands the player on the station terrace with the timed
+   // walk ranked; teleporting there would mark it practice, so only move for
+   // another place or when a saved room has to be left first.
+   if(pick.spawnId==='street-station'&&!restored)return true;
+   if(this.teleportTo(pick.spawnId,pick.destination))return true;
+   return this.teleportTo('street-station',this.teleport.destination('street-station'));
   }
   /// Teleport to a street point, a reception or one of the open courtyards. Any
   /// current mode (building, tour, ride, train or finished walk) is unwound first
