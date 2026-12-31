@@ -4,8 +4,8 @@ import { origin, towers } from './wharfPlan.js';
 import { STADIUM_CX, STADIUM_CS, STADIUM_RX, STADIUM_RS } from './coords.js';
 
 const W=224, H=144, CX=W/2, CY=H*.58, TILE=448, DPR=2;
-const colours={station:'#78ceff',bike:'#72ebbc',residence:'#ffc789',shop:'#fda29e',outlet:'#dbacff',theatre:'#ff85ac',podium:'#ffe165'};
-const gold='#ffdc50';
+const colours={station:'#5cc6ff',bike:'#56e3af',residence:'#f6c382',shop:'#f99892',outlet:'#d7a6ff',theatre:'#f982a8',podium:'#f5d565'};
+const gold='#f5d565';
 
 function path(points) {
   const line=new Path2D();
@@ -45,16 +45,16 @@ export class Minimap {
     const ctx=this.tileContext, k=this.zoom*DPR;
     this.tileX=x;this.tileS=s;
     ctx.setTransform(1,0,0,1,0,0);
-    ctx.fillStyle='#28343e';ctx.fillRect(0,0,this.tile.width,this.tile.height);
+    ctx.fillStyle='#132230';ctx.fillRect(0,0,this.tile.width,this.tile.height);
     ctx.setTransform(k,0,0,k,this.tile.width/2-x*k,this.tile.height/2-s*k);
-    if(this.zone===true){ctx.fillStyle='#2c493d';ctx.fillRect(-700,1830,1050,680);}
-    if(this.water){ctx.fillStyle='#235783';ctx.fill(this.water);}
+    if(this.zone===true){ctx.fillStyle='#1c3b31';ctx.fillRect(-700,1830,1050,680);}
+    if(this.water){ctx.fillStyle='#1a4d73';ctx.fill(this.water);}
     if(this.zone==='estate'){
-      ctx.fillStyle='#235783';ctx.fillRect(-180,origin-134,360,24);ctx.fillRect(-180,origin+112,360,200);
-      ctx.fillStyle='#445562';
+      ctx.fillStyle='#1a4d73';ctx.fillRect(-180,origin-134,360,24);ctx.fillRect(-180,origin+112,360,200);
+      ctx.fillStyle='#2a3e4f';
       for(const [a,b,w,d] of towers)ctx.fillRect(a-w/2,b+origin-d/2,w,d);
     }else if(!this.zone || this.zone===true){
-      ctx.fillStyle='#455461';ctx.strokeStyle='#1d2933';ctx.lineWidth=1.5;
+      ctx.fillStyle='#283a4b';ctx.strokeStyle='#101b26';ctx.lineWidth=1.5;
       const limit=TILE/(2*this.zoom);
       for(const [a,b,c,d] of this.blocks){
         if(a>x+limit||b<x-limit||c>s+limit||d<s-limit)continue;
@@ -62,14 +62,14 @@ export class Minimap {
       }
       if(!this.zone){
         ctx.beginPath();ctx.ellipse(STADIUM_CX,STADIUM_CS,STADIUM_RX,STADIUM_RS,0,0,Math.PI*2);
-        ctx.fillStyle='#465666';ctx.fill();ctx.strokeStyle='#9fb0b9';ctx.lineWidth=6;ctx.stroke();
-        ctx.fillStyle='#386354';ctx.fillRect(STADIUM_CX-34,STADIUM_CS-52,68,104);
+        ctx.fillStyle='#2c4054';ctx.fill();ctx.strokeStyle='#a8becf';ctx.lineWidth=5.5;ctx.stroke();
+        ctx.fillStyle='#285746';ctx.fillRect(STADIUM_CX-34,STADIUM_CS-52,68,104);
       }
     }
     ctx.lineJoin=ctx.lineCap='round';
     for(const outline of [true,false]){
       for(const {line,size,name} of this.roads){
-        ctx.strokeStyle=outline?'#18232b':name==='Wealdstone Brook'?'#55a6bd':name==='Regent’s Park rail edge'?'#d3c69f':name==='Buried Tyburn · estimated'?'#82969a':size<5?'#90a4ae':'#ced7d9';
+        ctx.strokeStyle=outline?'#0d1823':name==='Wealdstone Brook'?'#4ba2bc':name==='Regent’s Park rail edge'?'#cfbf96':name==='Buried Tyburn · estimated'?'#758d94':size<5?'#8ba4b4':'#d7e3eb';
         ctx.lineWidth=(size+(outline?3:0))/this.zoom;ctx.stroke(line);
       }
     }
@@ -120,11 +120,11 @@ export class Minimap {
     }
     // North is -s. Keep the letter upright and on the edge as the view rotates.
     const r=1/Math.max(Math.abs(sn)/(CX-13),c/(H-CY-13),-c/(CY-13));
-    disc(ctx,r*sn,r*c,9.5,'#101a23','#e4eff5',1);
-    ctx.fillStyle='white';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 12px sans-serif';
+    disc(ctx,r*sn,r*c,9.5,'#0b1622','#e8f0f6',1.2);
+    ctx.fillStyle='#f5d565';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='700 11px Cabin, system-ui, sans-serif';
     ctx.fillText('N',r*sn,r*c+.6);
-    disc(ctx,0,0,13,'#0e2038aa','#ffffff99',1);
-    ctx.beginPath();ctx.moveTo(0,-11);ctx.lineTo(8,8);ctx.lineTo(0,5);ctx.lineTo(-8,8);ctx.closePath();
-    ctx.strokeStyle='#09141e';ctx.lineWidth=3;ctx.stroke();ctx.fillStyle='#fff';ctx.fill();
+    disc(ctx,0,0,12.5,'#091726cc','#ffffffaa',1.2);
+    ctx.beginPath();ctx.moveTo(0,-10.5);ctx.lineTo(7.5,7.5);ctx.lineTo(0,4.5);ctx.lineTo(-7.5,7.5);ctx.closePath();
+    ctx.strokeStyle='#07121c';ctx.lineWidth=2.6;ctx.stroke();ctx.fillStyle='#ffffff';ctx.fill();
   }
 }

@@ -43,13 +43,20 @@ export function createSpawnSetup({ search = '', destinations = null } = {}) {
   root.setAttribute('aria-label', 'Choose where and when to begin');
   root.innerHTML = `<div class="spawn-card">
     <header class="spawn-head">
-      <small>WEMBLEY PARK &nbsp;/&nbsp; HA9 &nbsp;·&nbsp; NOVEMBER 2019</small>
-      <h1>London</h1>
-      <p class="spawn-status" role="status" aria-live="polite">Loading the city…</p>
+      <div class="spawn-hero">
+        <div class="spawn-brand">
+          <img class="spawn-emblem" src="assets/icon.png" width="52" height="52" alt="">
+          <div>
+            <h1>London</h1>
+            <p class="spawn-era">November 2019 &nbsp;·&nbsp; Wembley Park to Canary Wharf &amp; Heathrow</p>
+          </div>
+        </div>
+        <p class="spawn-status" role="status" aria-live="polite">Loading the city…</p>
+      </div>
     </header>
     <div class="spawn-body">
       <section class="spawn-places" aria-label="Where to spawn">
-        <h2>Where to spawn</h2>
+        <h2>Starting point</h2>
         <div class="spawn-place-list"></div>
       </section>
       <section class="spawn-conditions" aria-label="Conditions">

@@ -14,7 +14,7 @@ export function shoppingMenu(scene) {
   const dialog = document.createElement('dialog');
   dialog.className = 'shopping-menu';
   dialog.setAttribute('aria-labelledby', 'shopping-title');
-  dialog.innerHTML = `<header><div><small></small><h2 id="shopping-title"></h2></div></header>
+  dialog.innerHTML = `<header><div><h2 id="shopping-title"></h2><span class="shopping-sub"></span></div></header>
     <div class="shopping-totals"></div><div class="shopping-list"></div>
     <footer><div><strong></strong><p role="status" aria-live="polite"></p></div></footer>`;
   document.body.append(dialog);
@@ -187,7 +187,7 @@ export function shoppingMenu(scene) {
     const goods = scene.groceries, i = scene.interiors;
     const scroll = resetScroll ? 0 : list.scrollTop;
     const focus = dialog.contains(document.activeElement) ? document.activeElement.getAttribute('aria-label') : null;
-    text(header.querySelector('small'), browsing ? 'WEMBLEY · CHECKOUT' : home ? 'KITCHEN · FRIDGE' : 'LONDON · INVENTORY');
+    text(header.querySelector('.shopping-sub'), browsing ? 'Wembley · Checkout' : home ? 'Kitchen · Fridge' : 'London · Inventory');
     text(title, browsing ? i.active.spec.name : home ? (home.includes(':') ? 'Raffles · Studio '+home.split(':')[1] : i.active.spec.name) : 'Shopping bag');
     hide(switchView, !shop);
     switchView.style.backgroundImage = `var(--icon-${browsing ? 'shopping-bag' : 'shopping-basket'})`;

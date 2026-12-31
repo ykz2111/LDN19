@@ -2,6 +2,7 @@ import * as T from 'three';
 import {south,north,spans,bridges,lifts,deck,landing,streets,stations,shardSite} from './thamesPlan.js';
 import {JUB_STOPS} from './railPlan.js';
 import {buildApproachGeometry, APPROACH_STATION_IDS} from './approachGeometry.js';
+import {postBoxPrototype, phoneBoxPrototype, westminsterBollardPrototype} from './streetProps.js';
 import {
   WATER_PRESETS,
   sampleWaveCPU,
@@ -538,6 +539,88 @@ export function buildThames(root, renderer = null){
   panel(x,9.1,z+.8*side,JUB_STOPS[stop].toUpperCase(),angle,10);
  }
  buildApproachGeometry({district,box,facade,panel,mesh,round,beam,lit});
+ // Authentic Victorian Dolphin Embankment Lamps, K6 Red Telephone Kiosks & Royal Mail Pillar Boxes along the Thames Walk
+ {
+  const lampPostCoords = [];
+  for (const bank of [north, south]) {
+   const side = bank === south ? 1 : -1;
+   for (let i = 1; i < bank.length; i++) {
+    const [x0, z0] = bank[i - 1], [x1, z1] = bank[i];
+    const segLen = Math.hypot(x1 - x0, z1 - z0);
+    const steps = Math.floor(segLen / 46);
+    for (let k = 1; k < steps; k++) {
+     const u = k / steps;
+     const lx = x0 + (x1 - x0) * u;
+     const lz = z0 + (z1 - z0) * u + side * 1.1;
+     if (spans.some(si => Math.hypot(lx - bank[si][0], lz - bank[si][1]) < bridges[si].width * 0.5 + 14)) continue;
+     lampPostCoords.push([lx, lz]);
+    }
+   }
+  }
+  for (const [lx, lz] of lampPostCoords) {
+   box(lx, 5.35, lz, 0.34, 0.7, 0.34, iron);
+   box(lx, 7.15, lz, 0.14, 3.0, 0.14, iron);
+   box(lx, 8.70, lz, 0.36, 0.10, 0.36, gold);
+  }
+  if (lampPostCoords.length) {
+   const globeGeo = new T.SphereGeometry(0.24, 12, 10);
+   const globes = new T.InstancedMesh(globeGeo, lit, lampPostCoords.length);
+   globes.name = 'Thames embankment dolphin globes';
+   lampPostCoords.forEach(([lx, lz], idx) => {
+    tmp.position.set(lx, 8.96, lz);
+    tmp.rotation.set(0, 0, 0);
+    tmp.scale.set(1, 1.15, 1);
+    tmp.updateMatrix();
+    globes.setMatrixAt(idx, tmp.matrix);
+   });
+   globes.instanceMatrix.setUsage(T.StaticDrawUsage);
+   globes.computeBoundingSphere();
+   district.add(globes);
+  }
+
+  // K6 Red Telephone Kiosks & Royal Mail Pillar Boxes at Westminster, South Bank, Tate, London Bridge & Tower Bridge approaches
+  const k6 = phoneBoxPrototype();
+  const pb = postBoxPrototype();
+  const wb = westminsterBollardPrototype();
+  const k6Sites = [[-18, 22, 0], [415, -185, Math.PI / 2], [1748, -772, Math.PI], [2488, -502, -Math.PI / 2], [3555, -638, Math.PI]];
+  const k6Shells = new T.InstancedMesh(k6.shellGeo, k6.shellMat, k6Sites.length);
+  const k6Glass = new T.InstancedMesh(k6.glassGeo, k6.glassMat, k6Sites.length);
+  k6Sites.forEach(([kx, kz, ry], idx) => {
+   tmp.position.set(kx, 5.02, kz);
+   tmp.rotation.set(0, ry, 0);
+   tmp.scale.set(1, 1, 1);
+   tmp.updateMatrix();
+   k6Shells.setMatrixAt(idx, tmp.matrix);
+   k6Glass.setMatrixAt(idx, tmp.matrix);
+  });
+  k6Shells.instanceMatrix.setUsage(T.StaticDrawUsage);
+  k6Glass.instanceMatrix.setUsage(T.StaticDrawUsage);
+  district.add(k6Shells, k6Glass);
+
+  const pbSites = [[-22, 24, 0], [688, -230, Math.PI], [2262, -536, 0], [3550, -640, Math.PI / 2]];
+  const pbInst = new T.InstancedMesh(pb.geometry, pb.material, pbSites.length);
+  pbSites.forEach(([px, pz, ry], idx) => {
+   tmp.position.set(px, 5.02, pz);
+   tmp.rotation.set(0, ry, 0);
+   tmp.scale.set(1, 1, 1);
+   tmp.updateMatrix();
+   pbInst.setMatrixAt(idx, tmp.matrix);
+  });
+  pbInst.instanceMatrix.setUsage(T.StaticDrawUsage);
+  district.add(pbInst);
+
+  const wbSites = [[-14, 18], [-10, 18], [410, -180], [410, -176], [2492, -498], [2496, -498]];
+  const wbInst = new T.InstancedMesh(wb.geometry, wb.material, wbSites.length);
+  wbSites.forEach(([bx, bz], idx) => {
+   tmp.position.set(bx, 5.02, bz);
+   tmp.rotation.set(0, 0, 0);
+   tmp.scale.set(1, 1, 1);
+   tmp.updateMatrix();
+   wbInst.setMatrixAt(idx, tmp.matrix);
+  });
+  wbInst.instanceMatrix.setUsage(T.StaticDrawUsage);
+  district.add(wbInst);
+ }
  box(-170,5.04,-35,115,.08,72,0x658153);
  facade(445,-95,65,27,135,stone);
  const eyeX=380,eyeZ=-290,eyeRadius=67.5;

@@ -345,7 +345,7 @@ export class Tube {
 
     this.loungePanel.innerHTML = `<div class="tube-lounge-card">
       <header class="tube-lounge-head">
-        <div><div class="teleport-kicker">UNDERGROUND CULTURE &amp; ENTERTAINMENT</div><h2>${PLATFORM_NAMES[this.stop]} · ${this.line}</h2></div>
+        <div><h2>${PLATFORM_NAMES[this.stop]} · ${this.line}</h2><span class="teleport-sub">Underground music, chatter, trivia &amp; poems</span></div>
         <button type="button" class="hud-button tube-lounge-close" aria-label="Close Tube lounge" style="background-image:var(--icon-x)"></button>
       </header>
       <nav class="lounge-tabs" role="tablist">${tabsHtml}</nav>

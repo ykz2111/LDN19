@@ -32,8 +32,8 @@ export class TeleportMenu {
     this.panel.setAttribute('aria-label', 'Teleport destinations');
     this.panel.addEventListener('click', event => { if (event.target === this.panel) this.onToggle(false); });
     this.panel.innerHTML = `<div class="teleport-card">
-      <header class="teleport-head"><div><div class="teleport-kicker">LONDON · QUICK TRAVEL</div><h2>Fast travel</h2></div></header>
-      <input type="search" class="travel-search" placeholder="Search places" aria-label="Search places" autocomplete="off" enterkeyhint="go">
+      <header class="teleport-head"><div><h2>London travel directory</h2><span class="teleport-sub">Streets · Campuses · Courtyards · Stations</span></div></header>
+      <input type="search" class="travel-search" placeholder="Search London places…" aria-label="Search places" autocomplete="off" enterkeyhint="go">
       <div class="teleport-list"></div>
       <div class="travel-empty" role="status" hidden>No matching places</div>
       <footer class="teleport-foot"><span>STREET · INTERIORS · COURTYARDS</span><span>${touch ? 'TAP TO GO' : 'ARROWS · ENTER · G/ESC'}</span></footer>

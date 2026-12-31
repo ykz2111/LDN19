@@ -11,7 +11,7 @@ export function levelDirectory(group,trigger,touch,onSelect,onClose,currentId){
   panel.setAttribute('role','dialog');
   panel.setAttribute('aria-modal','true');
   panel.setAttribute('aria-label',LEVEL_GROUPS[group].title);
-  panel.innerHTML=`<div class="teleport-card"><header class="teleport-head"><div><div class="teleport-kicker">${group==='arena'?'PUBLIC SPACES':'LIFT DIRECTORY'}</div><h2></h2></div></header><div class="teleport-list"></div><footer class="teleport-foot">${touch?'Tap a destination':'Arrows · Enter · Esc to close'}</footer></div>`;
+  panel.innerHTML=`<div class="teleport-card"><header class="teleport-head"><div><h2></h2><span class="teleport-sub">${group==='arena'?'Public venue spaces':'Floor &amp; lift directory'}</span></div></header><div class="teleport-list"></div><footer class="teleport-foot">${touch?'Tap a destination':'Arrows · Enter · Esc to close'}</footer></div>`;
   panel.querySelector('h2').textContent=LEVEL_GROUPS[group].title;
   registerIcons(['x','arrow-right']);
   const close=()=>{setDirectoryOpen(panel,trigger,false);panel.remove();onClose();};

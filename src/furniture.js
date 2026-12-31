@@ -3,7 +3,13 @@ import * as THREE from 'three';
 import { terrainY } from './coords.js';
 import { revolve, roundedBoxMesh, beveledPrismMesh, cleanMesh, smoothShade, toGeometry } from './procedural-mesh.js';
 import { createHeroProp } from './heroProps.js';
-import { postBoxPrototype } from './streetProps.js';
+import {
+  postBoxPrototype,
+  phoneBoxPrototype,
+  westminsterBollardPrototype,
+  telecomCabinetPrototype,
+  santanderDockPrototype
+} from './streetProps.js';
 import {
   streetTreePrototypes,
   shrubPrototypes,
@@ -434,9 +440,54 @@ export function buildFurniture(scene, surfaces) {
 
   // Royal Mail Type K pillar boxes at Wembley Way / Station / Engineers Way corners
   const postBox = postBoxPrototype();
-  for (const [px, ps, yaw] of [[-18.5, 38, Math.PI / 2], [14.2, 268, -Math.PI / 2], [72, 460, Math.PI]]) {
+  for (const [px, ps, yaw] of [[-18.5, 38, Math.PI / 2], [14.2, 268, -Math.PI / 2], [72, 460, Math.PI], [-16.2, -12.1, 0]]) {
     const b = block(ps);
     b.bodyBatch.add(postBox.geometry, postBox.material, trs(px, terrainY(px, ps), -ps, 1, 1, 1, yaw));
+  }
+
+  // Iconic Sir Giles Gilbert Scott K6 Red Telephone Kiosks (Bridge Rd forecourt, Fulton Rd corner, Arena Square)
+  const k6 = phoneBoxPrototype();
+  for (const [kx, ks, yaw] of [[-19.2, -12.2, 0], [-15.9, 219, Math.PI / 2], [86, 565, Math.PI]]) {
+    const b = block(ks);
+    const ky = ks < 0 ? 5.03 : terrainY(kx, ks);
+    b.bodyBatch.add(k6.shellGeo, k6.shellMat, trs(kx, ky, -ks, 1, 1, 1, yaw));
+    b.detailBatch.add(k6.glassGeo, k6.glassMat, trs(kx, ky, -ks, 1, 1, 1, yaw));
+    walls.push([kx - 0.54, kx + 0.54, ks - 0.54, ks + 0.54]);
+  }
+
+  // London OpenReach / BT dark-green PCP utility cabinets tucked cleanly against kerbs/parapets
+  const cabinet = telecomCabinetPrototype();
+  for (const [ux, us, yaw] of [[-32.5, -10.8, 0], [16.2, 186, -Math.PI / 2], [-16.2, 434, Math.PI / 2], [68, 480, 0]]) {
+    const b = block(us);
+    const uy = us < 0 ? 5.03 : terrainY(ux, us);
+    b.bodyBatch.add(cabinet.geometry, cabinet.material, trs(ux, uy, -us, 1, 1, 1, yaw));
+    walls.push([ux - 0.68, ux + 0.68, us - 0.34, us + 0.34]);
+  }
+
+  // Santander Cycles red docking stations (Station forecourt & Engineers Way civic corner)
+  const cycleDock = santanderDockPrototype();
+  for (const [dx, ds, yaw] of [[-15.8, 52, Math.PI / 2], [15.8, 450, -Math.PI / 2]]) {
+    const b = block(ds);
+    b.bodyBatch.add(cycleDock.geometry, cycleDock.material, trs(dx, terrainY(dx, ds), -ds, 1, 1, 1, yaw));
+    walls.push([dx - 0.95, dx + 0.95, ds - 2.45, ds + 1.85]);
+  }
+
+  // Cast-iron Thames Water / GPO inspection manhole covers set flush into footways & crossings
+  for (const [mx, ms, ry] of [
+    [-11.8, 26, 0.15], [11.6, 94, -0.08], [-12.2, 168, 0.42], [12.4, 224, 0],
+    [-11.5, 312, 0.2], [11.9, 388, -0.12], [-12.4, 466, 0.05], [12.1, 528, 0.3]
+  ]) {
+    const b = block(ms);
+    const my = terrainY(mx, ms);
+    b.detailBatch.add(BOX, S['metal-dark'], trs(mx, my + 0.017, -ms, 0.78, 0.012, 0.62, ry));
+    b.detailBatch.add(BOX, S['metal'], trs(mx, my + 0.021, -ms, 0.68, 0.008, 0.52, ry));
+  }
+
+  // City of Westminster / Brent cast-iron heritage bollards along Bridge Rd station forecourt kerb
+  const heritageBollard = westminsterBollardPrototype();
+  for (const bx of [-22.0, -19.2, -16.4, 16.4, 19.2, 22.0]) {
+    const b = block(-13.2);
+    b.bodyBatch.add(heritageBollard.geometry, heritageBollard.material, trs(bx, 5.03, 13.25, 1, 1, 1, 0));
   }
 
   // Curated CC0 Poly Haven cafe terrace seating, planters & metal bins (no-op fallback in Node)

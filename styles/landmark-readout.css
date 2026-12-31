@@ -1,18 +1,25 @@
-/* District-specific route colour follows the local architecture, not a generic HUD theme. */
-#hud .route {transition:border-color .22s ease,box-shadow .22s ease}
+/* District-specific route colour follows the local architecture & Legible London wayfinding,
+   using subtle tinted borders and foreground hue accents (no single-sided bar). */
+#hud .route {transition:border-color .22s ease,background-color .22s ease}
 #hud .route[data-theme="thames"] {
-  --route-accent:#d9bd7a;
-  border-color:#d9bd7a70;
-  box-shadow:var(--depth),inset 3px 0 #d9bd7a;
+  --route-accent:#e6c882;
+  border-color:rgba(230,200,130,.38);
 }
 #hud .route[data-theme="wharf"] {
-  --route-accent:#67d2cc;
-  border-color:#67d2cc70;
-  box-shadow:var(--depth),inset 3px 0 #67d2cc;
+  --route-accent:#74dad4;
+  border-color:rgba(116,218,212,.38);
+}
+#hud .route[data-theme="marylebone"] {
+  --route-accent:#f2cf88;
+  border-color:rgba(242,207,136,.36);
+}
+#hud .route[data-theme="wembley"] {
+  --route-accent:#f5d565;
+  border-color:rgba(245,213,101,.34);
 }
 #hud .route[data-theme] small {color:var(--route-accent)}
 #hud .route[data-theme] small::before {
-  background:repeating-linear-gradient(90deg,var(--route-accent) 0 4px,transparent 4px 7px);
+  background-color:var(--route-accent);
 }
 @media (prefers-reduced-motion:reduce) {
   #hud .route {transition:none}
