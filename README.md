@@ -4,6 +4,8 @@ Interactive zero-build Three.js (`0.188.0`) first-person London world set in **N
 
 Runs directly over static HTTP with locally vendored Three.js modules, KTX2/Meshopt asset decoders, CC0 Poly Haven scans/models, procedural geometry/textiles, and offline audio.
 
+[London 2019 expansion · journey guide, place notes and verification status](docs/LONDON_2019_EXPANSION.md)
+
 ## Quick Start
 
 Serve the repository over HTTP (ES modules + WASM Basis transcoder require a web server, not `file://`):

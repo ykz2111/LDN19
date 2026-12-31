@@ -64,7 +64,13 @@ The Phase IV blockout batches box instances in 128 m east-west strips, using the
 
 ### Canary Wharf
 
-The estate is one lazy group named `Canary Wharf` in the profiler. The mall remains in the street scene with covered weather below the entrance. The new `wharf-landing`, `wharf-clocks`, `wharf-rain`, `wharf-night` and `wharf-mall-rain` views supplement the station and mall cameras. The dedicated retail lighting, segmented façade materials and streaming in the Phase VII guide are proposed work.
+The estate is one lazy root group named `Canary Wharf` in the profiler. Peripheral plaza planting, bollards, benches and light strips now stream in 128 m cells, entering at 195 m and leaving at 228 m; leaving the district releases their instance buffers. Core architecture and mall detail remain resident, so this is not full-district unloading. The mall stays in the street scene with covered weather below the entrance. The `wharf-landing`, `wharf-clocks`, `wharf-rain`, `wharf-night` and `wharf-mall-rain` views supplement the station and mall cameras.
+
+### Automated streaming safeguards
+
+`tools/districtCells.test.mjs` covers exact enter/leave boundaries, stationary updates without rebuilding, translated negative cells, and ten district visits. It checks disposal events for nested instance buffers and owned geometry while preserving shared geometry, materials and textures. `tools/wharf.mjs` also repeats ten visits through the actual estate builder and checks stable batch counts, finite transforms and complete instance-buffer release on exit.
+
+The verification workflow now runs on pull requests as well as main-branch pushes and manual dispatch. It checks JavaScript syntax in `src/` and `tools/`, includes the previously omitted Wembley façade check, and retains the existing geometry and unit suites without adding a package manager or dependency. The latest GitHub verification job for `aaaf07c` never started because of an account billing lock; these added checks have not been executed in this session. The preview publication attempt also stopped at the static-site size gate: 105 MB against a 100 MB limit. Runtime assets have been preserved rather than removing referenced textures, models or audio to force publication. Disposal-event assertions are not GPU-memory or sustained-frame-rate measurements, and publishing this zero-build game does not run them.
 
 ## Phase VII visual bar and district audit
 

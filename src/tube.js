@@ -14,12 +14,13 @@ import {
   MUSIC_CHANNELS, updateTubeAudio, playBuskerTip, silenceTubeAudio
 } from './tubeAudio.js';
 import {
-  JUB_STOPS, WEMBLEY_INDEX, FINCHLEY, BAKER_INDEX, CANARY_WHARF_INDEX,
-  NORTH_GREENWICH_INDEX, JLE_START, STATION_META,
-  serviceTerminus, serviceContains, isInterchange, isJleStation,
-  directionLabel, stationExit, nextStop, legSeconds, stationS,
-  islandX, trackX, platform, PITCH, DOORS
+  PLATFORM_NAMES, STATION_META, WEMBLEY_INDEX, FINCHLEY, BAKER_INDEX, CANARY_WHARF_INDEX,
+  NORTH_GREENWICH_INDEX, NORTHWICK_INDEX, isJleStation, stationExit, streetStop,
+  stationS, nearestStop, islandX, trackX, PITCH, DOORS, lineArrival, railFare,
+  lineConfig, isExtraLine, lineTerminus, lineNext, lineDirection, linePlatform,
+  lineLegSeconds, transferOptions, linesAtStation, departuresAt
 } from './railPlan.js';
+import { renderChoices } from './railDirectory.js';
 
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 const ease = t => .5 - .5 * Math.cos(Math.PI * clamp(t, 0, 1));
@@ -54,7 +55,11 @@ export class Tube {
     this.street = p.root.children.filter(o => !o.isLight && o.geometry?.type !== 'SphereGeometry');
     this.mode = 'street';
     this.stop = WEMBLEY_INDEX;
-    this.back = this.met = false;
+    this.back = false;
+    this.lineId = 'jubilee';
+    this.precId = null;
+    this.precFrom = null;
+    this.px = this.ps = this.py = 0;
     this.life = new TubeLife();
     this.paCaption = '';
     this.paCaptionTimer = 0;
@@ -77,6 +82,11 @@ export class Tube {
     [this.runButton, this.dirButton] = this.controlsRow.children;
     this.runButton.addEventListener('click', () => { soundUnlock(); sound('click'); this.toggleRun(); });
     this.dirButton.addEventListener('click', () => { soundUnlock(); sound('click'); this.reverseDirection(); });
+    registerIcons(['route','map','arrow-up-down']);
+    this.routeButton = addButton({icon:'route', label:'Choose service', className:'rail-dir rail-choices',onPress:()=>this.openChoices()});
+    this.controlsRow.appendChild(this.routeButton);
+    this.routeButton.hidden=true;
+    this.visits = new Set();
 
     // Compact live overheard conversation / PA subtitle toast below tube-info.
     this.chatter = addText('');
@@ -140,6 +150,12 @@ export class Tube {
         }
         return;
       }
+      if (!this.routeButton.hidden && e.code===(this.place?'KeyM':'KeyL')) {
+        e.preventDefault();
+        if(!e.repeat)this.openChoices();
+        return;
+      }
+      if(this.place && ['KeyK','KeyU','KeyE'].includes(e.code))return;
       if (e.code === 'KeyJ' && !e.repeat && !this.runButton.hidden) this.toggleRun();
       if (e.code === 'KeyR' && !e.repeat && this.mode === 'platform' && !this.dirButton.hidden) {
         e.preventDefault();
@@ -170,14 +186,23 @@ export class Tube {
 
   get home() { return this.stop === WEMBLEY_INDEX; }
   get baker() { return this.stop === BAKER_INDEX; }
-  get interchange() { return isInterchange(this.stop); }
+  get config() { return lineConfig(this.lineId); }
+  // Legacy Metropolitan layers and spoken announcements only.
+  get met() { return this.lineId === 'met'; }
+  get usesMetGeometry() { return this.lineId !== 'jubilee'; }
+  get legacyLine() { return this.lineId === 'jubilee' || this.lineId === 'met'; }
+  get interchange() { return transferOptions(this.lineId, this.stop).length > 1; }
   get hasExit() { return !!stationExit(this.stop); }
-  get destinationIndex() { return serviceTerminus(this.met, this.back); }
-  get nextStationIndex() { return nextStop(this.stop, this.met, this.back); }
-  get currentPlatform() { return platform(this.stop, this.met, this.back); }
-  get side() { return (this.met ? 1 : -1) * (this.back ? -1 : 1); }
-  get line() { return this.met ? 'Metropolitan' : 'Jubilee'; }
+  get destinationIndex() { return lineTerminus(this.lineId, this.back); }
+  get island() { return this.legacyLine ? islandX(this.back) : 0; }
+  get fare() { return railFare(this.lineId, this.stop, this.nextStationIndex); }
+  get nextStationIndex() { return lineNext(this.lineId, this.stop, this.back); }
+  get currentPlatform() { return linePlatform(this.lineId, this.stop, this.back); }
+  get side() { return Math.sign(trackX(this.lineId, this.back) - this.island); }
+  get line() { return this.config.name; }
   get onPlatform() { return ['platform', 'heritage', 'exit'].includes(this.mode); }
+  get place() { return this.mode === 'precinct' ? this.layers.precincts.active : null; }
+  get placeZone() { return this.place?.zone(this.px, this.ps); }
   get loungeOpen() { return !!this.life.panelOpen; }
 
   setLoungeOpen(open) {
@@ -187,7 +212,12 @@ export class Tube {
       this.p.release();
       this.renderLounge();
     }
-    setDirectoryOpen(this.loungePanel, this.loungeButton, next, this.loungePanel.querySelector('button'));
+    setDirectoryOpen(this.loungePanel, this.choosing ? this.routeButton : this.loungeButton, next, this.loungePanel.querySelector('button'));
+    if (!next && this.choosing) {
+      this.choosing=false;
+      this.loungePanel.replaceChildren();
+      this.loungePanel.setAttribute('aria-label','Underground music, conversations and entertainment');
+    }
   }
 
   cycleMusic() {
@@ -216,7 +246,7 @@ export class Tube {
       const moving = () => ({ x, y: 1.46, z: this.car.position.z + z });
       return { position: moving(), moving };
     }
-    return { position: { x: islandX(this.back) + .55, y: 1.56, z: p.z - 4.5 } };
+    return { position: { x: this.island + .55, y: 1.56, z: p.z - 4.5 } };
   }
 
   listenConversation() {
@@ -260,12 +290,12 @@ export class Tube {
     if (tab === 'audio') {
       const buskerHtml = busker
         ? `<div class="lounge-busker">
-            <div><small>LIVE ON PLATFORM · ${JUB_STOPS[this.stop].toUpperCase()}</small>
+            <div><small>LIVE ON PLATFORM · ${PLATFORM_NAMES[this.stop].toUpperCase()}</small>
             <strong>${busker.name} · ${busker.act}</strong>
             <span>Now playing: “${busker.songTitle}”</span></div>
             <button type="button" class="lounge-action" data-tip="1">Tip £1 (${this.life.tipsGiven})</button>
           </div>`
-        : `<div class="lounge-note">No busker pitch at ${JUB_STOPS[this.stop]}. Try Baker Street, Green Park, Westminster, Waterloo, Southwark, London Bridge, Canary Wharf or North Greenwich!</div>`;
+        : `<div class="lounge-note">No busker pitch at ${PLATFORM_NAMES[this.stop]}. Try Baker Street, Green Park, Westminster, Waterloo, Southwark, London Bridge, Canary Wharf or North Greenwich!</div>`;
       const channelsHtml = MUSIC_CHANNELS.map(c =>
         `<button type="button" class="lounge-channel${this.life.channel.id === c.id ? ' is-selected' : ''}" data-channel="${c.id}">
           <strong>${c.label}</strong><span>${c.desc}</span>
@@ -294,14 +324,13 @@ export class Tube {
         <div class="lounge-question">${q.q}</div>
         <div class="lounge-options">${optionsHtml}</div>${feedback}`;
     } else {
-      const stopsHtml = JUB_STOPS.map((name, i) => {
+      const stopsHtml = this.config.indices.map(i => {
         const ex = stationExit(i);
         const cur = i === this.stop;
-        const metStop = serviceContains(i, true);
         return `<div class="lounge-stop${cur ? ' is-here' : ''}">
-          <span class="lounge-dot${metStop ? ' is-met' : ''}"></span>
-          <strong>${name}</strong>
-          <span>${cur ? 'HERE' : ex ? ex.exitAction.replace('Exit to ', '') : (i >= JLE_START ? 'JLE · PEDs' : '')}</span>
+          <span class="lounge-dot is-met"></span>
+          <strong>${PLATFORM_NAMES[i]}</strong>
+          <span>${cur ? 'HERE' : ex ? ex.exitAction.replace('Exit to ', '') : ''}</span>
         </div>`;
       }).join('');
       bodyHtml = `<div class="lounge-poem">
@@ -310,13 +339,13 @@ export class Tube {
           <p>${poem.lines.join('<br>')}</p>
           <div class="lounge-poem-foot"><span>${poem.author}</span><button type="button" class="lounge-action" data-next-poem="1">Next poem</button></div>
         </div>
-        <div class="lounge-section-title">JUBILEE &amp; METROPOLITAN CORRIDOR (${JUB_STOPS.length} STOPS)</div>
+        <div class="lounge-section-title">${this.line.toUpperCase()} LINE (${this.config.indices.length} STOPS)</div>
         <div class="lounge-stops">${stopsHtml}</div>`;
     }
 
     this.loungePanel.innerHTML = `<div class="tube-lounge-card">
       <header class="tube-lounge-head">
-        <div><div class="teleport-kicker">UNDERGROUND CULTURE &amp; ENTERTAINMENT</div><h2>${JUB_STOPS[this.stop]} · ${this.line}</h2></div>
+        <div><div class="teleport-kicker">UNDERGROUND CULTURE &amp; ENTERTAINMENT</div><h2>${PLATFORM_NAMES[this.stop]} · ${this.line}</h2></div>
         <button type="button" class="hud-button tube-lounge-close" aria-label="Close Tube lounge" style="background-image:var(--icon-x)"></button>
       </header>
       <nav class="lounge-tabs" role="tablist">${tabsHtml}</nav>
@@ -372,7 +401,7 @@ export class Tube {
 
   reverseDirection() {
     if (this.mode !== 'platform') return;
-    if (this.home || (this.baker && this.met) || this.stop === NORTH_GREENWICH_INDEX) return;
+    if (this.config.oneWay || this.run.active || this.stop === lineTerminus(this.lineId, !this.back)) return;
     this.back = !this.back;
     this.stand();
   }
@@ -382,7 +411,7 @@ export class Tube {
   buildRailway() {
     this.layers = buildWorld();
     this.world = this.layers.world;
-    this.passengers = passengerGroup(this.layers.common);
+    this.passengers = passengerGroup(this.world);
     this.railTime = 0;
     this.festiveGroup = this.p.festive?.attachTo(this.world, 'tube');
     this.stock = [buildCar(false), buildCar(true)];
@@ -405,28 +434,81 @@ export class Tube {
     for (const el of [p.tip, p.prompt, p.doorButton, p.bikeButton, p.scooterButton, p.carButton, p.liftButton]) {
       if (el) el.hidden = true;
     }
-    this.stop = clamp(stop, 0, JUB_STOPS.length - 1);
-    const defaultMet = this.stop === BAKER_INDEX;
-    this.met = met != null ? (met && serviceContains(this.stop, true)) : defaultMet;
+    this.stop = linesAtStation(stop).length ? stop : WEMBLEY_INDEX;
+    const available = linesAtStation(this.stop).filter(id=>!lineConfig(id).oneWay || lineTerminus(id,false)!==this.stop);
+    let lineId = available[0] || 'jubilee';
+    if (this.stop === BAKER_INDEX && available.includes('met')) lineId = 'met';
+    if (isExtraLine(this.lineId) && available.includes(this.lineId)) lineId = this.lineId;
+    if (met != null) {
+      if (met && available.includes('met')) lineId = 'met';
+      else if (!met && available.includes('jubilee')) lineId = 'jubilee';
+    }
+    this.lineId = lineId;
     const defaultBack = this.stop === BAKER_INDEX || this.stop === NORTH_GREENWICH_INDEX;
     this.back = back != null ? !!back : defaultBack;
+    this.precId = null;
     this.stand();
     return true;
   }
 
   show() {
     const p = this.p, m = this.mode, street = m === 'street', platformMode = m === 'platform', arrived = m === 'arrived';
-    const heritage = m === 'heritage', exiting = m === 'exit';
+    const heritage = m === 'heritage', exiting = m === 'exit', precinctMode = m === 'precinct';
+
+    const picker = this.routeButton;
+    picker.hidden = !(precinctMode || (platformMode && !this.run.active && this.interchange));
+    picker.title = precinctMode ? 'Walking map (M)' : 'All departures (L)';
+    picker.setAttribute('aria-label',picker.title);
+    picker.setAttribute('aria-keyshortcuts',precinctMode?'M':'L');
+    picker.style.backgroundImage = precinctMode ? 'var(--icon-map)' : 'var(--icon-route)';
+    this.actions[1].style.backgroundImage=precinctMode?'var(--icon-arrow-up-down)':'var(--icon-arrow-left-right)';
+    if (precinctMode) {
+      const place = this.place;
+      const labels = ['Station · platforms', 'Use lift', '', ''];
+      this.actions.forEach((action, i) => {
+        action.hidden = !labels[i];
+        action.classList.remove('rail-target');
+        action.setAttribute('aria-label', labels[i]);
+        action.title = labels[i];
+        const chip = action.querySelector('.tube-action-chip');
+        if (chip) chip.textContent = p.touch ? (i === 0 ? 'Station' : i===1?'Lift':'') : '';
+      });
+      this.info.hidden = false;
+      this.loungeButton.hidden = true;
+      this.buskerButton.hidden = true;
+      this.chatter.hidden = true;
+      this.run.reset();
+      this.runButton.hidden = true;
+      this.dirButton.hidden = true;
+      p.bar.hidden = true;
+      if (p.pad) p.pad.hidden = false;
+      p.showSprint?.();
+      this.message.textContent = [
+        place.name,
+        p.touch ? 'Walking map · Choose a destination' : 'M · Walking map    T · Platforms'
+      ].filter(Boolean).join('\n');
+      this.meter.hidden = true;
+      this.meter.firstChild.style.transform = 'scaleX(0)';
+      this.goal.textContent = '';
+      const layers = this.layers;
+      layers.common.visible = layers.met.visible = layers.jub.visible = layers.archive.visible = layers.exit.visible = false;
+      this.stock.forEach(t=>t.car.visible=false);
+      this.passengers.root.visible=false;
+      layers.extra.setActive(null, 0);
+      layers.precincts.show(this.precId);
+      return;
+    }
+
     const terminal = platformMode && this.stop === this.destinationIndex;
-    const next = JUB_STOPS[this.nextStationIndex];
-    const change = this.interchange ? 'Change line' : 'Reverse';
+    const next = PLATFORM_NAMES[this.nextStationIndex];
+    const change = this.interchange ? (this.legacyLine && (this.home||this.baker||this.stop===FINCHLEY) ? 'Change line' : 'Departures') : (!this.config.oneWay && this.stop!==lineTerminus(this.lineId,!this.back) ? 'Reverse' : '');
     const exitMeta = stationExit(this.stop);
     const exitLabel = exiting ? 'Skip to street'
       : (heritage || (platformMode && exitMeta))
         ? (this.home || this.baker || heritage ? 'Exit' : exitMeta.exitAction)
         : '';
     const nearStop = street ? nearbyStation(p) : null;
-    const streetName = nearStop != null ? JUB_STOPS[nearStop] : (bakerStreetAt(p.x, p.s) ? 'Baker Street' : 'Wembley Park');
+    const streetName = nearStop != null ? PLATFORM_NAMES[nearStop] : (bakerStreetAt(p.x, p.s) ? 'Baker Street' : 'Wembley Park');
 
     const labels = [
       street ? 'Enter ' + streetName + ' platforms' : platformMode ? (terminal ? 'Board return' : 'Board') : arrived ? (this.continuous ? 'Continue' : 'Alight') : '',
@@ -471,29 +553,38 @@ export class Tube {
     if (p.pad) p.pad.hidden = !(street || platformMode || heritage || m === 'ride' || arrived);
     p.showSprint?.();
     if (street) {
+      this.layers?.precincts.show(null);
+      this.layers?.extra.setActive(null,0);
+      this.precId=this.precFrom=this.destination=null;
       this.run.reset();
       this.runButton.hidden = true;
       this.dirButton.hidden = true;
       return;
     }
 
-    const { common, met, jub, archive, exit } = this.layers;
-    common.visible = !(heritage || exiting);
-    met.visible = common.visible && this.met;
-    jub.visible = common.visible && !this.met;
+    const { common, met, jub, archive, exit, extra, precincts } = this.layers;
+    const legacyLine = this.lineId === 'jubilee' || this.lineId === 'met';
+    const showTrainWorld = !(heritage || exiting) && !street;
+    common.visible = !(heritage || exiting) && legacyLine;
+    met.visible = common.visible && this.lineId === 'met';
+    jub.visible = common.visible && this.lineId === 'jubilee';
     archive.visible = heritage;
     exit.visible = exiting;
+    extra.setActive(legacyLine || heritage || exiting ? null : this.lineId, stationS(this.stop));
+    precincts.show(null);
     this.layers.updateVisibility(stationS(this.stop), jub.visible);
 
     // Both trains flank the same direction island at Finchley Road.
+    const stockIndex = this.lineId === 'jubilee' ? 0 : 1;
+    if(!showTrainWorld)this.passengers.root.visible=false;
     this.stock.forEach((t, i) => {
-      const selected = i === Number(this.met);
+      const selected = i === stockIndex;
       const waiting = this.stop === FINCHLEY && m !== 'ride';
-      t.car.visible = common.visible && (selected || waiting);
+      t.car.visible = showTrainWorld && (selected || waiting);
       if (t.car.visible) {
-        const dest = JUB_STOPS[serviceTerminus(!!i, this.back)];
+        const dest = PLATFORM_NAMES[lineTerminus(i === 0 ? 'jubilee' : (this.lineId === 'jubilee' ? 'met' : this.lineId), this.back)];
         const text = selected && m === 'ride' ? 'Next stop: ' + next
-          : selected && (arrived || m === 'leave' || terminal) ? 'This is ' + JUB_STOPS[this.stop]
+          : selected && (arrived || m === 'leave' || terminal) ? 'This is ' + PLATFORM_NAMES[this.stop]
           : 'To ' + dest;
         t.setMessage(text);
       }
@@ -503,36 +594,36 @@ export class Tube {
         this.setDoors(t.doors, -this.side, 1);
       }
     });
-    const { car, doors, lamp } = this.stock[Number(this.met)];
+    const { car, doors, lamp } = this.stock[stockIndex];
     Object.assign(this, { car, doors, lamp });
 
     const actions = labels.map((text, i) => text ? (p.touch ? '' : keys[i].slice(-1) + ' ') + text : '').filter(Boolean).join(' · ');
-    const title = this.line + ' · ' + JUB_STOPS[this.stop];
-    const dir = directionLabel(this.stop, this.met, this.back);
-    const destName = JUB_STOPS[this.destinationIndex];
-    const exitInfo = STATION_META[this.stop]?.exitLabel || 'Marylebone Road';
+    const title = this.line + ' · ' + PLATFORM_NAMES[this.stop];
+    const dir = lineDirection(this.lineId, this.back, this.stop);
+    const destName = PLATFORM_NAMES[this.destinationIndex];
+    const exitInfo = exitMeta?.exitLabel || 'Marylebone Road';
     const message = {
       platform: [title, 'Platform ' + this.currentPlatform + ' · ' + (terminal ? 'Arrivals' : dir + ' → ' + next)],
       board: [this.line, 'Boarding for ' + destName],
       close: [title, 'Doors closing'],
-      ride: [this.line + '  /  ' + (this.met ? 'S8' : '1996 Stock'), 'Next stop · ' + next + '  (To ' + destName + ')'],
+      ride: [this.line + '  /  ' + this.config.stock, 'Next stop · ' + next + '  (To ' + destName + ')'],
       arrived: [title, 'Platform ' + this.currentPlatform + (this.continuous ? ' · Next ' + next : ' · End of route')],
       leave: [title, 'Stepping onto platform ' + this.currentPlatform],
       heritage: ['Baker Street · Platforms 5–6', '1863 vaults · Circle / Hammersmith & City'],
-      exit: [JUB_STOPS[this.stop] + ' · Way out', exitInfo]
+      exit: [PLATFORM_NAMES[this.stop] + ' · Way out', exitInfo]
     }[m];
-    this.message.textContent = [...message, actions].filter(Boolean).join('\n');
+    const boardHint=this.routeButton.hidden?'':(p.touch?'All departures':'L · All departures');
+    this.message.textContent = [...message, [actions,boardHint].filter(Boolean).join(' · ')].filter(Boolean).join('\n');
     this.meter.hidden = m !== 'ride';
     this.meter.firstChild.style.transform = 'scaleX(0)';
-    this.meter.style.backgroundColor = this.met ? '#742448' : '#526272';
-    this.goal.textContent = this.run.hint(this);
+    this.meter.style.backgroundColor = this.config.barColour;
+    this.goal.textContent = this.run.hint(this) || (!this.legacyLine && (platformMode||m==='ride') ? this.config.service || this.fare : '');
     this.runButton.hidden = !this.run.active && !(platformMode && (this.home || this.baker));
-    const canFlipInterchange = platformMode && !this.run.active &&
-      ((this.baker && !this.met) || this.stop === FINCHLEY);
+    const canFlipInterchange = platformMode && !this.run.active && !this.config.oneWay && this.stop!==lineTerminus(this.lineId,!this.back);
     this.dirButton.hidden = !canFlipInterchange;
     if (!this.dirButton.hidden) {
-      const otherDir = directionLabel(this.stop, this.met, !this.back);
-      const otherNext = JUB_STOPS[nextStop(this.stop, this.met, !this.back)];
+      const otherDir = lineDirection(this.lineId, !this.back, this.stop);
+      const otherNext = PLATFORM_NAMES[lineNext(this.lineId, this.stop, !this.back)];
       this.dirButton.textContent = (p.touch ? '' : 'R · ') + '⇄ ' + otherDir + ' (' + otherNext + ')';
     }
     this.updateClock();
@@ -558,7 +649,7 @@ export class Tube {
     if (mode === 'board' || (mode === 'close' && this.mode === 'arrived')) this.run.board(this);
     if (mode === 'platform' && this.mode === 'leave') this.run.alight(this);
     if (mode !== this.mode || mode === 'platform') this.p.npcChatter?.stop();
-    if (mode === 'platform' || mode === 'ride') this.walked = 0;
+    if (mode === 'platform' || mode === 'ride' || mode === 'precinct') this.walked = 0;
     if (mode === 'board') {
       sound('trainDoorOpen');
       soundFootstep('station', false, .22);
@@ -587,12 +678,13 @@ export class Tube {
       playPA(['gap']);
       this.paCaption = 'Please mind the gap between the train and the platform.';
       this.paCaptionTimer = 3.2;
-    } else if (mode === 'street' || mode === 'exit' || (mode === 'platform' && this.mode !== 'leave')) {
+    } else if (mode === 'street' || mode === 'exit' || mode === 'precinct' || (mode === 'platform' && this.mode !== 'leave')) {
       silencePA();
       this.paCaption = '';
       this.paCaptionTimer = 0;
     }
-    if (mode === 'street' || mode === 'exit') silenceTubeAudio();
+    if (mode === 'precinct') traction(false, 0);
+    if (mode === 'street' || mode === 'exit' || mode === 'precinct') silenceTubeAudio();
     if (mode === 'exit') soundLoop('escalatorHum', 'tube-escalator', 'sfx', .8);
     if (mode === 'street') soundStop('tube-escalator', .24);
     this.mode = mode;
@@ -607,7 +699,7 @@ export class Tube {
   // street state without entering an interior.
   exitToStreet(viaHall = false) {
     const p = this.p;
-    const stop = this.stop;
+    const stop = streetStop(this.stop);
     traction(false, 0);
     silenceTubeAudio();
     if (this.loungeOpen) this.setLoungeOpen(false);
@@ -670,10 +762,12 @@ export class Tube {
 
   stand(arriving = false) {
     // Stay on the arrival island until a return service is requested.
-    // Separate service endpoints: Met terminates at Baker Street, Jubilee at North Greenwich.
-    if (!arriving) {
-      if (this.stop === WEMBLEY_INDEX) this.back = false;
-      else if (this.stop === serviceTerminus(this.met, false)) this.back = true;
+    // Direction is chosen from the active line's own termini.
+    const cfg = this.config;
+    if (cfg.oneWay) this.back = false;
+    else if (!arriving) {
+      if (this.stop === cfg.northTerminus) this.back = false;
+      else if (this.stop === cfg.southTerminus) this.back = true;
     }
     this.continuous = false;
     this.local = doorway;
@@ -685,19 +779,136 @@ export class Tube {
     this.p.game.cameraHistory.cut();
   }
 
+  transferTo(target) {
+    if (this.mode !== 'platform' || !target) return false;
+    const permitted = transferOptions(this.lineId,this.stop).some(t => t.lineId===target.lineId && t.stop===target.stop);
+    if (!permitted || (this.run.active && isExtraLine(target.lineId))) return false;
+    this.lineId = target.lineId;
+    this.stop = target.stop;
+    this.back = target.back ?? this.back;
+    this.stand();
+    return true;
+  }
+
+  cycleTransfer() {
+    // C preserves the cross-platform shortcut used by the Finchley challenge.
+    // L is the complete, direction-specific board, including those two trains.
+    if (this.legacyLine && (this.home || this.baker || this.stop===FINCHLEY)) {
+      sound('click');
+      return this.transferTo({lineId:this.met?'jubilee':'met',stop:this.stop});
+    }
+    this.openChoices();
+  }
+
+  openChoices() {
+    if (this.routeButton.hidden || this.loungeOpen) return;
+    const place=this.place;
+    const rows=place ? place.pins : departuresAt(this.lineId,this.stop);
+    const select=target=>{
+      this.setLoungeOpen(false);
+      sound('click');
+      if (!place) return this.transferTo(target);
+      this.destination=target;
+      this.refreshPath();
+    };
+    this.p.release();
+    this.life.panelOpen=true;
+    this.choosing=true;
+    renderChoices(this, rows, select);
+    setDirectoryOpen(this.loungePanel,this.routeButton,true,this.loungePanel.querySelector('.lounge-channel'));
+  }
+
+  enterPrecinct(id, pin=null) {
+    if (stationExit(this.stop)?.precinct !== id) return false;
+    const place = this.layers.precincts.show(id);
+    if (!place) return false;
+    const p = this.p;
+    this.precFrom = { lineId: this.lineId, stop: this.stop, back: this.back };
+    this.precId = id;
+    this.px = pin?.x ?? place.landing[0];
+    this.ps = pin?.s ?? place.landing[1];
+    this.py = place.floor(this.px, this.ps);
+    p.yaw = pin?.yaw ?? place.landing[2] ?? 0;
+    p.pitch = .02;
+    p.v = 0;
+    this.destination=null;
+    this.path=[];
+    this.visits.add(id);
+    sound('gateBeep');
+    this.phase('precinct');
+    this.update(0,0,0);
+    p.game.cameraHistory.cut();
+    return true;
+  }
+
+  returnToPlatform() {
+    if (!this.place) return false;
+    Object.assign(this,this.precFrom);
+    this.precFrom=this.precId=this.destination=null;
+    sound('click');
+    this.stand();
+    this.update(0,0,0);
+    return true;
+  }
+
+  refreshPath() {
+    if (!this.destination) return;
+    const {x,s}=this.destination;
+    this.path=this.place.route(this.px,this.ps,x,s).slice(1);
+    this.pathFrom=[this.px,this.ps];
+  }
+
+  updateDirections() {
+    const place=this.place, x=this.px, s=this.ps;
+    const lift=place.liftAt(x,s);
+    this.actions[1].hidden=!lift;
+    this.actions[1].title=lift?.label || '';
+    let text=lift ? (this.p.touch?'':'C · ')+lift.label : '';
+    const pin=this.destination;
+    if(pin) {
+      if (Math.hypot(pin.x-x,pin.s-s)<1.5 && Math.abs(place.floor(pin.x,pin.s)-this.py)<.5) {
+        this.visits.add(pin.id); this.path=[];
+        text='Arrived · '+pin.name;
+        if (lift) text+=' · '+lift.label;
+      } else {
+        if (!this.path?.length || Math.hypot(x-this.pathFrom[0],s-this.pathFrom[1])>2) this.refreshPath();
+        if(this.path.length) {
+          const [a,b]=this.path[0],angle=Math.atan2(a-x,b-s)-this.p.yaw;
+          const cue=['Ahead','Bear right','Right','Back right','Behind','Back left','Left','Bear left'][(Math.round(angle*4/Math.PI)%8+8)%8];
+          const distance=this.path.reduce((d,pt,i,pts)=>d+Math.hypot(pt[0]-(pts[i-1]?.[0]??x),pt[1]-(pts[i-1]?.[1]??s)),0);
+          text=`${pin.name} · ${Math.ceil(distance)} m · ${cue}`;
+        } else text='Move clear of the doorway to route';
+      }
+    }
+    if (this.goal.textContent!==text) this.goal.textContent=text;
+  }
+
   act(i) {
     const p = this.p;
     if (this.actions[i]?.hidden || p.done) return;
     if (p.interiors?.active && !(this.mode === 'street' && i === 0 && p.interiors.activeId === 'greenwich')) return;
     soundUnlock();
+    if (this.mode === 'precinct') {
+      if (i === 0) this.returnToPlatform();
+      if (i===1) {
+        const lift=this.place.liftAt(this.px,this.ps);
+        if (!lift) return;
+        this.px=lift.toX; this.ps=lift.toS;
+        this.p.liftAudio?.(); this.p.release();
+        this.refreshPath(); this.update(0,0,0); this.p.game.cameraHistory.cut();
+      }
+      return;
+    }
     if (this.mode === 'street') {
       if (i !== 0 || riding(p)) return;
       const near = nearbyStation(p);
       this.enterAt(near ?? (bakerStreetAt(p.x, p.s) ? BAKER_INDEX : WEMBLEY_INDEX));
     } else if (i === 2) {
       const exitMeta = stationExit(this.stop);
-      if (this.mode === 'exit' || !exitMeta?.escalator) return this.exitToStreet(true);
-      this.layers.setExitSign('Way out  ↑', exitMeta.exitLabel || JUB_STOPS[this.stop]);
+      if (!exitMeta) return;
+      if (exitMeta.precinct) return this.enterPrecinct(exitMeta.precinct);
+      if (this.mode === 'exit' || !exitMeta.escalator) return this.exitToStreet(true);
+      this.layers.setExitSign('Way out  ↑', exitMeta.exitLabel || PLATFORM_NAMES[this.stop]);
       p.yaw = 0; p.pitch = .34;
       this.phase('exit');
       p.game.cameraHistory.cut();
@@ -709,9 +920,8 @@ export class Tube {
       p.game.cameraHistory.cut();
     } else if (this.mode === 'platform') {
       if (i === 1) {
-        if (this.interchange) this.met = !this.met;
-        else this.back = !this.back;
-        this.stand();
+        if (this.interchange) this.cycleTransfer();
+        else if (!this.config.oneWay) { this.back = !this.back; this.stand(); }
       } else {
         if (this.stop === this.destinationIndex) this.stand();
         this.continuous = true;
@@ -746,7 +956,8 @@ export class Tube {
     const x = clamp(this.x + speed * (a * Math.cos(yaw) + b * Math.sin(yaw)), -2.05, 2.05);
     const s = clamp(this.s + speed * (b * Math.cos(yaw) - a * Math.sin(yaw)), -35, 35);
     const blocked = (u, v) => {
-      if (!heritage && (this.stop <= FINCHLEY || this.met)) {
+      if (!this.legacyLine) return this.stop===NORTHWICK_INDEX && Math.abs(u+1)<.86 && Math.abs(v-20)<.86;
+      if (!heritage && (this.met || this.stop <= FINCHLEY)) {
         if (Math.abs(u - .65) < .31 && Math.abs(v - 4 - 8 * Math.round((v - 4) / 8)) < .32) return true;
         if (Math.abs(u) < .3 && (Math.abs(v + 16) < 1.9 || Math.abs(v - 28) < 1.9)) return true;
       }
@@ -774,7 +985,7 @@ export class Tube {
       const action = this.actions[0];
       const hidden = near == null;
       if (!hidden) {
-        const title = 'Enter ' + JUB_STOPS[near] + ' platforms';
+        const title = 'Enter ' + PLATFORM_NAMES[near] + ' platforms';
         if (action.title !== title) {
           action.title = title;
           action.setAttribute('aria-label', title);
@@ -785,12 +996,40 @@ export class Tube {
       if (action.hidden !== hidden) action.hidden = hidden;
       return false;
     }
+    if (m === 'precinct') {
+      if (this.loungeOpen) return true;
+      const place = this.place;
+      if (!place) { this.exitToStreet(false); return false; }
+      const speed = dt * (p.sprinting ? 5.12 : 3.2) / Math.max(1, Math.hypot(a, b) || 1);
+      const nx = this.px + speed * (a * Math.cos(p.yaw) + b * Math.sin(p.yaw));
+      const ns = this.ps + speed * (b * Math.cos(p.yaw) - a * Math.sin(p.yaw));
+      const movedX = this.px, movedS = this.ps;
+      const steps=Math.max(1,Math.ceil(Math.hypot(nx-movedX,ns-movedS)/.22));
+      const dx=(nx-movedX)/steps,ds=(ns-movedS)/steps;
+      for(let i=0;i<steps;i++) {
+        if(place.walkable(this.px+dx,this.ps))this.px+=dx;
+        if(place.walkable(this.px,this.ps+ds))this.ps+=ds;
+      }
+      this.py = place.floor(this.px, this.ps);
+      this.updateDirections();
+      this.walked = (this.walked || 0) + Math.hypot(this.px - movedX, this.ps - movedS);
+      if (this.walked >= 1.38) { this.walked = 0; soundFootstep(this.placeZone==='park'?'grass':this.placeZone==='street'?'pavement':'station', !!p.sprinting); }
+      if (this.paCaptionTimer > 0) {
+        this.paCaptionTimer = Math.max(0, this.paCaptionTimer - dt);
+        if (this.paCaptionTimer === 0) this.paCaption = '';
+      }
+      this.railTime += Math.min(.1, dt);
+      const cam = p.game.camera;
+      cam.position.set(place.origin.x + this.px, 1.56 + this.py, -(place.origin.s + this.ps));
+      cam.rotation.set(p.pitch, -p.yaw, 0, 'YXZ');
+      return true;
+    }
     if (this.loungeOpen) { a = 0; b = 0; }
     if (this.run.active) { this.run.elapsed += dt; this.updateClock(); }
     this.elapsed += dt;
     this.railTime += Math.min(.1, dt);
-    const t = this.elapsed, c = p.game.camera, track = trackX(this.met, this.back), centre = islandX(this.back);
-    let s = stationS(this.stop), x = track, local = this.local, open = 1;
+    const t = this.elapsed, c = p.game.camera, track = trackX(this.lineId, this.back), centre = this.island;
+    let s = stationS(this.stop,this.lineId), x = track, local = this.local, open = 1;
     let velocity = 0, accel = 0;
     if (m === 'exit') {
       const distance = -2 + 23 * ease(t / 5);
@@ -819,19 +1058,19 @@ export class Tube {
         this.phase('ride');
       }
     } else if (m === 'ride') {
-      const next = this.nextStationIndex, f = clamp(t / legSeconds(this.stop, next, this.met), 0, 1);
+      const next = this.nextStationIndex, f = clamp(t / lineLegSeconds(this.lineId, this.stop, next), 0, 1);
       this.meter.firstChild.style.transform = 'scaleX(' + ease(f) + ')';
-      s += (stationS(next) - s) * ease(f);
+      s += (stationS(next,this.lineId) - s) * ease(f);
       velocity = Math.sin(Math.PI * f);
       accel = (this.back ? -1 : 1) * Math.sin(2 * Math.PI * f);
       open = 0;
-      traction(this.met, f === 1 ? 0 : Math.sin(Math.PI * f));
+      traction(this.config.stock==='S8', f === 1 ? 0 : Math.sin(Math.PI * f));
       this.railJointClock += dt * velocity;
       if (this.railJointClock >= 1.65) { this.railJointClock -= 1.65; sound('railJoint'); }
       if (!this.brakeCue && f >= .83) { this.brakeCue = true; sound('trainBrake'); }
       if (f === 1) {
-        this.stop = next;
-        this.continuous = next !== this.destinationIndex;
+        Object.assign(this,lineArrival(this.lineId,next,this.back));
+        this.continuous = this.stop !== this.destinationIndex;
         p.yaw = -this.side * 1.4;
         this.phase('arrived');
       }
@@ -848,7 +1087,7 @@ export class Tube {
       const speed = dt * 2.7 / Math.max(1, Math.hypot(a, b));
       const ds = speed * (b * Math.cos(p.yaw) - a * Math.sin(p.yaw));
       const before = local;
-      this.local = local = clamp(local + ds, this.met ? -3.5 * PITCH - 9 : -9, this.met ? 3.5 * PITCH + 9 : 9);
+      this.local = local = clamp(local + ds, this.usesMetGeometry ? -3.5 * PITCH - 9 : -9, this.usesMetGeometry ? 3.5 * PITCH + 9 : 9);
       this.walked = (this.walked || 0) + Math.abs(local - before);
       if (this.walked >= 1.3) { this.walked -= 1.3; soundFootstep('train'); }
     }
@@ -859,17 +1098,18 @@ export class Tube {
     c.rotation.set(p.pitch, -p.yaw, 0, 'YXZ');
 
     // Distance-cull deep/JLE stations & update billboards and synchronized JLE platform edge doors.
-    this.layers.updateVisibility(s, !this.met && this.layers.jub.visible);
+    this.layers.updateVisibility(s, this.lineId === 'jubilee' && this.layers.jub.visible);
     this.layers.updateBillboards(this.railTime);
-    const nearest = clamp(Math.round(s / stationS(1)), 0, JUB_STOPS.length - 1);
-    const platformS = stationS(nearest);
+    if (!this.legacyLine) this.layers.extra.setActive(this.lineId,s);
+    const nearest = nearestStop(this.lineId,s);
+    const platformS = stationS(nearest,this.lineId);
     const nearPlatform = Math.abs(platformS - s) < 74;
-    const pedActive = nearPlatform && isJleStation(nearest, this.met) && this.layers.jub.visible;
+    const pedActive = nearPlatform && isJleStation(nearest, this.lineId !== 'jubilee') && this.layers.jub.visible;
     const pedTrackSide = -Math.sign(centre);
     const pedOpen = Math.abs(platformS - s) < 2 ? open : 0;
     this.layers.pedDoors.update(pedActive, centre + pedTrackSide * 2.42, platformS, pedOpen);
 
-    const shade = ease((s + local - stationS(FINCHLEY) - 70) / 38);
+    const shade = this.legacyLine ? ease((s+local-stationS(FINCHLEY)-70)/38) : (STATION_META[nearest]?.railStyle==='deep'?1:0);
     const time = this.railTime, back = this.back, matchDay = this.matchDay;
     for (const stock of this.stock) if (stock.car.visible) {
       const current = stock.car === this.car;
@@ -880,8 +1120,11 @@ export class Tube {
       });
     }
     const { root } = this.passengers;
-    const activeBusker = !this.met || nearest === WEMBLEY_INDEX || nearest === BAKER_INDEX
-      ? this.life.buskerAt(nearest, this.met, matchDay) : null;
+    const activeBusker = this.lineId === 'jubilee'
+      ? this.life.buskerAt(nearest, false, matchDay)
+      : (this.lineId === 'met' && (nearest === WEMBLEY_INDEX || nearest === BAKER_INDEX))
+        ? this.life.buskerAt(nearest, true, matchDay)
+        : null;
     root.visible = nearPlatform;
     if (root.visible) {
       root.position.set(centre, 0, -platformS);

@@ -2,6 +2,12 @@
 
 > **Living Engineering Tracker** · Updated after every milestone with finished deliverables, test & visual verification evidence, work-in-progress notes, and the recommended Lead Model for the next milestone.
 
+## London 2019 expansion · current working copy
+
+**Status: first implementation, visual acceptance pending.** All six sections have code. The rail layer adds shared island platforms and distance-based loading. Nine walkable local maps cover Northwick Park and Harrow Hall together, two West End campuses, Paddington, two compact Piccadilly street exits and three Heathrow stops serving four terminals. The plans use the existing instanced room and station kits. T2/T3 share their scene. No new frame-rate, memory, visual-parity or physical-phone result is claimed.
+
+[Current status by place, journey controls, estimates and verification gaps](LONDON_2019_EXPANSION.md). Source review and documentation are in place; the preview retry confirmed 105.4 MB against a 100 MB maximum. No reliable playable ETA until the size issue and verification are resolved. The last pushed revision `46b8763` did not run its verification job due to a GitHub billing lock; its separate build and deployment do not include this local work.
+
 ## Approved Strategic Decisions (2026-12-29)
 - **Chapter 1 Execution Strategy**: **Canary Wharf vertical slice first** (`C1.1` → `C1.2` → `C1.3` as reference template, followed by `C1.4` Regent’s Park, `C1.5` Baker Street / Westminster M35, and `C1.6` Thames Walk & The O2).
 - **Chapter 2 Renderer Backend (`C2.1`)**: **Three.js r187+ Dual-Backend (`WebGPURenderer` + TSL NodeMaterials with automatic WebGL2 fallback)**, keeping local vendoring and zero-CDN offline compatibility.

@@ -157,10 +157,28 @@ const streamCam = new T.PerspectiveCamera();
 streamCam.position.set(0, 1.7, -(origin + 60));
 const streamedRoot = estate.group.getObjectByName('Canary Wharf streamed cells');
 const gen0 = estate.generation;
-estate.update(0.016, {}, null, streamCam, true);
-assert(estate.generation > gen0 && streamedRoot.children.length > 0, 'Canary Wharf cells should stream in near camera');
-estate.update(0.016, {}, null, streamCam, false);
-assert.equal(streamedRoot.children.length, 0, 'Canary Wharf cells should unload cleanly when inactive');
+let instanceCount;
+for (let visit = 1; visit <= 10; visit++) {
+  const generation = estate.generation;
+  estate.update(0.016, {}, null, streamCam, true);
+  assert(estate.generation > generation && streamedRoot.children.length > 0, 'Canary Wharf cells should stream in near camera');
+  const instances = [];
+  streamedRoot.traverse(object => {
+    if (object.isInstancedMesh) instances.push(object);
+  });
+  assert(instances.length > 0, 'Plaza detail should use instanced batches');
+  instanceCount ??= instances.length;
+  assert.equal(instances.length, instanceCount, 'Repeated visits must not accumulate plaza batches');
+  let released = 0;
+  for (const mesh of instances) {
+    assert(mesh.instanceMatrix.array.every(Number.isFinite), 'Streamed plaza transforms must stay finite');
+    mesh.addEventListener('dispose', () => released++);
+  }
+  estate.update(0.016, {}, null, streamCam, false);
+  assert.equal(streamedRoot.children.length, 0, 'Canary Wharf cells should unload cleanly when inactive');
+  assert.equal(released, instances.length, 'Leaving Wharf must release every plaza instance buffer');
+}
+assert.equal(estate.generation, gen0 + 20, 'Each visit should have exactly one load and one unload transition');
 
 // Visual-bar regression checks for the Phase VII benchmark walk:
 // transparent recessed lobby glazing, warm night glow, canopy light spill and

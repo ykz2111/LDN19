@@ -20,6 +20,7 @@ import {Scene} from '../scene.js';
 import {addText,addButton,clearHUD,addToast,hide,label,text,routeReadout} from '../hud.js';
 import {registerIcons} from '../icons.js';
 import {Tube, nearbyStation} from '../tube.js';
+import {destinations as precinctStops} from '../precinctPlan.js';
 import {JUB_STOPS, WEMBLEY_INDEX, NORTH_GREENWICH_INDEX} from '../railPlan.js';
 import {levelDirectory} from '../levelDirectory.js';
 import {campusDestinations} from '../publicAccessPlan.js';
@@ -295,7 +296,7 @@ export class BootScene extends Scene {
  }
  showSprint(){
   const mode=this.tube?.mode;
-  const walking=(mode==='street'||mode==='platform'||mode==='heritage')&&
+  const walking=(mode==='street'||mode==='platform'||mode==='heritage'||mode==='precinct')&&
    !this.done&&!this.sleeping&&!this.bicycle.mounted&&!this.scooters.mounted&&!this.traffic.mounted;
   hide(this.sprintButton,!walking);
   hide(this.sprintBadge,!walking||!this.sprinting);
@@ -315,6 +316,7 @@ export class BootScene extends Scene {
     {id:'greenwich',group:'STREET & LANDMARKS',kind:'North Greenwich',name:'The O2 · Peninsula Square',type:'venue'},
     {id:'street-arena',group:'STREET & LANDMARKS',kind:'Landmark',name:'Arena Square · The SSE Arena, Wembley',type:'street',x:224,s:562,yaw:Math.atan2(SURVEY.ovoArena.x-224,538-562)},
     {id:'street-ldo',group:'STREET & LANDMARKS',kind:'Retail',name:'London Designer Outlet',type:'street',x:365,s:663,yaw:Math.PI},
+    ...precinctStops,
     ...surfaceStops.map(point=>({...point,type:'street',group:'CANARY WHARF',kind:'Isle of Dogs'})),
     ...riverStops.map(stop=>({...stop,group:stop.type==='station'?'JUBILEE · STREET ENTRANCES':'THAMES WALK',kind:stop.type==='station'?'Station entrance':'Landmark',type:'street'})),
     ...BAKER_STOPS.slice(0,-2).map(({id,name,x,s},i)=>({
@@ -369,6 +371,10 @@ export class BootScene extends Scene {
    if(this.tube?.mode!=='street')this.tube.exitToStreet();
    if(this.interiors?.active)this.leaveBuilding();
    this.game.cameraHistory.cut();
+   if(destination.type==='precinct'){
+    if(!this.tube.enterAt(destination.stop))return false;
+    return this.tube.enterPrecinct(destination.precinct,destination);
+   }
    if(destination.type==='venue'){
     this.enterBuilding(destination.id);
     return true;
@@ -410,6 +416,7 @@ export class BootScene extends Scene {
   ambienceZoneFor(room,{onRiver=false,onPitch:onPitchNow=false,streetName=''}={}){
    const mode=this.tube?.mode;
    if(mode&&mode!=='street'){
+    if(mode==='precinct')return this.tube.placeZone || 'street';
     if(mode==='platform'||mode==='heritage'||mode==='board')return 'platform';
     return mode==='exit'?'platform':'train';
    }

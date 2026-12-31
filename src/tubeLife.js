@@ -2,7 +2,7 @@ import {
   WEMBLEY_INDEX, FINCHLEY, BAKER_INDEX, BOND_INDEX, GREEN_PARK_INDEX,
   WESTMINSTER_INDEX, WATERLOO_INDEX, SOUTHWARK_INDEX, LONDON_BRIDGE_INDEX,
   BERMONDSEY_INDEX, CANADA_WATER_INDEX, CANARY_WHARF_INDEX, NORTH_GREENWICH_INDEX,
-  JUB_STOPS
+  PLATFORM_NAMES
 } from './railPlan.js';
 import { MUSIC_CHANNELS } from './tubeAudio.js';
 import { TUBE_EXCHANGES } from './npcChatter.js';
@@ -258,7 +258,7 @@ export class TubeLife {
   triggerConversation(stop, { mode = 'platform', speak = false } = {}) {
     const item = this.pickConversation(stop, mode);
     if (!item) return null;
-    const where = mode === 'ride' || mode === 'arrived' ? 'On board' : JUB_STOPS[stop];
+    const where = mode === 'ride' || mode === 'arrived' ? 'On board' : PLATFORM_NAMES[stop];
     const speaker = item.lines.map(line => line.speaker).join(' & ');
     const text = item.lines.map(line => line.text).join(' ');
     this.currentChat = {
@@ -281,12 +281,12 @@ export class TubeLife {
     this.tipsGiven++;
     this.currentChat = {
       speaker: `${busker.name} · Busker`,
-      where: JUB_STOPS[stop],
+      where: PLATFORM_NAMES[stop],
       text: `“${busker.tipReply}”`,
       clip: null
     };
     this.chatTimer = 6.5;
-    this.chatHistory.unshift({ speaker: this.currentChat.speaker, where: JUB_STOPS[stop], text: this.currentChat.text });
+    this.chatHistory.unshift({ speaker: this.currentChat.speaker, where: PLATFORM_NAMES[stop], text: this.currentChat.text });
     if (this.chatHistory.length > 6) this.chatHistory.pop();
     return busker;
   }

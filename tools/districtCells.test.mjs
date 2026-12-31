@@ -119,6 +119,170 @@ test('createCellStreamer enforces 195m/228m hysteresis and increments generation
   streamer.dispose();
 });
 
+test('cell loading respects both hysteresis boundaries without rebuilding stationary detail', t => {
+  const root = new THREE.Group();
+  const geometry = new THREE.BoxGeometry();
+  const material = new THREE.MeshBasicMaterial();
+  let builds = 0;
+  const streamer = createCellStreamer({
+    root,
+    items: [{ x: 10, s: 10 }],
+    buildFar(g) {
+      g.add(new THREE.Mesh(geometry, material));
+    },
+    buildNear(g) {
+      builds++;
+      g.add(new THREE.Mesh(geometry, material));
+    }
+  });
+  t.after(() => {
+    streamer.dispose();
+    geometry.dispose();
+    material.dispose();
+  });
+  const camera = new THREE.PerspectiveCamera();
+  const far = root.children[0];
+
+  // The cell centre is (64, 64). Enter is strict: exactly 195 m stays far.
+  camera.position.set(259, 1.7, -64);
+  assert.equal(streamer.update(camera, true), false);
+  assert.equal(builds, 0);
+  assert.equal(far.visible, true);
+
+  camera.position.x = 258;
+  assert.equal(streamer.update(camera, true), true);
+  assert.equal(builds, 1);
+  assert.equal(far.visible, false);
+  const detail = root.children[1];
+  const generation = streamer.generation;
+  for (let frame = 0; frame < 60; frame++) {
+    assert.equal(streamer.update(camera, true), false);
+    assert.equal(root.children[1], detail);
+  }
+  assert.equal(builds, 1);
+  assert.equal(streamer.generation, generation);
+
+  // An existing cell survives the band but unloads at exactly 228 m.
+  camera.position.x = 274;
+  assert.equal(streamer.update(camera, true), false);
+  assert.equal(root.children[1], detail);
+  camera.position.x = 292;
+  assert.equal(streamer.update(camera, true), true);
+  assert.equal(root.children.length, 1);
+  assert.equal(far.visible, true);
+  assert.equal(streamer.generation, generation + 1);
+
+  // Returning into the band must not immediately allocate the detail again.
+  camera.position.x = 274;
+  assert.equal(streamer.update(camera, true), false);
+  assert.equal(builds, 1);
+  camera.position.x = 258;
+  assert.equal(streamer.update(camera, true), true);
+  assert.equal(builds, 2);
+});
+
+test('cell distance uses transformed world coordinates including negative local cells', t => {
+  const root = new THREE.Group();
+  const geometry = new THREE.BoxGeometry();
+  const material = new THREE.MeshBasicMaterial();
+  let builds = 0;
+  const streamer = createCellStreamer({
+    root,
+    items: [{ x: -1, s: -1 }],
+    localToWorld: (x, s) => [x + 2000, s + 4000],
+    buildNear(g) {
+      builds++;
+      g.add(new THREE.Mesh(geometry, material));
+    }
+  });
+  t.after(() => {
+    streamer.dispose();
+    geometry.dispose();
+    material.dispose();
+  });
+  const camera = new THREE.PerspectiveCamera();
+  camera.position.set(-64, 1.7, 64);
+  assert.equal(streamer.update(camera, true), false);
+  assert.equal(root.children.length, 0);
+
+  // Local centre (-64, -64) becomes world (1936, 3936); Three.js z is -s.
+  camera.position.set(1936, 1.7, -3936);
+  assert.equal(streamer.update(camera, true), true);
+  assert.equal(builds, 1);
+  assert.equal(root.children.length, 1);
+  assert.equal(streamer.update(null, true), true);
+  assert.equal(root.children.length, 0, 'Losing the camera must release near detail');
+});
+
+test('ten district visits release nested instance buffers and owned geometry without disposing shared assets', t => {
+  const root = new THREE.Group();
+  const sharedGeometry = new THREE.BoxGeometry();
+  const sharedTexture = new THREE.Texture();
+  const sharedMaterial = new THREE.MeshBasicMaterial({ map: sharedTexture });
+  const farGeometry = new THREE.BoxGeometry();
+  const releases = { instances: 0, owned: 0, far: 0, sharedGeometry: 0, material: 0, texture: 0 };
+  sharedGeometry.addEventListener('dispose', () => releases.sharedGeometry++);
+  sharedMaterial.addEventListener('dispose', () => releases.material++);
+  sharedTexture.addEventListener('dispose', () => releases.texture++);
+  farGeometry.addEventListener('dispose', () => releases.far++);
+  let builds = 0;
+  const streamer = createCellStreamer({
+    root,
+    items: [{ x: 10, s: 10 }],
+    buildFar(g) {
+      const mesh = new THREE.Mesh(farGeometry, sharedMaterial);
+      mesh.userData.ownsGeometry = true;
+      g.add(mesh);
+    },
+    buildNear(g) {
+      builds++;
+      const nested = new THREE.Group();
+      const instances = new THREE.InstancedMesh(sharedGeometry, sharedMaterial, 2);
+      instances.addEventListener('dispose', () => releases.instances++);
+      const ownedGeometry = new THREE.BoxGeometry();
+      ownedGeometry.addEventListener('dispose', () => releases.owned++);
+      const mesh = new THREE.Mesh(ownedGeometry, sharedMaterial);
+      mesh.userData.ownsGeometry = true;
+      nested.add(instances, mesh);
+      g.add(nested);
+    }
+  });
+  t.after(() => {
+    streamer.dispose();
+    sharedGeometry.dispose();
+    sharedMaterial.dispose();
+    sharedTexture.dispose();
+  });
+  const camera = new THREE.PerspectiveCamera();
+  camera.position.set(64, 1.7, -64);
+  const far = root.children[0];
+
+  for (let visit = 1; visit <= 10; visit++) {
+    assert.equal(streamer.update(camera, true), true);
+    assert.equal(builds, visit);
+    assert.equal(root.children.length, 2);
+    assert.equal(far.visible, false);
+    const detail = root.children[1];
+    const nested = detail.children[0];
+    assert.equal(streamer.update(camera, true), false);
+    assert.equal(streamer.update(camera, false), true);
+    assert.equal(detail.parent, null);
+    assert.equal(detail.children.length, 0);
+    assert.equal(nested.children.length, 0);
+    assert.equal(root.children.length, 1);
+    assert.equal(far.visible, true);
+    assert.equal(releases.instances, visit);
+    assert.equal(releases.owned, visit);
+    assert.equal(releases.far, 0);
+    assert.equal(streamer.generation, visit * 2);
+  }
+
+  streamer.dispose();
+  streamer.dispose();
+  assert.equal(root.children.length, 0);
+  assert.deepEqual(releases, { instances: 10, owned: 10, far: 1, sharedGeometry: 0, material: 0, texture: 0 });
+});
+
 test('contactLight binds newly revealed materials on Canary Wharf, Wharf B1, Thames, and cell transitions', async () => {
   const { createCityUniforms } = await import('../src/cityLighting.js');
   const contacts = createContactLight(createCityUniforms());
