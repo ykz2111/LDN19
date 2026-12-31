@@ -30,9 +30,10 @@ export const BENCHMARK_VIEWS = [
 // extension work. Captured only with --districts so the benchmark stays small.
 export const DISTRICT_VIEWS = [
   'campus', 'm35', 'studio', 'campus-library', 'campus-cafe', 'campus-teaching',
+  'campus-stairs-up', 'campus-stairs-down', 'campus-lecture-entry', 'campus-lecture',
   'arena-square', 'night-arena', 'arena-foyer', 'arena-bowl',
   'outlet-front', 'night-outlet', 'outlet-arcade', 'outlet-gallery',
-  'outlet-dining', 'outlet-cinema'
+  'outlet-dining', 'outlet-cinema-lobby', 'outlet-cinema'
 ];
 
 function parseArgs(argv) {

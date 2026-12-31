@@ -90,7 +90,7 @@ assert(passengerCount(3.5,true)>waiting,'transfer walkers should appear in the o
 assert.equal(passengerCount(4,false),waiting,'no transfers through closed doors');
 console.log('Platform transfer checks passed');
 
-const {stops,floor}=await import('../src/thamesPlan.js');
+const {stops,floor,onBankPath,riverRoadAt}=await import('../src/thamesPlan.js');
 for(const {x,s} of stops){
   pop.update(.05,new THREE.Vector3(x,6,-s));
   const viewers=pop.agents.filter(a=>a.char.group.visible && a.distance<8 && a.role==='tourist');
@@ -98,6 +98,77 @@ for(const {x,s} of stops){
   for(const a of viewers)assert.equal(a.char.group.position.y,floor(a.x,a.s),`${a.role} at ${a.x.toFixed(1)},${a.s.toFixed(1)} floor ${floor(a.x,a.s)} near ${x.toFixed(1)},${s.toFixed(1)} river=${a.river} mode=${a.mode}`);
 }
 console.log('Landmark photographers grounded at each Thames stop');
+
+const riverWalkers=pop.agents.filter(a=>a.river&&a.mode==='walk');
+const riverFamilies=riverWalkers.filter(a=>a.riverKind==='family'&&a.role==='parent');
+const riverDogOwners=riverWalkers.filter(a=>a.riverKind==='dog-walker');
+assert(riverFamilies.length>=2,'families should stroll the landmark sections of the Thames Path');
+assert(riverDogOwners.length>=2,'dog walkers should use quieter Thames Path sections');
+assert(riverFamilies.every(a=>a.riverZone==='landmark'&&a.riverStop));
+assert(riverDogOwners.every(a=>a.riverZone==='quiet'));
+assert(pop.pets.some(p=>p.river&&p.owner?.river),'Thames dog walkers should have a dog on the route');
+function assertThamesWalkersSafe(){
+  for(const a of pop.agents.filter(a=>a.river)){
+    assert(onBankPath(a.x,a.s,a.riverPath),`walker left bank path: ${a.role} at ${a.x},${a.s}`);
+    assert.notEqual(floor(a.x,a.s),null,`walker entered the river: ${a.role} at ${a.x},${a.s}`);
+    assert.equal(riverRoadAt(a.x,a.s),false,`walker entered a road: ${a.role} at ${a.x},${a.s}`);
+  }
+  for(const p of pop.pets.filter(p=>p.river)){
+    assert(onBankPath(p.x,p.s,p.riverPath),`dog left bank path at ${p.x},${p.s}`);
+    assert.notEqual(floor(p.x,p.s),null,`dog entered the river at ${p.x},${p.s}`);
+    assert.equal(riverRoadAt(p.x,p.s),false,`dog entered a road at ${p.x},${p.s}`);
+  }
+}
+assertThamesWalkersSafe();
+
+const dryFamily=riverFamilies.find(a=>a.loop.some(([x,s])=>
+  Math.hypot(x-a.riverStop.x,s-a.riverStop.s)<2.5&&onBankPath(x,s,a.riverPath)&&floor(x,s)!==null&&!riverRoadAt(x,s)));
+assert(dryFamily,'a family viewpoint stop should be on a safe bank-path section');
+const familyStopIndex=dryFamily.loop.findIndex(([x,s])=>Math.hypot(x-dryFamily.riverStop.x,s-dryFamily.riverStop.s)<2.5);
+function placeFamilyAtStop(){
+  const [x,s]=dryFamily.loop[familyStopIndex];
+  dryFamily.x=x;dryFamily.s=s;dryFamily.targetIdx=familyStopIndex;
+  dryFamily.until=0;dryFamily.activity=null;dryFamily.bb=null;
+  pop._syncAgent(dryFamily);
+  return new THREE.Vector3(x+4,6,-s);
+}
+pop.update(.05,placeFamilyAtStop(),0);
+assert.equal(dryFamily.activity,'viewpoint','families should pause at dry landmark viewpoints');
+assert(dryFamily.until>pop._simTime);
+pop.update(.05,placeFamilyAtStop(),1);
+assert.equal(dryFamily.activity,null,'families should keep moving through viewpoints in rain');
+assert.equal(dryFamily.until,0);
+assert(riverWalkers.some(a=>a.riverZone==='market'&&a.riverStop),'market sections should have their own pedestrian activity');
+
+const weatherDogOwner=riverDogOwners.find(a=>{
+  const [start,end]=a.loop,mid=[(start[0]+end[0])/2,(start[1]+end[1])/2];
+  return pop._riverSafe(mid[0],mid[1],a.riverPath);
+});
+const weatherDog=pop.pets.find(p=>p.owner===weatherDogOwner);
+assert(weatherDog,'a dog walker should have a dog lead');
+const [dogStart,dogEnd]=weatherDogOwner.loop;
+const dogMidX=(dogStart[0]+dogEnd[0])/2,dogMidS=(dogStart[1]+dogEnd[1])/2;
+const dogYaw=Math.atan2(dogEnd[0]-dogStart[0],-(dogEnd[1]-dogStart[1]));
+const dogMode=weatherDogOwner.mode,dogTime=pop._simTime;
+function dogFollowDistance(rain){
+  pop._simTime=dogTime;
+  weatherDogOwner.mode='idle';weatherDogOwner.x=dogMidX;weatherDogOwner.s=dogMidS;
+  weatherDogOwner.yaw=dogYaw;weatherDogOwner.bb={rainFactor:rain};
+  weatherDog.x=dogMidX;weatherDog.s=dogMidS;weatherDog.yaw=dogYaw;
+  pop._syncAgent(weatherDogOwner);
+  pop.update(.05,new THREE.Vector3(dogMidX+4,6,-dogMidS),rain);
+  return Math.hypot(weatherDog.x-weatherDogOwner.x,weatherDog.s-weatherDogOwner.s);
+}
+const dryDogDistance=dogFollowDistance(0),wetDogDistance=dogFollowDistance(1);
+weatherDogOwner.mode=dogMode;weatherDogOwner.bb=null;pop._simTime=dogTime+.05;
+assert(wetDogDistance<dryDogDistance,'dogs should stay closer to their walkers in wet weather');
+assertThamesWalkersSafe();
+
+for(const a of riverWalkers)for(let frame=0;frame<12;frame++){
+  pop.update(.05,new THREE.Vector3(a.x+4,6,-a.s),frame<6?0:1);
+  assertThamesWalkersSafe();
+}
+console.log(`Thames population checks passed: ${riverFamilies.length} families, ${riverDogOwners.length} dog walkers, dry/rain landmark activity, bank-only routes`);
 
 // Both lanes keep moving when the camera changes floor. B1 never borrows
 // the outdoor walkers' weather poses or their street contact height.

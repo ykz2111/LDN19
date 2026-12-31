@@ -1,3 +1,5 @@
+import {WestTrips,westStops} from '../westTrips.js';
+
 import { television } from '../television.js';
 
 import {buildThames} from '../thames.js';
@@ -5,6 +7,7 @@ import {stops as riverStops, riverside, floor as riverFloor, lift as riverLift, 
 import {atWharf,mallStops,surfaceStops,walkable,floor,wharfAction,beltSpeed,gates as wharfGates,origin as wharfOrigin} from '../wharfPlan.js';
 import {buildWharf} from '../wharf.js';
 import {presentation} from '../presentation.js';
+import {tuesdayMode} from '../tuesday.js';
 import { stepWalker, stickAxes, WallIndex } from '../physics.js';
 import { Shopping, SHOPS } from '../shopping.js';
 import { shoppingMenu } from '../shoppingMenu.js';
@@ -253,6 +256,7 @@ export class BootScene extends Scene {
   this.localMap=new LocalMap(this.bicycle,open=>this.setMapOpen(open),touch,this.walls);
   this.teleport=new TeleportMenu(this.teleportDestinations(),touch,open=>this.setTeleportOpen(open),(id,destination)=>this.teleportTo(id,destination));
   this.shopping=shoppingMenu(this);
+  this.tuesday=tuesdayMode(this);
   this.presentation=presentation(this);
   this.restoreSleepSave();
   this.shopping.sync(true);
@@ -314,6 +318,7 @@ export class BootScene extends Scene {
     {id:'greenwich',group:'STREET & LANDMARKS',kind:'North Greenwich',name:'The O2 · Peninsula Square',type:'venue'},
     {id:'street-arena',group:'STREET & LANDMARKS',kind:'Landmark',name:'Arena Square · The SSE Arena, Wembley',type:'street',x:224,s:562,yaw:Math.atan2(SURVEY.ovoArena.x-224,538-562)},
     {id:'street-ldo',group:'STREET & LANDMARKS',kind:'Retail',name:'London Designer Outlet',type:'street',x:365,s:663,yaw:Math.PI},
+    ...westStops,
     ...surfaceStops.map(point=>({...point,type:'street',group:'CANARY WHARF',kind:'Isle of Dogs'})),
     ...riverStops.map(stop=>({...stop,group:stop.type==='station'?'JUBILEE · STREET ENTRANCES':'THAMES WALK',kind:stop.type==='station'?'Station entrance':'Landmark',type:'street'})),
     ...BAKER_STOPS.slice(0,-2).map(({id,name,x,s},i)=>({
@@ -368,6 +373,12 @@ export class BootScene extends Scene {
    if(this.tube?.mode!=='street')this.tube.exitToStreet();
    if(this.interiors?.active)this.leaveBuilding();
    this.game.cameraHistory.cut();
+   this.west?.close();
+   if(destination.type==='west'){
+    this.west??=new WestTrips(this);
+    this.west.start(destination);
+    return true;
+   }
    if(destination.type==='venue'){
     this.enterBuilding(destination.id);
     return true;
@@ -607,6 +618,7 @@ export class BootScene extends Scene {
  get cp(){return this.walk.cp}
  get best(){return this.walk.best?.[2]??Infinity}
  choose(free){
+  this.west?.close();
   this.world.stadium.reset();this.release();this.done=false;this.setSprint(false);
   this.free=free;this.result.hidden=true;this.buttons.forEach(b=>b.hidden=true);
   if(this.pad)this.pad.hidden=false;
@@ -647,7 +659,9 @@ export class BootScene extends Scene {
    if(tubeStop!=null&&tubeStop!==WEMBLEY_INDEX)return {label:JUB_STOPS[tubeStop]+' · Underground platforms',tubeStop};
  }
  interact(){
+  if(this.west?.active)return this.west.action();
   if(this.bicycle.mounted||this.scooters.mounted||this.traffic.mounted||this.done)return;
+   if(this.tuesday?.handleAction())return;
   if(riverLift(this.x,this.s,this.upperBridge)&&!this.interiors.active){
    this.upperBridge=!this.upperBridge;
    this.x=this.x<-14580?-14584:-14576;
@@ -703,12 +717,13 @@ export class BootScene extends Scene {
  }
  takeWestminsterLift(lift=this.interiors?.nearLift){
   if(!lift||this.done||this.bicycle.mounted||this.scooters.mounted||this.traffic.mounted)return false;
-  const stairs=lift===this.interiors.active.spec.stairs;
+  const stairs=lift.stair || lift===this.interiors.active.spec.stairs;
   const yaw=this.interiors.takeLift(lift);
   if(yaw==null)return false;
-  if(stairs)soundFootstep('tile');
+  if(lift.door)sound('doorInterior');
+  else if(stairs)soundFootstep('tile');
   else this.liftAudio();
-  this.foot=0;this.yaw=yaw;this.pitch=0.02;this.bob=0;this.release();
+  this.foot=0;this.yaw=yaw;this.pitch=lift.arrivalPitch??.02;this.bob=0;this.release();
   this.resetView();
   return true;
  }
@@ -967,10 +982,11 @@ export class BootScene extends Scene {
     this.interiors.mobile=profile.mobile;
   }
   get paused(){
-   return !!(this.done || this.presentation?.dialog.open || this.shopping?.dialog.open || this.localMap?.isOpen || this.teleport?.isOpen || this.levelMenu);
+   return !!(this.done || this.presentation?.dialog.open || this.tuesday?.isOpen || this.shopping?.dialog.open || this.localMap?.isOpen || this.teleport?.isOpen || this.levelMenu);
   }
   update(dt){
    if(this.paused)return;
+    this.tuesday?.update(dt);
    let districtDirty=false;
    const onRiver=riverside(this.x,this.s)&&!this.interiors.active&&this.tube.mode==='street';
    if(onRiver&&!this.thames){
@@ -1005,7 +1021,8 @@ export class BootScene extends Scene {
    this.festive?.update(dt,this.evening);
    this.interiors?.update(dt);
    this.seasonAudio?.update(dt,seasonalOutdoors);
-   this.seasonDecorations?.update(dt,this.game.camera,this.y||0,seasonalOutdoors&&!winter&&!room?.spec.courtyard?.campus);
+   this.seasonDecorations?.update(dt,this.game.camera,courtView?0:this.y||0,
+     seasonalOutdoors&&!winter&&!room?.spec.courtyard?.campus,shelter,coverHeight,rainFactor,this.evening);
    this.population.group.visible=zone==='street';
    if(this.population.group.visible)this.population.update(dt,this.game.camera.position,rainFactor,this.traffic.items,this.game.camera,inEstate?this.y:0,this.estate?.elapsed??0);
    const env=this.root.userData.environment??={};this.root.userData.environment=env;
@@ -1097,6 +1114,7 @@ export class BootScene extends Scene {
   if(this.teleport?.isOpen)return;if(this.localMap?.isOpen){this.localMap.update(this.x,this.s,this.yaw,false,this.y);return}if(this.done){this.syncNavigation();return}
   const running=this.sprinting;
   const inside=!!this.interiors.active;
+  if(this.west?.active)return this.west.update(dt,a,b);
   if(!inside&&this.tube.update(dt,a,b)){this.walk.practice=true;return}
   let cam=this.game.camera;
   if(inside){
@@ -1133,7 +1151,12 @@ export class BootScene extends Scene {
     hide(this.tip,this.touch);
    }else{
     const floor=this.interiors.campusStop;
-    if(floor)this.showRoute(floor.tag,title,floor.hint);
+    if(floor){
+      const onStairs=spec.stairwell?.flightAt(this.interiors.x,this.interiors.s);
+      const hint=onStairs?'Use the door at the half-landing':
+        spec.lecture && this.interiors.s>spec.lecture.front?'Lifts and stairs beyond the seminars':floor.hint;
+      this.showRoute(floor.tag,title,hint);
+     }
     else this.showRoute(spec.tag,title,spec.tourTitle||spec.representative?spec.note:this.free?'Free walk':time(this.t));
     if(!spec.suite){
      if(spec.id==='greenwich')text(this.tip,this.interiors.s<=18
@@ -1303,5 +1326,5 @@ export class BootScene extends Scene {
    this.world?.renderParkReflection(camera,this.root.userData.environment,extraHidden);
   }
  }
- dispose(){this.npcChatter?.dispose();this.captionToast?.dispose();this.radioToast?.dispose();silenceTubeAudio();this.shopping?.dispose();this.presentation?.dispose();this.thames?.dispose();this.estate?.dispose?.();this.world?.dispose?.();this.world?.stadium.dispose();radioDispose();soundDispose();this.seasonAudio?.dispose();this.ctrl.abort();this.interiors?.dispose();this.teleport?.dispose();this.localMap?.dispose();this.bicycle?.dispose();this.scooters?.dispose();clearHUD();if(this.surfaces)this.surfaces.dispose()}
+ dispose(){this.npcChatter?.dispose();this.captionToast?.dispose();this.radioToast?.dispose();silenceTubeAudio();this.shopping?.dispose();this.tuesday?.dispose();this.presentation?.dispose();this.thames?.dispose();this.estate?.dispose?.();this.world?.dispose?.();this.world?.stadium.dispose();radioDispose();soundDispose();this.seasonAudio?.dispose();this.ctrl.abort();this.interiors?.dispose();this.teleport?.dispose();this.localMap?.dispose();this.bicycle?.dispose();this.scooters?.dispose();clearHUD();if(this.surfaces)this.surfaces.dispose()}
 }

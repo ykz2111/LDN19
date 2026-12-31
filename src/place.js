@@ -19,7 +19,7 @@ export function classifyPlace({x,s,y,interiors,tube}) {
   const roof = courtView || covered ? null : nearestOverheadShelter(x,s,y);
   return {room,courtView,plaza,lightContext,zone,inEstate,covered,
     mallBlend:depth*depth*(3-2*depth), outdoor:street && !room && !covered,
-    seasonalOutdoors:street && (!room || courtView),
+    seasonalOutdoors:street && !covered && (!room || courtView),
     shelter:courtView ? room.spec.courtyard.shelter : covered ? [x,-s,220,220] : roof.rect,
     coverHeight:courtView ? (room.spec.courtyard.coverHeight ?? 1e6) : covered ? -.36 : roof.ceilingY};
 }

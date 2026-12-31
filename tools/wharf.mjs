@@ -166,6 +166,10 @@ assert.equal(streamedRoot.children.length, 0, 'Canary Wharf cells should unload 
 // transparent recessed lobby glazing, warm night glow, canopy light spill and
 // the podium base on all four tower faces.
 const lobbyGlass=estate.group.getObjectByName('arch:glass');
+// On the south façade the exterior face is closer than the reception desk.
+const lobbyRay=new T.Raycaster(new T.Vector3(2,1.65,-origin-25),new T.Vector3(0,0,1));
+assert(Math.abs(lobbyRay.intersectObject(lobbyGlass,false)[0].point.z+origin+17.48)<.001,
+  'First hit must be the outer skin, not the back of the lobby glass');
 const lobbyWarm=estate.group.getObjectByName('arch:window-warm');
 assert(lobbyGlass?.isMesh && lobbyGlass.material.transparent && lobbyGlass.material.opacity<.8,
   'Recessed tower lobbies need transparent glazing');

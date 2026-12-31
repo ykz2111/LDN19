@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { attachRelief, configurePhotoAnisotropy, photoFinish } from './photoSurfaces.js';
 import { setCanvasAnisotropy } from './interiorKit.js';
 import { readPreference } from './quality.js';
+import { createRoomMaps } from './windowRooms.js';
 
 export const promenadeTextureSize = (mobile, preference, maxSize) =>
   mobile ? 512 : preference === 'cinematic' && maxSize >= 4096 ? 4096 : 1024;
@@ -1118,6 +1119,17 @@ export function createSurfaces(renderer) {
 
   const brushed = pair(metalTexture('#9aa1a8', 45), { repeat: 1, normal: 0.5, anisotropyScale: 0.5 });
   register('metal-bright', { ...brushed, roughness: 0.28, metalness: 1.0, envMapIntensity: 1.4 });
+
+  // Compiled windows have a UV rectangle per opening. Do not feed this atlas
+  // to generic shopfronts or the LED strips sharing the old window slots.
+  const rooms = createRoomMaps(lite, anisotropy);
+  textures.push(rooms.day, rooms.night);
+  const pane = { map: rooms.day, vertexColors: true, roughness: .12, metalness: 0 };
+  register('room-glass', { ...pane, name: 'room-glass' });
+  for (const [name, emissive] of [['room-window-warm', 0xffe6c6], ['room-window-cool', 0xc6deff]]) {
+    register(name, { ...pane, name, emissive, emissiveMap: rooms.night,
+      emissiveIntensity: 0, visible: false, polygonOffset: true, polygonOffsetUnits: -1 });
+  }
 
   const glass = pair(glassTexture(), { repeat: 1, normal: 0, rough: false });
   register('glass', {

@@ -165,6 +165,7 @@ test('place distinguishes deck cover, courtyard exposure and plaza lighting', as
   player.y = -1.01;
   assert.equal(classifyPlace(player).covered, true);
   assert.equal(classifyPlace(player).outdoor, false);
+  assert.equal(classifyPlace(player).seasonalOutdoors, false);
   player.interiors = { active:{spec:{courtyard:{shelter:[1,2,3,4]}}}, inCourtyard:true };
   const court = classifyPlace(player);
   assert.equal(court.seasonalOutdoors, true);
@@ -174,4 +175,48 @@ test('place distinguishes deck cover, courtyard exposure and plaza lighting', as
   const plaza = classifyPlace(player);
   assert.equal(plaza.zone,'plaza');
   assert.equal(plaza.lightContext,'street');
+});
+
+
+
+test('seasonal fall stays in world space, outside canopies and clear of the lens', async () => {
+  const {createSeasonalDecorations} = await import('../src/seasonalDecorations.js');
+  const root = new THREE.Group(), camera = new THREE.PerspectiveCamera();
+  camera.position.set(0, 1.68, -4061.5);
+  const field = createSeasonalDecorations(root, {state:{leafFall:1, petalFall:1}});
+  const meshes = root.children[0].children;
+  const matrix = new THREE.Matrix4(), pos = new THREE.Vector3();
+  const snapshot = () => meshes.flatMap(mesh => Array.from({length:mesh.count}, (_, i) => {
+    mesh.getMatrixAt(i, matrix);
+    return pos.setFromMatrixPosition(matrix).clone();
+  }));
+  field.update(0, camera, 0, true);
+  const before = snapshot();
+  camera.position.x += .5;
+  field.update(0, camera, 0, true);
+  const next = snapshot();
+  let stable = 0;
+  before.forEach((point,i) => {
+    if (point.distanceTo(camera.position) < 7) {
+      assert(point.distanceTo(next[i]) < .001, 'camera motion must not drag particles');
+      stable++;
+    }
+  });
+  assert(stable > 15);
+  const {rect, ceilingY} = nearestOverheadShelter(0,4061.5);
+  let outside = 0;
+  for (let n=0; n<120; n++) {
+    field.update(1/30, camera, 0, true, rect, ceilingY);
+    for (const mesh of meshes) for (let i=0; i<mesh.count; i++) {
+      mesh.getMatrixAt(i, matrix);
+      if (matrix.getMaxScaleOnAxis() < .0001) continue;
+      pos.setFromMatrixPosition(matrix);
+      assert(pos.distanceTo(camera.position) > .75);
+      assert(!isUnderOverheadShelter(pos.x, pos.y, -pos.z));
+      outside++;
+    }
+  }
+  assert(outside>100);
+  field.update(1/60, camera, -5, false);
+  assert(meshes.every(mesh=>!mesh.visible));
 });

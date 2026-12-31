@@ -613,13 +613,18 @@ const VIEWS = [
   { id: 'campus-library', type:'teleport', dest:'campus-1-interior', pose:[-2.3,23.5,-1.47,-.08] },
   { id: 'campus-cafe', type:'teleport', dest:'campus-2-interior', pose:[8.35,18.8,0,-.12] },
   { id: 'campus-teaching', type:'teleport', dest:'campus-3-interior', pose:[1.2,7.8,1.48,-.08] },
+  { id: 'campus-stairs-up', type:'teleport', dest:'campus-1-interior', pose:[1.2,2,Math.PI/2,.04] },
+  { id: 'campus-stairs-down', type:'teleport', dest:'campus-2-interior', pose:[-4.1,2,-Math.PI/2,-.53] },
+  { id: 'campus-lecture-entry', type:'teleport', dest:'campus-3-interior', pose:[0,26,0,.03] },
+  { id: 'campus-lecture', type:'teleport', dest:'campus-3-interior', pose:[0,32.4,0,-.08] },
   // District route and interior audit views (campus 1F-3F, arena, outlet, cinema).
   { id: 'arena-foyer', label: 'SSE Arena foyer (estimated)', type:'teleport', dest:'wembley-arena-interior', pose:[0,3,0,.02] },
   { id: 'arena-bowl', label: 'SSE Arena auditorium (estimated)', type:'teleport', dest:'wembley-arena-interior', room:'wembley-arena-bowl', pose:[0,4,0,.06] },
   { id: 'outlet-arcade', label: 'LDO ground arcade (estimated)', type:'teleport', dest:'outlet-arcade-interior', pose:[0,10,0,.02] },
   { id: 'outlet-gallery', label: 'LDO upper gallery (estimated)', type:'teleport', dest:'outlet-arcade-interior', room:'outlet-gallery', pose:[0,9,0,.02] },
   { id: 'outlet-dining', label: 'LDO dining terrace (estimated)', type:'teleport', dest:'outlet-arcade-interior', room:'outlet-dining', pose:[0,12,0,.02] },
-  { id: 'outlet-cinema', label: 'LDO Level 4 cinema (estimated)', type:'teleport', dest:'outlet-arcade-interior', room:'outlet-cinema', pose:[0,3.5,0,.04] },
+  { id: 'outlet-cinema-lobby', label: 'LDO Level 4 cinema lobby & concessions (estimated)', type:'teleport', dest:'outlet-arcade-interior', room:'outlet-cinema-lobby', pose:[0,8,0,.02] },
+  { id: 'outlet-cinema', label: 'LDO Level 4 cinema auditorium (estimated)', type:'teleport', dest:'outlet-arcade-interior', room:'outlet-cinema', pose:[0,3.5,0,.04] },
   { id: 'studio', type:'teleport', dest:'westminster-studio-interior', pose:[0,1.8,-.25,.17], compare:true },
   { id: 'lab', type:'teleport', dest:'westminster-studio-interior', pose:[15,5,.82,-.06] },
   { id: 'gallery', type:'teleport', dest:'westminster-studio-interior', pose:[-10.2,12.5,1.94,-.24,3.6] },
@@ -1193,6 +1198,23 @@ async function main() {
         check('campus-directory',groundCurrent && gallery && /Computer gallery/.test(current()),
           'Directory reports the current landing, including the 5F deck.');
         s.levelMenu?.close();
+        s.teleportTo('campus-1-interior');
+        const crossStairs=(direction,code,button)=>{
+          rooms.walkRoom(10*direction,0);
+          if(!rooms.nearLift?.stair || rooms.nearLift.code!==code)return false;
+          if(button)s.liftButton.click();
+          else for(const event of ['keydown','keyup'])window.dispatchEvent(new KeyboardEvent(event,{code:'KeyE',bubbles:true}));
+          if(rooms.campusStop?.code!==code || rooms.nearLift || s.levelMenu)return false;
+          rooms.walkRoom(-rooms.x,0);
+          return rooms.floorY===0 && rooms.nearLift?.group==='campus';
+        };
+        const climbed=crossStairs(1,'2F',false) && crossStairs(1,'3F',true);
+        rooms.walkRoom(0,34);
+        const lecture=rooms.currentZone==='Lecture room' && rooms.s>35.9;
+        rooms.walkRoom(0,2-rooms.s);
+        const descended=crossStairs(-1,'2F',true) && crossStairs(-1,'1F',false);
+        check('campus-stairs-lecture',climbed && lecture && descended,
+          'Both stair doors work by key and arrow, the lecture aisle returns to the lifts.');
         s.teleportTo('westminster-interior');rooms.walkRoom(0,14);
       }
       const studio = foyer && s.takeWestminsterLift() && rooms.activeId === 'westminster-studio';

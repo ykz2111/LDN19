@@ -32,7 +32,16 @@ export function baseRoom(spec, surfaces, options = {}) {
     color: options.ceiling ?? 0xe8e4dc, roughness: 0.96, metalness: 0, envMapIntensity: 0.2
   });
 
-  kit.box(floor, 0, -0.05, d / 2, w, 0.1, d);
+  // Split the slab around a descending stair instead of drawing treads
+  // underneath an unbroken floor. All strips share the same finish batch.
+  if (options.floorOpening) {
+    const {x0,x1,s0,s1} = options.floorOpening;
+    const slab = (a,b,c,e) => kit.box(floor, (a+b)/2, -.05, (c+e)/2, b-a, .1, e-c);
+    slab(-w/2, w/2, 0, s0);
+    slab(-w/2, x0, s0, s1);
+    slab(x1, w/2, s0, s1);
+    slab(-w/2, w/2, s1, d);
+  } else kit.box(floor, 0, -0.05, d / 2, w, 0.1, d);
   kit.box(ceiling, 0, h + 0.05, d / 2, w, 0.1, d);
   kit.box(wall, -(w / 2 + 0.1), h / 2, d / 2, 0.2, h, d);
   kit.box(wall, w / 2 + 0.1, h / 2, d / 2, 0.2, h, d);

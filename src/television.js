@@ -160,10 +160,15 @@ export function television(camera,signal){
   caption.hidden=!active||!clip;
   if(clip)text(caption,`${clip.speaker} · ${clip.text}`);
  }
+ let playRequest=0;
  function startAudio(){
+  const request=++playRequest;
   playing=true;syncControls();syncCaption();
   const result=audio.play();
-  result?.catch?.(()=>{playing=false;syncControls();});
+  result?.catch?.(()=>{
+   if(request!==playRequest||!playing)return;
+   playing=false;syncControls();
+  });
  }
  function selectLine(index,autoPlay){
   const clip=currentShow().clips[index];

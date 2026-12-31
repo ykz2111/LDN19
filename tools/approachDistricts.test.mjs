@@ -56,8 +56,8 @@ test('post-2019 masterplan records are never used as 2019 built fabric', () => {
   for (const id of ['cw-masterplan', 'cw-181604-2020', 'cw-dockside-2021', 'tfl-elizabeth-bond-2022']) {
     assert.equal(APPROACH_SOURCES[id].proves2019, 'no', id);
   }
-  for (const b of APPROACH_BUILDINGS) {
-    for (const id of b.sources) assert.ok(!['cw-masterplan', 'cw-181604-2020', 'cw-dockside-2021'].includes(id), `${b.id} cites ${id}`);
+  for (const id of approachSourceIdsUsed()) {
+    assert.notEqual(APPROACH_SOURCES[id].proves2019, 'no', `context-only source used for 2019 features: ${id}`);
   }
   const bond = APPROACH_ENTRANCES.bond;
   assert.equal(bond.open.length, 6, 'Bond Street has six 2019 Underground entrances recorded');

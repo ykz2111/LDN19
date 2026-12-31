@@ -243,6 +243,23 @@ tvAudio.currentTime=2.35;controls[1].click();
 assert.equal(tvAudio.paused,true);assert.equal(tvAudio.currentTime,2.35);
 controls[1].click();assert.equal(tvAudio.paused,false);assert.equal(tvAudio.currentTime,2.35);
 controls[2].click();assert.equal(tvAudio.src,TELEVISION_CHANNELS[1].clips[0].clip);assert.equal(tvAudio.paused,false);
+// A source replacement can reject the previous play after the next one starts.
+const originalPlay=tvAudio.play;
+let rejectOld;
+tvAudio.play=()=>new Promise((resolve,reject)=>{rejectOld=reject;});
+controls[2].click();
+tvAudio.play=originalPlay;
+controls[2].click();
+rejectOld(new Error('interrupted by channel switch'));
+await Promise.resolve();
+assert.equal(controls[1].title,'Pause television');
+for(const clip of TELEVISION_CHANNELS[0].clips){
+  assert.equal(tvAudio.src,clip.clip);
+  tvAudio.dispatchEvent(new Event('ended'));
+}
+assert.equal(controls[1].title,'Play television');
+controls[1].click();
+assert.equal(tvAudio.src,TELEVISION_CHANNELS[0].clips[0].clip);
 assert.equal(updateTv(0,tvRoom,true,{}),false);assert.equal(tvAudio.paused,true);
 tvSignal.abort();
 

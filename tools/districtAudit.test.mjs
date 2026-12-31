@@ -66,9 +66,9 @@ test('arena foyer and bowl round-trip through the lift with a lit central aisle'
   assert.deepEqual(i.leave(),pose);
 });
 
-test('outlet arcade, gallery, dining and cinema loop by lift and both escalator lanes',()=>{
+test('outlet arcade, gallery, dining and cinema lobby loop by lift and both escalator lanes',()=>{
   const stops=levelTargets('outlet');
-  assert.deepEqual(stops.map(s=>s.target),['outlet-arcade','outlet-gallery','outlet-dining','outlet-cinema']);
+  assert.deepEqual(stops.map(s=>s.target),['outlet-arcade','outlet-gallery','outlet-dining','outlet-cinema-lobby']);
   const door=DOORS.find(d=>d.id==='outlet-arcade');
   assert(door,'outlet street portal missing');
   const i=manager();i.enter('outlet-arcade',door.x,door.s,0);
@@ -101,14 +101,54 @@ test('outlet arcade, gallery, dining and cinema loop by lift and both escalator 
   assert.deepEqual(i.leave(),pose);
 });
 
-test('cinema auditorium keeps a clear lit aisle and named entry threshold',()=>{
-  const room=buildPublicRoom('outlet-cinema',surfaces,PUBLIC_ROOMS['outlet-cinema']);
+test('cinema lobby, concessions and auditorium complete the full visit back to the street',()=>{
+  const lobbySpec=PUBLIC_ROOMS['outlet-cinema-lobby'], auditoriumSpec=PUBLIC_ROOMS['outlet-cinema'];
+  assert.equal(lobbySpec.lift?.group,'outlet','cinema lobby must carry the Level 4 lift');
+  assert.equal(auditoriumSpec.lift,null,'auditorium is entered through the lobby, not a lift bank');
+  assert(lobbySpec.links.some(link=>link.target==='outlet-cinema'),'lobby does not open onto the auditorium');
+  assert.equal(auditoriumSpec.links.length,1,'auditorium should have one return doorway to the lobby');
+  assert.equal(auditoriumSpec.links[0].target,'outlet-cinema-lobby');
+
+  const room=buildPublicRoom('outlet-cinema',surfaces,auditoriumSpec);
   assert.equal(room.aisleCirculation,true);
-  const i=manager();i.active=room;i.floorY=0;
-  for(let s=1.1;s<=10;s+=0.25)assert(i.walkable(0,s),`cinema central aisle blocked at s=${s}`);
+  const check=manager();check.active=room;check.floorY=0;
+  for(let s=1.1;s<=10;s+=0.25)assert(check.walkable(0,s),`cinema central aisle blocked at s=${s}`);
   assert(!room.obstacles.some(([x0,x1,s0,s1])=>x0<0.8&&x1>-0.8&&s0<10&&s1>1.2),'cinema seating intrudes into the central aisle');
-  assert.equal(PUBLIC_ROOMS['outlet-cinema'].links.length,1,'cinema should retain its single accessible return link');
-  assert.equal(PUBLIC_ROOMS['outlet-cinema'].links[0].target,'outlet-dining');
+
+  const lobby=buildPublicRoom('outlet-cinema-lobby',surfaces,lobbySpec);
+  assert.equal(lobby.threshold,true);
+  assert(lobby.obstacles.some(([x0,x1,s0,s1])=>x0<5.5&&x1>9.5&&s0<24.5&&s1>22.5),'concessions counter missing from the lobby');
+  assert(lobby.obstacles.some(([x0,x1,s0,s1])=>x0<-12&&x1<-7&&s0<9.5&&s1>9),'box office desk missing from the lobby');
+
+  const door=DOORS.find(d=>d.id==='outlet-arcade');
+  const i=manager();i.enter('outlet-arcade',door.x,door.s,0);
+  const pose={...i.streetPose};
+  i.takeLift(levelTargets('outlet').find(stop=>stop.target==='outlet-cinema-lobby'));
+  assert.equal(i.activeId,'outlet-cinema-lobby');
+  assert.equal(i.nearLift?.group,'outlet');
+  assert(i.walkable(i.x,i.s),'Blocked cinema lobby landing');
+
+  // Walk the lobby promenade to the Screen 1 doorway and enter the auditorium.
+  i.walkRoom(0,25.6-i.s);i.walkRoom(-8.2,0);
+  assert.equal(i.nearLift?.target,'outlet-cinema','Screen 1 doorway does not open the auditorium');
+  assert.equal(i.nearLift.door,true,'Screen 1 doorway should sound as a door');
+  assert.equal(i.takeLift(),0);
+  assert.equal(i.activeId,'outlet-cinema');
+  assert.equal(i.nearLift,null,'Auditorium arrival should stand clear of the return doorway');
+  for(let s=1.1;s<=10;s+=0.25)assert(i.walkable(0,s),`cinema aisle blocked after entry at s=${s}`);
+
+  // Return through the doorway and the lobby lift to the arcade and street.
+  i.walkRoom(0,1.9-i.s);
+  assert.equal(i.nearLift?.target,'outlet-cinema-lobby','auditorium has no return doorway to the lobby');
+  assert.equal(i.nearLift.door,true);
+  assert.equal(i.takeLift(),Math.PI);
+  assert.equal(i.activeId,'outlet-cinema-lobby');
+  assert(i.walkable(i.x,i.s),'cinema lobby return point is blocked');
+  i.walkRoom(-i.x,0);i.walkRoom(0,2-i.s);
+  assert.equal(i.nearLift?.group,'outlet','cinema lobby has no accessible lift return');
+  i.takeLift(levelTargets('outlet').find(stop=>stop.target==='outlet-arcade'));
+  assert.equal(i.activeId,'outlet-arcade');
+  assert.deepEqual(i.leave(),pose);
 });
 
 test('all four original outlet shopfront interiors remain reachable and return to the forecourt',()=>{
@@ -142,7 +182,10 @@ test('campus floors 1F-3F retain thresholds, lift returns and recorded room zone
     ['westminster-print',[[-9,12,'Print & model making'],[9,12,'CAT Lab']]],
     ['westminster-library',[[-9,24,'Quiet study'],[9,24,'Group study'],[10,10,'Library stacks']]],
     ['westminster-food',[[-8,17.1,'Student common room'],[8,17.1,'Marylebone café']]],
-    ['westminster-teaching',[8,17,26].flatMap((s,n)=>[[-10.4,s,'Seminar A'+(n+1)],[10.4,s,'Seminar B'+(n+1)]])]
+    ['westminster-teaching',[
+      ...[8,17,26].flatMap((s,n)=>[[-10.4,s,'Seminar A'+(n+1)],[10.4,s,'Seminar B'+(n+1)]]),
+      [0,36,'Lecture room']
+    ]]
   ]){
     const room=i.room(id);
     assert.equal(room.threshold,true,`${id} threshold missing`);

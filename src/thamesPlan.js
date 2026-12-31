@@ -110,6 +110,42 @@ function contains(line,e,n){
  const x=e-line.x,z=n-line.z,along=x*line.dx+z*line.dz;
  return along>=-.01 && along<=line.L+.01 && Math.abs(x*line.dz-z*line.dx)<line.width;
 }
+
+function distanceToSegmentSq(x,z,[ax,az],[bx,bz]){
+ const dx=bx-ax,dz=bz-az,len=dx*dx+dz*dz;
+ const t=len?Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/len)):0;
+ return (x-ax-dx*t)**2+(z-az-dz*t)**2;
+}
+
+const roadSegments=streets.flatMap(({points,width=6,name})=>points.slice(1).map((b,i)=>{
+ const a=points[i];
+ return {a,b,width,name,minX:Math.min(a[0],b[0]),maxX:Math.max(a[0],b[0]),minZ:Math.min(a[1],b[1]),maxZ:Math.max(a[1],b[1])};
+}));
+
+// Keep Thames pedestrians inside the authored bank-path corridor, not merely
+// on any surface the broad player floor function also accepts.
+export function onBankPath(x,s,points,radius=2.8){
+ if(!Number.isFinite(x)||!Number.isFinite(s)||!points||points.length<2)return false;
+ let best=Infinity;
+ for(let i=1;i<points.length;i++){
+  const d=distanceToSegmentSq(x,s,points[i-1],points[i]);
+  if(d<best)best=d;
+ }
+ return best<=radius*radius;
+}
+
+// Street center-lines are authored in local east/north metres; their width is
+// the same half-width used by floor() when it builds street collision lanes.
+export function riverRoadAt(x,s,clearance=.75){
+ const e=-11000-x,n=s-6800;
+ for(const road of roadSegments){
+  const radius=road.width+clearance;
+  if(e<road.minX-radius||e>road.maxX+radius||n<road.minZ-radius||n>road.maxZ+radius)continue;
+  if(distanceToSegmentSq(e,n,road.a,road.b)<radius*radius)return true;
+ }
+ return false;
+}
+
 export function riverPlace(x,s){
  const e=-11000-x,n=s-6800;
  let near=null, distance=60;

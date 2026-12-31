@@ -263,7 +263,7 @@ export class Interiors {
     if (room !== this.occupied) {
       this.activity?.dispose();
       this.occupied = room;
-      this.activity = roomActivity(this.activeId, room);
+      this.activity = roomActivity(this.activeId, room, this.campusVisit);
       this.activity?.update(0,this.x,this.s,this.mobile);
       this.elapsed = 0;
     }
@@ -424,7 +424,8 @@ export class Interiors {
   }
 
   get campusStop(){
-    return this.active?.spec.lift?.group==='campus'?campusLevel(this.activeId,this.floorY):null;
+    const spec=this.active?.spec;
+    return spec?.lift?.group==='campus'?campusLevel(this.activeId,spec.stairwell?0:this.floorY):null;
   }
 
   get currentZone() {
@@ -655,7 +656,10 @@ export class Interiors {
       if (this.active.floorAt) {
         const y = this.active.floorAt(x,s,this.floorY);
         if (!Number.isFinite(y) || Math.abs(y-this.floorY) > .09) return false;
-        if (y > 0) return true;
+        // The studio gallery and escalators pass over ground-floor fittings.
+        // Enclosed campus flights have their own footprint: walls and landing
+        // stops apply at every height, including the raised half-flight.
+        if (y > 0 && !spec.stairwell) return true;
       }
       return !this.blocked(x, s);
     }

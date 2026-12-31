@@ -14,6 +14,7 @@ import {
 } from './vegetation.js';
 import { metricBoxes, groundContacts } from './surfaceBoxes.js';
 import { KitMeshWriter, emitCompiledArchitecture } from './proceduralArchitecture.js';
+import { roomUV } from './windowRooms.js';
 import { WATER_PRESETS, createWaterMaterial, createPlanarReflector } from './waterOptics.js';
 import { createCellStreamer } from './districtCells.js';
 import { createHeroProp, heroTemplate } from './heroProps.js';
@@ -175,7 +176,7 @@ export function buildWharf(surfaces = null, renderer = null) {
   const blocks = [];
   const structure = [];
   const lights = [];
-  const towerWindows = [];
+  const towerWindows = new KitMeshWriter();
   const streetPaving = [];
   const mallPaving = [];
   const contactRings = [];
@@ -199,9 +200,6 @@ export function buildWharf(surfaces = null, renderer = null) {
 
   function box(x, y, z, w, h, d, color, lit = false) {
     (lit ? lights : blocks).push([x, y, -z, w, h, d, color]);
-  }
-  function towerBox(x, y, z, w, h, d, color) {
-    towerWindows.push([x, y, -z, w, h, d, color]);
   }
   // One opaque caster batch for towers, lift shafts, and warehouse cores (<= 64).
   function structuralBox(x, y, z, w, h, d, color) {

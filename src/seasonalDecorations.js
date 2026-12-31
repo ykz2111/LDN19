@@ -69,27 +69,39 @@ function particleField(parent, count, geometry, palette, seed, baseSize, fallRat
   return { mesh, items, random, dummy, baseSize, maxCount: count };
 }
 
-function updateField(field, dt, camera, ground, elapsed, intensity, petals = false) {
-  const { mesh, items, random, dummy, baseSize, maxCount } = field;
-  const activeCount = Math.max(0, Math.min(maxCount, Math.round(maxCount * intensity)));
-  mesh.count = activeCount;
-  mesh.material.opacity = Math.min(0.9, 0.35 + 0.55 * intensity);
-  const cameraPosition = camera.position;
-  for (let i = 0; i < activeCount; i++) {
+// Select the nearest copy of an 18 m periodic wind field. The camera only
+// determines which copy is visible; it never contributes to its velocity.
+const wrap = (p, eye) => p - 18 * Math.round((p - eye) / 18);
+const smooth = THREE.MathUtils.smoothstep;
+
+function updateField(field, camera, ground, elapsed, intensity, shelter, ceiling, evening) {
+  const { mesh, items, dummy, baseSize, maxCount } = field;
+  const density = Math.min(1, intensity) * maxCount;
+  mesh.count = Math.ceil(density);
+  mesh.material.opacity = Math.min(.9, .4 + .55 * intensity);
+  mesh.material.color.setScalar(evening ? .22 : 1);
+  const eye = camera.position;
+  for (let i = 0; i < mesh.count; i++) {
     const item = items[i];
-    item.height -= dt * item.fall;
-    item.x += dt * (item.drift + Math.sin(elapsed * 0.6 + item.angle) * (petals ? 0.13 : 0.2));
-    item.z += dt * Math.cos(elapsed * 0.45 + item.angle) * (petals ? 0.11 : 0.16);
-    if (item.height < 0.24 || Math.abs(item.x) > 10 || Math.abs(item.z) > 10) {
-      item.x = (random() - 0.5) * 18;
-      item.z = (random() - 0.5) * 18;
-      item.height = 4.2 + random() * 4.5;
-      item.angle = random() * Math.PI * 2;
-      item.spin = (random() - 0.5) * 2.8;
+    const phase = elapsed * .95 + item.angle;
+    const flutter = Math.sin(phase * 2.3);
+    const x = wrap(item.x + (.32 + item.drift) * elapsed + .28 * Math.sin(phase), eye.x);
+    const z = wrap(item.z + .54 * elapsed + .34 * Math.cos(phase * .73), eye.z);
+    const h = THREE.MathUtils.euclideanModulo(item.height - elapsed * item.fall, 8);
+    // Keep an airborne leaf at its release elevation when stepping off a kerb.
+    if (item.floor == null || h > item.lastHeight || Math.abs(ground - item.floor) > 1.5) item.floor = ground;
+    item.lastHeight = h;
+    const y = item.floor + h + .07 * flutter;
+    dummy.position.set(x, y, z);
+    dummy.rotation.set(1.05 + flutter * .6, phase * .75, item.angle + item.spin * elapsed);
+    let weight = Math.min(1, density - i) * smooth(y - ground, .09, .65) * (1 - smooth(h, 6.8, 8));
+    weight *= 1 - smooth(Math.max(Math.abs(x - eye.x), Math.abs(z - eye.z)), 7, 9);
+    weight *= smooth(dummy.position.distanceToSquared(eye), 1, 5);
+    if (shelter) {
+      const outside = Math.max(Math.abs(x - shelter[0]) - shelter[2], Math.abs(z - shelter[1]) - shelter[3], y - ceiling);
+      weight *= smooth(outside, .07, .55);
     }
-    dummy.position.set(cameraPosition.x + item.x, ground + item.height, cameraPosition.z + item.z);
-    dummy.rotation.set(item.angle + elapsed * 0.15, item.spin + elapsed * 0.12, item.angle + item.spin * elapsed);
-    dummy.scale.setScalar(baseSize * item.size);
+    dummy.scale.setScalar(baseSize * item.size * weight);
     dummy.updateMatrix();
     mesh.setMatrixAt(i, dummy.matrix);
   }

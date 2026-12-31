@@ -36,6 +36,10 @@ const placements = {
   'outlet-arcade':[['tourist',4,15,half],['parent',-4,29,-half]],
   'outlet-gallery':[['tourist',-4,8,-half],['student',4,34,half]],
   'outlet-dining':[['student',5,8.3,0,.56],['employee',9,40.5,0]],
+  'outlet-cinema-lobby':[
+    ['employee',7.4,25.5,0],['parent',7.9,21.9,Math.PI],['student',6.4,21.9,Math.PI],
+    ['employee',-10.4,10.6,0],['tourist',-10.1,7.9,Math.PI],['student',-12.6,17.2,half]
+  ],
   'outlet-cinema':[['employee',-4,5,0]],
   ambika: [
     ['tourist',-3.3,4.32,3.04],['teacher',5.73,10.6,-2.36],
@@ -73,8 +77,13 @@ function shoppers({spec,obstacles}) {
   return people;
 }
 
-export function roomActivity(id,room) {
-  const layout = placements[id] ?? (['sainsburys','quadrant','lidl','outlet-gap','market','butlers'].includes(id) ? shoppers(room) : []);
+export function roomActivity(id,room,visit) {
+  let layout = placements[id] ?? (['sainsburys','quadrant','lidl','outlet-gap','market','butlers'].includes(id) ? shoppers(room) : []);
+  if(visit?.room===id){
+    // Reserve existing chairs, replacing (not stacking on) their usual occupants.
+    layout=layout.filter(([,x,s])=>!visit.friends.some(([fx,fs])=>x===fx && Math.abs(s-fs)<.01));
+    visit.friends.forEach(([x,s,yaw],i)=>layout.push(['student',x,s,yaw,.56,'classmate',i]));
+  }
   if (!layout.length) return;
   let seed = 43;
   for (const ch of id) seed = (Math.imul(seed,31)+ch.charCodeAt(0))>>>0;

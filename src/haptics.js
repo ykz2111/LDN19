@@ -34,7 +34,9 @@ export const HAPTICS = {
 
   charge: { curves: [{ parameter: 'intensity', points: [{ time: 0, value: 0.1 }, { time: 0.6, value: 1 }, { time: 0.8, value: 0 }], time: 0 }], events: [{ duration: 0.8, intensity: 0.4, sharpness: 0.3, time: 0, type: 'continuous' }] },
 
-  checkout: { events: [{ intensity: 0.44, sharpness: 0.54, time: 0, type: 'transient' }, { intensity: 0.77, sharpness: 0.9, time: 0.085, type: 'transient' }] }
+  checkout: { events: [{ intensity: 0.44, sharpness: 0.54, time: 0, type: 'transient' }, { intensity: 0.77, sharpness: 0.9, time: 0.085, type: 'transient' }] },
+
+  groupMessage: { events: [{ attackTime: 0.01, duration: 0.072, intensity: 0.4, releaseTime: 0.021, sharpness: 0.28, time: 0, type: 'continuous' }, { duration: 0.077, intensity: 0.32, releaseTime: 0.03, sharpness: 0.35, time: 0.148, type: 'continuous' }] }
 };
 
 const channel =

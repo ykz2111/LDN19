@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import {baseRoom,finishRoom,ceilingLight,doormat} from './roomBase.js';
 import {plaque,fabricationLab} from './campus.js';
+import {plant,canvasTexture,fitText} from './interiorKit.js';
 import {campusLevel,escalatorFloor,onTread} from './publicAccessPlan.js';
+import {campusStairs,lectureRoom} from './campusFloors.js';
 import {campusModel} from '../assets/meshes/campus.js';
 import {createHeroProp,heroTemplate} from './heroProps.js';
 
@@ -70,7 +72,9 @@ function entryThreshold(k,spec,level){
   const group=spec.lift?.group;
   const title=level?`${level.code} · ${level.name}`
     :group==='arena'?(spec.kind==='arena'?'SSE ARENA · AUDITORIUM':'SSE ARENA · FOYER')
-    :group==='outlet'?(spec.kind==='cinema'?'LEVEL 4 · CINEMA':spec.kind==='food'?'OUTLET · DINING TERRACE':'OUTLET · SHOPPING')
+    :group==='outlet'?(spec.kind==='cinema'?'LEVEL 4 · CINEMA'
+      :spec.kind==='cinema-lobby'?'LEVEL 4 · CINEMA LOBBY'
+      :spec.kind==='food'?'OUTLET · DINING TERRACE':'OUTLET · SHOPPING')
     :spec.name.toUpperCase();
   k.ibox('satin',0x9aa3a8,0,.008,.34,2.9,.016,.22);
   k.ibox('matte',accentHex,0,.006,.49,2.6,.012,.055);
@@ -135,8 +139,22 @@ function escalators(base){
   group.userData.breeze(0);
 }
 
+// Original illustrative one-sheet art for the cinema lobby lightboxes. Text and
+// colour blocks only; no film artwork, poster or logo is reproduced.
+function cinemaPoster(title,sub,tint,second){
+  return canvasTexture(384,544,(g,w,h)=>{
+    g.fillStyle='#111419';g.fillRect(0,0,w,h);
+    g.fillStyle=tint;g.fillRect(0,0,w,h*.64);
+    g.fillStyle=second;g.beginPath();g.arc(w/2,h*.62,w*.36,Math.PI,0);g.fill();
+    g.fillStyle='#181c22';g.fillRect(0,h*.6,w,h*.05);
+    fitText(g,title,w/2,h*.75,w-40,44,'#f5ead0',800);
+    fitText(g,sub,w/2,h*.85,w-64,24,'#ffd33b',700);
+  });
+}
+
 export function buildPublicRoom(id,surfaces,spec){
-  const base=baseRoom(spec,surfaces,{glazed:false,ceiling:spec.kind==='cinema'?0x20232b:0xc9cbc5});
+  const base=baseRoom(spec,surfaces,{glazed:false,floorOpening:spec.stairwell?.opening,
+    ceiling:spec.kind==='cinema'?0x20232b:spec.kind==='cinema-lobby'?0x2c2f36:0xc9cbc5});
   const {kit:k,group,w,d,h}=base;
   group.name=id;
   if(spec.lift)liftLobby(k,spec);
@@ -161,22 +179,26 @@ export function buildPublicRoom(id,surfaces,spec){
     plaque(k,name.toUpperCase(),x-side*.12,2.53,s,gap-.04,-side*Math.PI/2,level.accent);
     k.ibox('satin',level.accent,x,.006,s,.27,.012,gap);
   }
+  const corridor=spec.lecture?.front??d;
   if(level){
-    plaque(k,level.label.toUpperCase(),0,2.5,d-.17,7.8,0,level.accent);
-    const span=5.75;
-    for(const x of [-2.4,2.4])k.irod('metal',0x293848,x,h,5,x,3.36,5,.018);
-    k.ibox('matte',0x122339,0,3.12,5,span,.81,.11);
-    plaque(k,level.label,0,3.12,4.93,span,0,level.accent);
-    plaque(k,level.code+'   /   LIFTS ↑',0,3.12,5.07,span,Math.PI,level.accent);
+    if(!spec.lecture)plaque(k,level.label.toUpperCase(),0,2.5,d-.17,7.8,0,level.accent);
+    if(spec.stairwell)campusStairs(base,level);
+    else {
+      const span=5.75;
+      for(const x of [-2.4,2.4])k.irod('metal',0x293848,x,h,5,x,3.36,5,.018);
+      k.ibox('matte',0x122339,0,3.12,5,span,.81,.11);
+      plaque(k,level.label,0,3.12,4.93,span,0,level.accent);
+      plaque(k,level.code+'   /   LIFTS ↑',0,3.12,5.07,span,Math.PI,level.accent);
+    }
     for(const side of [-1,1]){
-      k.ibox('satin',0x425569,side*1.68,.005,d/2,.045,.009,d-.7);
-      k.ibox('satin',level.accent,side*1.75,.005,d/2,.075,.009,d-.7);
+      k.ibox('satin',0x425569,side*1.68,.005,corridor/2,.045,.009,corridor-.7);
+      k.ibox('satin',level.accent,side*1.75,.005,corridor/2,.075,.009,corridor-.7);
     }
   }
   // Readable fixtures, two real lights; the existing room environment supplies fill.
-  for(let s=5;s<d;s+=7)for(const x of [-w*.28,w*.28])ceilingLight(k,x,s,h-.18,3,.2);
-  k.lamp(0xffefd7,50,Math.max(w,d),-w*.22,h-.6,d*.3);
-  k.lamp(0xe4efff,50,Math.max(w,d),w*.22,h-.6,d*.72);
+  for(let s=5;s<corridor;s+=7)for(const x of [-w*.28,w*.28])ceilingLight(k,x,s,h-.18,3,.2);
+  k.lamp(0xffefd7,50,Math.max(w,d),-w*.22,h-.6,corridor*.3);
+  k.lamp(0xe4efff,50,Math.max(w,d),spec.lecture?3.3:w*.22,h-.6,spec.lecture?37:d*.72);
   if(spec.kind==='library'){
     for(const x of [-11,11])for(const s of [5,11,17])shelf(k,x,s);
     for(const x of [-5.5,5.5])for(const s of [8.5,15]){
@@ -344,7 +366,7 @@ export function buildPublicRoom(id,surfaces,spec){
     if(cinema){
       k.ibox('glow',0xb0bec3,0,4.6,d-8.15,21,5.5,.04);
       plaque(k,'CINEMA · NO FILM PLAYING',0,3.5,d-8.2,10);
-      plaque(k,'LOBBY & CONCESSIONS · EST.',0,2.6,4.1,6.5);
+      plaque(k,'AUDITORIUM · ESTIMATED LAYOUT',0,2.6,4.1,7);
     }else{
       for(const x of [-16,16])k.ibox('metal',0x272d32,x,9,d-10,.5,18,.5);
       k.ibox('metal',0x272d32,0,18,d-10,32,.5,.5);
@@ -352,6 +374,83 @@ export function buildPublicRoom(id,surfaces,spec){
       for(let s=10;s<d;s+=10)k.ibox('matte',0xbcbab1,0,h-.6,s,w,.8,.6);
     }
     for(const side of [-1,1])plaque(k,'EXIT · FOYER',side*(w/2-3),2.5,2,4,Math.PI);
+  }else if(spec.kind==='cinema-lobby'){
+    // Representative cinema foyer at the Level 4 entrance: box office,
+    // concessions and the Screen 1 doorway. Fit-out and dimensions are
+    // estimates from current visitor guides; no 2019 foyer plan exists.
+    const charcoal=0x1e2228, yellow='#ffd33b';
+    // Concessions counter, back bar and menu boards on the rear right.
+    const cx=7.6;
+    counter(k,cx,23.2);
+    k.ibox('matte',charcoal,cx,3.03,22.0,7.9,.94,.08);
+    plaque(k,'CONCESSIONS · POPCORN · DRINKS · PICK & MIX',cx,3.03,21.94,7.6,0,yellow);
+    k.ibox('matte',0x23272d,cx,.56,27.25,5.6,1.12,.75);k.solid(cx,27.25,2.85,.44);
+    k.ibox('satin',0x343a42,cx,1.15,27.25,5.7,.06,.83);
+    for(const x of [5.6,6.75,7.9]){
+      k.ibox('matte',0x2a2e34,x,1.62,27.28,.95,.9,.52);
+      k.ibox('glow',0xffc964,x,1.58,27.0,.74,.56,.04);
+      k.iball('satin',0xf0c869,x,2.11,27.28,.66,.17,.4);
+    }
+    for(const x of [9.0,9.8]){
+      k.ibox('matte',0x22262b,x,1.9,27.3,.56,1.5,.48);
+      k.ibox('glow',0x9fd2e8,x,2.35,27.04,.3,.5,.04);
+      k.ibox('metal',0xaab1b6,x,1.36,27.02,.16,.16,.1);
+    }
+    plaque(k,'CINEWORLD · CONCESSIONS · EST.',8.0,4.75,27.7,7.4,0,yellow);
+    for(const [x,colour] of [[5.7,0xffe2a8],[7.6,0xbfe3f2],[9.5,0xffd0dc]]){
+      k.ibox('matte',0x15181c,x,3.55,27.74,1.52,.86,.08);
+      k.ibox('glow',colour,x,3.55,27.7,1.34,.7,.03);
+    }
+    for(const x of [5.2,7.0]){
+      k.icyl('metal',0x8d9499,x,.52,20.9,.045,1.04);
+      k.icyl('satin',0x24282d,x,.04,20.9,.2,.08);
+      k.solid(x,20.9,.18,.18);
+    }
+    k.irod('fabric',0x7d2c3a,5.2,.95,20.9,7.0,.95,20.9,.035);
+    // Pick & mix stand facing the promenade.
+    k.ibox('satin',0x2b2f35,12.55,.68,18.4,1.24,1.36,.82);k.solid(12.55,18.4,.68,.47);
+    for(let i=0;i<3;i++)for(let j=0;j<3;j++)
+      k.ibox('satin',[0xd65a7c,0xe6a23c,0x71b06b,0x8a7ccc,0xe8d45a,0xd96148][(i*2+j)%6],
+        11.9,1.02+j*.42,18.02+i*.38,.07,.36,.34);
+    plaque(k,'PICK & MIX',11.88,2.5,18.4,2.0,-Math.PI/2,yellow);
+    // Box office and ticket collection screens on the left.
+    const bx=-10.4, bs=9.2;
+    counter(k,bx,bs);
+    plaque(k,'BOX OFFICE · TICKETS · COLLECT',bx,2.95,bs-1.35,6.2,0,yellow);
+    for(const x of [-11.9,-10.4,-8.9]){
+      k.ibox('matte',0x15181c,x,1.2,bs,.44,.3,.05);
+      k.ibox('glow',0x9fc6d8,x,1.2,bs-.03,.36,.22,.02);
+    }
+    k.ibox('matte',0x1c2025,-13.6,1.1,4.9,.7,2.2,.45);k.solid(-13.6,4.9,.42,.3);
+    k.ibox('glow',0xffd33b,-13.6,1.55,4.65,.42,.5,.03);
+    // Waiting bench along the right wall.
+    k.ibox('fabric',0x7d303c,13.95,.45,10.6,.78,.14,2.6);
+    k.ibox('fabric',0x7d303c,14.32,.86,10.6,.16,.72,2.6);
+    k.solid(14.05,10.6,.45,1.36);
+    // Poster lightboxes on the left wall (original illustrative artwork).
+    for(const [i,s] of [14,17.2,20.4].entries()){
+      const [title,sub,tint,second]=[
+        ['CINEWORLD · SCREEN 1','AUDITORIUM · THIS LEVEL',0x273b4f,0xd9a13b],
+        ['SCREENS 2–9','UPPER LEVELS · LIFT',0x3f3554,0xd9613b],
+        ['LOBBY & CONCESSIONS','ESTIMATED LAYOUT',0x24503f,0xe2b94f]
+      ][i];
+      k.ibox('matte',0x15181c,-14.93,2.72,s,.08,3.14,2.24);
+      k.sign(cinemaPoster(title,sub,tint,second),-14.86,2.72,s,2.0,2.9,Math.PI/2);
+      k.ibox('glow',0xffe9be,-14.94,4.43,s,.06,.07,1.9);
+    }
+    // Screen 1 doorway on the rear wall, left of the level plaque.
+    const px=-8.2, ps=27.5;
+    for(const side of [-1,1]){
+      k.ibox('matte',charcoal,px+side*2.5,2.15,ps,.44,4.3,.36);
+      k.ibox('satin',0x2c3138,px+side*1.95,1.45,27.64,.72,2.8,.12);
+      k.ibox('glow',0xffe7a8,px+side*1.95,1.95,27.57,.24,.24,.03);
+      k.ibox('metal',0xd9c37a,px+side*1.62,1.4,27.55,.06,.5,.06);
+    }
+    k.ibox('matte',charcoal,px,4.3,ps,5.44,.44,.36);
+    k.ibox('matte',0x0c0e12,px,2.1,27.82,4.6,4.2,.06);
+    plaque(k,'SCREEN 1 · AUDITORIUM',px,5.6,27.56,4.8,0,yellow);
+    plaque(k,'ESTIMATED LAYOUT · NO FILM',px,4.95,27.56,4.2,0,yellow);
+    plant(k,-4.9,26.8,1.05);plant(k,-11.5,26.8,1.05);
   }else if(spec.kind==='library-ground'){
     // Ground floor: café, quick-pick browsing, computers and station lobby.
     for(const s of [6.2,10.4])shelf(k,-8.2,s);
@@ -467,11 +566,16 @@ export function buildPublicRoom(id,surfaces,spec){
     for(const s of [6,13,20,27])ceilingLight(k,0,s,h-.2,3,.2);
   }
   if(spec.escalators)escalators(base);
-  if(spec.links?.some(link=>link.arrivalFloor>0))plaque(k,'DOWN ESCALATOR · USE ARROW',-8,2.8,5.5,4);
+  if(spec.lift?.group==='outlet' && spec.links?.some(link=>link.arrivalFloor>0))plaque(k,'DOWN ESCALATOR · USE ARROW',-8,2.8,5.5,4);
+  if(spec.lecture)lectureRoom(base,level,campusSpace,seat,table);
   const room=finishRoom(base);
   room.threshold=Boolean(group.getObjectByName('entry-threshold'));
   room.aisleCirculation=spec.kind==='arena'||spec.kind==='cinema';
+  if(spec.stairwell)room.floorAt=spec.stairwell.floorAt;
   if(level)room.zoneAt=(x,s)=>{
+    const flight=spec.stairwell?.flightAt(x,s);
+    if(flight)return `Stairs · ${level.code} / ${flight.code}`;
+    if(spec.lecture && s>spec.lecture.front && s<d && Math.abs(x)<spec.lecture.halfWidth)return 'Lecture room';
     for(const z of zones)if(x*z.side>z.inner&&x*z.side<z.outer&&s>z.front&&s<z.rear)return z.name;
     return null;
   };

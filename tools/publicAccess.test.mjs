@@ -157,7 +157,7 @@ test('campus teaching floors contain separate modeled rooms off a clear lift rou
     ['westminster-print',['campus-cat-lab','campus-print-room']],
     ['westminster-library',['campus-library-stacks','campus-quiet-study','campus-group-study']],
     ['westminster-food',['campus-cafe','campus-student-common']],
-    ['westminster-teaching',['campus-seminar-1','campus-seminar-2','campus-seminar-3']]
+    ['westminster-teaching',['campus-seminar-1','campus-seminar-2','campus-seminar-3','campus-lecture-room']]
   ];
   for(const [id,roomIds] of floors){
     const spec=PUBLIC_ROOMS[id],room=buildPublicRoom(id,surfaces,spec);
@@ -208,6 +208,139 @@ test('M35 room status changes through the correct entrance and clears on returni
     assert.notEqual(i.currentZone,zone);
     assert.equal(i.nearLift?.group,'campus');
   }
+});
+
+test('1F–3F walk both halves of each stair, with correct return prompts and street pose',()=>{
+  const i=manager();i.enter('westminster',-24,2595.1,.3);
+  const pose={...i.streetPose}, stops=levelTargets('campus');
+  i.takeLift(stops.find(t=>t.code==='1F'));
+  for(const [direction,destination] of [[1,'2F'],[1,'3F'],[-1,'2F'],[-1,'1F']]){
+    const from=i.campusStop;
+    assert.equal(i.nearLift?.group,'campus');
+    const heading=direction*Math.PI/2;
+    for(let n=0;n<100;n++){
+      const prev=i.floorY;
+      i.move(1/24,0,1,heading,2.4);
+      assert((i.floorY-prev)*direction>=-1e-8 && Math.abs(i.floorY-prev)<.06);
+      if(Math.abs(i.x)>4.5 && Math.abs(i.x)<8)assert.equal(i.nearLift,null);
+    }
+    assert.equal(i.campusStop,from);
+    assert.equal(i.floorY,direction*2.1);
+    assert.equal(i.nearLift?.code,destination);
+    assert(i.nearLift.stair && !i.nearLift.group,'stairs must not open the directory');
+    assert.match(i.currentZone,/Stairs/);
+    const headingOut=i.takeLift();
+    assert.equal(headingOut,heading);
+    assert.equal(i.campusStop.code,destination);
+    assert.equal(i.floorY,-direction*2.1);
+    assert(i.walkable(i.x,i.s));assert.equal(i.nearLift,null,'instant return prompt');
+    // Walking back to the door must offer the previous floor, not another stop.
+    i.walkRoom(-direction*1.6,0);
+    assert.equal(i.nearLift?.target,from.target);
+    i.walkRoom(-i.x,0);
+    assert.equal(i.cameraPosition().y,0);assert.equal(i.nearLift?.group,'campus');
+    assert.deepEqual(i.streetPose,pose);
+  }
+  i.takeLift(stops.find(t=>t.code==='G'));
+  assert.deepEqual(i.leave(),pose);
+});
+
+test('campus stairs have supported treads, headroom, solid sides and landing stops',()=>{
+  const i=manager(), ray=new THREE.Raycaster();
+  const up=new THREE.Vector3(0,1,0),down=new THREE.Vector3(0,-1,0);
+  for(const [id,directions] of [['westminster-library',[1]],['westminster-food',[-1,1]],['westminster-teaching',[-1]]]){
+    i.enter(id,0,0,0);
+    const {group,spec}=i.active;
+    group.updateMatrixWorld(true);
+    assert.deepEqual(spec.links.map(l=>l.side),directions);
+    for(const dir of directions){
+      for(const s of [1.2,2,2.8]){
+        i.walkRoom(0,s-i.s);
+        for(const x of [4.3,4.7,5,5.3,5.6,5.9,6.2,6.5,6.8,7.1,7.4,7.7,8,8.25,9.8]){
+          i.walkRoom(dir*x-i.x,0);
+          assert(Math.abs(i.x-dir*x)<.001 && Math.abs(i.s-s)<.001,`${id} blocked at ${x},${s}`);
+          const eye=new THREE.Vector3(spec.origin[0]+i.x,i.floorY+1.66,-s);
+          ray.set(eye,down);
+          const hit=ray.intersectObject(group,true)[0];
+          assert(hit && Math.abs(hit.point.y-i.floorY)<.09,`${id} missing or covered step at ${i.x},${s}`);
+          ray.set(eye,up);
+          assert(ray.intersectObject(group,true)[0]?.distance>.34,`${id} headroom at ${i.x}`);
+        }
+        i.walkRoom(dir*4,0);
+        assert(Math.abs(i.x)<10.3 && i.nearLift?.stair);
+        i.walkRoom(-i.x,0);
+      }
+      i.walkRoom(0,2-i.s);i.walkRoom(dir*6.2,0);
+      for(const side of [1,-1]){
+        i.walkRoom(0,side*3);
+        assert(Math.abs(i.s-2)<1 && Math.abs(i.floorY-dir*1.05)<.001,'escaped stair side');
+      }
+      i.walkRoom(0,2-i.s);i.walkRoom(-i.x,0);
+      assert.equal(i.nearLift?.group,'campus');
+    }
+    i.leave();
+  }
+});
+
+test('campus wayfinding and lecture screen fit landscape and portrait gameplay cameras',()=>{
+  const i=manager();
+  // Fixed visitor views, not overhead survey cameras. Raycast the expected
+  // sign centres so a wall or lintel blocking the face fails this check too.
+  for(const [id,x,s,yaw,pitch,targets] of [
+    ['westminster-food',0,2,0,.02,[[0,3.04,5.93],[0,2.7,5.93]]],
+    ['westminster-library',1.2,2,Math.PI/2,.04,[[4.31,2.95,2],[10.52,3.67,2]]],
+    ['westminster-food',-4.1,2,-Math.PI/2,-.53,[[-10.52,-.53,2]]],
+    ['westminster-teaching',0,26,0,.03,[[0,2.92,31.44]]],
+    ['westminster-teaching',0,32.4,0,-.08,[[0,2.22,43.78]]]
+  ]){
+    i.enter(id,0,0,0);
+    const {group}=i.active;group.updateMatrixWorld(true);
+    const eye=group.localToWorld(new THREE.Vector3(x,1.66,-s));
+    for(const [tx,ty,ts] of targets){
+      const point=group.localToWorld(new THREE.Vector3(tx,ty,-ts));
+      const ray=new THREE.Raycaster(eye,point.clone().sub(eye).normalize());
+      const hit=ray.intersectObject(group,true)[0];
+      assert(hit?.object.material.map?.isCanvasTexture && hit.point.distanceTo(point)<.005,`${id} obscured sign at ${ts}`);
+      for(const [fov,aspect] of [[52,960/540],[68,390/844]]){
+        const camera=new THREE.PerspectiveCamera(fov,aspect,.1,80);
+        camera.position.copy(eye);camera.rotation.set(pitch,-yaw,0,'YXZ');camera.updateMatrixWorld();
+        const vertices=hit.object.geometry.attributes.position;
+        for(let n=0;n<vertices.count;n++){
+          const p=new THREE.Vector3().fromBufferAttribute(vertices,n).applyMatrix4(hit.object.matrixWorld).project(camera);
+          assert(Math.abs(p.x)<1 && Math.abs(p.y)<1 && Math.abs(p.z)<1,`${id} sign cropped at ${ts}, FOV ${fov}`);
+        }
+      }
+    }
+    i.leave();
+  }
+});
+
+test('3F lecture room has a clear level route, usable aisles and a visible teaching wall',()=>{
+  const i=manager();i.enter('westminster-teaching',-24,2595.1,0);
+  const {group}=i.active;group.updateMatrixWorld(true);
+  const screen=group.getObjectByName('campus-lecture-screen');
+  assert(screen?.isMesh);
+  i.walkRoom(0,28);assert.notEqual(i.currentZone,'Lecture room');
+  assert(!i.walkable(2,31.6),'walk through lecture partition');
+  i.walkRoom(0,2.4);assert.equal(i.currentZone,'Lecture room');
+  for(const side of [-1,1]){
+    for(const s of [33.9,35.65,37.4,39.15])assert(!i.walkable(side*3.3,s));
+    i.walkRoom(side*6.1,0);i.walkRoom(0,8.2);
+    assert(Math.abs(i.s-40.6)<.01 && Math.abs(i.x-side*6.1)<.01);
+    i.walkRoom(-i.x,0);i.walkRoom(0,-8.2);
+  }
+  for(const x of [-.9,0,.9]){
+    i.walkRoom(x-i.x,0);
+    const eye=new THREE.Vector3(i.cameraPosition().x,1.66,-i.s);
+    const toScreen=screen.getWorldPosition(new THREE.Vector3()).sub(eye).normalize();
+    const ray=new THREE.Raycaster(eye,toScreen);
+    assert.equal(ray.intersectObject(group,true)[0]?.object===screen,true,'teaching wall occluded');
+    i.walkRoom(0,10);assert(Math.abs(i.s-42.4)<.01);assert.equal(i.floorY,0);
+    i.walkRoom(0,-10);
+  }
+  assert(!i.walkable(-3.3,41.75),'demonstration desk missing');
+  i.walkRoom(-i.x,0);i.walkRoom(0,2-i.s);
+  assert.equal(i.nearLift?.group,'campus');assert.notEqual(i.currentZone,'Lecture room');
 });
 
 test('5F can approach the lift doors and use the stairs back to 4F without confusing the decks',()=>{

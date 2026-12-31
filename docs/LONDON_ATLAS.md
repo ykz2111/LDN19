@@ -91,7 +91,7 @@ Walkability is checked by `tools/thames.mjs` (continuous floor, stops, headroom 
 |---|---|
 | TfL StopPoints above, live / undated | High for current station children, entrance coordinates and bus station position. Individual entrance status in 2019 is not dated. |
 | Canary Wharf art map, March 2019 | High for period plaza relationships, not underground dimensions. |
-| Westminster facilities, LDO directory and Arena visitor guides, current | Medium for public functions; no proof of 2019 tenancy, branding or circulation. Campus 1–3, outlet terraces, arena and cinema are representative estimated layouts; access/return tests passed, while visual, accessibility and period accuracy remain unverified. Cinema visit only, no film; a public lobby and concessions are still pending. |
+| Westminster facilities, LDO directory and Arena visitor guides, current | Medium for public functions; no proof of 2019 tenancy, branding or circulation. Campus 1–3, outlet terraces, arena and cinema are representative estimated layouts; access/return tests passed, while visual, accessibility and period accuracy remain unverified. Cinema visit only, no film; the Level 4 lobby, box office and concessions are representative estimates. |
 | Southwark Canada Water library plans, 2007–2017 | High for permission history, front/rear entrances and 2011 opening; plan dimensions are not surveyed into the game. |
 | Canada Water masterplan records, 2018–2023 | Excluded as evidence of built 2019 fabric. Jamaica Road, Moodkee Street and Surrey Quays Road forecourts remain illustrative, as do the West End foreground blocks. |
 

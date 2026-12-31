@@ -962,7 +962,8 @@ export function build(scene, renderer) {
     if (furniture.shadows) furniture.shadows.visible = !evening;
     furniture.setNight?.(evening);
     for (const fn of nightCallbacks) fn(evening);
-    for (const [key, strength] of [['window-warm', 1.15], ['window-cool', 0.9]]) {
+    for (const [key, strength] of [['window-warm', 1.15], ['window-cool', 0.9],
+      ['room-window-warm', 1.6], ['room-window-cool', 1.25]]) {
       const pane = S[key];
       pane.visible = evening;
       pane.emissiveIntensity = evening ? strength : 0;
@@ -997,7 +998,8 @@ export function build(scene, renderer) {
     wembleyStatic.add(mesh);
   }
 
-  const noCast = new Set([S.glass, S['glass-dark'], S['window-warm'], S['window-cool']]);
+  const noCast = new Set([S.glass, S['glass-dark'], S['window-warm'], S['window-cool'],
+    S['room-glass'], S['room-window-warm'], S['room-window-cool']]);
   scene.traverse((obj3d) => {
     if (!obj3d.isMesh || !obj3d.material?.isMeshStandardMaterial) return;
     obj3d.receiveShadow = true;

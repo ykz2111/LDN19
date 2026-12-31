@@ -14,6 +14,7 @@
 // piers, spandrels, return reveals, and setbacks without stretching.
 
 import * as THREE from 'three';
+import { roomUV } from './windowRooms.js';
 
 const EPS = 1e-3;
 const TINTED_MATERIALS = new WeakMap();
@@ -735,7 +736,7 @@ export class KitMeshWriter {
 
   // Appends one outward-facing counter-clockwise quad [p0, p1, p2, p3] in world coordinates
   // with continuous physical metre UVs for seamless brick/stone/panel relief mapping.
-  appendQuad(slot, pts, rgb = [1, 1, 1]) {
+  appendQuad(slot, pts, rgb = [1, 1, 1], paneUV = null) {
     const buf = this.buffers[slot];
     if (!buf) throw new Error(`Unknown architecture material slot: ${slot}`);
     const [p0, p1, p2, p3] = pts;
@@ -757,11 +758,17 @@ export class KitMeshWriter {
       tz = -nx / hLen;
     }
 
-    for (const p of pts) {
+    // A window takes one view, not one repeat per metre. The main and
+    // evening quads share the same selection; broad foyer panes default to office.
+    if (!paneUV && (slot === 'glass' || slot.startsWith('window-'))) paneUV = roomUV(0, true);
+    for (let i = 0; i < 4; i++) {
+      const p = pts[i];
       buf.positions.push(p[0], p[1], p[2]);
       buf.normals.push(nx, ny, nz);
       buf.colors.push(rgb[0], rgb[1], rgb[2]);
-      if (horiz) {
+      if (paneUV) {
+        buf.uvs.push(paneUV[i][0], paneUV[i][1]);
+      } else if (horiz) {
         buf.uvs.push(p[0], p[2]);
       } else {
         buf.uvs.push(p[0] * tx + p[2] * tz, p[1]);

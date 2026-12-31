@@ -1,4 +1,4 @@
-import { stops as riverStops, walks as riverWalks, floor as riverFloor } from './thamesPlan.js';
+import { stops as riverStops, walks as riverWalks, floor as riverFloor, onBankPath, riverRoadAt } from './thamesPlan.js';
 import { origin, walkable, gates, mallLoops, riderLoop, riderFloor, mallFloor, beltSpeed } from './wharfPlan.js';
 import { eastBank, westBank, york, gardenRing } from './regentsPlan.js';
 import * as THREE from 'three';
@@ -19,6 +19,9 @@ function mulberry32(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+const RIVER_LANDMARKS = new Set(['river-county','river-eye','river-clock','river-tate','river-globe','river-tower','river-fort']);
+const RIVER_MARKETS = new Set(['river-books','river-borough','river-hays','river-hall']);
 
 // Waypoint loops & hangout zones across Wembley Park & Baker Street / Marylebone:
 // (x, s) in local world coordinates where Three.js world z = -s and groundAt(x, s) gives exact elevation.
@@ -128,7 +131,9 @@ export class WorldPopulation {
       a.stride=a.mode==='idle'?0:1;
       a.jog=0;
       if(a.leader) a.leader.partner=a;
+      const safeX=a.x,safeS=a.s;
       this._clearWalls(a,.2);
+      if(a.river&&!this._riverSafe(a.x,a.s,a.riverPath)){a.x=safeX;a.s=safeS;}
       this._syncAgent(a);
       a.initial={x:a.x,s:a.s,yaw:a.yaw,phase:a.phase,targetIdx:a.targetIdx,stride:a.stride};
     }
@@ -185,7 +190,9 @@ export class WorldPopulation {
     this.queue.length=0;
     for(const a of this.agents){
       Object.assign(a,a.initial,{bb:null,jog:0,activity:null,until:0,purchased:false});
+      const safeX=a.x,safeS=a.s;
       this._clearWalls(a,.2);
+      if(a.river&&!this._riverSafe(a.x,a.s,a.riverPath)){a.x=safeX;a.s=safeS;}
       this._syncAgent(a);
       a.char.group.userData.lod=undefined;
     }
@@ -250,15 +257,58 @@ export class WorldPopulation {
     }
   }
 
+  _riverSafe(x,s,path) {
+    return riverFloor(x,s)!==null && onBankPath(x,s,path,2.8) &&
+      !riverRoadAt(x,s,.75) && !this.obstacles.blocks(x,s,.2,.2);
+  }
+
+  _riverSpawn(loop,startIdx,targetIdx) {
+    const a=loop[startIdx],b=loop[targetIdx];
+    const dx=b[0]-a[0],ds=b[1]-a[1],length=Math.hypot(dx,ds);
+    if(length<.001)return null;
+    const nx=-ds/length,ns=dx/length;
+    const candidate=(t,offset)=>{
+      const x=THREE.MathUtils.lerp(a[0],b[0],t)+nx*offset;
+      const s=THREE.MathUtils.lerp(a[1],b[1],t)+ns*offset;
+      return this._riverSafe(x,s,loop)?{x,s,yaw:Math.atan2(dx,-ds)}:null;
+    };
+    for(let i=0;i<24;i++){
+      const found=candidate(.08+this.rng()*.84,(this.rng()-.5)*.8);
+      if(found)return found;
+    }
+    for(let i=1;i<20;i++)for(const offset of [0,-.45,.45]){
+      const found=candidate(i/20,offset);
+      if(found)return found;
+    }
+    return null;
+  }
+
+  _riverContext(points) {
+    let nearest=null,distance=Infinity;
+    for(const stop of riverStops)for(const [x,s] of [points[0],points.at(-1)]){
+      const d=Math.hypot(stop.x-x,stop.s-s);
+      if(d<distance){nearest=stop;distance=d;}
+    }
+    const riverStop=distance<2.5?nearest:null;
+    return {
+      river:true,
+      riverStop,
+      riverZone:RIVER_LANDMARKS.has(riverStop?.id)?'landmark':RIVER_MARKETS.has(riverStop?.id)?'market':'quiet'
+    };
+  }
+
   _spawnWalker(role, loop, speed, opts = {}) {
     const rng = this.rng;
-    const char = this._character(role,opts);
+    const {river=false,riverZone='quiet',riverKind=null,riverStop=null,...characterOpts}=opts;
     const startIdx = Math.floor(rng() * loop.length);
     const nextIdx = (startIdx + 1) % loop.length;
+    const riverPosition=river?this._riverSpawn(loop,startIdx,nextIdx):null;
+    if(river&&!riverPosition)return null;
+    const char = this._character(role,characterOpts);
     const t = rng();
-    const x = THREE.MathUtils.lerp(loop[startIdx][0], loop[nextIdx][0], t) + (rng() - 0.5) * 1.4;
-    const s = THREE.MathUtils.lerp(loop[startIdx][1], loop[nextIdx][1], t) + (rng() - 0.5) * 1.4;
-    const yaw = Math.atan2(loop[nextIdx][0] - x, -(loop[nextIdx][1] - s));
+    const x = riverPosition?.x ?? THREE.MathUtils.lerp(loop[startIdx][0], loop[nextIdx][0], t) + (rng() - 0.5) * 1.4;
+    const s = riverPosition?.s ?? THREE.MathUtils.lerp(loop[startIdx][1], loop[nextIdx][1], t) + (rng() - 0.5) * 1.4;
+    const yaw = riverPosition?.yaw ?? Math.atan2(loop[nextIdx][0] - x, -(loop[nextIdx][1] - s));
 
     char.group.position.set(x, groundAt(x, s), -s);
     char.group.rotation.y = yaw;
@@ -276,6 +326,11 @@ export class WorldPopulation {
       speed: speed * (0.88 + rng() * 0.24),
       phase: rng() * Math.PI * 2,
       idleTimer: 0,
+      river:!!river,
+      riverPath:river?loop:null,
+      riverZone,
+      riverKind,
+      riverStop,
       grip: new THREE.Vector3()
     };
     this.agents.push(agent);
@@ -335,13 +390,15 @@ export class WorldPopulation {
     this.agents.push(partner);
   }
 
-  _spawnParentWithChild(loop, speed) {
-    const parent = this._spawnWalker('parent', loop, speed);
+  _spawnParentWithChild(loop, speed, riverOpts = null) {
+    const parent = this._spawnWalker('parent', loop, speed, riverOpts ?? {});
+    if(!parent)return null;
     const childChar = this._character('parent',{child:true});
     const cos = Math.cos(parent.yaw);
     const sin = Math.sin(parent.yaw);
-    const cx = parent.x - cos * (-0.58) - sin * 0.12;
-    const cs = parent.s - sin * (-0.58) + cos * 0.12;
+    let cx = parent.x - cos * (-0.58) - sin * 0.12;
+    let cs = parent.s - sin * (-0.58) + cos * 0.12;
+    if(parent.river && !this._riverSafe(cx,cs,parent.riverPath)){cx=parent.x;cs=parent.s;}
     childChar.group.position.set(cx, groundAt(cx, cs), -cs);
     childChar.group.rotation.y = parent.yaw;
 
@@ -356,16 +413,23 @@ export class WorldPopulation {
       s: cs,
       yaw: parent.yaw,
       speed: parent.speed,
-      phase: parent.phase + 1.1
+      phase: parent.phase + 1.1,
+      river:parent.river,
+      riverPath:parent.riverPath,
+      riverZone:parent.riverZone,
+      riverKind:parent.riverKind,
+      riverStop:parent.riverStop
     };
     this.agents.push(child);
+    return parent;
   }
 
   _spawnPet(kind, owner = null, spot = null) {
     const pet = createPet(kind, this.rng);
-    const x = owner ? owner.x + 0.6 : spot[0] + (this.rng() - 0.5) * 2.5;
-    const s = owner ? owner.s + 0.3 : spot[1] + (this.rng() - 0.5) * 2.5;
+    let x = owner ? owner.x + 0.6 : spot[0] + (this.rng() - 0.5) * 2.5;
+    let s = owner ? owner.s + 0.3 : spot[1] + (this.rng() - 0.5) * 2.5;
     const yaw = owner ? owner.yaw : this.rng() * Math.PI * 2;
+    if(owner?.river && !this._riverSafe(x,s,owner.riverPath)){x=owner.x;s=owner.s;}
     pet.group.position.set(x, groundAt(x, s), -s);
     pet.group.rotation.y = yaw;
     this.group.add(pet.group);
@@ -376,7 +440,9 @@ export class WorldPopulation {
       x,
       s,
       yaw,
-      phase: this.rng() * Math.PI * 2
+      phase: this.rng() * Math.PI * 2,
+      river:!!owner?.river,
+      riverPath:owner?.riverPath??null
     });
   }
 
@@ -492,11 +558,22 @@ export class WorldPopulation {
         if(riverFloor(...spot)!==null)this._spawnIdle('tourist',spot,Math.PI-yaw);
       }
     }
-    // Walk both ways on each bank segment instead of closing a loop across water.
+    // Walk only the authored bank centerlines; bridges and street approaches
+    // are separate routes and are never used as crowd shortcuts.
     for(const {points} of riverWalks.slice(0,2)){
       for(let i=1;i<points.length;i++){
         const segment=[points[i-1],points[i]];
-        this._spawnWalker(i%3?'tourist':'jogger',segment,i%3?1.06:2.4).river=true;
+        const context=this._riverContext(segment);
+        if(context.riverZone==='landmark'&&(i%2===0||context.riverStop?.id==='river-eye')){
+          this._spawnParentWithChild(segment,.94,{...context,riverKind:'family'});
+        }else if(context.riverZone==='quiet'&&i%4===0){
+          const owner=this._spawnWalker('parent',segment,.96,{...context,riverKind:'dog-walker'});
+          if(owner)this._spawnPet('dog',owner);
+        }else{
+          const jogger=context.riverZone==='quiet'&&i%5===0;
+          const role=jogger?'jogger':'tourist';
+          this._spawnWalker(role,segment,jogger?2.4:1.06,{...context,riverKind:jogger?'jogger':'sightseer'});
+        }
       }
     }
     // Shop-window observers at LDO & Olympic Way, plus landmark photographers
@@ -816,14 +893,13 @@ export class WorldPopulation {
                 this.queue.shift(); a.activity='collect'; a.purchased=true; a.until=now+1;
               }
             }else a.activity='carry';
-          }else if(a.river && a.role==='tourist' && rainFactor<.35){
-            // Look towards the nearest authored viewpoint before turning back.
-            let best=Infinity;
-            for(const stop of riverStops){
-              const d=(stop.x-a.x)**2+(stop.s-a.s)**2;
-              if(d<best){best=d;a.yaw=Math.PI-stop.yaw;}
+          }else if(a.river && a.riverStop && a.riverKind!=='jogger' && rainFactor<.35){
+            const stop=a.loop[a.targetIdx];
+            if(Math.hypot(stop[0]-a.riverStop.x,stop[1]-a.riverStop.s)<2.5){
+              a.activity=a.riverZone==='market'?'market-stop':'viewpoint';
+              a.until=now+(a.riverKind==='family'?4.5:a.riverZone==='market'?2.7:3.4);
+              a.yaw=Math.PI-a.riverStop.yaw;
             }
-            a.until=now+(a.targetIdx?3.5:2);
           }else if(a.office && (a.targetIdx===0||a.targetIdx===4)){
             a.activity=a.targetIdx===0?'station':'office';
             a.until=now+2.5;
@@ -845,7 +921,11 @@ export class WorldPopulation {
           }
 
           const speedMult = state === 'yield' ? 0.2 : state === 'hurry' ? 1.32 : 1.0;
-          const desiredSpeed = a.speed * speedMult;
+          let riverPace=1;
+          if(a.riverKind==='family')riverPace=rainFactor>.35?1.12:.84;
+          else if(a.riverKind==='dog-walker')riverPace=rainFactor>.35?1.05:.76;
+          else if(a.riverZone==='market')riverPace=rainFactor>.35?1.1:.88;
+          const desiredSpeed = a.speed * speedMult * riverPace;
           let vx = (dx / dist) * desiredSpeed + bb.avoidX;
           let vs = (ds / dist) * desiredSpeed + bb.avoidS;
           const vMag = Math.hypot(vx, vs);
@@ -854,10 +934,11 @@ export class WorldPopulation {
             vx = (vx / vMag) * maxV;
             vs = (vs / vMag) * maxV;
           }
-          if((!a.office || walkable(a.x+vx*stepDt,a.s+vs*stepDt,0)) &&
-             (!a.river || riverFloor(a.x+vx*stepDt,a.s+vs*stepDt)!==null)){
-            a.x += vx * stepDt;
-            a.s += vs * stepDt;
+          const nextX=a.x+vx*stepDt,nextS=a.s+vs*stepDt;
+          if((!a.office || walkable(nextX,nextS,0)) &&
+             (!a.river || this._riverSafe(nextX,nextS,a.riverPath))){
+            a.x=nextX;
+            a.s=nextS;
           }
           if (vMag > 0.12) {
             const desiredYaw = Math.atan2(vx, -vs);
@@ -874,11 +955,13 @@ export class WorldPopulation {
         const sin = Math.sin(L.yaw);
         const tx = L.x - cos * a.offsetRight - sin * a.offsetBack;
         const ts = L.s - sin * a.offsetRight + cos * a.offsetBack;
-        a.x = THREE.MathUtils.lerp(a.x, tx, 1-Math.exp(-stepDt*5));
-        a.s = THREE.MathUtils.lerp(a.s, ts, 1-Math.exp(-stepDt*5));
+        const nextX=THREE.MathUtils.lerp(a.x,tx,1-Math.exp(-stepDt*5));
+        const nextS=THREE.MathUtils.lerp(a.s,ts,1-Math.exp(-stepDt*5));
+        if(!a.river||this._riverSafe(nextX,nextS,a.riverPath)){a.x=nextX;a.s=nextS;}
         a.yaw = L.yaw;
       }
       this._clearWalls(a,.2);
+      if(a.river&&!this._riverSafe(a.x,a.s,a.riverPath)){a.x=oldX;a.s=oldS;}
       const ay = a.groundAt ? a.groundAt(a.x, a.s) : (a.floorY ?? groundAt(a.x, a.s));
       a.y = ay;
       a.char.group.position.set(a.x,ay,-a.s);
@@ -903,7 +986,8 @@ export class WorldPopulation {
       const oldX=p.x, oldS=p.s;
       if(p.owner){
         const o=p.owner;
-        const forward=.51+.23*Math.cos(now*1.41+p.seed);
+        const wet=p.river&&(o.bb?.rainFactor??0)>.35;
+        const forward=wet ? .31+.1*Math.cos(now*1.41+p.seed) : .51+.23*Math.cos(now*1.41+p.seed);
         const tx=o.x-Math.cos(o.yaw)*.65+Math.sin(o.yaw)*forward;
         const ts=o.s-Math.sin(o.yaw)*.65-Math.cos(o.yaw)*forward;
         p.x=THREE.MathUtils.damp(p.x,tx,5,stepDt);
@@ -934,6 +1018,7 @@ export class WorldPopulation {
         p.s+=vs*factor;
         this._clearWalls(p,.1);
       }
+      if(p.river&&!this._riverSafe(p.x,p.s,p.riverPath)){p.x=oldX;p.s=oldS;}
       const dx=p.x-oldX, ds=p.s-oldS;
       if(Math.hypot(dx,ds)>.001){
         const error=Math.atan2(dx,-ds)-p.yaw;

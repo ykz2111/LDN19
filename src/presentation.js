@@ -11,6 +11,7 @@ export function presentation(scene) {
   dialog.innerHTML=`
     <form method="dialog">
       <header><div><small>LONDON &nbsp; / &nbsp; PAUSED</small><h2 id="presentation-heading">World settings</h2></div></header>
+      <div class="tuesday-entry"><div><strong>An ordinary Tuesday</strong><span>Build a personal, editable student day.</span></div></div>
       <fieldset class="conditions"><legend>Conditions</legend></fieldset>
       <fieldset><legend>Wembley Stadium</legend>
         <label><input type="radio" name="event" value="everyday">Everyday</label>
@@ -29,6 +30,12 @@ export function presentation(scene) {
   const resume=addButton({className:'hud-button resume',icon:'play',label:'Resume',onPress:()=>dialog.close()});
   resume.autofocus=true;
   dialog.querySelector('header').append(resume);
+  const day=dialog.querySelector('.tuesday-entry');
+  const calendar=addButton({className:'hud-button tuesday-entry-button',icon:'calendar-days',label:'Open An ordinary Tuesday',onPress:()=>{
+    dialog.close();scene.tuesday.open();
+  }});
+  calendar.setAttribute('aria-keyshortcuts','L');
+  day.append(calendar);
   const controls=dialog.querySelector('.conditions');
   controls.append(scene.weatherButton,scene.seasonButton,scene.timeButton,scene.festiveButton);
   const walk=dialog.querySelector('.walk-restart');

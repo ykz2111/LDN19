@@ -47,7 +47,7 @@ arena, outlet and cinema routes through the [district audit](DISTRICT_AUDIT.md).
 | Glazing & interiors | Lobby glass carries a reflective sheen without hiding the warm interior; B1 ceiling is panelled with a bay rhythm, shopfronts have stall risers, brass thresholds and recessed fascia signs. | `wharf-mall`, `wharf-mall-rain` |
 | Lighting without bloom | At dusk the canopy interior, lobby backdrop and entry sill brighten; warm light spill is one additive instanced quad, not a second light bank. In B1, cool exterior light and fog stay outside the slab. | `wharf-night`, `wharf-ramp-up`, `wharf-rain` |
 | Legible route & shops | Down/up lane indicators, comb plates, handrails and the lift read at the landing; the florist and tailor are distinguishable from their displays before reading the fascia, including with fascias hidden. | `wharf-landing`, `wharf-shop-florist`, `wharf-shop-tailor` |
-| Existing district routes | Every public room has a named threshold; arena and cinema have clear central aisles with step lights and handrails; outlet levels loop by lift and both escalator lanes; four original outlet shopfronts stay reachable. | `--districts` views |
+| Existing district routes | Every public room has a named threshold; arena and cinema have clear central aisles with step lights and handrails; outlet levels loop by lift and both escalator lanes; the Level 4 cinema lobby and concessions open onto the auditorium through a labelled doorway; four original outlet shopfronts stay reachable. | `--districts` views |
 
 ## Captured reference set (this pass)
 
@@ -116,7 +116,6 @@ texture file or post-processing pass.
   run. Frame timings in the manifest are five-frame smoke samples.
 - No second post-processing stack, no new offline asset downloads, no GLB or
   texture regeneration.
-- Pending roadmap work (campus 1F–3F extension, arena bowl, outlet upper-level
-  expansion, Cineworld lobby/concessions) remains pending; this pass only closed
-  the threshold, circulation and locally evidenced gaps recorded in the
-  [district audit](DISTRICT_AUDIT.md).
+- The campus stairs, 3F lecture room and Cineworld lobby were added after this
+  pass. See the [district audit](DISTRICT_AUDIT.md) for their separate checks;
+  they are not part of the Reuters Plaza benchmark.

@@ -7,7 +7,7 @@ export const LEVEL_GROUPS = {
     {id:'campus-g',code:'G',name:'M35 & Learning Platform',target:'westminster',travelId:'westminster-interior',arrivalS:14,arrivalYaw:Math.PI,hint:'Rear lifts · Side doors to open study',accent:'#e5eef7'},
     {id:'campus-1',code:'1F',name:'Library & study',target:'westminster-library',hint:'Quiet study left · Group study right',accent:'#83daca'},
     {id:'campus-2',code:'2F',name:'Café & student space',target:'westminster-food',hint:'Common room left · Café right',accent:'#ffae9e'},
-    {id:'campus-3',code:'3F',name:'Teaching & seminar rooms',target:'westminster-teaching',hint:'Seminars A1–A3 left · B1–B3 right',accent:'#9dcaff'},
+    {id:'campus-3',code:'3F',name:'Seminars & lecture room',target:'westminster-teaching',hint:'A1–A3 left · B1–B3 right · Lecture room ahead',accent:'#9dcaff'},
     {id:'campus-4',code:'4F',name:'Architecture studios',target:'westminster-studio',travelId:'westminster-studio-interior',arrivalS:1.6,hint:'Gallery stairs left · Fabrication lab right',accent:'#ffda56'},
     {id:'campus-5',code:'5F',name:'Computer gallery',target:'westminster-studio',arrivalS:14,arrivalFloor:3.6,arrivalYaw:Math.PI,hint:'Above the studio · Lift at the centre',accent:'#ffda56'}
   ].map(stop=>({...stop,label:`${stop.code} · ${stop.name}`,tag:`${stop.code} · MARYLEBONE CAMPUS · EST.`}))},
@@ -19,7 +19,7 @@ export const LEVEL_GROUPS = {
     {id:'outlet-g',label:'G · Shopping arcade',target:'outlet-arcade'},
     {id:'outlet-1',label:'1 · Upper shopping gallery',target:'outlet-gallery'},
     {id:'outlet-2',label:'2 · Dining terrace',target:'outlet-dining'},
-    {id:'outlet-4',label:'4 · Cinema',target:'outlet-cinema'}
+    {id:'outlet-4',label:'4 · Cinema lobby & concessions',target:'outlet-cinema-lobby'}
   ]}
 };
 
@@ -57,13 +57,26 @@ export const PUBLIC_ROOMS = {
   'westminster-print':publicRoom('P1 · Fabrication & print',14000,32,28,'workshop','campus'),
   'westminster-library':publicRoom('Library & quiet study',14200,32,30,'library','campus'),
   'westminster-food':publicRoom('Food & student space',14400,28,26,'food','campus'),
-  'westminster-teaching':publicRoom('Teaching & seminar rooms',14600,36,32,'teaching','campus'),
+  'westminster-teaching':{
+    ...publicRoom('Seminars & lecture room',14600,36,44,'teaching','campus'),
+    lecture:{front:31.6,halfWidth:7.2,doorHalf:1.6}
+  },
   'wembley-arena':publicRoom('The SSE Arena, Wembley · Foyer',14800,36,18,'foyer','arena',6),
   'wembley-arena-bowl':publicRoom('The SSE Arena, Wembley · Auditorium',15000,64,76,'arena','arena',20),
   'outlet-arcade':publicRoom('London Designer Outlet · Arcade',15200,30,44,'shops','outlet',9.4),
   'outlet-gallery':publicRoom('London Designer Outlet · Upper gallery',15400,30,44,'shops','outlet',9.4),
   'outlet-dining':publicRoom('London Designer Outlet · Dining terrace',15600,30,44,'food','outlet',9.4),
-  'outlet-cinema':publicRoom('Level Four · Cinema',15800,32,42,'cinema','outlet',9),
+  'outlet-cinema-lobby':{
+    ...publicRoom('Level Four · Cinema lobby & concessions',16800,30,28,'cinema-lobby','outlet',6.2),
+    floorTint:0x9f9b93,wall:0xd8d3c9,accent:0xffd33b,
+    tag:'LEVEL 4 · CINEMA LOBBY & CONCESSIONS · EST.',
+    note:'Estimated lobby, box office and concessions · Screen 1 auditorium beyond the doorway · No film is screened · F returns to the street.'
+  },
+  'outlet-cinema':{
+    ...publicRoom('Level Four · Cinema auditorium',15800,32,42,'cinema','outlet',9),
+    lift:null,tag:'LEVEL 4 · CINEMA AUDITORIUM · EST.',
+    note:'Estimated auditorium with screen and nine tiered rows · Entered through the Level 4 lobby · No film is screened · F returns to the street.'
+  },
   // Jubilee street approaches: dated public interiors reproduced from the
   // records in docs/LONDON_REFERENCE_PACK.md. Layouts and dimensions are
   // representative estimates, not measured 2019 floor plans.
@@ -95,6 +108,39 @@ export const PUBLIC_ROOMS = {
   }
 };
 
+// Estimated 4.2 m storeys. Each room owns the half-flight to its landing;
+// the shared action crosses the fire door to the other half, facing onward.
+// Local +x climbs, -x descends. Neither the street nor lift poses are moved.
+{
+  const floors=levelTargets('campus').filter(stop=>['campus-1','campus-2','campus-3'].includes(stop.id));
+  const start=4.4, landing=8, end=10.6, rise=2.1, risers=12, s=2, half=1.2;
+  for(const [index,stop] of floors.entries()){
+    const spec=PUBLIC_ROOMS[stop.target];
+    const links=spec.links=[];
+    for(const side of [-1,1]){
+      const to=floors[index+side];
+      if(!to)continue;
+      links.push({stair:true,side,target:to.target,code:to.code,accent:to.accent,
+        x:side*(end-.8),s,y:side*rise,radius:1.25,
+        arrivalX:-side*(landing+.25),arrivalS:s,arrivalFloor:-side*rise,
+        arrivalYaw:side*Math.PI/2,arrivalPitch:side>0 ? .12 : -.43,
+        label:`Continue ${side>0?'up':'down'} to ${to.code}`});
+    }
+    function flightAt(x,z){
+      if(Math.abs(x)<start || Math.abs(x)>end || Math.abs(z-s)>half)return null;
+      for(const link of links)if(link.side*x>0)return link;
+      return null;
+    }
+    spec.stairwell={start,landing,end,risers,s,half,flightAt,
+      opening:index>0?{x0:-end,x1:-start,s0:s-half,s1:s+half}:null,
+      floorAt(x,z){
+        const flight=flightAt(x,z);
+        return flight?flight.y*Math.min(1,(Math.abs(x)-start)/(landing-start)):0;
+      }
+    };
+  }
+}
+
 // Adjacent escalator connections are staged at a landing, with a continuous
 // walkable flight and an accessible lift to the same destination on each deck.
 for (let i=0;i<LEVEL_GROUPS.outlet.stops.length;i++) {
@@ -105,6 +151,15 @@ for (let i=0;i<LEVEL_GROUPS.outlet.stops.length;i++) {
     spec.links.push({x:8,s:25,radius:1.3,y:4.45,...stops[i+1],arrivalX:8,arrivalS:5,label:'Continue to '+stops[i+1].label});
   }
   if(i>0)spec.links.push({x:-8,s:5,radius:1.5,y:0,...stops[i-1],arrivalX:-8,arrivalS:23.95,arrivalFloor:4.43146,arrivalYaw:Math.PI,label:'Down escalator · '+stops[i-1].label});
+}
+
+// Level 4's lift and up escalator land in the cinema lobby; Screen 1's doors
+// open off the lobby and return to it, keeping the lift as the accessible way
+// back down to the outlet and the street.
+{
+  const lobby=PUBLIC_ROOMS['outlet-cinema-lobby'], auditorium=PUBLIC_ROOMS['outlet-cinema'];
+  lobby.links.push({x:-8.2,s:25.6,radius:1.8,target:'outlet-cinema',arrivalX:0,arrivalS:3.4,arrivalYaw:0,door:true,label:'Enter Screen 1 · Auditorium'});
+  auditorium.links=[{x:0,s:1.9,radius:1.25,target:'outlet-cinema-lobby',arrivalX:-8.2,arrivalS:23.3,arrivalYaw:Math.PI,door:true,label:'Return to cinema lobby'}];
 }
 
 export const onTread = x => Math.abs(Math.abs(x)-8) <= .85;
