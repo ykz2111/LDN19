@@ -234,18 +234,12 @@
   .spawn-start:hover:not(:disabled) { background-color: #178e81; border-color: var(--signal); }
 }
 @media (max-width: 720px) {
-<<<<<<< Updated upstream
   .spawn-setup { place-items: start center; }
   .spawn-card { max-height: none; grid-template-rows: auto auto auto; }
   .spawn-body { grid-template-columns: minmax(0, 1fr); min-height: auto; }
   .spawn-places { grid-template-rows: auto auto; min-height: auto; }
   .spawn-conditions { min-height: auto; }
   .spawn-place-list { max-height: 38dvh; }
-=======
-  .spawn-card { max-height: 100%; }
-  .spawn-body { grid-template-columns: minmax(0, 1fr); }
-  .spawn-place-list { max-height: 36dvh; }
->>>>>>> Stashed changes
   .spawn-set--wide .spawn-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .spawn-foot { flex-direction: column-reverse; align-items: stretch; }
   .spawn-start { width: 100%; }
