@@ -26,6 +26,7 @@ import { BAKER, M35_RAMP } from './bakerPlan.js';
 import { RAFFLES_COURTYARD_DOORS } from './rafflesBuilding.js';
 import { RETAIL_PARK_DOORS } from './retailParkPlan.js';
 import { RIVER_DOORS } from './approachPlan.js';
+import { WHARF_DOORS } from './wharfPlan.js';
 
 export const TOURS = { ...ROOM_TOURS };
 
@@ -49,6 +50,7 @@ export const DOORS = [
   ...RETAIL_PARK_DOORS,
   // Jubilee street-approach public interiors (docs/LONDON_REFERENCE_PACK.md).
   ...RIVER_DOORS,
+  ...WHARF_DOORS,
   {id:'wembley-arena',x:SURVEY.ovoArena.x+3.6,s:538,radius:2.7,label:'The SSE Arena, Wembley',address:'Arena Square · Public foyer',theatre:true},
   {id:'outlet-arcade',x:OUTLET_PORTAL.x,s:OUTLET_FRONT-1.1,radius:2.7,label:'London Designer Outlet',address:'Main arcade · Cinema',outlet:true},
   // London Designer Outlet's late-2019 first row. Each door stands on the

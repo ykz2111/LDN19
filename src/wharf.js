@@ -769,6 +769,7 @@ export function buildWharf(surfaces = null, renderer = null) {
     }
 
     if (isOneCanada) {
+      plazaBatch.add(unitBoxGeo, rubberMat, x, 0.04, 19.35, 4.4, 0.02, 0.85, 0, 0, 0, null, false);
       // One Canada Square signature flanked planters & warm vertical sconce bars
       for (const sx of [-9.4, 9.4]) {
         const heroPlanter = createHeroProp('planter');
@@ -1415,10 +1416,17 @@ export function buildWharf(surfaces = null, renderer = null) {
         if (gate && j >= -2) continue;
         const u = x + a * 5 + b * j, v = z + b * 5 + a * j;
         box(u, -2.7, v, a ? 0.12 : 2, 4.6, b ? 0.12 : 2, steel);
-        if (tailor) {
+        const openShop = j === 0 && (
+          (x === -40 && z === 30 && (a === 1 || a === -1)) ||
+          (x === -40 && z === 0 && a === 1)
+        );
+        if (openShop) {
+          box(u - a * 0.62, -3.15, v - b * 0.62, a ? 0.85 : 1.55, 2.55, b ? 0.85 : 1.55, 0x2a2118);
+          box(u - a * 0.06, -4.97, v - b * 0.06, a ? 0.14 : 1.55, 0.028, b ? 0.14 : 1.55, 0xb4925c);
+        } else if (tailor) {
           const pane = mesh(new T.BoxGeometry(a ? 0.1 : 1.88, 3, b ? 0.1 : 1.88), tailorWarm, u - a * 0.1, -3, v, { castShadow: false });
           pane.name = 'Wharf tailor warm window';
-        } else {
+        } else if (!openShop) {
           box(u - a * 0.1, -3, v - b * 0.1, a ? 0.1 : 1.88, 3, b ? 0.1 : 1.88, retail ? backing : steel);
         }
         if (x === 0 && z === 50) {

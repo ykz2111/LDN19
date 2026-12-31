@@ -31,3 +31,22 @@ test('surface trigger is limited to the researched Chiltern House threshold', ()
   assert.equal(nearBakerUnderpass(18, 2544), false);
   assert.equal(nearBakerUnderpass(0, 0), false);
 });
+
+test('walking through the subway in either direction exits on the opposite pavement',async()=>{
+  const {BakerUnderpass,subwayEntry}=await import('../src/bakerUnderpass.js');
+  const {Group,PerspectiveCamera}=await import('three');
+  const paint=new Proxy({measureText:()=>({width:200})},{get:(target,key)=>target[key]??(()=>{})});
+  globalThis.document={createElement:()=>({getContext:()=>paint})};
+  const scene={root:new Group(),game:{camera:new PerspectiveCamera(),cameraHistory:{cut(){}}},
+    bar:{},prompt:{},release(){},showRoute(){},groundAt(){return 0;}};
+  const subway=new BakerUnderpass(scene);
+  for(const [x,s,xEnd,sEnd] of [[18,2544,46,2593.45],[46,2591,18,2544]]) {
+    subway.start(subwayEntry(x,s));
+    for(let i=0;i<200 && subway.active;i++)subway.update(.1,0,1);
+    assert.equal(subway.active,false);
+    assert.equal(scene.x,xEnd);
+    assert.equal(scene.s,sEnd);
+  }
+  assert.equal(underpassPortalAt(0,60),null);
+  assert.equal(underpassWalkable(2.5,0),false);
+});

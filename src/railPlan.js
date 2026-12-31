@@ -442,7 +442,7 @@ export const STATION_META = {
   },
   [BAKER_INDEX]: {
     sub: 'Jubilee   /   Bakerloo   ·   7–10',
-    exitLabel: 'Marylebone Road  ·  Baker Street',
+    exitLabel: 'Marylebone Road  ·  University subway',
     exitAction: 'Exit to Marylebone',
     district: 'baker',
     escalator: true
@@ -545,7 +545,11 @@ export const STATION_META = {
     interchangeLine: 'The O₂ Arena'
   },
   // ---------------- Expansion stations ----------------
-  [HARROW_INDEX]: { sub: 'Metropolitan   ·   Zone 5   /   National Rail', accent: 0x9b0058, railStyle: 'surface' },
+  [HARROW_INDEX]: {
+    sub: 'Metropolitan   ·   Zone 5   /   National Rail', accent: 0x9b0058, railStyle: 'surface',
+    exitLabel: 'College Road  /  Harrow Bus Station  /  St Anns',
+    exitAction: 'Exit to Harrow-on-the-Hill', precinct: 'harrow'
+  },
   [NORTHWICK_INDEX]: {
     sub: 'Metropolitan   ·   Zone 4', accent: 0x9b0058, railStyle: 'surface',
     exitLabel: 'Northwick Avenue  /  Harrow Campus  /  Northwick Park',
@@ -569,7 +573,7 @@ export const STATION_META = {
   [MARYLEBONE_INDEX]: { sub: 'Bakerloo   ·   Zone 1   /   National Rail', accent: 0xb36305, railStyle: 'deep' },
   [BAKERLOO_BAKER_INDEX]: {
     sub: 'Bakerloo   ·   Zone 1', accent: 0xb36305, railStyle: 'deep',
-    exitLabel: 'Marylebone Road  /  Baker Street', exitAction: 'Exit to Baker Street'
+    exitLabel: 'Marylebone Road  ·  University subway', exitAction: 'Exit to Baker Street'
   },
   [REGENTS_PARK_INDEX]: { sub: 'Bakerloo   ·   Zone 1', accent: 0xb36305, railStyle: 'deep' },
   [OXFORD_CIRCUS_INDEX]: {
@@ -586,9 +590,9 @@ export const STATION_META = {
   [GLOUCESTER_ROAD_INDEX]: { sub: 'Piccadilly   ·   Zone 1', accent: 0x003688, railStyle: 'deep' },
   [EARLS_COURT_INDEX]: { sub: 'Piccadilly   ·   Zone 1 / 2', accent: 0x003688, railStyle: 'deep' },
   [BARONS_COURT_INDEX]: { sub: 'Piccadilly   ·   Zone 2', accent: 0x003688, railStyle: 'surface' },
-  [HAMMERSMITH_INDEX]: { sub: 'Piccadilly   ·   Zone 2', accent: 0x003688, railStyle: 'deep' },
+  [HAMMERSMITH_INDEX]: { sub: 'Piccadilly   ·   Zone 2', accent: 0x003688, railStyle: 'surface' },
   [ACTON_TOWN_INDEX]: { sub: 'Piccadilly   ·   Zone 3', accent: 0x003688, railStyle: 'surface' },
-  [HATTON_CROSS_INDEX]: { sub: 'Piccadilly   ·   Zone 5 / 6', accent: 0x003688, railStyle: 'surface' },
+  [HATTON_CROSS_INDEX]: { sub: 'Piccadilly   ·   Zone 5 / 6', accent: 0x003688, railStyle: 'deep' },
   [HEATHROW_T23_INDEX]: {
     sub: 'Piccadilly   ·   Terminals 2 & 3   ·   Zone 6', accent: 0x003688, railStyle: 'deep',
     exitLabel: 'Central Bus Station  /  Terminals 2 & 3', exitAction: 'Exit to Terminals 2 & 3',
@@ -600,7 +604,7 @@ export const STATION_META = {
     precinct: 'heathrow-t5', platforms: [1, 2], links: [HEX_T5_INDEX]
   },
   [HEATHROW_T4_INDEX]: {
-    sub: 'Piccadilly   ·   Terminal 4   ·   Zone 6', accent: 0x003688, railStyle: 'surface',
+    sub: 'Piccadilly   ·   Terminal 4   ·   Zone 6', accent: 0x003688, railStyle: 'deep',
     exitLabel: 'Terminal 4 departures  /  arrivals', exitAction: 'Exit to Terminal 4',
     precinct: 'heathrow-t4'
   },
@@ -616,7 +620,11 @@ export const STATION_META = {
   [EALING_BROADWAY_INDEX]: { sub: 'TfL Rail   ·   Zone 3', accent: 0x6950a1, railStyle: 'mainline' },
   [WEST_EALING_INDEX]: { sub: 'TfL Rail   ·   Zone 3', accent: 0x6950a1, railStyle: 'mainline' },
   [HANWELL_INDEX]: { sub: 'TfL Rail   ·   Zone 4', accent: 0x6950a1, railStyle: 'mainline' },
-  [SOUTHALL_INDEX]: { sub: 'TfL Rail   ·   Zone 4', accent: 0x6950a1, railStyle: 'mainline' },
+  [SOUTHALL_INDEX]: {
+    sub: 'TfL Rail   ·   Zone 4', accent: 0x6950a1, railStyle: 'mainline',
+    exitLabel: 'South Road  /  The Green  /  Himalaya Palace',
+    exitAction: 'Exit to Southall', precinct: 'southall'
+  },
   [HAYES_INDEX]: { sub: 'TfL Rail   ·   Zone 5   /   Heathrow Airport', accent: 0x6950a1, railStyle: 'mainline' },
   [TFL_T23_INDEX]: {
     sub: 'TfL Rail   ·   Terminals 2 & 3   ·   Zone 6', accent: 0x6950a1, railStyle: 'mainline',

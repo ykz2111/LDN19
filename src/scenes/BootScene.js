@@ -44,7 +44,7 @@ import {TeleportMenu} from '../teleport.js';
 import {marketWalk} from '../olympic2019.js';
 import {retailParkWalk,inRetailPark,retailParkPlace,RETAIL_LABEL} from '../retailParkPlan.js';
 import {BAKER,bakerStreetAt,bakerPlace,bakerBlocked} from '../bakerStreet.js';
-import {BakerUnderpass,nearBakerUnderpass} from '../bakerUnderpass.js';
+import {BakerUnderpass,subwayEntry} from '../bakerUnderpass.js';
 import {brookBlockedAt} from '../brookPlan.js';
 import {soundDispose, sound, soundUnlock, soundAttachListener, soundTick, soundPosition, soundAmbient, soundWindowMix, soundLoop, soundUpdate, soundStop, soundFootstep} from '../sounds.js';
 import {radioContext, radioPlayback, radioUnlock, radioDispose, radioCycle, radioUpdate, radioStation, radioSpeaker} from '../radio.js';
@@ -367,12 +367,12 @@ export class BootScene extends Scene {
    this.west?.close();
    if(destination.type==='underpass'){
     this.underpass??=new BakerUnderpass(this);
-    this.underpass.start(destination,destination.entry||'chiltern');
+    this.underpass.start(destination.entry||'chiltern');
     return true;
    }
    if(destination.type==='west'){
     this.west??=new WestTrips(this);
-    this.west.start(destination);
+    this.west.start(destination,!!destination.returning);
     return true;
    }
    if(destination.type==='precinct'){
@@ -669,6 +669,8 @@ export class BootScene extends Scene {
  estateAction(){
    const access=atWharf(this.s)&&wharfAction(this.x,this.s,this.y);
    if(access)return access;
+   const entry=subwayEntry(this.x,this.s);
+   if(entry)return {label:entry==='station'?'subway to University of Westminster':'subway to Baker Street station',entry};
    const tubeStop=nearbyStation(this);
    if(tubeStop!=null&&tubeStop!==WEMBLEY_INDEX)return {label:JUB_STOPS[tubeStop]+' · Underground platforms',tubeStop};
  }
@@ -686,13 +688,13 @@ export class BootScene extends Scene {
    this.liftAudio();this.game.cameraHistory.cut();this.game.postfx?.reset();return;
   }
   if(!this.interiors.active&&this.tube.mode==='street'){
-    if(nearBakerUnderpass(this.x,this.s)){
-     this.underpass??=new BakerUnderpass(this);
-     this.underpass.start({x:this.x,s:this.s,yaw:this.yaw},'chiltern');
-     return;
-    }
     const action=this.estateAction();
     if(action){
+      if(action.entry){
+       this.underpass??=new BakerUnderpass(this);
+       this.underpass.start(action.entry);
+       return;
+      }
       if(action.tubeStop!=null)return this.tube.enterAt(action.tubeStop);
       if(action.dest)return this.teleportTo(action.dest);
       const changedFloor=action.y!==this.y;

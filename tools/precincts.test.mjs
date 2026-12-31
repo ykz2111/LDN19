@@ -18,7 +18,7 @@ const { destinations } = await import('../src/precinctPlan.js');
 test('all district pins route from a walkable station landing; repeated trips release their signs and batches', () => {
   const zones = buildPrecincts();
   assert.equal(zones.world.children.length,0);
-  for (const id of ['northwick','regent','cavendish','paddington','heathrow-central','heathrow-t4','heathrow-t5','south-kensington','hammersmith','northwick']) {
+  for (const id of ['northwick','regent','cavendish','paddington','heathrow-central','heathrow-t4','heathrow-t5','south-kensington','hammersmith','harrow','southall','northwick']) {
     const place = zones.show(id);
     const [x,s] = place.landing;
     assert.ok(place.walkable(x,s),id+' landing');
@@ -95,5 +95,85 @@ test('terminal meeting points stop at the baggage rail, not the belt',()=>{
     assert.ok(!place.walkable(x,s+.3));
     assert.ok(!place.walkable(x,s+2));
   }
+  zones.show(null);
+});
+
+test('west rides use district landings and return stands that can be reached on foot',async()=>{
+  const {westArrival,returnRide}=await import('../src/precinctPlan.js');
+  const zones=buildPrecincts();
+  for(const area of [0,1]) {
+    const walk=westArrival(area,-1);
+    assert.equal(westArrival(area,0),walk);
+    const place=zones.show(walk.precinct);
+    for(const mode of [1,2]) {
+      const pin=westArrival(area,mode);
+      assert.ok(place.pins.includes(pin));
+      assert.ok(place.route(pin.x,pin.s,walk.x,walk.s).length);
+      assert.equal(returnRide(place.id,pin.x,pin.s).id,`west-${area}-${mode+1}`);
+    }
+  }
+  zones.show(null);
+});
+
+test('airport kiosks respond only from the screen side and restore shared art',async()=>{
+  const {kioskAt,toggleKiosk}=await import('../src/districtInteriors.js');
+  const zones=buildPrecincts();
+  for(const id of ['heathrow-central','heathrow-t4','heathrow-t5']) {
+    const place=zones.show(id);
+    for(const p of place.kiosks) {
+      assert.equal(place.walkable(p.x,p.s),false);
+      assert.equal(kioskAt(place,p.x,p.s+1,Math.PI),undefined);
+      assert.equal(kioskAt(place,p.x,p.s-1,Math.PI),undefined);
+      assert.equal(kioskAt(place,p.x,p.s-1,0),p);
+    }
+    const p=place.kiosks[1], home=p.screen.material.map;
+    assert.ok(place.route(...place.landing.slice(0,2),p.x,p.s-1.2).length);
+    toggleKiosk(p);
+    assert.notEqual(home,p.screen.material.map);
+    toggleKiosk(p);
+    assert.equal(home,p.screen.material.map);
+    toggleKiosk(p);
+    let freed=0;
+    for(const map of [p.home,p.details])map.addEventListener('dispose',()=>freed++);
+    zones.show(null);
+    assert.equal(freed,2);
+  }
+});
+
+test('island furniture and end rails block walking while a route to the door stays open',()=>{
+  const rail=buildExtraRail(), stop=NORTHWICK_INDEX;
+  rail.setActive('metAll',stationS(stop,'metAll'));
+  for(const [x,s] of [[-1,20],[0,31],[0,48],[0,84.86]]) assert.ok(rail.blocked(stop,x,s));
+  for(const [x,s] of [[-2,20],[1,84],[-1,-74],[0,0]]) {
+    const route=rail.approach(stop,x,s,2.5);
+    assert.deepEqual(route.at(-1),[0,2.5]);
+    for(let i=1;i<route.length;i++) {
+      const [u,v]=route[i-1],[a,b]=route[i];
+      for(let j=0;j<=200;j++)assert.ok(!rail.blocked(stop,u+(a-u)*j/200,v+(b-v)*j/200));
+    }
+  }
+  rail.setActive(null,0);
+});
+
+test('airport tunnel encloses the non-stop T4 bypass and Hammersmith stays open above the tracks',async()=>{
+  const {Raycaster,Vector3}=await import('three');
+  const {HAMMERSMITH_INDEX,HATTON_CROSS_INDEX,HEATHROW_T4_INDEX}=await import('../src/railPlan.js');
+  const rail=buildExtraRail();
+  function roof(stop) {
+    const s=stationS(stop);
+    rail.setActive('piccadilly',s);
+    rail.world.updateMatrixWorld(true);
+    return new Raycaster(new Vector3(4,1,-s),new Vector3(0,1,0),0,8).intersectObject(rail.world).length;
+  }
+  assert.equal(roof(HAMMERSMITH_INDEX),0);
+  assert.ok(roof(HATTON_CROSS_INDEX));
+  assert.ok(roof(HEATHROW_T4_INDEX));
+  rail.setActive(null,0);
+});
+
+test('Paddington protects occupied and empty tracks while keeping all five platforms accessible',()=>{
+  const zones=buildPrecincts(), hall=zones.show('paddington');
+  for(const x of [-20,-7,7,20]) for(const s of [59,70,94]) assert.equal(hall.walkable(x,s),false);
+  for(const x of [-24,-13,0,13,24]) assert.deepEqual(hall.route(0,30,x,91).at(-1),[x,91]);
   zones.show(null);
 });

@@ -57,6 +57,9 @@ export function teleportDestinations() {
   list.push({id:`${id}-interior`,group:'STATION, MARKETS & SHOPS',kind:interiorKinds[id]||'Interior',name:item.label,type:'interior',building:id,door:item});
  }
  list.push(...campusDestinations(door('westminster')));
+ for(const item of DOORS.filter(entry=>entry.wharf)){
+  list.push({id:`${item.id}-interior`,group:'CANARY WHARF',kind:'Interior',name:item.label,type:'interior',building:item.id,door:item});
+ }
  for(const item of DOORS.filter(entry=>entry.outlet)){
   list.push({id:`${item.id}-interior`,group:'LONDON DESIGNER OUTLET · 2019',kind:item.address,name:item.label,type:'interior',building:item.id,door:item});
  }

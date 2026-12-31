@@ -1,3 +1,11 @@
+import { paddingtonFitOut } from './paddingtonFitOut.js';
+import { cinemaFitOut } from './cinemaFitOut.js';
+import { buildHarrowOnTheHill } from './harrowOnTheHill.js';
+import { buildSouthall } from './southallPrecinct.js';
+import { buildBus } from './busModel.js';
+import { dressDistrict, floorContacts } from './districtInteriors.js';
+import { trolley, checkInCounter } from './transportFixtures.js';
+import { roofShellMesh, label } from './westScenery.js';
 import * as THREE from 'three';
 import { InteriorKit, canvasTexture, fitText, drawRoundel, parcelLockers, sofa, coffeeTable, armchair, liftBank, plant, roundTable, stool, lantern } from './interiorKit.js';
 import { districtPlan, makeWalkPlan } from './precinctPlan.js';
@@ -13,14 +21,19 @@ function boardTexture(title, sub, stripe = '#132949', ink = '#ffffff') {
   return canvasTexture(768, 180, (g, w, h) => {
     g.fillStyle = '#132949'; g.fillRect(0, 0, w, h);
     g.fillStyle = stripe; g.fillRect(0, 0, w, 10);
-    drawRoundel(g, 90, 94, 42);
+    if(/underground|piccadilly|bakerloo|metropolitan|oxford circus/i.test(title+' '+sub)) drawRoundel(g,90,94,42);
+    else {
+      g.fillStyle='#ffcb48';
+      g.fillRect(56,58,72,72);
+      fitText(g,'↑',92,88,60,55,'#142131',700);
+    }
     fitText(g, title, 178, sub ? 68 : 95, w - 200, 61, ink, 800, 'left');
     if (sub) fitText(g, sub, 178, 133, w - 198, 34, '#ffd583', 700, 'left');
   });
 }
 
 function departuresTexture(title, rows, stripe = '#132949') {
-  return canvasTexture(768, 420, (g, w, h) => {
+  return canvasTexture(768, 65+rows.length*44, (g, w, h) => {
     g.fillStyle = '#0b1118'; g.fillRect(0, 0, w, h);
     g.fillStyle = stripe; g.fillRect(0, 0, w, 42);
     fitText(g, title, 24, 22, w - 48, 28, '#ffffff', 800, 'left');
@@ -59,12 +72,35 @@ function wallS(api, k, s, x0, x1, h, colour, gapX = null, gapW = 0) {
 }
 
 // A walk-in room: floor, four walls with one doorway, optional roof.
+// A four-metre repeat with staggered stone flecks, narrow grout and
+// expansion joints. InteriorKit supplies metre UVs on all merged faces.
+function terrazzo(k,x,s,w,d,colour) {
+  const map=canvasTexture(512,512,g=>{
+    g.fillStyle='#adaaa6';g.fillRect(0,0,512,512);
+    for(let i=0;i<64;i++) {
+      g.fillStyle=['#faf9f7','#eeefed','#f6f5f2','#f4f4f1'][(i*7+(i>>3))%4];
+      g.fillRect(i%8*64,Math.floor(i/8)*64,63,63);
+    }
+    let seed=217;
+    const random=()=> (seed=seed*16807%2147483647)/2147483647;
+    for(let n=0;n<5500;n++) {
+      g.fillStyle=n%2?'#73625433':'#ffffffaa';
+      g.fillRect(random()*512,random()*512,1+random()*2,1.5);
+    }
+    g.fillStyle='#888987';g.fillRect(0,0,512,2);g.fillRect(0,0,2,512);
+  });
+  map.wrapS=map.wrapT=THREE.RepeatWrapping;
+  map.repeat.set(.25,.25);
+  k.box(new THREE.MeshStandardMaterial({map,color:colour,roughness:.43}),x,.012,s,w,.024,d);
+}
+
 function shell(api, k, o) {
   const { x0, x1, s0, s1, h, wall } = o;
   const cx = (x0 + x1) / 2, cs = (s0 + s1) / 2, w = x1 - x0, d = s1 - s0;
   const door = o.door || 'n', gapW = o.gapW ?? 5;
   const floor = o.floor ?? 0x9c9890;
-  k.ibox('satin', floor, cx, .012, cs, w - .3, .024, d - .3);
+  if(api.id.startsWith('heathrow') || api.id==='paddington') terrazzo(k,cx,cs,w-.3,d-.3,floor);
+  else k.ibox('satin', floor, cx, .012, cs, w - .3, .024, d - .3);
   if (o.roof !== false) k.ibox('matte', o.roofColour ?? 0x555b60, cx, h + .08, cs, w + .4, .16, d + .4);
   wallS(api, k, s0 + .21, x0, x1, h, wall, door === 'n' ? (o.doorX ?? cx) : null, gapW);
   wallS(api, k, s1 - .21, x0, x1, h, wall, door === 's' || o.through ? (o.doorX ?? cx) : null, gapW);
@@ -114,22 +150,50 @@ function hedge(api, k, x, s, w, d, colour = 0x456b42) {
   api.solid(x, s, w / 2, d / 2);
 }
 
-function car(api, k, x, s, colour = 0x1d2226, ry = 0) {
-  k.ibox('gloss', colour, x, .55, s, 1.8, .72, 4.2, ry);
-  k.ibox('gloss', 0x3d4a55, x, 1.06, s - .2, 1.62, .5, 2.2, ry);
-  for (const dx of [-.86, .86]) for (const ds of [-1.3, 1.3]) k.ibox('matte', 0x16181a, x + dx, .26, s + ds, .22, .52, .62, ry);
-  api.solid(x, s, 1.0, 2.2);
+function busStand(api,k,x,s,route,destination) {
+  const bus=buildBus(route,destination);
+  bus.rotation.y=Math.sign(x)*Math.PI/2;
+  bus.position.set(x,.04,-s);
+  k.group.add(bus);
+  api.solid(x,s,bus.userData.bodyLength/2+.1,1.43);
 }
 
-function checkinDesk(api, k, x, s, len = 5.4, label = 'CHECK-IN') {
-  k.ibox('satin', 0xd9dcde, x, .52, s, len, 1.04, 1.0);
-  k.ibox('matte', 0x2b333b, x, 1.07, s, len + .1, .08, 1.1);
-  k.ibox('gloss', 0x7fa9c4, x, 1.42, s + .25, len - .6, .62, .06);
-  sign(k, label, '', x, 1.5, s - .56, Math.min(3.2, len - .6), .5, Math.PI);
-  api.solid(x, s, len / 2, .62);
+function car(api,k,x,s,colour) {
+  const along=api.id==='paddington'||api.id.startsWith('heathrow');
+  const yaw=along?Math.PI/2:0;
+  const panel=(finish,c,u,y,v,w,h,d)=>{
+    const [a,b]=k.at(x,s,yaw,u,v);
+    k.ibox(finish,c,a,y,b,w,h,d,yaw);
+  };
+  panel('gloss',colour,0,.68,0,1.84,.77,4.35);
+  panel('gloss',0x293941,0,1.28,-.26,1.72,.64,2.77);
+  panel('gloss',colour,0,1.66,-.26,1.78,.14,2.83);
+  for(const side of [-1,1]) {
+    for(const v of [-1.6,-.26,1.09]) panel('metal',colour,side*.86,1.29,v,.08,.66,.095);
+    for(const v of [-1.39,1.39]) {
+      const [u,d]=k.at(x,s,yaw,side*.9,v);
+      k.icyl('matte',0x191c23,u,.365,d,.34,.19,0,yaw,Math.PI/2);
+      k.icyl('metal',0x919599,u,.365,d,.18,.2,0,yaw,Math.PI/2);
+    }
+    panel('glow',0xffefcf,side*.67,.85,2.19,.32,.17,.055);
+    panel('gloss',0xb52421,side*.73,.83,-2.19,.24,.31,.05);
+    panel('metal',0x879597,0,.48,side*2.18,1.86,.13,.09);
+    panel('satin',side>0?0xf9f8ee:0xe1b531,0,.7,side*2.19,.52,.13,.03);
+  }
+  if(along) panel('glow',0xffb93c,0,1.82,.81,.47,.16,.17);
+  api.solid(x,s,along?2.23:1,along?1:2.23);
 }
 
 function checkinIslands(api, k, x, s0, rows, colour = '#1f2c38', heading = 'DEPARTURES') {
+  for(const side of [-1,1]) {
+    const u=x+side*2.66;
+    for(const d of [-4.6,-2.7,-.85]) {
+      k.icyl('metal',0x49525b,u,.49,s0+d,.035,.94);
+      k.icyl('metal',0x44484e,u,.056,s0+d,.17,.065);
+    }
+    k.ibox('fabric',0x583572,u,.9,s0-2.72,.035,.09,3.75);
+    api.solid(u,s0-2.72,.17,2.05);
+  }
   const rowsText = [
     ['HR 204', 'NEW YORK JFK', '07:40', 'Check-in open'],
     ['HR 118', 'DUBAI', '08:05', 'Check-in open'],
@@ -138,10 +202,17 @@ function checkinIslands(api, k, x, s0, rows, colour = '#1f2c38', heading = 'DEPA
     ['HR 509', 'CAPE TOWN', '09:15', 'On time']
   ];
   k.ibox('matte', 0x1a222c, x, 3.05, s0 - 2.4, 6.4, 1.7, .18);
-  for (const side of [-1, 1]) k.sign(departuresTexture(heading, rowsText, colour), x, 3.05, s0 - 2.4 + side * .11, 6.1, 1.5, side > 0 ? 0 : Math.PI);
-  for (let r = 0; r < rows; r++) checkinDesk(api, k, x, s0 + r * 5.2, 5.6);
-  for (const dx of [-4.4, 4.4]) for (const dz of [-1.5, 6, 13.5]) {
-    k.icyl('satin',0xcdd2d6,x+dx,4.5,s0+dz,.42,9);api.solid(x+dx,s0+dz,.43,.43);
+  for (const side of [-1, 1]) k.sign(departuresTexture(heading, rowsText, colour), x, 3.05, s0 - 2.4 + side * .11, 6.1, 1.5, side > 0 ? Math.PI : 0);
+  // Freestanding departure displays have twin stanchions beside the belts.
+  for(const dir of [-1,1]) {
+    const u=x+dir*3.08;
+    k.icyl('metal',0x49515c,u,1.13,s0-2.4,.064,2.26);
+    k.solid(u,s0-2.4,.064,.064);
+  }
+  for (let r = 0; r < rows; r++) {
+    const s = s0 + r * 5.2;
+    checkInCounter(k,x,s,5.6);
+    sign(k, 'CHECK-IN', '', x, .56, s-.515, 2.2, .44);
   }
 }
 
@@ -193,11 +264,17 @@ function buildNorthwick(api, k) {
   }
   sign(k,'HARROW CAMPUS   →','←   Pryors Path   ·   The Fairway',0,2.82,-5.64,5.6,1.1);
   // The kiosk is on the island, not on Northwick Avenue.
+  api.solid(-22,2,.06,.06);
   // Bus stop and bins on the avenue.
   k.icyl('metal', 0x49545e, -22, 1.5, 2, .06, 3);
   sign(k, 'H18  H19', 'Bus stop', -21.9, 2.6, 2.2, 1.5, .7, Math.PI / 2, '#d22b2b');
   bench(api, k, -17, 4, 0);
 
+  for(const [x,s,text] of [[-19,15,'182 · University of Westminster'],[16,4,'TAXIS']]) {
+    k.icyl('metal',0x3c474c,x,1.6,s,.08,3.2);
+    api.solid(x,s,.08,.08);
+    sign(k,text,'Wembley Park',x,3,s-.1,4,1);
+  }
   // Watford Road.
   slab(k, -76, 76, 16, 26, 0x3e4246, -.02, .04);
   slab(k, -76, 76, 16, 17, 0x9c9c96, .03, .02);
@@ -210,7 +287,7 @@ function buildNorthwick(api, k) {
   slab(k, -10, 36, 48, 84, 0x5d8a50);                    // quad lawn
   slab(k, -10, 36, 64, 68, 0xb3aa97);                    // cross path
   slab(k, 12, 16, 26, 90, 0xb3aa97);                     // main path to Forum
-  const forum = shell(api, k, { x0: -8, x1: 18, s0: 26, s1: 46, h: 5.2, wall: 0xcfc6b8, floor: 0xb9b4a9, door: 'n', doorX: 14, gapW: 5 });
+  shell(api, k, { x0: -8, x1: 18, s0: 26, s1: 46, h: 5.2, wall: 0xcfc6b8, floor: 0xb9b4a9, door: 'n', doorX: 14, gapW: 5 });
   api.roof(-8,18,26,46,'dining');
   sign(k, 'THE FORUM', 'Reception  ·  The Street  ·  Café', 14, 5.9, 25.8, 8.4, 1.9, 0, '#5c4a86');
   k.ibox('satin', 0x7d7a74, 4, .56, 36, 7, 1.12, 1.4);      // reception desk
@@ -220,16 +297,38 @@ function buildNorthwick(api, k) {
     k.ibox('satin', 0xd9d2c5, cx, .74, cs, 1.8, .07, .9);
     k.ibox('metal', 0x333c44, cx, .37, cs, .09, .74, .74);
   }
-  const library = shell(api, k, { x0: -48, x1: -16, s0: 34, s1: 62, h: 9.5, wall: 0xa87153, floor: 0x8a8780, door: 'e', doorS: 52, gapW: 5 });
+  shell(api, k, { x0: -48, x1: -16, s0: 34, s1: 62, h: 9.5, wall: 0xa87153, floor: 0x8a8780, door: 'e', doorS: 52, gapW: 5 });
   api.roof(-48,-16,34,62,'library');
   sign(k, 'HARROW LIBRARY', '& Student Centre', -16.3, 9.9, 52, 8, 1.8, Math.PI / 2, '#4c3a70');
   for (const rs of [40, 46, 56, 61]) {
     k.ibox('satin', 0x8b6a45, -33, 1.5, rs, 14, 3, .7);
     api.solid(-33, rs, 7, .45);
   }
-  const hewlett = shell(api, k, { x0: 40, x1: 64, s0: 30, s1: 58, h: 10.5, wall: 0xb98e72, floor: 0x969089, door: 'w', doorS: 46, gapW: 5 });
+  shell(api, k, { x0: 40, x1: 64, s0: 30, s1: 58, h: 10.5, wall: 0xb98e72, floor: 0x969089, door: 'w', doorS: 46, gapW: 5 });
   sign(k, 'MARIA HEWLETT', 'A Block', 39.7, 10.9, 46, 8, 1.8, -Math.PI / 2, '#5c4a86');
-  const gallery = shell(api, k, { x0: 18, x1: 38, s0: 52, s1: 68, h: 5.2, wall: 0xd9d2c4, floor: 0xb7b2a7, door: 'n', doorX: 28, gapW: 5 });
+  // Ground-floor broadcast suite. Leave the west approach open for
+  // a clear view past the pedestals into the cyclorama.
+  sign(k,'BROADCAST STUDIO','Harrow Campus',39.72,3.5,46,5.8,1.13,-Math.PI/2,'#633462');
+  k.ibox('matte',0x387652,61,2.4,46,.18,4.8,12);
+  k.ibox('matte',0x387652,58,.045,46,6,.05,12);
+  api.solid(61,46,.09,6);
+  for(const s of [42,50]) {
+    k.icyl('metal',0x23252b,51,.74,s,.085,1.45);
+    k.ibox('matte',0x24262b,51,1.53,s,.72,.4,.42);
+    k.icyl('metal',0x181b1c,51.48,1.53,s,.17,.34,0,0,Math.PI/2);
+    k.ibox('glow',0x97bacc,50.63,1.53,s,.03,.27,.33);
+    for(let j=0;j<3;j++) k.irod('metal',0x3f454b,51,.97,s,51+.55*Math.cos(j*2.094),.04,s+.55*Math.sin(j*2.094),.043);
+    api.solid(51,s,.65,.56);
+  }
+  for(const x of [49,54,59]) {
+    k.irod('metal',0x343639,x,5.7,31,x,5.7,57,.08);
+    for(const s of [41,46,51]) {
+      k.ibox('matte',0x333333,x,5.52,s,.84,.32,.6);
+      k.ibox('glow',0xfff3dc,x,5.35,s,.78,.03,.54);
+    }
+  }
+  k.lamp(0xfff3d9,14,11,56,4.95,46);
+  shell(api, k, { x0: 18, x1: 38, s0: 52, s1: 68, h: 5.2, wall: 0xd9d2c4, floor: 0xb7b2a7, door: 'n', doorX: 28, gapW: 5 });
   api.roof(18,38,52,68,'gallery');
   sign(k, 'LONDON GALLERY WEST', 'Free entry', 28, 5.9, 51.8, 8.4, 1.9, 0, '#34465c');
   for (const gx of [23, 29, 34]) {
@@ -237,7 +336,7 @@ function buildNorthwick(api, k) {
     k.ibox('gloss', 0x8c5a48, gx, 1.8, 59.85, 2.2, 1.4, .06);
     api.solid(gx, 60, 1.7, .2);
   }
-  const sports = shell(api, k, { x0: 40, x1: 68, s0: 66, s1: 90, h: 8, wall: 0xbfb6a6, floor: 0x9a8f7a, door: 'w', doorS: 78, gapW: 6 });
+  shell(api, k, { x0: 40, x1: 68, s0: 66, s1: 90, h: 8, wall: 0xbfb6a6, floor: 0x9a8f7a, door: 'w', doorS: 78, gapW: 6 });
   sign(k, 'HARROW SPORTS HALL', 'Building S', 39.7, 8.4, 78, 8.2, 1.8, -Math.PI / 2, '#3d6b52');
   for (const tx of [-2,4,24,30]) tree(api,k,tx,tx<10?52:78,1.05);
   shell(api,k,{x0:-35,x1:-17,s0:69,s1:85,door:'e',doorS:77,h:6,wall:0xab7558,zone:'student'});
@@ -528,13 +627,19 @@ function buildRegent(api, k) {
   sign(k, 'GALLERY COFFEE SHOP', 'Counter', -18.4, 3.0, 49.5, 4.2, 1.0, 0, '#6c4a2c');
   // Cinema auditorium at the rear.
   wallS(api, k, 58.4, -20.4, -9.6, 6.5, 0x6f2a33, -13.4, 3.4);
-  k.ibox('satin', 0xf1ede2, -14.6, 3.4, 73.2, 9, 4.6, .16);
-  sign(k, 'REGENT STREET CINEMA', 'Auditorium  ·  Screen dark', -14.6, 5.9, 73.0, 7.6, 1.2, 0, '#8c2332');
+  k.ibox('matte', 0x898581, -14.92, 3.4, 73.2, 9, 4.6, .16);
+
   for (let r = 0; r < 5; r++) for (const cx of [-19.1, -16.6, -14.1]) {
-    k.ibox('fabric', 0x6f2833, cx, .46, 61 + r * 2.4, 1.5, .74, .6);
-    k.ibox('fabric', 0x5d2029, cx, .88, 61.3 + r * 2.4, 1.5, .76, .16);
+    const s=61+r*2.4;
+    for(const dx of [-.38,.38]) {
+      k.ibox('metal',0x272428,cx+dx,.23,s,.46,.46,.46);
+      k.ibox('fabric',0x872e3f,cx+dx,.485,s,.68,.15,.62);
+      k.ibox('fabric',0x672031,cx+dx,.83,s-.32,.68,.86,.16);
+      k.ibox('satin',0x3a2528,cx+dx+.36,.635,s,.07,.095,.64);
+    }
+    api.solid(cx,s-.04,.78,.36);
   }
-  api.solid(-16.6, 66.8, 3.3, 6.6);
+  cinemaFitOut(k);
   sign(k, 'Way out  →', 'Regent Street', -9.8, 2.6, 55, 3.4, .8, -Math.PI / 2, '#efc230');
 
   // Oxford Circus corner furniture and street name.
@@ -544,6 +649,8 @@ function buildRegent(api, k) {
   sign(k,'OXFORD CIRCUS','Bakerloo · Central · Victoria',0,3.05,-139.65,5.6,1.4,Math.PI,'#b36305');
   sign(k,'REGENT STREET','309 · University of Westminster ↑',0,3.76,-131,6.4,1.32);
   for(const x of [-3.1,3.1])k.icyl('metal',0x3e4543,x,1.85,-131,.07,3.7);
+  for(const x of [-3.1,3.1]) api.solid(x,-131,.07,.07);
+  api.solid(16,-3,.07,.07);
   k.icyl('metal', 0x3b444b, 16, 2.2, -3, .07, 4.4);
   sign(k, 'REGENT STREET', 'W1', 16, 4.4, -3, 3.8, .9, 0);
   for (const s of [8, 30, 52, 74, 96, 118]) for (const x of [-7.4, 7.4]) lampPost(api, k, x, s);
@@ -617,6 +724,10 @@ function buildCavendish(api, k) {
     k.ibox('satin', 0xcbb896, tx, .74, ts, 3, .08, 1.4);
     k.ibox('metal', 0x353f48, tx, .37, ts, .12, .74, 1.1);
     api.solid(tx, ts, 1.5, .7);
+    for(const side of [-1,1]) for(const dx of [-.86,.86]) stool(k,tx+dx,ts+side*1.04,0x5e7972,.46);
+    k.icyl('metal',0x454545,tx,4.7,ts,.02,4.4);
+    k.icone('satin',0xb16a36,tx,2.49,ts,.36,.38);
+    k.icyl('glow',0xffe3af,tx,2.3,ts,.33,.035);
   }
   sign(k, 'THE HIVE', 'Restaurant  ·  Student social space', 23, 3.4, 45, 7, 1.4, 0, '#b36305');
 
@@ -664,17 +775,33 @@ function buildPaddington(api, k) {
   // Brunel's train shed: a glazed roof slice behind the arched facade.
   shell(api, k, { x0:-34,x1:34,s0:26,s1:40,h:15,wall:0xded3bd,floor:0x8f8a80,door:'n',through:true,doorX:0,gapW:8,roof:false });
   k.ibox('gloss',0x839da9,0,15,33,68,.22,14);
-  api.roof(-34,34,26,40,'station');api.roof(-28,28,40,73,'station');
-  for(let s=40;s<=72;s+=4)for(let i=0;i<16;i++){
+  api.roof(-34,34,26,40,'station');api.roof(-28,28,40,96,'station');
+  for(let s=40;s<=96;s+=4)for(let i=0;i<16;i++){
     const a=i*Math.PI/16,b=(i+1)*Math.PI/16;
     k.irod('metal',0x536474,28*Math.cos(a),15+9.6*Math.sin(a),s,28*Math.cos(b),15+9.6*Math.sin(b),s,.18);
   }
-  for(const x of [-27.8,27.8]) for(let s=40;s<=72;s+=8){k.icyl('metal',0x506273,x,7.5,s,.25,15);api.solid(x,s,.25,.25);}
-  k.ibox('gloss', 0x93a7b0, 0, 25, 56, 56, .3, 34);
-  for (let s = 41; s <= 71; s += 5) k.ibox('metal', 0x5b676d, 0, 25.2, s, 56, .24, .3);
-  for (const x of [-26, -13, 0, 13, 26]) {
-    k.ibox('metal', 0x4f5b62, x, 12.5, 71, .5, 25, .5);
+  for(const x of [-27.8,27.8]) for(let s=40;s<=96;s+=8){k.icyl('metal',0x506273,x,7.5,s,.25,15);api.solid(x,s,.25,.25);}
+  for(let i=0;i<16;i++) {
+    const a=i*Math.PI/16,b=(i+1)*Math.PI/16;
+    const x=28*Math.cos(a),u=28*Math.cos(b), y=15+9.6*Math.sin(a),v=15+9.6*Math.sin(b);
+    k.push('gloss',0x93a7b0,'box',(x+u)/2,(y+v)/2+.24,68,Math.hypot(u-x,v-y)+.04,.14,56,0,0,Math.atan2(v-y,u-x));
+    k.irod('metal',0x51616d,x,y,40,x,y,96,.14);
   }
+  for (const x of [-26, -13, 0, 13, 26]) {
+    api.solid(x,95.8,.25,.25);
+    const height=15+9.6*Math.sqrt(1-(x/28)**2);
+    k.ibox('metal',0x4f5b62,x,height/2,95.8,.5,height,.5);
+  }
+  for(const side of [-1,1]) {
+    for(let s=41.4;s<96;s+=2.8) k.ibox('gloss',0x586673,side*27.9,7.5,s,.1,15,2.8);
+    api.solid(side*27.9,68,.1,28);
+  }
+  for(let x=-27.5;x<28;x++){
+    const h=15+9.6*Math.sqrt(1-(x/28)**2);
+    k.ibox('gloss',0x465564,x,h/2,95.98,1,h,.12);
+  }
+  api.solid(0,95.98,28,.06);
+  paddingtonFitOut(api,k);
   k.ibox('gloss', 0x566c79, -21, 6.2, 25.86, 11, 9.4, .12);
   k.ibox('gloss', 0x566c79, 21, 6.2, 25.86, 11, 9.4, .12);
   for (const x of [-30, -13.5, -6.5, 6.5, 13.5, 30]) k.ibox('satin', 0xf0eadc, x, 7.6, 25.7, 1.2, 15, .6);
@@ -688,7 +815,7 @@ function buildPaddington(api, k) {
     ['TfL', 'HEATHROW T4', '30', 'On time'],
     ['GW', 'READING', '12', 'Platform 9']
   ];
-  for (const side of [-1, 1]) k.sign(departuresTexture('DEPARTURES', rows), 0, 4.8, 45 + side * .13, 10.4, 2.3, side > 0 ? 0 : Math.PI);
+  for (const side of [-1, 1]) k.sign(departuresTexture('DEPARTURES', rows), 0, 4.8, 45 + side * .13, 10.4, 2.3, side > 0 ? Math.PI : 0);
   for (const [sx, ss, label, sub, col] of [
     [-22, 22, 'HEATHROW EXPRESS', 'Non-stop to Terminals 2 & 3 and 5', '#6c1d45'],
     [22, 22, 'TfL RAIL', 'Local trains to Heathrow', '#6950a1'],
@@ -696,6 +823,7 @@ function buildPaddington(api, k) {
   ]) {
     k.ibox('matte', 0x1a222c, sx, 3.4, ss, 8.2, 1.5, .2);
     sign(k, label, sub, sx, 3.4, ss - .12, 8, 1.4, 0, col);
+    for(const side of [-1,1]) api.solid(sx+side*3.7,ss,.06,.06);
     k.icyl('metal', 0x4a545c, sx - 3.7, 1.4, ss, .06, 2.8);
     k.icyl('metal', 0x4a545c, sx + 3.7, 1.4, ss, .06, 2.8);
   }
@@ -710,6 +838,7 @@ function buildPaddington(api, k) {
   sign(k,'BAKERLOO LINE  ↑','Underground · Exit to Praed Street',0,3.8,40.46,7,1.34,Math.PI,'#b36305');
   // Kerb and taxi rank on Praed Street.
   for (const [x, s] of [[-20, 16], [-14, 16], [18, 16], [24, 16]]) car(api, k, x, s, 0x1d2226);
+  api.solid(-35,10,.07,.07);
   k.icyl('metal', 0x3b444b, -35, 2.2, 10, .07, 4.4);
   sign(k, 'PADDINGTON STATION', 'Praed Street  ·  W2', -35, 4.4, 10, 4.4, .9, 0);
   for (const s of [4, 22, 28]) { lampPost(api, k, -35, s); lampPost(api, k, 35, s); }
@@ -736,12 +865,8 @@ function buildHeathrowCentral(api, k) {
   sign(k, 'INFORMATION', 'Terms 2 & 3', 0, 2.6, 1.05, 4.6, 1.0, 0, '#1f5a8a');
   api.solid(0, 1.5, 2.9, .5);
   // Red buses at the stands.
-  for (const bx of [-17, 17]) {
-    k.ibox('gloss', 0xb32725, bx, 1.7, 8, 11, 3.0, 2.5);
-    for (let i = -4; i <= 4; i += 2) k.ibox('gloss', 0x3d4a55, bx + i, 2.2, 6.74, 1.4, 1.0, .08);
-    k.ibox('matte', 0x17191b, bx, .36, 8, 10.4, .72, 2.3);
-    api.solid(bx, 8, 5.6, 1.4);
-  }
+  busStand(api,k,-17,8,'','Heathrow Central');
+  busStand(api,k,17,8,'','Heathrow Central');
 
   // Terminal 2 (Queen's Terminal, 2014) — west side.
   const t2 = { x0: -46, x1: -10, s0: 24, s1: 82, h: 14, wall: 0xd8d5cd };
@@ -813,21 +938,43 @@ function buildHeathrowT5(api, k) {
   slab(k, -44, 44, 8, 16, 0x3d4145, .012, .024);
   slab(k, -44, 44, 16, 18, 0xa9a7a0, .02, .04);
   for (const [x, s] of [[-26, 12], [-10, 12], [16, 12]]) car(api, k, x, s, 0x1e2226);
-  k.ibox('gloss', 0xb32725, 28, 1.7, 12, 11, 3.0, 2.5);
-  for (let i = -4; i <= 4; i += 2) k.ibox('gloss', 0x3d4a55, 28 + i, 2.2, 10.74, 1.4, 1.0, .08);
-  api.solid(28, 12, 5.6, 1.4);
-
+  busStand(api,k,28,12,'482','Southall Broadway');
+  sign(k,'482  ·  490','Southall  /  Richmond',28,3.35,13.54,5.6,1.08,Math.PI,'#b92737');
+  sign(k,'TAXIS','Black cabs',-10,3.25,15,4,1.05,Math.PI);
+  for(const x of [-12,-8,24,32]) {
+    k.icyl('metal',0x65727a,x,1.9,14.4,.09,3.8);
+    api.solid(x,14.4,.09,.09);
+  }
+  for(const x of [-10,28]) k.ibox('metal',0xb2b6b9,x,3.85,15.2,x<0?5:10,.15,2.6);
   // Terminal 5: landside departures and arrivals under one roof span.
   const t5 = { x0: -36, x1: 36, s0: 18, s1: 88, h: 16, wall: 0xd9dde0 };
-  shell(api, k, { ...t5, floor: 0xb9b6ae, door: 'n', doorX: 0, gapW: 9, roofColour: 0x5a636a });
+  shell(api, k, { ...t5, floor: 0xb9b6ae, door: 'n', doorX: 0, gapW: 9, roof: false });
   sign(k, 'TERMINAL 5', 'HEATHROW  ·  DEPARTURES  ·  ARRIVALS  ·  Heathrow Express', 0, 12.6, 17.6, 15, 2.8, 0, '#6c1d45');
-  for (let x = -30; x <= 30; x += 10) {
-    if(x!==0)k.ibox('gloss',0x3b4f5d,x,6.4,17.84,6.4,8.8,.12);
-    k.ibox('satin', 0xcfd6da, x, 15.7, 53, .45, .5, 66);
+  api.roof(-36,36,18,88,'hall');
+  const roof = roofShellMesh(null,{width:72,depth:70,base:16,rise:4});
+  roof.position.z=-18;
+  k.group.add(roof);
+  // A single clear span, perimeter forks and paired luminous soffit rails.
+  const crown = x => 16 + 4*Math.cos(x*Math.PI/72);
+  for (let s=21;s<88;s+=8) {
+    for(let x=-36;x<36;x+=4) {
+      k.irod('metal',0x9eaab2,x,crown(x)-.19,s,x+4,crown(x+4)-.19,s,.18);
+    }
+    for(const dir of [-1,1]) {
+      const x=dir*34;
+      k.icyl('satin',0xcfd3d5,x,6,s,.36,12);
+      api.solid(x,s,.36,.36);
+      for(const u of [dir*35,dir*29]) k.irod('metal',0x8999a4,x,12,s,u,crown(u)-.19,s,.2);
+    }
   }
-  for (const x of [-32, -16, 16, 32]) for (const s of [24, 52, 80]) {
-    k.icyl('satin',0xcfd3d5,x,7.8,s,.42,15.6);api.solid(x,s,.43,.43);
-    for(const dir of [-1,1])k.irod('metal',0x8999a4,x,9.5,s,x+dir*4.2,15.6,s,.2);
+  for(let x=-30;x<=30;x+=6) {
+    k.ibox('metal',0xacb8bf,x,crown(x)-.52,53,.42,.3,70);
+    k.ibox('glow',0xfff7e7,x,crown(x)-.69,53,.21,.045,69);
+    if(x) k.ibox('gloss',0x3b4f5d,x,7,17.92,Math.abs(x)===6?2.9:5.8,13,.12);
+  }
+  for(const s of [18,88]) for(let x=-35;x<=35;x+=2) {
+    const rise=crown(x)-16;
+    k.ibox('gloss',0x465b68,x,16+rise/2,s,2,rise,.14);
   }
   k.ibox('matte', 0x1a222c, 0, 5.2, 30, 12, 3.0, .22);
   const rows = [
@@ -837,16 +984,42 @@ function buildHeathrowT5(api, k) {
     ['HR 412', 'HONG KONG', '10:40', 'Check-in open'],
     ['HR 559', 'JOHANNESBURG', '11:15', 'On time']
   ];
-  for (const side of [-1, 1]) k.sign(departuresTexture('TERMINAL 5 · DEPARTURES', rows, '#6c1d45'), 0, 5.2, 30 + side * .13, 11.4, 2.7, side > 0 ? 0 : Math.PI);
+  for (const side of [-1, 1]) k.sign(departuresTexture('TERMINAL 5 · DEPARTURES', rows, '#6c1d45'), 0, 5.2, 30 + side * .13, 11.4, 2.7, side > 0 ? Math.PI : 0);
   checkinIslands(api, k, -19, 38, 3, '#6c1d45', 'TERMINAL 5 DEPARTURES');
   checkinIslands(api, k, 19, 38, 3, '#6c1d45', 'TERMINAL 5 DEPARTURES');
   securityCheckpoint(api, k, 0, 54);
   baggageServices(api, k, -27, 66);
   baggageServices(api, k, 27, 66);
-  familyFacilities(api, k, 0, 60, true);
+  familyFacilities(api, k, 15, 60, true);
   passengerAssistance(api, k, -10, 24);
+  for(const side of [-1,1]) {
+    const x=side*9;
+    k.ibox('metal',0x626967,x,.027,46,.18,.005,54);
+    for(const s of [33,44]) {
+      const u=side*10.4;
+      k.ibox('metal',0x545a63,u,.36,s,1,.14,5.6);
+      for(const d of [-2,2]) k.ibox('metal',0x71777d,u,.19,s+d,1.2,.36,.15);
+      for(let i=-3;i<=3;i++) {
+        const v=s+i*.76;
+        k.ibox('fabric',0x33394d,u,.46,v,1.22,.11,.69);
+        k.ibox('fabric',0x353c52,u,.83,v,.14,.76,.69);
+        for(const dir of [-1,1]) {
+          k.irod('metal',0xb6b8bf,u,.73,v+.35,u+.49*dir,.73,v+.35,.033);
+          k.irod('metal',0xb6b8bf,u+.49*dir,.73,v+.35,u+.49*dir,.45,v+.35,.033);
+        }
+      }
+      api.solid(u,s,.63,2.8);
+    }
+    for(let s=25;s<74;s+=6) {
+      k.ibox('gloss',0x465b68,side*35.5,8,s,.1,14.7,5.88);
+      k.ibox('metal',0xbac7cd,side*35.4,8,s-3,.14,16,.16);
+    }
+    for(let d=0;d<6;d++) k.ibox('gloss',0x526372,side*(3+6*d),9,87.51,5.85,13,.1);
+    k.irod('metal',0x525960,side*5,6.6,30,side*5,19.65,30,.065);
+  }
+  k.lamp(0xffedcd,24,16,0,6.6,29);
   // Central arrivals and baggage belts.
-  sign(k, 'ARRIVALS', 'Baggage reclaim  ·  Way out  ↑', 0, 4.6, 68, 8.6, 1.6, 0, '#2c7d55');
+  sign(k, 'ARRIVALS', 'Baggage reclaim  ·  Way out  ↑', -10, 3.1, 68, 8.6, 1.6, 0, '#2c7d55');
   for (const [bx, bs] of [[-18, 78], [2, 78], [22, 78]]) {
     k.ibox('satin', 0x3d454b, bx, .55, bs, 14, 1.1, 1.9);
     k.ibox('matte', 0x22262a, bx, 1.13, bs, 14.4, .1, .5);
@@ -863,8 +1036,8 @@ function buildHeathrowT5(api, k) {
   sign(k, 'CAFÉ', 'Landside', 31.3, 3.4, 34, 4.4, 1.1, -Math.PI / 2, '#7a4b28');
   k.ibox('satin', 0x355a78, -32, 1.6, 36, 1.2, 3.2, 16);
   sign(k, 'NEWS & TRAVEL', 'Books  ·  essentials', -31.3, 3.4, 36, 4.8, 1.1, Math.PI / 2, '#1f4666');
-  for (const bx of [-24, 0, 24]) bench(api, k, bx, 22);
-  for (const [lx, ls] of [[-12, 18], [12, 18], [-12, 56], [12, 56]]) lampPost(api, k, lx, ls, 5.2);
+  for (const bx of [-24, -6, 6, 24]) bench(api, k, bx, 22);
+
 }
 
 // ---------------------------------------------------------------- Heathrow T4
@@ -888,14 +1061,14 @@ function buildHeathrowT4(api, k) {
     ['HR 821', 'MADRID', '12:10', 'On time'],
     ['HR 903', 'ROME', '12:35', 'On time']
   ];
-  for (const side of [-1, 1]) k.sign(departuresTexture('TERMINAL 4 · DEPARTURES', rows, '#1f5a8a'), 0, 5.0, 25 + side * .13, 8.6, 2.1, side > 0 ? 0 : Math.PI);
+  for (const side of [-1, 1]) k.sign(departuresTexture('TERMINAL 4 · DEPARTURES', rows, '#1f5a8a'), 0, 5.0, 25 + side * .13, 8.6, 2.1, side > 0 ? Math.PI : 0);
   checkinIslands(api, k, 0, 32, 2, '#1f5a8a', 'TERMINAL 4 DEPARTURES');
   securityCheckpoint(api, k, 0, 48);
   baggageServices(api, k, -20, 56);
   baggageServices(api, k, 20, 56);
   familyFacilities(api, k, -20, 50, true);
   passengerAssistance(api, k, -8, 24);
-  sign(k, 'ARRIVALS', 'Baggage reclaim  ·  Way out  ↑', 0, 3.8, 58, 8.2, 1.5, 0, '#2c7d55');
+  sign(k, 'ARRIVALS', 'Baggage reclaim  ·  Way out  ↑', 9, 3.14, 58, 8.2, 1.5, 0, '#2c7d55');
   for (const bx of [-18, 4]) {
     k.ibox('satin', 0x3d454b, bx, .55, 64, 14, 1.1, 1.9);
     k.ibox('matte', 0x22262a, bx, 1.13, 64, 14.4, .1, .5);
@@ -930,14 +1103,10 @@ function baggageServices(api, k, x, s) {
   ];
   k.ibox('matte', 0x1a222c, x, 2.7, s, 5.8, 1.5, .18);
   for (const side of [-1, 1]) {
-    k.sign(departuresTexture('BAGGAGE INFORMATION', rows, '#2c7d55'), x, 2.7, s + side * .11, 5.5, 1.35, side > 0 ? 0 : Math.PI);
+    k.sign(departuresTexture('BAGGAGE INFORMATION', rows, '#2c7d55'), x, 2.7, s + side * .11, 5.5, 1.35, side > 0 ? Math.PI : 0);
   }
-  for (const dx of [-2.2, 0, 2.2]) {
-    k.ibox('metal', 0x8e979d, x + dx, .48, s + 2.2, .65, .96, .55);
-    k.ibox('satin', 0x353d42, x + dx, .98, s + 2.2, .7, .08, .6);
-    api.solid(x + dx, s + 2.2, .36, .32);
-  }
-  sign(k, 'FREE BAGGAGE TROLLEYS', 'Airline enquiries · lost property', x, 1.9, s + 3.1, 5.4, 1.0, 0, '#2c7d55');
+  for (const dx of [-2.2, 0, 2.2]) trolley(k,x+dx,s+2.2);
+  sign(k, 'FREE BAGGAGE TROLLEYS', 'Airline enquiries · lost property', x, 2.65, s + 3.1, 5.4, 1.0, 0, '#2c7d55');
 }
 
 function securityCheckpoint(api, k, x, s) {
@@ -976,23 +1145,119 @@ function passengerAssistance(api, k, x, s) {
 
 const BUILDERS = {
   northwick:buildNorthwick, regent:buildRegent, cavendish:buildCavendish, paddington:buildPaddington,
-  'heathrow-central':buildHeathrowCentral, 'heathrow-t5':buildHeathrowT5, 'heathrow-t4':buildHeathrowT4
+  'heathrow-central':buildHeathrowCentral, 'heathrow-t5':buildHeathrowT5, 'heathrow-t4':buildHeathrowT4,
+  harrow:buildHarrowOnTheHill, southall:buildSouthall
 };
 
+// Historic England 1392067 describes the seven and six shop bays under
+// South Kensington's glazed vault. Units here are illustrative displays.
+function shopWalk(api,k,arcade) {
+  const end=arcade?44:38, length=end-18, mid=(end+18)/2;
+  const frame=arcade?0x29443f:0x45495a;
+  const trades=['Flowers','Books','Coffee','Bakery','News','Travel','Gifts'];
+  api.roof(-5,5,18,end,'hall');
+  terrazzo(k,0,mid,10,length,arcade?0xd4c8aa:0xb4b6ba);
+  for(const side of [-1,1]) {
+    const count=arcade?(side<0?7:6):4, bay=length/count;
+    k.ibox('matte',arcade?0xa35e45:0xbeb9ac,side*14.5,6,mid,19,12,length);
+    api.solid(side*14.5,mid,9.5,length/2);
+    facadeWindows(k,side<0?-24:5,side<0?-5:24,17.92,'n',3,6,4,2.7);
+    k.ibox('metal',frame,side*4.74,4.36,mid,.5,.32,length);
+    k.ibox('satin',frame,side*3.65,.04,mid,.18,.012,length);
+    for(let i=0;i<count;i++) {
+      const s=18+bay*(i+.5), j=(i+(side>0?3:0))%trades.length;
+      const paint=[0x304a42,0x743c31,0x343038,0x765030][j%4];
+      k.ibox('gloss',0x213035,side*4.93,2,s,.16,3.8,bay-.12);
+      k.ibox('satin',paint,side*4.67,.37,s,.58,.74,bay);
+      k.ibox('satin',paint,side*4.67,3.7,s,.58,.88,bay);
+      k.ibox('glow',0xffe6b2,side*4.62,3.23,s,.3,.05,bay-.16);
+      k.sign(label(trades[j],{bg:'#243431',ink:'#ffe7ac',ratio:5}),side*4.36,3.73,s,bay*.83,.55,-side*Math.PI/2);
+      for(const d of [-.47,0,.47]) k.ibox('metal',frame,side*4.42,2,s+bay*d,.16,4,.09);
+      for(const y of [.76,1.52]) {
+        k.ibox('metal',0xab8753,side*4.62,y,s,.46,.05,bay-.12);
+        for(let n=0;n<10;n++) {
+          const h=.19+.095*((n+3*i+j)%5);
+          k.ibox('satin',[0x945344,0x42626b,0x9c854a,0xe6d6ad][(j+n)%4],side*4.66,y+h/2+.03,s+(n-4.5)*bay*.087,.26,h,bay*.063);
+        }
+      }
+      api.solid(side*4.67,s,.33,bay/2);
+    }
+  }
+  if(arcade) {
+    // Radial glazing bars and continuous sheets spanning between ribs.
+    const steps=20, point=i=>[4.8*Math.cos(i*Math.PI/steps),4.45+4.8*Math.sin(i*Math.PI/steps)];
+    for(let i=0;i<steps;i++) {
+      const [x,y]=point(i),[u,v]=point(i+1);
+      const angle=Math.atan2(v-y,u-x);
+      k.push('gloss',0xb6ccd0,'box',(x+u)/2,(y+v)/2,mid,Math.hypot(u-x,v-y)+.01,.07,length,0,0,angle);
+      k.irod('metal',frame,x,y-.08,18,x,y-.08,end,.046);
+      for(let d=18;d<=end;d+=3.25) k.irod('metal',frame,x,y-.14,d,u,v-.14,d,.1);
+    }
+    for(let s=21.25;s<44;s+=6.5) {
+      k.icyl('metal',frame,0,7,s,.035,4.4);
+      k.push('glow',0xffebbc,'ball',0,4.74,s,.62,.7,.62);
+    }
+    k.lamp(0xffedcd,7,10,0,4.35,27.75);
+  } else {
+    k.ibox('matte',0xd1cdc3,0,5.3,mid,10,.3,length);
+    for(let d=19;d<end;d+=2) k.ibox('glow',0xfff5df,0,5.1,d,8,.06,.24);
+  }
+  sign(k,arcade?'SOUTH KENSINGTON':'BROADWAY',(arcade?'Station arcade   ·   Thurloe Street ↑':'Shopping centre   ·   Buses ↑'),0,3.54,17.92,7.8,1.23);
+  sign(k,arcade?'PELHAM STREET':'UNDERGROUND','Way out ↑',0,3.54,end,6.4,1.17,Math.PI);
+}
+
 function buildLanding(api,k) {
-  ground(k,-24,24,-12,26,0x928e85);
+  const arcade=api.id==='south-kensington';
+  ground(k,-24,24,-12,60,0x928e85);
   slab(k,-24,24,8,16,0x41464a);
-  const warm=api.id==='south-kensington';
-  for (const s of [-10,22]) {
-    k.ibox('matte',warm?0xa35e45:0xc9c5b9,0,7,s,48,14,6);
+  for(const s of [-10,57]) {
+    k.ibox('matte',arcade?0xa35e45:0xc9c5b9,0,7,s,48,14,6);
     api.solid(0,s,24,3);
     facadeWindows(k,-24,24,s+(s<0?3.04:-3.04),'n',3,14,5,3);
   }
   k.ibox('metal',0x163657,0,3.8,-5.7,12,.23,3.6);
-  sign(k,api.name.toUpperCase(),api.pins[1].name,0,3.25,-3.82,8,1.15,Math.PI,'#003688');
-  sign(k,api.pins[1].name.toUpperCase(),'London · W',0,3,18.75,6,1);
+  sign(k,api.name.toUpperCase(),api.pins[1].name,0,3.05,-3.82,8,1.15,Math.PI,'#003688');
   for(const x of [-18,-11,11,18])lampPost(api,k,x,6);
   bench(api,k,-8,3);bench(api,k,8,3);
+  shopWalk(api,k,arcade);
+  if(arcade) {
+    slab(k,-24,24,48,52,0x44484c);
+    for(const x of [-16,-9,9,16])tree(api,k,x,46,1.1);
+  } else {
+    busStand(api,k,-11,42,'','Hammersmith');
+    busStand(api,k,11,50,'','Hammersmith');
+    // Lower bus station islands and pedestrian link across the stands.
+    slab(k,-24,24,40,52,0x45474a);
+    for(const side of [-1,1]) {
+      const x=side*12;
+      slab(k,x-9,x+9,44,48,0xb9b6aa,.09,.15);
+      for(const u of [x-6,x+6]) {
+        k.icyl('metal',0x35485a,u,1.8,46,.115,3.6);
+        api.solid(u,46,.115,.115);
+      }
+      k.ibox('satin',0x626e79,x,3.6,46,16,.22,4);
+      k.ibox('glow',0xffeed9,x,3.47,46,14,.04,.32);
+      sign(k,'BUS STATION',side<0?'Boarding':'Alighting',x,2.65,44,5,1.05,0,'#cf2435');
+      bench(api,k,x,46);
+    }
+    for(let s=40;s<52;s+=1.05) k.ibox('satin',0xebe4d3,0,.045,s,4,.02,.5);
+  }
+  for(let i=-3;i<=3;i++) {
+    const x=i*6.6;
+    k.ibox('satin',arcade?0x293f3c:0x354352,x,1.85,53.87,6.53,3.7,.3);
+    k.ibox('gloss',0x223342,x,1.55,53.68,6.1,2.39,.14);
+    for(const dx of [-2,-1,1,2]) {
+      k.ibox('metal',0x958054,x+dx,1.51,53.585,.067,2.53,.1);
+      k.ibox('glow',0xffe6be,x+dx,2.57,53.548,.89,.06,.12);
+    }
+    k.sign(label(['Books','Café','News','Bakery','Coffee','Travel','Flowers'][i+3],{bg:'#24322f',ink:'#ecd8b2'}),x,3.21,53.7,4.2,.78);
+    api.solid(x,53.78,3.28,.25);
+  }
+  for(const side of [-1,1]) for(const [a,b] of [[-7,18],[arcade?44:38,54]]) {
+    k.ibox('metal',0x343e44,side*23.75,1,(a+b)/2,.1,.1,b-a);
+    for(let d=a;d<=b;d+=2) k.icyl('metal',0x343e44,side*23.75,.5,d,.05,1);
+    api.solid(side*23.75,(a+b)/2,.05,(b-a)/2);
+  }
 }
 
 export function buildPrecincts() {
@@ -1001,7 +1266,15 @@ export function buildPrecincts() {
   let active=null;
   return { world, get active(){return active;}, show(id) {
     if (active?.id===id) return active;
-    if (active) releaseKit(active.group);
+    if (active) {
+      for(const kiosk of active.kiosks) {
+        if(kiosk.details) {
+          kiosk.screen.material.map=kiosk.home;
+          kiosk.details.dispose();
+        }
+      }
+      releaseKit(active.group);
+    }
     active=null;
     const def=districtPlan[id];
     if(!def)return null;
@@ -1011,7 +1284,9 @@ export function buildPrecincts() {
       arrivalsRail(api,k,-46,-10,67,82);arrivalsRail(api,k,10,46,67,82);
     } else if(id==='heathrow-t4') arrivalsRail(api,k,-32,32,61,70);
     else if(id==='heathrow-t5') arrivalsRail(api,k,-36,36,74,88);
+    dressDistrict(api,k);
     api.finish();
+    floorContacts(api,k);
     const group=k.flush(); // Includes sign planes, not just the instanced solids.
     group.name='Precinct · '+id;
     group.position.set(def.origin.x,0,-def.origin.s);

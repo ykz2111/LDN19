@@ -1,6 +1,7 @@
 import {
   NORTHWICK_INDEX, OXFORD_CIRCUS_INDEX, GREAT_PORTLAND_INDEX, PADDINGTON_BAKERLOO_INDEX,
-  HEATHROW_T23_INDEX, HEATHROW_T4_INDEX, HEATHROW_T5_INDEX, HAMMERSMITH_INDEX, SOUTH_KENSINGTON_INDEX
+  HEATHROW_T23_INDEX, HEATHROW_T4_INDEX, HEATHROW_T5_INDEX, HAMMERSMITH_INDEX, SOUTH_KENSINGTON_INDEX,
+  HARROW_INDEX, SOUTHALL_INDEX
 } from './railPlan.js';
 
 // Staged district origins never enter the legacy street collision grid. Local
@@ -23,12 +24,15 @@ district('northwick','Northwick Park',NORTHWICK_INDEX,0,[-76,76,-16,172],[0,-8,0
   ['Harrow Hall · laundry',49,109,'Ground floor'],['Harrow Hall · common room',62,105,'Ground floor'],
   ['Harrow Hall · kitchen & diner',59,126,'First floor',1.57],['Harrow Hall · study bedroom',60,146,'Second floor',1.57],
   ['Pryors Path',-12,94,'Park'],['Cricket square',14,129,'Playing fields'],['Fairway pavilion',-16,152,'Changing rooms'],
-  ['Playground & outdoor gym',28,133,'Park']
+  ['Playground & outdoor gym',28,133,'Park'],
+  ['Broadcast studio',46,46,'Harrow Campus',1.57],
+  ['University of Westminster · 182',-17,15,'Bus',.8],['Northwick Avenue · taxis',14,4,'Black cab',-1.6],
+  ['Sports hall',45,78,'Basketball court',1.57],['E Block',-21,77,'Students’ Union',-1]
 ]);
 district('regent','Regent Street',OXFORD_CIRCUS_INDEX,1,[-38,32,-148,131],[0,-138,0],[
   ['Oxford Circus',0,-138,'Station'],['309 Regent Street',-6,55,'Westminster',-1.57],
   ['Marble foyer',-13,55,'Reception'],['Fyvie Hall',-13,44,'Assembly hall',Math.PI],
-  ['Regent Street Cinema',-11,64,'Auditorium'],['The Deep End',-32,61,'Lower ground café'],
+  ['Regent Street Cinema',-11,64,'Auditorium',-.42],['The Deep End',-32,61,'Lower ground café'],
   ['The Hideaway',-19,39,'Social space'],['Gallery Coffee Shop',-14,49,'Café',-1.57],
   ['Little Titchfield Street',17,75,'Street',1.57]
 ]);
@@ -38,7 +42,7 @@ district('cavendish','New Cavendish Street',GREAT_PORTLAND_INDEX,2,[-48,121,-108
   ['The Hive',23,43,'Restaurant'],['BT Tower',93,-45,'Exterior',Math.PI],['Hanson Street Polyclinic',36,32,'Exterior',1.57]
 ]);
 district('paddington','Paddington',PADDINGTON_BAKERLOO_INDEX,3,[-38,38,-10,96],[0,30,0],[
-  ['Paddington concourse',0,30,'Rail & Underground'],['Praed Street',0,12,'Street'],['Train shed',0,50,'Rail',Math.PI]
+  ['Paddington concourse',0,30,'Rail & Underground'],['Praed Street',0,12,'Street'],['Train shed',0,50,'Rail',-.25]
 ]);
 district('heathrow-central','Heathrow Central',HEATHROW_T23_INDEX,4,[-48,48,-12,96],[0,-8,0],[
   ['Central bus & rail concourse',0,-8,'Terminals 2 & 3'],['T2 · Queen’s Terminal',-16,38,'Departures',-1.57],
@@ -47,10 +51,47 @@ district('heathrow-central','Heathrow Central',HEATHROW_T23_INDEX,4,[-48,48,-12,
 for(const n of [4,5]) district('heathrow-t'+n,'Heathrow Terminal '+n,n===4?HEATHROW_T4_INDEX:HEATHROW_T5_INDEX,n+1,
   n===4?[-38,38,-12,82]:[-44,44,-12,96],[0,-8,0],[
     [`Terminal ${n} station`,0,-8,'Rail & Underground'],[`T${n} · Departures`,3,26,'Check-in'],
-    [`T${n} · Arrivals`,1,n===4?55:65,'Meeting point']
+    [`T${n} · Arrivals`,1,n===4?55:65,'Meeting point'],
+    ...(n===5 ? [['Terminal 5 · 482',25,16,'Bus',-1.45],['Terminal 5 · taxis',-10,16,'Black cab',1.4]] : [])
   ]);
 for (const [id,label,street,stop,band] of [['south-kensington','South Kensington','Pelham Street',SOUTH_KENSINGTON_INDEX,7],['hammersmith','Hammersmith','Hammersmith Broadway',HAMMERSMITH_INDEX,8]]) {
-  district(id,label,stop,band,[-24,24,-12,26],[0,-4,0],[[label+' station',0,-4,'Underground'],[street,3,5,'Street']]);
+  district(id,label,stop,band,[-24,24,-12,60],[0,-4,0],[[label+' station',0,-4,'Underground'],[street,3,5,'Street'],
+    ...(id==='south-kensington' ? [['Station arcade',0,25,'Shops',.12],['Thurloe Street',0,47,'Street',Math.PI]]
+      : [['Broadway shopping centre',0,27,'Shops'],['Lower bus station',0,50,'Bus',1.57]])]);
+}
+district('harrow','Harrow-on-the-Hill',HARROW_INDEX,9,[-48,48,-16,112],[0,-8,0],[
+  ['Harrow-on-the-Hill station',0,-8,'Metropolitan & Chiltern'],
+  ['Harrow Bus Station',-24,18,'Bus',1.57],
+  ['College Road',6,22,'Street',0],
+  ['St Anns Road & Katie’s Statue',0,56,'Pedestrian precinct',0],
+  ['St Anns Shopping Centre',0,88,'Shopping arcade',0]
+]);
+district('southall','Southall',SOUTHALL_INDEX,10,[-44,44,-16,116],[0,-8,0],[
+  ['Southall station · South Road',0,-8,'TfL Rail'],
+  ['The Green · Bus 482',-16,18,'Bus',1.57],
+  ['The Himalaya Palace',20,46,'1937 Grade II bazaar',-1.57],
+  ['South Road & King Street',0,62,'High street',0],
+  ['Southall Manor House Green',-18,90,'Park & 1587 exterior',1.57],
+  ['Southall Broadway approach',2,106,'Street',0]
+]);
+
+// All arrival modes share district pins, including the return stands.
+export function westArrival(area,mode) {
+  const pins=districtPlan[area ? 'heathrow-t5' : 'northwick'].pins;
+  return mode>0 ? pins.find(pin=>pin.kind===(mode===1?'Bus':'Black cab')) : pins[0];
+}
+
+export function returnRide(id,x,s) {
+  if(id!=='northwick' && id!=='heathrow-t5') return null;
+  const area=Number(id==='heathrow-t5');
+  for(const mode of [1,2]) {
+    const pin=westArrival(area,mode);
+    if(Math.hypot(pin.x-x,pin.s-s)<2.1) {
+      const label=mode===2?'Cab to Wembley Park':area?'482 to Southall · onward to Wembley':'182 to Wembley';
+      return {id:`west-${area}-${mode+1}`,label,kind:pin.kind};
+    }
+  }
+  return null;
 }
 
 // Rasterise the same clearance rectangles used by the walker, once per visit.

@@ -73,12 +73,45 @@ export function addWestPrecinct({ root, textures, registerNight }) {
   fameDisc.position.set(fameX, fameY - 0.05, -fameS);
   fameDisc.receiveShadow = true;
   group.add(fameDisc);
+  // 12 flush bronze handprint celebrity plaques inlaid around the Square of Fame ring
+  const plaqueGeo = new THREE.BoxGeometry(1.15, 0.04, 0.82);
+  const plaques = new THREE.InstancedMesh(plaqueGeo, copperMat, 12);
+  const dummy = new THREE.Object3D();
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const rx = fameX + Math.cos(a) * 8.4, rs = fameS + Math.sin(a) * 8.4;
+    dummy.position.set(rx, terrainY(rx, rs) + 0.065, -rs);
+    dummy.rotation.set(0, -a + Math.PI / 2, 0);
+    dummy.updateMatrix();
+    plaques.setMatrixAt(i, dummy.matrix);
+  }
+  plaques.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+  plaques.receiveShadow = true;
+  group.add(plaques);
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
     const px = fameX + Math.cos(a) * 14.5;
     const ps = fameS + Math.sin(a) * 14.5;
     const py = terrainY(px, ps);
     pushBox(stoneM, px, py - 0.2, ps, 3.2, 0.65, 1.1, -a);
+  }
+  // Illuminated event wayfinding monoliths & brushed-steel loggia stanchions
+  // flanking Arena Square clear of the central walking axes and foyer door.
+  const totemGlows = [];
+  for (const tx of [206, 264]) {
+    const ts = 543.5, ty = terrainY(tx, ts);
+    pushBox(darkM, tx, ty - 0.1, ts, 1.25, 3.6, 0.42);
+    const panelGlow = new THREE.Mesh(
+      new THREE.BoxGeometry(1.02, 2.35, 0.46),
+      new THREE.MeshStandardMaterial({ color: 0x1b3248, emissive: 0x3b84c4, emissiveIntensity: 0.45, roughness: 0.3 })
+    );
+    panelGlow.position.set(tx, ty + 1.92, -ts);
+    group.add(panelGlow);
+    totemGlows.push(panelGlow);
+  }
+  for (const sx of [-16, -12, -8, 12, 16, 20]) {
+    const qx = SURVEY.ovoArena.x + sx, qs = 537.1, qy = terrainY(qx, qs);
+    pushBox(brightM, qx, qy, qs, 0.09, 0.96, 0.09);
   }
 
   // ------------------------------------------------ 2. OVO Arena Wembley (SURVEY.ovoArena = 238.1, 535.2)
@@ -194,6 +227,7 @@ export function addWestPrecinct({ root, textures, registerNight }) {
 
   registerNight?.((night) => {
     arenaNeon.material.emissiveIntensity = night ? 2.2 : 0.35;
+    for (const g of totemGlows) g.material.emissiveIntensity = night ? 1.65 : 0.45;
   });
 
   root.add(group);

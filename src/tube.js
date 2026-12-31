@@ -1,3 +1,5 @@
+import { kioskAt, toggleKiosk } from './districtInteriors.js';
+import { returnRide } from './precinctPlan.js';
 import { InterchangeRun } from './interchange.js';
 import { BAKER_ENTRIES, bakerStreetAt, nearBakerEntry } from './bakerPlan.js';
 import { atWharf } from './wharfPlan.js';
@@ -15,7 +17,7 @@ import {
 } from './tubeAudio.js';
 import {
   PLATFORM_NAMES, STATION_META, WEMBLEY_INDEX, FINCHLEY, BAKER_INDEX, CANARY_WHARF_INDEX,
-  NORTH_GREENWICH_INDEX, NORTHWICK_INDEX, isJleStation, stationExit, streetStop,
+  NORTH_GREENWICH_INDEX, PLATFORM_LENGTH, isJleStation, stationExit, streetStop,
   stationS, nearestStop, islandX, trackX, PITCH, DOORS, lineArrival, railFare,
   lineConfig, isExtraLine, lineTerminus, lineNext, lineDirection, linePlatform,
   lineLegSeconds, transferOptions, linesAtStation, departuresAt
@@ -862,15 +864,29 @@ export class Tube {
   updateDirections() {
     const place=this.place, x=this.px, s=this.ps;
     const lift=place.liftAt(x,s);
-    this.actions[1].hidden=!lift;
-    this.actions[1].title=lift?.label || '';
-    let text=lift ? (this.p.touch?'':'C · ')+lift.label : '';
+    const kiosk=kioskAt(place,x,s,this.p.yaw);
+    const ride=returnRide(place.id,x,s);
+    const action=lift || ride || (kiosk && {label:kiosk.active?'Back to welcome':'View bag drop details'});
+    const button=this.actions[1];
+    button.hidden=!action;
+    if(action && button.title!==action.label) {
+      button.title=action.label;
+      button.setAttribute('aria-label',action.label);
+      const chip=button.querySelector('.tube-action-chip');
+      if(chip) chip.textContent=this.p.touch ? ride?.kind || (kiosk?'Kiosk':'Lift') : '';
+    }
+    let text=action ? (this.p.touch?'':'C · ')+action.label : '';
     const pin=this.destination;
+    const here=place.pins.find(pt=>Math.hypot(pt.x-x,pt.s-s)<1.5 && Math.abs(place.floor(pt.x,pt.s)-this.py)<.5);
+    if(here) {
+      this.visits.add(here.id);
+      if(!text) text=here.name+' · '+here.kind;
+    }
     if(pin) {
-      if (Math.hypot(pin.x-x,pin.s-s)<1.5 && Math.abs(place.floor(pin.x,pin.s)-this.py)<.5) {
-        this.visits.add(pin.id); this.path=[];
+      if (pin===here) {
+        this.path=[];
         text='Arrived · '+pin.name;
-        if (lift) text+=' · '+lift.label;
+        if (action) text+=' · '+(this.p.touch?'':'C · ')+action.label;
       } else {
         if (!this.path?.length || Math.hypot(x-this.pathFrom[0],s-this.pathFrom[1])>2) this.refreshPath();
         if(this.path.length) {
@@ -881,6 +897,7 @@ export class Tube {
         } else text='Move clear of the doorway to route';
       }
     }
+    if(kiosk) text=(this.p.touch?'':'C · ')+action.label;
     if (this.goal.textContent!==text) this.goal.textContent=text;
   }
 
@@ -892,6 +909,15 @@ export class Tube {
     if (this.mode === 'precinct') {
       if (i === 0) this.returnToPlatform();
       if (i===1) {
+        const kiosk=kioskAt(this.place,this.px,this.ps,p.yaw);
+        if(kiosk) {
+          toggleKiosk(kiosk);
+          sound('click');
+          this.updateDirections();
+          return;
+        }
+        const ride=returnRide(this.place.id,this.px,this.ps);
+        if(ride) return p.teleportTo(ride.id,{...p.teleport.destination(ride.id),returning:true});
         const lift=this.place.liftAt(this.px,this.ps);
         if (!lift) return;
         this.px=lift.toX; this.ps=lift.toS;
@@ -925,6 +951,7 @@ export class Tube {
         else if (!this.config.oneWay) { this.back = !this.back; this.stand(); }
       } else {
         if (this.stop === this.destinationIndex) this.stand();
+        this.approach=this.legacyLine ? null : this.layers.extra.approach(this.stop,this.x,this.s,doorway);
         this.continuous = true;
         p.pitch = -.04; p.yaw = this.side * 1.35;
         this.phase('board');
@@ -955,9 +982,10 @@ export class Tube {
   walk(dt, a, b, heritage) {
     const speed = dt * (this.p.sprinting ? 5.12 : 3.2) / Math.max(1, Math.hypot(a, b)), yaw = this.p.yaw;
     const x = clamp(this.x + speed * (a * Math.cos(yaw) + b * Math.sin(yaw)), -2.05, 2.05);
-    const s = clamp(this.s + speed * (b * Math.cos(yaw) - a * Math.sin(yaw)), -35, 35);
+    const limit = this.legacyLine ? 35 : PLATFORM_LENGTH/2-.45;
+    const s = clamp(this.s + speed * (b * Math.cos(yaw) - a * Math.sin(yaw)), -limit, limit);
     const blocked = (u, v) => {
-      if (!this.legacyLine) return this.stop===NORTHWICK_INDEX && Math.abs(u+1)<.86 && Math.abs(v-20)<.86;
+      if (!this.legacyLine) return this.layers.extra.blocked(this.stop,u,v);
       if (!heritage && (this.met || this.stop <= FINCHLEY)) {
         if (Math.abs(u - .65) < .31 && Math.abs(v - 4 - 8 * Math.round((v - 4) / 8)) < .32) return true;
         if (Math.abs(u) < .3 && (Math.abs(v + 16) < 1.9 || Math.abs(v - 28) < 1.9)) return true;
@@ -966,8 +994,12 @@ export class Tube {
         Math.abs(v - 21) < .5 || Math.abs(v + 31) < .5);
     };
     const movedX = this.x, movedS = this.s;
-    if (!blocked(x, this.s)) this.x = x;
-    if (!blocked(this.x, s)) this.s = s;
+    const steps=Math.max(1,Math.ceil(Math.hypot(x-this.x,s-this.s)/.18));
+    const dx=(x-this.x)/steps,ds=(s-this.s)/steps;
+    for(let i=0;i<steps;i++) {
+      if(!blocked(this.x+dx,this.s)) this.x+=dx;
+      if(!blocked(this.x,this.s+ds)) this.s+=ds;
+    }
     this.walked = (this.walked || 0) + Math.hypot(movedX - this.x, movedS - this.s);
     if (this.walked >= 1.38) { this.walked = 0; soundFootstep('station', !!this.p.sprinting); }
   }
@@ -1051,6 +1083,19 @@ export class Tube {
     } else if (m === 'board') {
       x = centre + this.x * (1 - ease(t)) + (track - centre) * ease(t - 1);
       local = this.s + (doorway - this.s) * ease(t);
+      if(t<1 && this.approach?.length>2) {
+        const path=this.approach;
+        let remaining=ease(t)*path.reduce((sum,[u,v],i)=>i ? sum+Math.hypot(u-path[i-1][0],v-path[i-1][1]) : 0,0);
+        for(let i=1;i<path.length;i++) {
+          const [u,v]=path[i-1], [a,b]=path[i], len=Math.hypot(a-u,b-v);
+          if(len>0 && remaining<=len) {
+            x=centre+u+(a-u)*remaining/len;
+            local=v+(b-v)*remaining/len;
+            break;
+          }
+          remaining-=len;
+        }
+      }
       if (t >= 2) this.phase('close');
     } else if (m === 'close') {
       open = 1 - ease(t / .75);

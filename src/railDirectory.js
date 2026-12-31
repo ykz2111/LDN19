@@ -45,7 +45,7 @@ export function renderChoices(tube,rows,choose) {
   const place=tube.place, panel=tube.loungePanel;
   panel.setAttribute('aria-label',place?'Walking directions':'Train departures');
   panel.innerHTML=`<div class="tube-lounge-card rail-directory">
-    <header class="tube-lounge-head"><div><h2>${place?.name ?? stationName(tube.stop)}</h2><span class="teleport-sub">${place?'On foot · Local walking map':'Platforms · Choose a service'}</span></div></header>
+    <header class="tube-lounge-head"><div><h2>${place?.name ?? stationName(tube.stop)}</h2><span class="teleport-sub">${place?`On foot · ${rows.filter(row=>tube.visits.has(row.id)).length} of ${rows.length} visited`:'Platforms · Choose a service'}</span></div></header>
     <div class="lounge-body"></div>
     <footer class="teleport-foot"><span>${place?'Choose a walking route':'Select a platform, then board'}</span><span>${tube.p.touch?'':'Esc · Close'}</span></footer></div>`;
   const close=addButton({icon:'x',label:'Close directory',className:'hud-button tube-lounge-close',onPress:()=>tube.setLoungeOpen(false)});
