@@ -134,6 +134,25 @@
         "seam_sample_jump": 0.0
       },
       "mastering": "Levelled and tail-to-head crossfaded from saved source"
+    },
+    {
+      "category": "music",
+      "file": "music/tube-ambient.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "calm ambient electronic instrumental loop for a London Underground radio lounge, warm analogue synth pads, soft slow arpeggio, gentle sub pulse, night travel, no vocals, no intro no outro no fade, seamless loop, 90 BPM, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 28.082,
+      "integrated_lufs": -18.0,
+      "true_peak_dbfs": -5.9,
+      "seam": {
+        "seam_rms_diff_db": 4.14,
+        "seam_sample_jump": 0.00437
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source"
     }
   ]
 }

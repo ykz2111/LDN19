@@ -420,7 +420,11 @@ export class BootScene extends Scene {
   ambienceZoneFor(room,{onRiver=false,onPitch:onPitchNow=false,streetName=''}={}){
    const mode=this.tube?.mode;
    if(mode&&mode!=='street'){
-    if(mode==='precinct')return this.tube.placeZone || 'street';
+    if(mode==='precinct'){
+     const zone=this.tube.placeZone || 'street';
+     if(zone==='street'&&this.tube.place?.id?.startsWith('heathrow'))return 'airport';
+     return zone;
+    }
     if(mode==='platform'||mode==='heritage'||mode==='board')return 'platform';
     return mode==='exit'?'platform':'train';
    }
@@ -448,7 +452,7 @@ export class BootScene extends Scene {
    if(atWharf(this.s))return this.y<-1?'wharf-mall':'wharf';
    if(bakerStreetAt(this.x,this.s)&&parkAt(this.x,this.s))return 'park';
    if(this.x>185&&this.x<300&&this.s>520&&this.s<610)return 'arena';
-   if(streetName==='London Designer Outlet')return 'outlet';
+   if(streetName==='London Designer Outlet')return 'outlet-avenue';
    if(inStadiumPodium(this.x,this.s))return 'stadium';
    return 'street';
   }

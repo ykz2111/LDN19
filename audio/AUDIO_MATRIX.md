@@ -2,15 +2,20 @@
 
 | Place / action | Playback and routing |
 | --- | --- |
-| Olympic Way / Baker Street / Arena Square | Traffic or arena base, weather and evening layers, distant street or crowd spots; pavement footsteps |
+| Olympic Way / Baker Street / Regent Street | Traffic base, weather and evening layers, distant street spots including cycle bells and bus air brakes; pavement footsteps |
+| OVO Arena concourse | Indoor arena base, arena crowd roar and crowd swells; pavement footsteps |
+| Heathrow terminals | Airport concourse base, gate chimes and rolling suitcases; pavement footsteps |
 | Thames Walk / bridges | River base, breeze and waterway spots; pavement and bridge decking |
 | Regent’s Park / gardens | Bird and air bed, waterfowl and wind; gravel, grass and bridge pools |
+| Designer Outlet avenue | Open-air outlet avenue bed, cycle bells and distant crowds; pavement footsteps |
 | Ticket hall / platforms | Ticket-hall or platform bed, tiled footsteps, gate and door cues; station radio in the hall, positional busker in the Tube |
 | Jubilee / Metropolitan carriage | Carriage bed, distinct 1996 Stock/S8 traction playback, rail joints, warning chime and brake/door cues; carriage-floor footsteps |
-| Halls / hotel / theatres / university / gallery / retail | Room-specific beds, door spots, material-based steps; radio in selected lobbies and common rooms |
+| Halls / hotel / theatres / gallery / retail | Room-specific beds, door spots, material-based steps; radio in selected lobbies and common rooms |
+| Cafés / restaurants / food courts | Café machine hiss and light chatter, espresso and cutlery spots; material-based steps |
+| Libraries and reading rooms | Quiet reading-room bed, page turns and chair creaks; material-based steps |
 | BOXPARK / market / Designer Outlet | Crowd or mall beds, tills, cutlery and covered rain where applicable; local station defaults |
 | Suites / courtyards | Quiet room or garden beds; no suite radio; sleep and wake use separate effects |
-| Canary Wharf / concourses | Plaza or covered mall bed, spatial escalator motors, lift sequence and footsteps by level |
+| Canary Wharf / concourses | Plaza or covered mall bed, DLR pass-by, spatial escalator motors, lift sequence and footsteps by level |
 | Stadium / O₂ | Event beds and crowd swells |
 | Bicycle / scooter / car | Distinct mount or door cues; speed-driven sample playback that ends on dismount |
 | Radio / Tube channels | Radio, music and voice buses share the same master. Radio uses timed overlaps. Quiet Car leaves transport and PA audible. |
