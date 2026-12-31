@@ -5,7 +5,7 @@ import { riverside, portals as THAMES_PORTALS } from './thamesPlan.js';
 import { addText, addButton, setDirectoryOpen } from './hud.js';
 import { registerIcons } from './icons.js';
 import { announcement, announcementCaption } from './announcements.js';
-import { traction, soundUnlock, playPA, silencePA, sound, soundFootstep, soundLoop, soundStop } from './sounds.js';
+import { traction, soundUnlock, playPA, silencePA, sound, soundFootstep, soundLoop, soundStop, metalJoint } from './sounds.js';
 import { buildWorld } from './railway.js';
 import { passengerGroup } from './railPassengers.js';
 import { buildCar } from './rollingStock.js';
@@ -1066,7 +1066,7 @@ export class Tube {
       open = 0;
       traction(this.config.stock==='S8', f === 1 ? 0 : Math.sin(Math.PI * f));
       this.railJointClock += dt * velocity;
-      if (this.railJointClock >= 1.65) { this.railJointClock -= 1.65; sound('railJoint'); }
+      if (this.railJointClock >= 1.65) { this.railJointClock -= 1.65; metalJoint(); }
       if (!this.brakeCue && f >= .83) { this.brakeCue = true; sound('trainBrake'); }
       if (f === 1) {
         Object.assign(this,lineArrival(this.lineId,next,this.back));

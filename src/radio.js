@@ -20,6 +20,15 @@ export const RADIO_STATIONS = [
     tracks: ['assets/audio/music/tube-lofi.mp3', 'assets/audio/music/tube-acoustic.mp3'],
     static: 'assets/audio/radio/travel/static.mp3',
   },
+  { id: 'bbc1', label: 'BBC Radio 1',
+    tracks: ['assets/audio/music/busker-keys.mp3', 'assets/audio/music/tube-lofi.mp3'],
+    static: 'assets/audio/radio/ldn19/static.mp3' },
+  { id: 'bbc4', label: 'BBC Radio 4',
+    tracks: ['assets/audio/music/tube-acoustic.mp3', 'assets/audio/music/busker-violin.mp3'],
+    static: 'assets/audio/radio/raffles/static.mp3' },
+  { id: 'capital', label: 'Capital',
+    tracks: ['assets/audio/music/busker-sax.mp3', 'assets/audio/music/tube-jazz.mp3'],
+    static: 'assets/audio/radio/boxpark/static.mp3' },
 ];
 
 const byId = new Map(RADIO_STATIONS.map(s => [s.id, s]));
@@ -41,7 +50,9 @@ export function radioContext({ roomId = null, spec = null, inCourtyard = false,
 const selection = new Map();
 const tails = new Set();
 const SWEEP = .6;
-let requested = null, location = null, session = null;
+let requested = null, location = null, session = null, speaker = null;
+
+export function radioSpeaker(position) { speaker = position || null; }
 
 function stopSession(fade) {
   const old = session;
@@ -82,6 +93,7 @@ async function tune(sweep = false) {
     if (seconds > 0) {
       track(run, graph.playBuffer(buffer, {
         bus: 'radio', volume: .52, duration: seconds, playbackRate: seconds / SWEEP, fadeIn: .025, fadeOut: .08,
+        position: speaker, lowpass: speaker ? 4200 : 0,
       }));
       after = graph.audio.currentTime + SWEEP;
     }
@@ -106,7 +118,7 @@ export function radioUpdate() {
   const overlap = Math.min(buffer.duration / 4, isMusic ? .42 : .12, nextIsMusic ? .4 : .12);
   const at = Math.max(now, run.next);
   track(run, run.graph.playBuffer(buffer, {
-    bus: 'radio', volume: isMusic ? .4 : .6, at,
+    bus: 'radio', volume: isMusic ? .46 : .66, at, position: speaker, lowpass: speaker ? 4800 : 0,
     fadeIn: isMusic ? .4 : .12, fadeOut: overlap,
   }));
   run.index++;
@@ -148,6 +160,6 @@ export function radioDispose() {
   stopSession(0);
   for (const voice of tails) voice.stop(0);
   tails.clear();
-  requested = location = null;
+  requested = location = speaker = null;
   selection.clear();
 }

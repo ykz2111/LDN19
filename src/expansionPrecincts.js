@@ -754,6 +754,8 @@ function buildHeathrowCentral(api, k) {
   k.ibox('gloss', 0x6d9bbb, -28, 1.4, 29.6, 22, 1.8, .1);
   sign(k, 'T2   DEPARTURES', 'Check-in  ·  Security  ·  Flight information', -28, 2.7, 29.2, 9, 1.6, 0, '#6950a1');
   checkinIslands(api, k, -28, 36, 3, '#6950a1', 'TERMINAL 2 DEPARTURES');
+  securityCheckpoint(api, k, -28, 52);
+  baggageServices(api, k, -28, 62);
   // Arrivals hall with baggage reclaim belts.
   for (const bx of [-37, -21]) {
     k.ibox('satin', 0x3d454b, bx, .55, 70, 12, 1.1, 1.8);
@@ -775,6 +777,8 @@ function buildHeathrowCentral(api, k) {
   k.ibox('gloss', 0x6d9bbb, 28, 1.4, 29.6, 22, 1.8, .1);
   sign(k, 'T3   DEPARTURES', 'Check-in  ·  Security  ·  Flight information', 28, 2.7, 29.2, 9, 1.6, 0, '#2f6f5e');
   checkinIslands(api, k, 28, 36, 3, '#2f6f5e', 'TERMINAL 3 DEPARTURES');
+  securityCheckpoint(api, k, 28, 52);
+  baggageServices(api, k, 28, 62);
   for (const bx of [21, 37]) {
     k.ibox('satin', 0x3d454b, bx, .55, 70, 12, 1.1, 1.8);
     k.ibox('matte', 0x22262a, bx, 1.12, 70, 12.4, .1, .5);
@@ -799,6 +803,8 @@ function buildHeathrowCentral(api, k) {
   }
   sign(k,'←  TERMINAL 2         TERMINAL 3  →','Landside walkway · Arrivals and departures',0,3.84,6.5,9.8,1.42,0,'#6950a1');
   sign(k,'TRAINS   ↑','Tube · TfL Rail · Express · Free train transfers',0,3.84,6.6,9.8,1.42,Math.PI,'#003688');
+  familyFacilities(api, k, 0, 60, true);
+  passengerAssistance(api, k, 0, 12);
 }
 
 // ---------------------------------------------------------------- Heathrow T5
@@ -834,6 +840,11 @@ function buildHeathrowT5(api, k) {
   for (const side of [-1, 1]) k.sign(departuresTexture('TERMINAL 5 · DEPARTURES', rows, '#6c1d45'), 0, 5.2, 30 + side * .13, 11.4, 2.7, side > 0 ? 0 : Math.PI);
   checkinIslands(api, k, -19, 38, 3, '#6c1d45', 'TERMINAL 5 DEPARTURES');
   checkinIslands(api, k, 19, 38, 3, '#6c1d45', 'TERMINAL 5 DEPARTURES');
+  securityCheckpoint(api, k, 0, 54);
+  baggageServices(api, k, -27, 66);
+  baggageServices(api, k, 27, 66);
+  familyFacilities(api, k, 0, 60, true);
+  passengerAssistance(api, k, -10, 24);
   // Central arrivals and baggage belts.
   sign(k, 'ARRIVALS', 'Baggage reclaim  ·  Way out  ↑', 0, 4.6, 68, 8.6, 1.6, 0, '#2c7d55');
   for (const [bx, bs] of [[-18, 78], [2, 78], [22, 78]]) {
@@ -879,6 +890,11 @@ function buildHeathrowT4(api, k) {
   ];
   for (const side of [-1, 1]) k.sign(departuresTexture('TERMINAL 4 · DEPARTURES', rows, '#1f5a8a'), 0, 5.0, 25 + side * .13, 8.6, 2.1, side > 0 ? 0 : Math.PI);
   checkinIslands(api, k, 0, 32, 2, '#1f5a8a', 'TERMINAL 4 DEPARTURES');
+  securityCheckpoint(api, k, 0, 48);
+  baggageServices(api, k, -20, 56);
+  baggageServices(api, k, 20, 56);
+  familyFacilities(api, k, -20, 50, true);
+  passengerAssistance(api, k, -8, 24);
   sign(k, 'ARRIVALS', 'Baggage reclaim  ·  Way out  ↑', 0, 3.8, 58, 8.2, 1.5, 0, '#2c7d55');
   for (const bx of [-18, 4]) {
     k.ibox('satin', 0x3d454b, bx, .55, 64, 14, 1.1, 1.9);
@@ -901,6 +917,61 @@ function arrivalsRail(api,k,x0,x1,s,end) {
   for(let x=x0;x<x1;x+=1.8)k.icyl('metal',0x7d8893,x,.54,s,.045,1.08);
   k.ibox('satin',0xe8c347,cx,.056,s-.6,w,.016,.095);
   sign(k,'ARRIVALS','Meeting point · No public access beyond the rail',cx,2.55,s-.12,6.5,1.22,0,'#2c7d55');
+}
+
+// Passenger facilities follow Heathrow's published arrivals and family-guide
+// information: belt screens, free trolleys, airline enquiries, security,
+// baby-changing and post-security Stay & Play. Layout remains illustrative.
+function baggageServices(api, k, x, s) {
+  const rows = [
+    ['BA 101', 'BELT 3', 'On time', ''],
+    ['BA 233', 'BELT 4', 'On time', ''],
+    ['VS 008', 'BELT 5', 'Delayed', '']
+  ];
+  k.ibox('matte', 0x1a222c, x, 2.7, s, 5.8, 1.5, .18);
+  for (const side of [-1, 1]) {
+    k.sign(departuresTexture('BAGGAGE INFORMATION', rows, '#2c7d55'), x, 2.7, s + side * .11, 5.5, 1.35, side > 0 ? 0 : Math.PI);
+  }
+  for (const dx of [-2.2, 0, 2.2]) {
+    k.ibox('metal', 0x8e979d, x + dx, .48, s + 2.2, .65, .96, .55);
+    k.ibox('satin', 0x353d42, x + dx, .98, s + 2.2, .7, .08, .6);
+    api.solid(x + dx, s + 2.2, .36, .32);
+  }
+  sign(k, 'FREE BAGGAGE TROLLEYS', 'Airline enquiries · lost property', x, 1.9, s + 3.1, 5.4, 1.0, 0, '#2c7d55');
+}
+
+function securityCheckpoint(api, k, x, s) {
+  for (const dx of [-3.6, 0, 3.6]) {
+    for (const side of [-1, 1]) {
+      k.ibox('metal', 0x8f9498, x + dx + side * .65, 1.1, s, .16, 2.2, 1.8);
+      api.solid(x + dx + side * .65, s, .12, 1.0);
+    }
+    k.ibox('satin', 0x20262b, x + dx, .12, s, 1.1, .12, 2.4);
+    k.ibox('glow', 0x7ec8f2, x + dx, 2.28, s - .92, .55, .16, .06);
+  }
+  sign(k, 'SECURITY', 'Passengers only · follow lane signs', x, 3.0, s - 1.3, 7.2, 1.2, 0, '#7a1520');
+}
+
+function familyFacilities(api, k, x, s, airside = false) {
+  sign(k, airside ? 'STAY & PLAY' : 'FAMILY FACILITIES',
+    airside ? 'After security · soft play · seats nearby' : 'Baby changing · family toilets · step-free routes',
+    x, 2.8, s, 6.4, 1.2, 0, '#7a4b8a');
+  for (const dx of [-1.8, 0, 1.8]) {
+    k.ibox('fabric', dx === 0 ? 0x7a9b68 : 0x9b7ca8, x + dx, .35, s + 1.5, 1.2, .7, 1.2);
+    api.solid(x + dx, s + 1.5, .62, .62);
+  }
+  bench(api, k, x, s + 3.2, 0);
+  sign(k, 'BABY CHANGING', 'Family toilets · look for the baby-care symbol', x, 1.8, s - 1.4, 4.8, .9, Math.PI, '#7a4b8a');
+}
+
+function passengerAssistance(api, k, x, s) {
+  k.ibox('satin', 0xd5d8d9, x, .55, s, 4.8, 1.1, .8);
+  sign(k, 'ASSISTANCE', 'Step-free routes · accessible lifts · luggage help', x, 2.2, s - .45, 5.6, 1.0, 0, '#1f5a8a');
+  api.solid(x, s, 2.4, .45);
+  for (const dx of [-1.5, 1.5]) {
+    k.ibox('metal', 0x8f9498, x + dx, 1.25, s + .1, .28, .42, .18);
+    k.ibox('glow', 0x7ec8f2, x + dx, 1.28, s - .01, .16, .18, .03);
+  }
 }
 
 const BUILDERS = {

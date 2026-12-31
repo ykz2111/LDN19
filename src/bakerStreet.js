@@ -711,6 +711,23 @@ export function buildBakerStreetScene(scene, surfaces) {
   streetBlade(stationDoorX + 13.5, stationFront + 3.2, 'BAKER STREET', 'UNDERGROUND STATION · NW1', Math.PI);
   streetBlade(bakerX - 9.2, uniFront + 5.5, 'BAKER STREET', 'MARYLEBONE · W1', -Math.PI / 2);
 
+  // Chiltern Street subway portal. The walkable passage is staged separately;
+  // this surface threshold keeps its entrance readable from the pavement.
+  const subwayPortalTex = makeBannerCanvas(768, 192, (g, w, h) => {
+    g.fillStyle = '#132949'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#efc230'; g.fillRect(0, 0, w, 10);
+    fitText(g, 'CHILTERN HOUSE CORRIDOR', w / 2, h * .42, w - 60, 54, '#ffffff', 900);
+    fitText(g, 'HERITAGE RECONSTRUCTION  ·  c.1939', w / 2, h * .76, w - 80, 28, '#ffd583', 700);
+  });
+  box(46, .065, 2590, 5.2, .05, 5.2, 0x11181d, 'metal-dark');
+  for (const side of [-1, 1]) {
+    box(46 + side * 2.75, .62, 2590, .09, 1.24, 5.2, 0x313b43, 'metal-dark');
+    box(46 + side * 2.75, 1.25, 2590, .12, .08, 5.2, 0x9aa3a6, 'metal');
+  }
+  box(46, 2.72, 2587.55, 6.1, .18, .22, 0x313b43, 'metal-dark');
+  signPlane(subwayPortalTex, 46, 2.18, 2587.42, 5.4, 1.35, 0);
+  signPlane(subwayPortalTex, 46, 2.18, 2592.58, 5.4, 1.35, Math.PI);
+
   // Mature branched London Plane & flowering ornamental trees in flush Silva Cell grilles
   const barkMat = createBarkMaterial();
   const shrubBarkMat = createShrubBarkMaterial();

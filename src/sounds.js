@@ -227,12 +227,12 @@ export const SOUNDS = {
 };
 
 export const BUS_LEVELS = Object.freeze({
-  ui: 0.95,
-  sfx: 1.0,
-  ambience: 0.95,
-  radio: 0.9,
-  voice: 1.05,
-  music: 0.85,
+  ui: 1,
+  sfx: 1.12,
+  ambience: 1.05,
+  radio: 1,
+  voice: 1.2,
+  music: 0.9,
 });
 
 // Spatial and time-of-day beds keyed by the sound zone reported by BootScene.
@@ -314,7 +314,7 @@ function ensureContext() {
     safety.ratio.value = 12;
     safety.attack.value = 0.003;
     safety.release.value = 0.16;
-    masterGain.gain.value = 0.9;
+    masterGain.gain.value = 1;
     masterGain.connect(safety).connect(context.destination);
     for (const name of Object.keys(BUS_LEVELS)) {
       const gain = context.createGain();
@@ -696,9 +696,14 @@ function startBuffer(audio, buffer, { bus, at, loop = false, position, pan, lowp
     spatial = audio.createPanner();
     spatial.panningModel = 'HRTF';
     spatial.distanceModel = 'linear';
-    spatial.refDistance = 2.5;
+    spatial.refDistance = position.voice ? 0.65 : 2.2;
     spatial.maxDistance = position.range ?? 32;
     spatial.rolloffFactor = 1;
+    if (position.voice) {
+      spatial.coneInnerAngle = 150;
+      spatial.coneOuterAngle = 300;
+      spatial.coneOuterGain = 0.4;
+    }
     setPosition(spatial, position);
   } else if (pan != null && typeof audio.createStereoPanner === 'function') {
     spatial = audio.createStereoPanner();
@@ -834,6 +839,34 @@ export function soundDispose() {
   if (audio && audio.state !== 'closed') void audio.close().catch(() => {});
 }
 
+// Rail joints are synthesised. The sampled clip kept speaking the prompt.
+let jointNoise = null;
+export function metalJoint() {
+  const audio = playbackContext();
+  if (!audio || !masterGain) return;
+  if (!jointNoise || jointNoise.sampleRate !== audio.sampleRate) {
+    const frames = Math.floor(audio.sampleRate * 0.22);
+    jointNoise = audio.createBuffer(1, frames, audio.sampleRate);
+    const data = jointNoise.getChannelData(0);
+    for (let i = 0; i < frames; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audio.sampleRate * 0.028));
+  }
+  const hit = (delay, hz, level) => {
+    const source = audio.createBufferSource();
+    source.buffer = jointNoise;
+    const band = audio.createBiquadFilter();
+    band.type = 'bandpass';
+    band.frequency.value = hz;
+    band.Q.value = 0.9;
+    const gain = audio.createGain();
+    gain.gain.value = level;
+    source.connect(band).connect(gain).connect(busFor('sfx'));
+    source.start(audio.currentTime + delay);
+    source.onended = () => { source.disconnect(); band.disconnect(); gain.disconnect(); };
+  };
+  hit(0, 420, 0.72);
+  hit(0.07, 980, 0.48);
+}
+
 // ------------------------------------------------------------------ traction
 let motor = null;
 let motorPending = false;
@@ -877,7 +910,7 @@ export function traction(met, speed) {
 function applyMotor(met, speed, audio) {
   if (!motor?.voice || !audio || audio.state === 'closed') return;
   const now = audio.currentTime;
-  const targetGain = (met ? 0.24 : 0.31) * Math.min(1, Math.sqrt(Math.max(0, speed)));
+  const targetGain = (met ? 0.32 : 0.4) * Math.min(1, Math.sqrt(Math.max(0, speed)));
   const rate = met ? 0.86 + 0.22 * speed : 0.72 + 0.38 * speed;
   motor.voice.gain.gain.setTargetAtTime(targetGain, now, 0.05);
   motor.voice.source.playbackRate.setTargetAtTime(rate, now, 0.05);

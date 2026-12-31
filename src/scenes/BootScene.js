@@ -44,13 +44,15 @@ import {TeleportMenu} from '../teleport.js';
 import {marketWalk} from '../olympic2019.js';
 import {retailParkWalk,inRetailPark,retailParkPlace,RETAIL_LABEL} from '../retailParkPlan.js';
 import {BAKER,bakerStreetAt,bakerPlace,bakerBlocked} from '../bakerStreet.js';
+import {BakerUnderpass,nearBakerUnderpass} from '../bakerUnderpass.js';
 import {brookBlockedAt} from '../brookPlan.js';
 import {soundDispose, sound, soundUnlock, soundAttachListener, soundTick, soundPosition, soundAmbient, soundWindowMix, soundLoop, soundUpdate, soundStop, soundFootstep} from '../sounds.js';
-import {radioContext, radioPlayback, radioUnlock, radioDispose, radioCycle, radioUpdate, radioStation} from '../radio.js';
+import {radioContext, radioPlayback, radioUnlock, radioDispose, radioCycle, radioUpdate, radioStation, radioSpeaker} from '../radio.js';
 import {silenceTubeAudio} from '../tubeAudio.js';
 import {haptic} from '../haptics.js';
 import {WorldPopulation} from '../population.js';
 import {createProceduralVfx} from '../vfx.js';
+import {createSkyLife} from '../skyLife.js';
 import {classifyPlace,belowDeck} from '../place.js';
 import {createFestive} from '../festive.js';
 import {NpcChatter} from '../npcChatter.js';
@@ -79,6 +81,7 @@ export class BootScene extends Scene {
    this.wallIndex=new WallIndex(this.walls);
    this.population=new WorldPopulation(this.root,this.wallIndex);
    this.vfx=createProceduralVfx(this.root,(x,s)=>this.groundAt(x,s));
+   this.skyLife=createSkyLife(this.root);
    this.bicycleCanRide=(x,s,yaw)=>this.rideAllowed(x,s,yaw,.42,1.05);
     this.scooterCanRide=(x,s,yaw)=>this.rideAllowed(x,s,yaw,.25,.62);
    
@@ -360,7 +363,13 @@ export class BootScene extends Scene {
    if(this.tube?.mode!=='street')this.tube.exitToStreet();
    if(this.interiors?.active)this.leaveBuilding();
    this.game.cameraHistory.cut();
+   this.underpass?.close();
    this.west?.close();
+   if(destination.type==='underpass'){
+    this.underpass??=new BakerUnderpass(this);
+    this.underpass.start(destination,destination.entry||'chiltern');
+    return true;
+   }
    if(destination.type==='west'){
     this.west??=new WestTrips(this);
     this.west.start(destination);
@@ -665,6 +674,7 @@ export class BootScene extends Scene {
  }
  interact(){
   if(this.west?.active)return this.west.action();
+  if(this.underpass?.active)return this.underpass.action();
   if(this.bicycle.mounted||this.scooters.mounted||this.traffic.mounted||this.done)return;
    if(this.tuesday?.handleAction())return;
   if(riverLift(this.x,this.s,this.upperBridge)&&!this.interiors.active){
@@ -676,6 +686,11 @@ export class BootScene extends Scene {
    this.liftAudio();this.game.cameraHistory.cut();this.game.postfx?.reset();return;
   }
   if(!this.interiors.active&&this.tube.mode==='street'){
+    if(nearBakerUnderpass(this.x,this.s)){
+     this.underpass??=new BakerUnderpass(this);
+     this.underpass.start({x:this.x,s:this.s,yaw:this.yaw},'chiltern');
+     return;
+    }
     const action=this.estateAction();
     if(action){
       if(action.tubeStop!=null)return this.tube.enterAt(action.tubeStop);
@@ -1020,6 +1035,7 @@ export class BootScene extends Scene {
    const {room,courtView,plaza,lightContext,zone,inEstate,covered,mallBlend,
      outdoor,seasonalOutdoors,shelter,coverHeight}=classifyPlace(this);
    this.vfx?.update(dt,this.game.camera.position,{rain:rainFactor,puddles:this.world.groundWeather.puddles.value,winter,evening:this.evening,outdoor});
+   this.skyLife?.update(dt,this.game.camera,outdoor);
    soundTick(dt);
    radioUpdate(dt);
    if(this.sleeping)this.updateSleep(dt);
@@ -1086,6 +1102,8 @@ export class BootScene extends Scene {
    const radio=radioContext({roomId,spec:room?.spec,inCourtyard:courtView,tubeMode:this.tube.mode,street:streetName});
    this._radioContext=radio;
    const radioKey=radio?(roomId||radio):null;
+   if(radio&&this.interiors?.origin)radioSpeaker({x:this.interiors.origin.x+1.6,y:1.15,z:this.interiors.origin.z,range:14});
+   else radioSpeaker(null);
    if(radioKey!==this._lastRadio){
     this._lastRadio=radioKey;radioPlayback(radio,radioKey);
     this.radioLabel(radioStation());
@@ -1123,6 +1141,7 @@ export class BootScene extends Scene {
   const running=this.sprinting;
   const inside=!!this.interiors.active;
   if(this.west?.active)return this.west.update(dt,a,b);
+  if(this.underpass?.active)return this.underpass.update(dt,a,b);
   if(!inside&&this.tube.update(dt,a,b)){this.walk.practice=true;return}
   let cam=this.game.camera;
   if(inside){
@@ -1354,5 +1373,5 @@ export class BootScene extends Scene {
    this.world?.renderParkReflection(camera,this.root.userData.environment,extraHidden);
   }
  }
- dispose(){this.npcChatter?.dispose();this.captionToast?.dispose();this.radioToast?.dispose();silenceTubeAudio();this.shopping?.dispose();this.tuesday?.dispose();this.presentation?.dispose();this.thames?.dispose();this.estate?.dispose?.();this.world?.dispose?.();this.world?.stadium.dispose();radioDispose();soundDispose();this.seasonAudio?.dispose();this.ctrl.abort();this.interiors?.dispose();this.teleport?.dispose();this.localMap?.dispose();this.bicycle?.dispose();this.scooters?.dispose();clearHUD();if(this.surfaces)this.surfaces.dispose()}
+ dispose(){this.npcChatter?.dispose();this.captionToast?.dispose();this.radioToast?.dispose();silenceTubeAudio();this.shopping?.dispose();this.tuesday?.dispose();this.presentation?.dispose();this.thames?.dispose();this.estate?.dispose?.();this.world?.dispose?.();this.world?.stadium.dispose();radioDispose();soundDispose();this.seasonAudio?.dispose();this.ctrl.abort();this.interiors?.dispose();this.teleport?.dispose();this.localMap?.dispose();this.bicycle?.dispose();this.scooters?.dispose();this.skyLife?.dispose();clearHUD();if(this.surfaces)this.surfaces.dispose()}
 }

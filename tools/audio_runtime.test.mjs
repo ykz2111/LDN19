@@ -169,8 +169,8 @@ assert.equal(radio.radioStation().id, 'outlet');
 radio.radioPlayback(null);
 radio.radioPlayback('outlet', 'shop-A');
 assert.equal(radio.radioStation().id, 'travel');
-const order = Array.from({ length: 7 }, () => radio.radioCycle().id);
-assert.deepEqual(order, ['chill', 'ldn19', 'raffles', 'boxpark', 'market', 'outlet', 'travel']);
+const order = Array.from({ length: radio.RADIO_STATIONS.length }, () => radio.radioCycle().id);
+assert.deepEqual(order, ['chill', 'bbc1', 'bbc4', 'capital', 'ldn19', 'raffles', 'boxpark', 'market', 'outlet', 'travel']);
 const stationRequest = radio.radioStation();
 const pendingCount = ctx.sources.length;
 radio.radioPlayback(null);
@@ -187,13 +187,13 @@ chatter.update(8, { ...area, menuOpen: true });
 await setImmediate(); assert.deepEqual(heard, []);
 chatter.update(6, area);
 await setImmediate(); assert.deepEqual(heard, [lines[0].speaker]);
-assert.equal(audio.busGain('radio'), .9 * .4);
-ctx.advance(10.2); chatter.update(.1, area); await setImmediate();
+assert.equal(audio.busGain('radio'), .4);
+ctx.advance(10.4); chatter.update(.1, area); await setImmediate();
 assert.deepEqual(heard, lines.map(l => l.speaker));
 await audio.playPA(['gap']);
 assert.equal(chatter.playing, false);
 assert.ok(audio.busGain('music') < .5);
-audio.silencePA(); assert.equal(audio.busGain('music'), .85);
+audio.silencePA(); assert.equal(audio.busGain('music'), .9);
 chatter.dispose();
 
 // Chatter uses a seeded draw and will not replay one of the five most recent
