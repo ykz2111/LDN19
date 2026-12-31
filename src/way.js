@@ -769,8 +769,9 @@ export function build(scene, renderer) {
     if (place === 'lobby' || place === 'suite') {
       if (dest === 'ambika') return 'ambika';
       if (dest.startsWith('westminster')) return 'campus';
-      if (dest.startsWith('novotel') || dest === 'troubadour' || dest === 'greenwich') return 'hotel';
-      if (dest.startsWith('outlet-') || ['boxpark', 'market', 'butlers', 'sainsburys', 'quadrant', 'station'].includes(dest)) return 'retail';
+      if (dest.startsWith('novotel') || dest.startsWith('wembley-arena') || ['troubadour', 'greenwich', 'boxpark', 'outlet-cinema', 'outlet-prezzo', 'outlet-wagamama'].includes(dest)) return 'hotel';
+      if (dest.startsWith('outlet-') || ['market', 'butlers', 'sainsburys', 'quadrant', 'station', 'lidl', 'mcdonalds'].includes(dest)) return 'retail';
+      if (evening) return 'hotel';
       return 'residence';
     }
     if (env?.zone === 'pitch' && (evening || env?.mode === 'matchday')) return 'stadium-match';

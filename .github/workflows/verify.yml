@@ -3,23 +3,38 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
 
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: JavaScript module syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r -d '' file; do
+            echo "=== $file ==="
+            node --input-type=module --check < "$file"
+          done < <(find src tools -type f \( -name '*.js' -o -name '*.mjs' \) -print0)
       - name: Ensure audio audit tools are available
         run: |
           if ! command -v ffprobe || ! command -v ffmpeg; then
             sudo apt-get update
             sudo apt-get install -y ffmpeg
           fi
-      - name: Node geometry, physics, weather, park, Thames, Wharf, Tube, audio and photo checks
+      - name: Node geometry, physics, weather, park, Thames, Wharf, Tube, audio, photo and facade checks
+        shell: bash
         run: |
+          set -euo pipefail
           for f in tools/ai.mjs tools/physics.mjs tools/weather.mjs tools/flats.mjs tools/retailPark.mjs tools/regents.mjs tools/thames.mjs tools/wharf.mjs tools/tube.mjs tools/audio_check.mjs tools/wembleyGraphics.mjs tools/photoSurfaces.mjs; do
             echo "=== $f ==="
             node "$f"

@@ -573,41 +573,105 @@ function timberTexture() {
   return { albedo, height };
 }
 
+// 500 mm honed aggregate, four tiles per repeat. Limestone chips sit flush
+// with the binder; the joint, not every chip, breaks the reflected highlight.
+function honedStoneTexture() {
+  const size = tile(1024), {albedo,height,a,h} = surface(size);
+  const random = rng(768), step = size / 4, seam = size * .0017;
+  a.fillStyle = '#afa99f'; a.fillRect(0,0,size,size);
+  h.fillStyle = '#696969'; h.fillRect(0,0,size,size);
+  for (let i=0;i<4;i++) for (let j=0;j<4;j++) {
+    const value = 220 + Math.floor(12 * random());
+    a.fillStyle = `rgb(${value+3},${value+1},${value-3})`;
+    h.fillStyle = '#bcbcbc';
+    for (const ctx of [a,h]) ctx.fillRect(i*step+seam/2,j*step+seam/2,step-seam,step-seam);
+  }
+  blotch(a,size,88,54,{dark:.044,light:.061,min:.023,max:.135});
+  const chips = ['#8375696c','#fffcf8c0','#b9ac9688','#544b4755','#fbfaf0c0'];
+  for (let i=0;i<19000*RES;i++) {
+    const x=random()*size, y=random()*size, r=(.45+random()**3*3)*RES;
+    a.fillStyle=chips[i%chips.length];
+    if (r<1.3) a.fillRect(x,y,r,1.3*r);
+    else {
+      a.beginPath(); a.moveTo(x-r,y-r*.46); a.lineTo(x+r*.75,y-r);
+      a.lineTo(x+r,y+.36*r); a.lineTo(x,y+r); a.closePath(); a.fill();
+    }
+  }
+  grain(a,size,16000,.055,913,true);
+  return {albedo,height,metres:2};
+}
+
+// One small linear, mipmapped swatch shared by all rooms. Red is a fine
+// stipple, green a woven warp/weft and blue a beaded exterior pane.
+function interiorGrain() {
+  const size=256, element=canvas(size), g=element.getContext('2d');
+  const pixels=g.createImageData(size,size), data=pixels.data, random=rng(317);
+  for (let y=0;y<size;y++) for (let x=0;x<size;x++) {
+    const k=4*(y*size+x);
+    data[k]=random()*255;
+    const over=((x>>2)^(y>>2))&1;
+    const strand=(over?x:y)&3;
+    data[k+1]=[62,168,192,87][strand]+(random()-.5)*68;
+    data[k+3]=255;
+  }
+  // Wrap small lenses across the tile. The bright lower crescent catches sky.
+  for (let i=0;i<340;i++) {
+    const x=Math.floor(random()*size), y=Math.floor(random()*size);
+    const r=.55+random()**4*1.95, elongation=1+random()**5*2.7;
+    for(let b=-Math.ceil(r*elongation);b<=r;b++) for(let a=-3;a<=3;a++) {
+      const dy=b<0?b/elongation:b;
+      const q=(a*a+dy*dy)/(r*r);
+      if(q>1)continue;
+      const k=4*(((y+b+size)%size)*size+(x+a+size)%size)+2;
+      data[k]=Math.max(data[k],(1-q)*86+Math.max(0,dy/r)*177);
+    }
+  }
+  g.putImageData(pixels,0,0);
+  const map=texture(element,1,false);
+  map.anisotropy=Math.min(4,MAX_ANISO);
+  return map;
+}
+
 /// Pale timber-effect room flooring: narrow boards, fine grain and recessed seams.
 function woodFloorTexture() {
   const size = tile(1024), { albedo, height, a, h } = surface(size);
-  const random = rng(83), board = size / 4;
-  const seam = Math.max(2, size * 0.0028);
+  const random = rng(83), board = size / 5;
+  const seam = Math.max(1, size * .0016);
   a.fillStyle = '#a89375';
   a.fillRect(0, 0, size, size);
   h.fillStyle = '#6f6f6f';
   h.fillRect(0, 0, size, size);
-  for (let col = 0; col < 4; col++) {
+  for (let col = 0; col < 5; col++) {
     const shade = Math.round(176 + random() * 26);
     a.fillStyle = `rgb(${shade},${Math.round(shade * 0.91)},${Math.round(shade * 0.78)})`;
-    a.fillRect(col * board + seam, seam, board - seam * 2, size - seam * 2);
+    a.fillRect(col * board + seam, 0, board - seam, size);
     h.fillStyle = '#b8b8b8';
-    h.fillRect(col * board + seam, seam, board - seam * 2, size - seam * 2);
-    for (let i = 0; i < 70; i++) {
-      const y = random() * size;
-      a.strokeStyle = random() < 0.5 ? 'rgba(94,67,42,.12)' : 'rgba(255,246,225,.17)';
-      a.lineWidth = 0.6 + random() * 1.6;
-      a.beginPath();
-      a.moveTo(col * board + seam * 2, y);
-      a.bezierCurveTo(col * board + board * 0.3, y - 3, col * board + board * 0.7, y + 3, col * board + board - seam * 2, y);
-      a.stroke();
+    h.fillRect(col * board + seam, 0, board - seam, size);
+    // Fibres follow the length of the board. Let growth lines bend around
+    // an eye in the grain, returning to the same x at the repeat boundary.
+    const eye = board * (.24 + random() * .52), centre = .25 + random() * .5;
+    for (let i = 0; i < 145; i++) {
+      const u = random(), x = col * board + board * u, drift = 4*u*(1-u);
+      const shade = random() < .48;
+      a.strokeStyle = shade ? 'rgba(83,48,20,.14)' : 'rgba(255,248,213,.19)';
+      a.lineWidth = (.55 + random() ** 3 * 3.2) * RES;
+      h.strokeStyle = shade ? '#65656533' : '#dadada44'; h.lineWidth = a.lineWidth;
+      a.beginPath(); h.beginPath();
+      for(let j=0;j<=32;j++) {
+        const t=j/32, dx=u*board-eye, dy=(t-centre)*9;
+        const lens=dx*.68*Math.exp(-dy*dy-48*(dx/board)**2);
+        const ripple=board*(.026*Math.sin(t*6.283+col)+.009*Math.sin(t*18.85+u*5));
+        const px=x+drift*(lens+ripple);
+        a.lineTo(px,t*size);
+        if(i%4===0) h.lineTo(px,t*size);
+      }
+      a.stroke(); if(i%4===0) h.stroke();
     }
-    // Butt joints across the boards, staggered from column to column, each with
-    // the dark line and the tiny bevel a real plank edge shows.
-    const joints = 2;
-    for (let j = 0; j < joints; j++) {
-      const y = ((j + 0.3 + random() * 0.4) / joints) * size + col * size * 0.17;
-      const yy = ((y % size) + size) % size;
-      a.fillStyle = 'rgba(80,64,48,.42)';
-      a.fillRect(col * board + seam, yy, board - seam * 2, seam);
-      h.fillStyle = '#575757';
-      h.fillRect(col * board + seam, yy, board - seam * 2, seam);
-    }
+    const joint = size * (.13 + ((col * .37) % .75));
+    a.fillStyle = 'rgba(80,64,48,.42)';
+    a.fillRect(col*board+seam,joint,board-seam*2,seam);
+    h.fillStyle = '#575757';
+    h.fillRect(col*board+seam,joint,board-seam*2,seam);
     a.fillStyle = 'rgba(83,67,52,.30)';
     a.fillRect(col * board, 0, seam, size);
     h.fillStyle = '#4f4f4f';
@@ -619,10 +683,6 @@ function woodFloorTexture() {
     a.fillStyle = edge;
     a.fillRect(col * board, 0, seam * 8, size);
   }
-  a.fillStyle = 'rgba(87,72,55,.26)';
-  a.fillRect(0, 0, size, seam);
-  h.fillStyle = '#565656';
-  h.fillRect(0, 0, size, seam);
   blotch(a, size, 22, 85, { dark: 0.06, light: 0.07, min: 0.05, max: 0.2 });
   return { albedo, height };
 }
@@ -692,7 +752,8 @@ function checkedBeddingTexture() {
     const light = (row + col) % 2 === 0;
     a.fillStyle = light ? '#e8e7e1' : '#292b2d';
     a.fillRect(col * cell, row * cell, cell, cell);
-    h.fillStyle = light ? '#a2a2a2' : '#686868';
+    // A check is printed into the cloth, not a series of raised blocks.
+    h.fillStyle = '#808080';
     h.fillRect(col * cell, row * cell, cell, cell);
   }
   // The weave, and the soft creases where the duvet has been folded back.
@@ -1150,6 +1211,14 @@ export function createSurfaces(renderer) {
   const oak = pair(timberTexture(), { repeat: 1, normal: 1.0 });
   register('timber', { ...oak, roughness: 0.62, metalness: 0.02, envMapIntensity: 0.45 });
 
+  // Only allocate the indoor finish when entering a tiled space. The same
+  // canvas-backed maps are reused by the shell builders and Jubilee Place.
+  Object.defineProperty(materials, 'honed-stone', { configurable: true, get() {
+    const stone = new THREE.MeshStandardMaterial({ ...pair(honedStoneTexture(), { normal: 1.15 }),
+      color: 0xffffff, roughness: .44, metalness: 0, envMapIntensity: .82, dithering: true });
+    Object.defineProperty(materials, 'honed-stone', { value: stone, enumerable: true });
+    return stone;
+  }});
   const woodFloor = pair(woodFloorTexture(), { repeat: 1, normal: 1.2 });
   register('wood-floor', { ...woodFloor, color: 0xffffff, roughness: 0.68, metalness: 0.0, envMapIntensity: 0.35 });
 
@@ -1224,7 +1293,7 @@ export function createSurfaces(renderer) {
   }
   function indoorEnvironment(kind = 'residence', cachedOnly = false) {
     const key = cachedOnly
-      ? (kind === 'tube' || kind === 'ambika' || kind === 'stadium-match' ? 'tube' : 'residence')
+      ? (kind === 'tube' || kind === 'ambika' || kind === 'stadium-match' ? 'tube' : kind === 'hotel' ? 'hotel' : 'residence')
       : kind;
     if (!probeTargets.has(key)) {
       probeTargets.set(key, createLocalProbe(renderer, key));
@@ -1232,8 +1301,8 @@ export function createSurfaces(renderer) {
     return probeTargets.get(key).texture;
   }
 
-  const glow = glowTexture();
-  textures.push(glow);
+  const glow = glowTexture(), roomGrain = interiorGrain();
+  textures.push(glow, roomGrain);
   // The concrete scan is a shade darker than Olympic Way's pale flags.
   for (const key of ['paving', 'paving-floor']) {
     const color = materials[key].color;
@@ -1246,7 +1315,7 @@ export function createSurfaces(renderer) {
     materials,
     contactMaterial,
     dampMaterial,
-    glow,
+    glow, roomGrain,
     /// The prefiltered sky. `scene.environment` wants the render target's
     /// texture; the target itself is released in dispose().
     environment: env.target.texture,
@@ -1286,8 +1355,16 @@ export function createSurfaces(renderer) {
 const PROBE_SPECS = {
   residence: {
     bg: 0xaaa49a, shell: 0xbeb9b0, floor: 0x80766b,
-    ceiling: [1.25, 1.18, 1.04],
-    cards: [[6, 3.4, 0, .35, -7.9, 0, [3.2, 3.6, 4.1]]]
+    ceiling: [1.06, 1.01, .94],
+    // Segmented glazing, a dark reveal and two warm practicals give the
+    // metalwork recognisable reflection lines rather than one flat rectangle.
+    cards: [
+      [6.8, 3.9, 0, .35, -7.94, 0, [.13, .11, .095]],
+      [2.26, 3.4, -1.87, .35, -7.89, 0, [2.75, 3.21, 3.8]],
+      [3.56, 3.4, 1.22, .35, -7.89, 0, [3.48, 3.86, 4.5]],
+      [.82, 2.5, 1.6, 2.88, 3.1, Math.PI/2, [4.1, 3.25, 2.32]],
+      [1.15, 2.15, -5.87, .58, 2.3, Math.PI/2, [2.15, 1.55, .91]]
+    ]
   },
   tube: {
     bg: 0x202630, shell: 0x2e3540, floor: 0x5c5850,

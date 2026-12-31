@@ -1,5 +1,27 @@
 import * as THREE from 'three';
 
+// Both shell builders own their materials. Only the textures are shared;
+// don't copy the street's weather or parallax hooks into an interior.
+export function interiorShell(S, spec, ceilingTint) {
+  const timber = spec.floor === 'wood-floor';
+  const floorSource = (timber ? S['wood-floor'] : S['honed-stone']) || S[spec.floor] || S.granite;
+  function surface(source, color, roughness, normal, envMapIntensity, role) {
+    const mat = new THREE.MeshStandardMaterial({
+      color, roughness, envMapIntensity, dithering: true,
+      map: source?.map ?? null, normalMap: source?.normalMap ?? null,
+      roughnessMap: source?.roughnessMap ?? null, aoMap: source?.aoMap ?? null,
+      normalScale: new THREE.Vector2(normal,normal), aoMapIntensity: .65
+    });
+    mat.userData.roomFinish = role;
+    return mat;
+  }
+  return {
+    floor: surface(floorSource,spec.floorTint,timber ? .55 : .44,timber ? .38 : .32,.82,'floor'),
+    wall: surface(S.render,spec.wall,.96,.18,.38,'paint'),
+    ceiling: surface(null,ceilingTint,.94,0,.24,'paint')
+  };
+}
+
 // These strips live in the room's existing finish batches. Never cross a door,
 // a shop window or a bridge exit. Switch plates face inward.
 export function finishWalls(kit,{width:w,depth:d,height:h,accent}) {

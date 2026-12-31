@@ -823,3 +823,16 @@ html, body {
   #hud .tv-caption { bottom: calc(82px + env(safe-area-inset-bottom)); max-width: 82vw; font-size: 11px; }
   #hud .tv-control { width: 44px !important; height: 44px !important; }
 }
+
+
+/* Service picker & local walking diagrams share the Tube directory shell. */
+#hud .rail-choices {position:static;min-width:44px;min-height:44px;flex:none;padding:0;background-size:22px;background-repeat:no-repeat;background-position:center}
+#hud .rail-choices:hover,#hud .rail-choices:focus-visible {background-color:#305c8c;outline:2px solid #ffd88b}
+#hud .rail-choices[hidden] {display:none}
+.rail-directory .lounge-channel {flex:none;display:grid;grid-template-columns:20px auto;align-items:center;gap:0 10px;min-height:48px}
+.rail-directory .lounge-channel i {grid-row:1/3;font-size:12px;font-style:normal;text-align:center;border-radius:50%;line-height:20px;background:var(--line);color:white;box-shadow:0 0 0 1px #ffffff66}
+.rail-directory .lounge-channel:focus-visible,.rail-directory .lounge-channel:hover {outline:1px solid #ffda8d;outline-offset:-2px;background:#224663}
+.rail-directory .lounge-channel:active {background:#315878}
+.rail-directory canvas {flex:none;align-self:center;max-width:100%;width:auto;height:clamp(155px,32dvh,310px);border-radius:8px}
+.rail-directory .lounge-body {overscroll-behavior:contain}
+.rail-directory .lounge-body button {touch-action:pan-y}

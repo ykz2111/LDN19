@@ -376,7 +376,7 @@ export function buildStudioUnit(k, spec, opts) {
 
   if (!inCorridor) {
     lamp(cx, h - 0.45, d * 0.38, 4.2, 0xfff1d8, 6.2);
-    lamp(winX, h - 0.55, d - 0.65, 4.8, 0xe8f3ff, 6.8);
+    k.windowLight(winX, h - 0.55, d - 0.65, 4.8, 0xe8f3ff, 6.8);
   }
 }
 
@@ -562,8 +562,8 @@ function buildScapeTwoBed(spec, surfaces) {
   }
 
   lamp(0, h - 0.4, 2.5, 4.6, 0xfff1d8, 8.5);
-  lamp(-2.8, h - 0.45, 3.6, 3.4, 0xe8f3ff, 6.5);
-  lamp(2.8, h - 0.45, 3.6, 3.4, 0xe8f3ff, 6.5);
+  k.windowLight(-2.8, h - 0.45, 3.6, 3.4, 0xe8f3ff, 6.5);
+  k.windowLight(2.8, h - 0.45, 3.6, 3.4, 0xe8f3ff, 6.5);
   return k.flush();
 }
 

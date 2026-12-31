@@ -19,7 +19,7 @@ class Param {
 }
 class Node {
   constructor() {
-    for (const k of ['gain', 'pan', 'threshold', 'knee', 'ratio', 'attack', 'release', 'frequency', 'detune', 'delayTime', 'playbackRate', 'positionX', 'positionY', 'positionZ']) this[k] = new Param();
+    for (const k of ['gain', 'pan', 'threshold', 'knee', 'ratio', 'attack', 'release', 'frequency', 'detune', 'Q', 'delayTime', 'playbackRate', 'positionX', 'positionY', 'positionZ']) this[k] = new Param();
   }
   connect(node) { (this.outputs ??= []).push(node); return node; }
   disconnect() { this.outputs = []; }
@@ -118,6 +118,33 @@ audio.soundAmbient({ zone: 'suite' });
 await setImmediate();
 assert.ok(ctx.sources.some(s => s.buffer.src === audio.SOUNDS['ambient-suite'].src));
 assert.ok(!ctx.sources.some(s => s.buffer.src === audio.SOUNDS['ambient-rain'].src));
+
+// Moving towards the window opens up the exterior bed, without restarting it.
+audio.soundAmbient({zone:'suite',weather:'rain',windowed:true});
+await setImmediate();
+const exterior=ctx.sources.filter(s=>s.buffer.src===audio.SOUNDS['ambient-street'].src && !s.stopTime);
+assert.equal(exterior.length,1);
+const filter=exterior[0].outputs[0];
+assert.equal(filter.type,'lowpass');
+audio.soundWindowMix(.1);
+const quiet=filter.outputs[0].gain.value;
+audio.soundWindowMix(.95);
+assert.ok(filter.outputs[0].gain.value>quiet && filter.outputs[0].gain.value<.25);
+audio.soundAmbient({zone:'gallery'});
+assert.ok(exterior[0].stopTime>ctx.currentTime);
+
+const indoors={tube:{mode:'street'},interiors:{activeId:'lidl',x:0,s:1}};
+const zone=spec=>BootScene.prototype.ambienceZoneFor.call(indoors,{spec});
+assert.equal(zone({}),'retail');
+indoors.interiors.activeId='outlet-prezzo';
+assert.ok(audio.AMBIENCE_ZONES[zone({outlet:true})].spots.includes('spot-cutlery'));
+const step=spec=>BootScene.prototype.surfaceForZone.call(indoors,'suite',{spec});
+indoors.interiors.activeId='felda-bronze-studio';
+assert.equal(step({width:3.4,bronze:true,bath:{end:2.37,partition:-.2}}),'wood');
+indoors.interiors.x=-1;
+assert.equal(step({width:3.4,bronze:true,bath:{end:2.37,partition:-.2}}),'tile');
+indoors.interiors.s=3;
+assert.equal(step({width:3.4,bronze:true,bath:{end:2.37,partition:-.2}}),'carpet');
 
 // The radio skips a failed ident, starts the available programme, and remembers
 // a tuner choice independently for two shops sharing the outlet default.

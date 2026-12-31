@@ -2,6 +2,8 @@
 
 ## Current visitor access (supersedes the historical review below)
 
+**London 2019 expansion — first implementation in place; not playtested.** Commit `0e38cbd` includes all six sections: the shared rail system, Northwick Park, Harrow Hall, Regent Street, Cavendish/BT Tower and Heathrow including Paddington. Nine new local maps share a walking and fast-travel directory. New route and precinct checks are written, not run. The FreeMilk preview exceeds its 100 MB cap at 105.4 MB; GitHub Pages is a separate deployment. See the [live status table and journey guide](LONDON_2019_EXPANSION.md) for what is present, what is estimated and the remaining acceptance checks.
+
 - At M35, walk through the open centre gate to the rear lifts. E or the arrow opens the floor directory. P3, P1, ground, library, café, teaching, 4F studios and 5F gallery have separate landings. The gallery shares its physical deck and stair with the studio. The side openings lead to the roofed Learning Platform.
 - Between Olympic Way and Bridge Road, navigation shows the distance to the ticket hall first. Enter with F or the door button. For Bridge Road use the marked side exit (E or arrow); for Olympic Way use the main exit (F or door). Outdoor guidance resumes on the other side.
 - At Wembley, use the local map for the Arena Square foyer, Quadrant Court grocery and the main outlet arcade. Enter with F or the door button. Use the foyer directory for the auditorium and outlet lifts for the shopping gallery, dining and Level Four cinema. Escalator landings use the same arrow action to change scenes. F returns outside from any public floor.

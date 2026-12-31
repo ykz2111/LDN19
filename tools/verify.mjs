@@ -1531,6 +1531,49 @@ async function main() {
       check('interchange-recovery',missed && cancelled && !tube.run.active && tube.info.hidden,
         'Missing the transfer leaves free travel usable. Cancelling and teleporting clear the timer.');
 
+      // Real picker, boarding, dwell, intermediate alight and re-board. Exercise
+      // the keyboard and click paths in the same scene as the legacy challenge.
+      {
+        const rail=await import('./src/railPlan.js');
+        const pick=(line,back)=>{
+          press('KeyL');
+          const rows=rail.departuresAt(tube.lineId,tube.stop);
+          const index=rows.findIndex(o=>o.lineId===line && o.back===back);
+          tube.loungePanel.querySelectorAll('.lounge-channel')[index]?.click();
+          return !tube.loungeOpen && tube.mode==='platform' && tube.lineId===line && tube.back===back;
+        };
+        const call=(expected,alight=false)=>{
+          depart();
+          if(tube.mode!=='ride')return false;
+          tube.update(35,0,0);
+          if(tube.mode!=='arrived'||rail.stationName(tube.stop)!==expected)return false;
+          tube.update(.7,0,0);
+          if(!tube.doors.some(door=>door.leaves.some(leaf=>Math.abs(leaf.mesh.position.z-leaf.baseZ)>.7)))return false;
+          if(!alight)return tube.continuous;
+          tube.act(tube.continuous?1:0);tube.update(2.1,0,0);
+          return tube.mode==='platform';
+        };
+        tube.enterAt(rail.BAKER_INDEX);
+        const viaPreston=pick('metAll',true) && call('Finchley Road') && call('Wembley Park') && call('Preston Road',true) && tube.actions[2].hidden && call('Northwick Park',true);
+        tube.act(2);
+        const gate=tube.place?.id==='northwick' && tube.place.walkable(tube.px,tube.ps);
+        if(gate){press('KeyM');tube.loungePanel.querySelectorAll('.lounge-channel')[5]?.click();}
+        const hall=tube.destination?.name==='Harrow Hall' && tube.path.length>0;
+        if(tube.loungeOpen)tube.setLoungeOpen(false);
+        tube.act(0);
+        check('expansion-northwick',viaPreston && gate && hall && tube.mode==='platform' && !tube.layers.precincts.active,
+          'Reboard at Preston Road, exit at Northwick Park, route to Harrow Hall and release the district.');
+        tube.exitToStreet();tube.enterAt(rail.BAKER_INDEX);
+        const regent=pick('bakerloo',false) && call(\"Regent's Park\",true) && call('Oxford Circus',true);
+        tube.act(2);
+        const oxford=tube.place?.id==='regent';tube.act(0);
+        check('expansion-bakerloo',regent && oxford && call(\"Regent's Park\") && call('Baker Street',true),
+          'Board in both directions via Regent’s Park, with Oxford Circus exit and re-entry.');
+        tube.exitToStreet();tube.enterAt(rail.HATTON_CROSS_INDEX);
+        const loop=pick('piccadillyT4',false) && call('Heathrow Terminal 4') && call('Heathrow Terminals 2 & 3') && tube.back && call('Hatton Cross',true);
+        check('expansion-t4',loop,'Through Terminal 4 and Central to the London-bound platform without reboarding.');
+        tube.exitToStreet();s.teleportTo('street-station');
+      }
       const {announcement}=await import('./src/announcements.js');
       const {playPA,silencePA}=await import('./src/sounds.js');
       const clips=new Set(['doors','gap']);
@@ -1870,7 +1913,7 @@ async function main() {
             if (s.tube.mode === 'street') s.tube.act(0);
             s.tube.run.reset();
             s.tube.stop=v.stop||0;
-            s.tube.met=!!v.met;
+            s.tube.lineId=v.met?'met':'jubilee';
             s.tube.back=false;
             s.tube.stand(v.arrival);
             if (v.mode === 'carriage') {

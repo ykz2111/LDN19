@@ -94,6 +94,9 @@ export class InteriorKit {
       fabric: new THREE.MeshStandardMaterial({ color: 0xffffff, dithering: true, ...FINISH_DEF.fabric }),
       glow: new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false })
     };
+    // These are kit-local. Only the walkable interiors bind their light plans;
+    // the same kit also serves unmodified rail and street batches.
+    for (const [finish, mat] of Object.entries(this.materials)) mat.userData.roomFinish = finish;
     this.palette = palette;
     this._color = new THREE.Color();
     this._v = new THREE.Vector3();

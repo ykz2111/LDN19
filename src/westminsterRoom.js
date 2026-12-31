@@ -41,6 +41,9 @@ export function buildWestminsterFoyer(surfaces, spec) {
   const glass = S.glass.clone();
   glass.vertexColors = false;
 
+  floor.userData.roomFinish = 'floor';
+  wall.userData.roomFinish = concrete.userData.roomFinish = 'paint';
+  group.userData.glazedFront = true;
   // Terrazzo/stone floor and coffered GLC/LCC concrete ceiling slab.
   kit.box(floor, 0, -0.05, d / 2, w, 0.1, d);
   kit.box(concrete, 0, h + 0.05, d / 2, w, 0.1, d);
@@ -290,6 +293,8 @@ export function buildWestminsterRoom(surfaces, spec) {
   const glass = S.glass.clone();
   glass.vertexColors = false;
 
+  yellowFloor.userData.roomFinish = galleryFloor.userData.roomFinish = 'floor';
+  wall.userData.roomFinish = concrete.userData.roomFinish = 'paint';
   // Yellow lower studio floor, grey rear gallery, and exposed roof slab.
   kit.box(yellowFloor, 0, -0.05, d / 2, w, 0.1, d);
   kit.box(galleryFloor, 0, galleryY - 0.08, (galleryFront + d) / 2, w, 0.16, d - galleryFront);
@@ -383,6 +388,7 @@ export function buildWestminsterRoom(surfaces, spec) {
     g.fillRect(0, ch - 45, cw, 45);
   });
   const viewMesh = kit.sign(view, 0, 4.0, rearS + 0.22, w - 0.8, 6.4, 0);
+  group.userData.glazedRear = true;
   (group.userData.views ??= []).push(viewMesh.material);
 
   // Cut the guard and terminate its rails at the stair strings.

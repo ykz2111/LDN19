@@ -166,6 +166,7 @@ export function buildAmbika(surfaces, spec) {
   const concrete = surfaces.materials.concrete.clone();
   concrete.vertexColors = false;
   concrete.color.setHex(0xaaa79c);
+  concrete.userData.roomFinish = 'paint';
   const slab = (...args) => kit.box(concrete,...args);
   const steel = 0x343939, yellow = 0xe7a329;
   for (const s of [-.2,d+.2]) slab(0,h/2,s,w,h,.4);

@@ -9,7 +9,7 @@ export const hotelFront = {
 
 export function groundFloor(spec, surfaces) {
   const k = roomKit(spec, surfaces);
-  const { m, box, patch, panel, lamp, print, solid } = k;
+  const { m, box, patch, panel, print, solid } = k;
   const { width: w, depth: d, height: h, entryX: door, floorBreak } = spec;
   const half = w / 2;
   const cafe = spec.id === 'costa';
@@ -97,7 +97,8 @@ export function groundFloor(spec, surfaces) {
       solid(door + sign * .53, .36, 1.24, .04, theta);
     }
   }
-  for (const x of [-.3 * w, .24 * w]) lamp(x, h * .65, .25, cafe ? 8 : 18, 0xe5f2ff, 8.5);
+  k.group.userData.glazedFront = true;
+  for (const x of [-.3 * w, .24 * w]) k.windowLight(x, h * .65, .25, cafe ? 8 : 18, 0xe5f2ff, 8.5);
   k.finishGroundFloor = () => {
     floor(-half, floorBreak, stone);
     floor(floorBreak, half, m.oak);

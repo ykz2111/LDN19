@@ -113,3 +113,11 @@ Every reception/courtyard width and depth is an **inferred playable scale**, not
 ### Canary Wharf B1
 
 B1 uses the outdoor walker at y = −5 m. The floor above remains visible through the four escalator wells. The shopfronts are displays along continuous public corridors. Each gate shares a footprint with its surface entrance. Keep the 10 m tiles, deck cuts, escalator landing and lift action radius aligned when editing the plan. Test both directions with node tools/wharf.mjs.
+
+
+
+## Indoor light and sound
+
+The walkable room kits now use a shared material swatch for brushed metal, plaster grain, textile weave and rain beads. The additional stone finish is original procedural work: honed 500 mm tiles with fine aggregate and narrow joints. The room light plan records the positions of existing fixtures and glazed openings in local metres. The WebGL material extension uses that plan for warm and neutral pools, cool window bounce, softer corners and approximate ceiling-light reflections. It does not render a mirror view of the room. Map dimensions are capped at 128 per axis on mobile and 256 elsewhere. The optional native renderer retains the standard materials, revised textures, window views and point-light changes but not the WebGL shader extensions.
+
+The same window weights bring up filtered city noise and rain near the glazing. The room settings and the new illuminated windows in the Scape, Felda, Novotel and Raffles tour views are illustrative. No new location imagery, recorded audio, measured dimensions or survey claims are introduced.

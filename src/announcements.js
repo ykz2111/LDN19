@@ -1,11 +1,11 @@
 import {
-  JUB_STOPS, WEMBLEY_INDEX, WEST_HAMPSTEAD_INDEX, FINCHLEY, BAKER_INDEX,
+  JUB_STOPS, stationName, LEGACY_STOP_COUNT, WEMBLEY_INDEX, WEST_HAMPSTEAD_INDEX, FINCHLEY, BAKER_INDEX,
   BOND_INDEX, GREEN_PARK_INDEX, WESTMINSTER_INDEX, WATERLOO_INDEX,
   SOUTHWARK_INDEX, LONDON_BRIDGE_INDEX, CANADA_WATER_INDEX,
   CANARY_WHARF_INDEX, NORTH_GREENWICH_INDEX
 } from './railPlan.js';
 
-const names = JUB_STOPS.map(name => name.toLowerCase().replaceAll(' ', '-').replaceAll("'", ''));
+const names = JUB_STOPS.slice(0, LEGACY_STOP_COUNT).map(name => name.toLowerCase().replaceAll(' ', '-').replaceAll("'", ''));
 const s8 = new Map([
   [WEMBLEY_INDEX, 'wembley'],
   [FINCHLEY, 'finchley'],
@@ -45,7 +45,7 @@ const captions = new Map([
 ]);
 
 export function announcement(met, stop, arriving) {
-  if (!Number.isInteger(stop) || stop < 0 || stop >= JUB_STOPS.length) return [];
+  if (!Number.isInteger(stop) || stop < 0 || stop >= LEGACY_STOP_COUNT) return [];
   const cue = arriving ? 'here' : 'next';
   if (met) {
     const station = s8.get(stop);
@@ -59,8 +59,8 @@ export function announcement(met, stop, arriving) {
 }
 
 export function announcementCaption(met, stop, arriving) {
-  if (!Number.isInteger(stop) || stop < 0 || stop >= JUB_STOPS.length) return '';
-  const name = JUB_STOPS[stop];
+  const name = stationName(stop);
+  if (!Number.isInteger(stop) || !name) return '';
   const prefix = arriving ? `This is ${name}.` : `The next station is ${name}.`;
   if (met) return arriving && stop === FINCHLEY ? `${prefix} Change for the Jubilee line.` : prefix;
   if (arriving && captions.has(stop)) return `${prefix} ${captions.get(stop)}`;

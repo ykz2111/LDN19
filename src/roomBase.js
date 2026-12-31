@@ -1,5 +1,4 @@
-import { finishWalls,groundFittings } from './roomFinishes.js';
-import * as THREE from 'three';
+import { finishWalls,groundFittings,interiorShell } from './roomFinishes.js';
 import { InteriorKit, canvasTexture, fitText } from './interiorKit.js';
 
 // Shell, floor and frontage shared by the Olympic Way market, hotel, shops and
@@ -15,22 +14,8 @@ export function baseRoom(spec, surfaces, options = {}) {
   kit.group.rotation.y = spec.rot;
   const w = spec.width, d = spec.depth, h = spec.height;
 
-  const floorSource = S[spec.floor] || S.granite;
-  const floor = new THREE.MeshStandardMaterial({
-    map: floorSource.map, normalMap: floorSource.normalMap, roughnessMap: floorSource.roughnessMap,
-    aoMap: floorSource.aoMap, aoMapIntensity: 0.65, dithering: true,
-    color: spec.floorTint, roughness: 0.72, metalness: 0, envMapIntensity: 0.65,
-    normalScale: new THREE.Vector2(0.45, 0.45)
-  });
-  const wall = new THREE.MeshStandardMaterial({
-    map: S.render.map, normalMap: S.render.normalMap,
-    aoMap: S.render.aoMap, aoMapIntensity: 0.65, dithering: true,
-    color: spec.wall, roughness: 0.9, metalness: 0, envMapIntensity: 0.35,
-    normalScale: new THREE.Vector2(0.3, 0.3)
-  });
-  const ceiling = new THREE.MeshStandardMaterial({
-    color: options.ceiling ?? 0xe8e4dc, roughness: 0.96, metalness: 0, envMapIntensity: 0.2
-  });
+  const { floor, wall, ceiling } = interiorShell(S, spec, options.ceiling ?? 0xe8e4dc);
+  kit.group.userData.glazedFront = glazed;
 
   // Split the slab around a descending stair instead of drawing treads
   // underneath an unbroken floor. All strips share the same finish batch.

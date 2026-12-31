@@ -5,6 +5,12 @@ import {nearestOverheadShelter} from './districtCells.js';
 export const belowDeck = (s,y) => atWharf(s) && y < -1;
 
 export function classifyPlace({x,s,y,interiors,tube}) {
+  if (tube?.mode === 'precinct') {
+    const outdoor = ['park','street','courtyard'].includes(tube.placeZone);
+    return {room:null,courtView:false,plaza:false,lightContext:outdoor?'street':'lobby',
+      zone:outdoor?'precinct':'lobby',inEstate:false,covered:false,mallBlend:0,
+      outdoor,seasonalOutdoors:outdoor,shelter:null,coverHeight:outdoor?1e6:0};
+  }
   const room = interiors?.active;
   const courtView = !!room && !room.spec.suite && interiors.inCourtyard;
   const plaza = interiors?.activeId === 'greenwich' && interiors.s < 61;

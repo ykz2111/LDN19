@@ -462,3 +462,61 @@ test('Stadium Retail Park routes join Olympic Way to both shop doors without a w
     }
   }
 });
+
+
+
+test('a cached bedroom loses window fill in rain and at night, not its practical lights',()=>{
+  const i=manager();
+  const suite=i.active=i.suite('scape-bronze-studio');
+  const lights=suite.group.children.filter(child=>child.isPointLight);
+  const window=lights.find(light=>-light.position.z>5);
+  const practical=lights.find(light=>-light.position.z<2);
+  const day=window.intensity, power=practical.intensity;
+  i.localLighting(false,{wet:true,sun:.16});
+  assert(window.intensity<day && window.intensity>0);
+  i.localLighting(true,{});
+  assert(window.intensity<day*.2 && practical.intensity>=power);
+  assert(suite.lighting.windowAt(0,5.75)>suite.lighting.windowAt(0,1.3));
+  i.localLighting(false,{});
+  assert.equal(window.intensity,day);
+  assert.equal(practical.intensity,power);
+  assert.equal(i.suite('scape-bronze-studio'),suite);
+  i.dispose();
+});
+
+test('room light follows the library battens without modifying street materials or adding point lights',()=>{
+  const i=manager();i.mobile=true;
+  const room=i.room('westminster-library');
+  assert.equal(room.group.children.filter(child=>child.isPointLight).length,2);
+  const floor=room.group.children.find(o=>o.material?.color?.getHex()===room.spec.floorTint);
+  const shader={...THREE.ShaderLib.standard,uniforms:{}};
+  floor.material.onBeforeCompile(shader);
+  const field=shader.uniforms.roomField?.value;
+  assert(field?.isDataTexture);
+  const {width,height,data}=field.image;
+  assert(width<=128 && height<=128);
+  const light=(x,s)=>{
+    const offset=4*(Math.floor(s*height/30)*width+Math.floor((x+16)*width/32));
+    return data[offset]+data[offset+1];
+  };
+  assert(light(9,5)>light(0,5));
+  assert.equal(room.lighting.windowAt(0,16),0);
+  assert.equal(material.onBeforeCompile,THREE.Material.prototype.onBeforeCompile);
+  let released=false;field.addEventListener('dispose',()=>{released=true;});
+  i.dispose();assert(released);
+});
+
+test('rounded joinery retains planar centres and the requested footprint',async()=>{
+  const {roomKit}=await import('../src/roomKit.js');
+  const kit=roomKit({origin:0},surfaces);
+  kit.rounded(0xffffff,0,0,0,1,.4,.6,.04);
+  const geo=kit.flush().group.children[0].geometry;
+  geo.computeBoundingBox();
+  assert(Math.abs(geo.boundingBox.max.x-.5)<1e-6);
+  const p=geo.attributes.position,n=geo.attributes.normal;
+  let flat=0;
+  for(let j=0;j<p.count;j++){
+    if(p.getY(j)>.19999 && Math.abs(n.getY(j)-1)<1e-6 && Math.abs(p.getX(j))>.45)flat++;
+  }
+  assert(flat>=4,'top stays flat to the start of the fillet');
+});

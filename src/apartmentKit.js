@@ -782,7 +782,7 @@ function buildSharedKitchenLounge(k, cfg) {
   }
 
   // Balanced lighting: cool daylight bounce at corner glazing + warm kitchen glow
-  lamp(x1 - 1.2, h - 0.55, sMax - 1.2, 5.8, 0xe8f3ff, 9.5);
+  k.windowLight(x1 - 1.2, h - 0.55, sMax - 1.2, 5.8, 0xe8f3ff, 9.5);
   lamp(dtX, h - 0.55, sMin + 1.5, 4.6, 0xfff0d4, 8.2);
 }
 

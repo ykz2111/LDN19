@@ -12,6 +12,8 @@ import {
   JLE_START, STATION_META, stationS, islandX, platform, serviceTerminus,
   directionLabel, PLATFORM_LENGTH, DOORS, WALLS, carOffset
 } from './railPlan.js';
+import { buildExtraRail } from './expansionRail.js';
+import { buildPrecincts } from './expansionPrecincts.js';
 
 const split = stationS(FINCHLEY) + 90;
 const baker = stationS(BAKER_INDEX);
@@ -756,6 +758,11 @@ export function buildWorld() {
   const pedDoors = buildPedDoors();
   jub.add(pedDoors.root);
 
+  const extra = buildExtraRail();
+  world.add(extra.world);
+  const precincts = buildPrecincts();
+  world.add(precincts.world);
+
   const archive = layer('Fowler vaults', heritage);
   const exit = layer('Station escalators', k => escalators(k, exitTexture));
 
@@ -777,7 +784,7 @@ export function buildWorld() {
   }
 
   return {
-    world, common, met, jub, archive, exit, pedDoors,
+    world, common, met, jub, archive, exit, pedDoors, extra, precincts,
     setExitSign, updateVisibility, updateBillboards
   };
 }

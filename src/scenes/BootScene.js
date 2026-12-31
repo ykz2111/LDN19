@@ -23,6 +23,7 @@ import {Scene} from '../scene.js';
 import {addText,addButton,clearHUD,addToast,hide,label,text,routeReadout} from '../hud.js';
 import {registerIcons} from '../icons.js';
 import {Tube, nearbyStation} from '../tube.js';
+import {destinations as precinctStops} from '../precinctPlan.js';
 import {JUB_STOPS, WEMBLEY_INDEX, NORTH_GREENWICH_INDEX} from '../railPlan.js';
 import {levelDirectory} from '../levelDirectory.js';
 import {campusDestinations} from '../publicAccessPlan.js';
@@ -46,7 +47,7 @@ import {marketWalk} from '../olympic2019.js';
 import {retailParkWalk,inRetailPark,retailParkPlace,RETAIL_LABEL} from '../retailParkPlan.js';
 import {BAKER,bakerStreetAt,bakerPlace,bakerBlocked} from '../bakerStreet.js';
 import {brookBlockedAt} from '../brookPlan.js';
-import {soundDispose, sound, soundUnlock, soundAttachListener, soundTick, soundPosition, soundAmbient, soundLoop, soundUpdate, soundStop, soundFootstep} from '../sounds.js';
+import {soundDispose, sound, soundUnlock, soundAttachListener, soundTick, soundPosition, soundAmbient, soundWindowMix, soundLoop, soundUpdate, soundStop, soundFootstep} from '../sounds.js';
 import {radioContext, radioPlayback, radioUnlock, radioDispose, radioCycle, radioUpdate, radioStation} from '../radio.js';
 import {silenceTubeAudio} from '../tubeAudio.js';
 import {haptic} from '../haptics.js';
@@ -252,6 +253,7 @@ export class BootScene extends Scene {
   this.tube=new Tube(this,on);
   this.tube.street.push(this.bicycle.rack,this.bicycle.bike,...this.scooters.items.map(item=>item.group));
   this.interiors=new Interiors(this.root,this.surfaces,this.tube);
+  this.interiors.mobile=this.game.quality.profile.mobile;
   this.interiors.setFestive(this.festive);
   this.localMap=new LocalMap(this.bicycle,open=>this.setMapOpen(open),touch,this.walls);
   this.teleport=new TeleportMenu(this.teleportDestinations(),touch,open=>this.setTeleportOpen(open),(id,destination)=>this.teleportTo(id,destination));
@@ -298,7 +300,7 @@ export class BootScene extends Scene {
  }
  showSprint(){
   const mode=this.tube?.mode;
-  const walking=(mode==='street'||mode==='platform'||mode==='heritage')&&
+  const walking=(mode==='street'||mode==='platform'||mode==='heritage'||mode==='precinct')&&
    !this.done&&!this.sleeping&&!this.bicycle.mounted&&!this.scooters.mounted&&!this.traffic.mounted;
   hide(this.sprintButton,!walking);
   hide(this.sprintBadge,!walking||!this.sprinting);
@@ -319,6 +321,7 @@ export class BootScene extends Scene {
     {id:'street-arena',group:'STREET & LANDMARKS',kind:'Landmark',name:'Arena Square · The SSE Arena, Wembley',type:'street',x:224,s:562,yaw:Math.atan2(SURVEY.ovoArena.x-224,538-562)},
     {id:'street-ldo',group:'STREET & LANDMARKS',kind:'Retail',name:'London Designer Outlet',type:'street',x:365,s:663,yaw:Math.PI},
     ...westStops,
+    ...precinctStops,
     ...surfaceStops.map(point=>({...point,type:'street',group:'CANARY WHARF',kind:'Isle of Dogs'})),
     ...riverStops.map(stop=>({...stop,group:stop.type==='station'?'JUBILEE · STREET ENTRANCES':'THAMES WALK',kind:stop.type==='station'?'Station entrance':'Landmark',type:'street'})),
     ...BAKER_STOPS.slice(0,-2).map(({id,name,x,s},i)=>({
@@ -379,6 +382,10 @@ export class BootScene extends Scene {
     this.west.start(destination);
     return true;
    }
+   if(destination.type==='precinct'){
+    if(!this.tube.enterAt(destination.stop))return false;
+    return this.tube.enterPrecinct(destination.precinct,destination);
+   }
    if(destination.type==='venue'){
     this.enterBuilding(destination.id);
     return true;
@@ -420,24 +427,27 @@ export class BootScene extends Scene {
   ambienceZoneFor(room,{onRiver=false,onPitch:onPitchNow=false,streetName=''}={}){
    const mode=this.tube?.mode;
    if(mode&&mode!=='street'){
+    if(mode==='precinct')return this.tube.placeZone || 'street';
     if(mode==='platform'||mode==='heritage'||mode==='board')return 'platform';
     return mode==='exit'?'platform':'train';
    }
    if(room){
     const spec=room.spec,id=this.interiors.activeId;
     if(this.interiors.inCourtyard)return 'courtyard';
-    if(spec.amenity)return 'hall';
+    if(spec.amenity)return 'student';
     if(spec.suite)return 'suite';
-    if(id==='greenwich')return 'o2';
+    if(id==='greenwich'||spec.kind==='arena')return 'o2';
     if(id==='station'||spec.train)return 'station';
-    if(id==='troubadour')return 'theatre';
+    if(id==='troubadour'||spec.kind==='cinema'||id==='wembley-arena')return 'theatre';
     if(id==='ambika')return 'gallery';
-    if(id==='westminster'||id==='westminster-studio')return 'student';
+    if(spec.kind==='library')return 'library';
+    if(spec.kind==='food'||id==='mcdonalds'||id==='outlet-wagamama'||id==='outlet-prezzo'||id==='outlet-treatz')return 'dining';
+    if(id?.startsWith('westminster'))return 'student';
     if(id==='boxpark')return 'boxpark';
     if(id==='market')return 'market';
     if(id==='novotel')return 'hotel';
-    if(spec.outlet)return 'outlet';
-    if(id==='butlers'||id==='sainsburys')return 'retail';
+    if(spec.outlet||spec.kind==='shops')return 'outlet';
+    if(id==='butlers'||id==='sainsburys'||id==='quadrant'||id==='lidl')return 'retail';
     return 'hall';
    }
    if(onRiver)return 'thames';
@@ -460,8 +470,19 @@ export class BootScene extends Scene {
    if(zone==='platform'||zone==='station')return 'station';
    if(zone==='train')return 'train';
    if(zone==='wharf-mall')return 'mall';
-   if(room?.spec.floor?.includes('wood'))return 'wood';
-   if(zone==='hotel'||room?.spec.hotel)return 'carpet';
+   const spec=room?.spec;
+   if(spec?.floor?.includes('wood')||spec?.amenity)return 'wood';
+   if(room){
+    const {x,s,activeId}=this.interiors;
+    if(spec.floorBreak!=null)return x<spec.floorBreak?'tile':'wood';
+    if(spec.hotel)return x<.10&&s<2.38?'tile':'wood';
+    if(activeId==='scape-bronze-studio'&&s<2.018&&x<-.015+Math.min(0,.455-s)*.313)return 'tile';
+    if(spec.bath&&s>=0&&Math.abs(x)<=spec.width/2){
+     if(s<spec.bath.end&&(spec.bronze?x<spec.bath.partition:x>spec.bath.partition))return 'tile';
+     if(spec.bronze)return s<spec.bath.end?'wood':'carpet';
+    }
+    if(spec.carpet&&!(this.interiors.currentZone||'').includes('Kitchen'))return 'carpet';
+   }
    if(zone==='suite')return 'wood';
    if(zone==='outlet')return 'mall';
    return room?'tile':'pavement';
@@ -1070,10 +1091,12 @@ export class BootScene extends Scene {
    const streetName=!room&&this.tube?.mode==='street'?streetAt(this.x,this.s):'';
    const soundZone=this.ambienceZoneFor(room,{onRiver,onPitch:onPitch(this.x,this.s),streetName});
    const weather=forecast.wet?'rain':forecast.snow?'wind':null;
-   const ambientKey=`${soundZone}|${weather||''}|${this.evening?1:0}`;
+   const windowed=!!room?.lighting?.windowed&&!courtView&&this.tube.mode==='street';
+   const ambientKey=`${soundZone}|${weather||''}|${this.evening?1:0}|${windowed?1:0}`;
    this.currentSoundZone=soundZone;
    this.currentFootSurface=this.surfaceForZone(soundZone,room);
-   if(ambientKey!==this._lastAmbient){this._lastAmbient=ambientKey;soundAmbient({zone:soundZone,weather,evening:this.evening});}
+   if(ambientKey!==this._lastAmbient){this._lastAmbient=ambientKey;soundAmbient({zone:soundZone,weather,evening:this.evening,windowed});}
+   if(windowed)soundWindowMix(room.lighting.windowAt(this.interiors.x,this.interiors.s));
    const roomId=this.interiors.activeId;
    const radio=radioContext({roomId,spec:room?.spec,inCourtyard:courtView,tubeMode:this.tube.mode,street:streetName});
    this._radioContext=radio;
