@@ -8,6 +8,10 @@ import { createIrradianceGrid } from './irradianceGrid.js';
 // contactLight samples. The grid and horizon buffers are refreshed in resolve()
 // after the scene depth is available; materials sample last frame's horizon
 // (depth-weighted in the shader, so disocclusions reject cleanly).
+export function isCityOutdoorZone(zone) {
+  return zone === 'street' || zone === 'pitch' || zone === 'precinct';
+}
+
 export function createCityUniforms() {
   return {
     cityGrid: { value: null },
@@ -227,13 +231,15 @@ export function createCityLighting(renderer) {
     contacts.begin(scene, camera);
     const env = scene.userData.environment;
     const zone = env?.zone;
-    const outdoor = zone === 'street' || zone === 'pitch';
+    const outdoor = isCityOutdoorZone(zone);
     const active = Boolean(outdoor && sun && sun.visible && sun.castShadow && !scene.userData.closeInterior);
+    cityShadow.maxFar = zone === 'precinct' ? 120 : 196;
+    cityShadow.lightMargin = zone === 'precinct' ? 48 : 180;
     const detailed = Boolean(profile && !profile.mobile && profile.preference !== 'performance' && profile.level < 2);
 
     if (sun) installShadow(sun, profile);
 
-    const key = `${scene.uuid}:${env?.destination || zone || ''}:${env?.covered ? 1 : 0}:${env?.cellGen || 0}:${scene.userData.closeInterior ? 1 : 0}`;
+    const key = `${scene.uuid}:${env?.precinct || env?.destination || zone || ''}:${env?.covered ? 1 : 0}:${env?.cellGen || 0}:${scene.userData.closeInterior ? 1 : 0}`;
     if (key !== horizonKey) {
       horizonKey = key;
       horizonReady = false;
@@ -248,7 +254,7 @@ export function createCityLighting(renderer) {
     hasPreviousCamera = true;
 
     if (active && sun) {
-      const far = Math.min(196, camera.far);
+      const far = Math.min(cityShadow.maxFar, camera.far);
       splits.set(0.085 * far, 0.31 * far, far);
       uniforms.citySplits.value.copy(splits);
       uniforms.cityBias.value.copy(cityShadow.normalOffsets);
@@ -264,7 +270,7 @@ export function createCityLighting(renderer) {
     let gridReady = false;
     if (active && detailed) {
       const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
-      const gridKey = `${scene.uuid}:${zone}:${env?.destination || ''}:${env?.evening ? 1 : 0}:${env?.cellGen || 0}`;
+      const gridKey = `${scene.uuid}:${zone}:${env?.precinct || env?.destination || ''}:${env?.evening ? 1 : 0}:${env?.cellGen || 0}`;
       // The CPU grid bake walks every visible triangle. A slower cadence keeps
       // the world's bounce light fresh without a rebuild hitch every few steps.
       if (lastGridTime === -Infinity || now - lastGridTime > 700 || gridKey !== lastGridKey) {

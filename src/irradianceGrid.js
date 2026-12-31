@@ -121,7 +121,7 @@ export function createIrradianceGrid() {
   function update(scene, camera) {
     const env = scene.userData.environment;
     const indoor = !!scene.userData.closeInterior || env?.zone === 'platform' || env?.zone === 'train';
-    const key = env?.destination || env?.zone;
+    const key = env?.precinct || env?.destination || env?.zone;
     const pos = camera.position;
     if (root !== scene) light = scene.children.find(o => o.isDirectionalLight);
     const sun = light?.visible ? Math.round(light.intensity * 4) / 4 : 0;

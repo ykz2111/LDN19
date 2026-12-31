@@ -143,7 +143,7 @@ export function createContactLight(uniforms) {
         | (atWharf(cs) ? 2 : 0)
         | (riverside(cx, cs) ? 4 : 0)
         | (current?.covered ? 8 : 0);
-      const key = `${current?.destination||current?.zone||''}:${districtBits}:${current?.cellGen||0}`;
+      const key = `${current?.precinct||current?.destination||current?.zone||''}:${districtBits}:${current?.cellGen||0}`;
       if (root !== scene || key !== destination || needsBind) {
         scene.traverseVisible(bind);
         root = scene;

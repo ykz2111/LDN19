@@ -56,24 +56,31 @@ function brickTexture(base, mortar, tileW = 2, tileH = 1, bricksX = 8, courses =
   return tex;
 }
 
-// Red + buff patterned pedestrian paving (St Anns Road).
+// Red + buff running-bond brick pavers (St Anns Road). One 512 tile covers
+// 2 m x 2 m, so each paver reads ~0.50 x 0.25 m in the metre UVs.
 function promenadeTexture() {
   const tex = canvasTexture(512, 512, (g, w, h) => {
-    g.fillStyle = '#b7a487';
+    g.fillStyle = '#c3b294'; // mortar
     g.fillRect(0, 0, w, h);
-    const n = 8, cell = w / n;
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-      const red = (x + y) % 2 === 0;
-      g.fillStyle = red ? '#9c4a38' : '#c8b48e';
-      g.fillRect(x * cell + 2, y * cell + 2, cell - 4, cell - 4);
-      g.fillStyle = 'rgba(255,255,255,0.06)';
-      g.fillRect(x * cell + 2, y * cell + 2, cell - 4, 4);
-      g.fillStyle = 'rgba(0,0,0,0.08)';
-      g.fillRect(x * cell + 2, y * cell + cell - 6, cell - 4, 4);
+    const bw = 128, bh = 64;
+    for (let row = 0; row < 8; row++) {
+      const off = (row % 2) ? -bw / 2 : 0;
+      for (let col = -1; col < 5; col++) {
+        const x = col * bw + off, y = row * bh;
+        // Mostly muted reds with an occasional buff paver.
+        const buff = ((col * 7 + row * 3) % 9) === 0;
+        const v = ((col * 11 + row * 5) % 13) - 6;
+        g.fillStyle = buff ? shade(0xc7b48e, v * 2) : shade(0x9d4f3d, v * 2.4);
+        g.fillRect(x + 2.5, y + 2.5, bw - 5, bh - 5);
+        g.fillStyle = 'rgba(255,255,255,0.05)';
+        g.fillRect(x + 2.5, y + 2.5, bw - 5, 5);
+        g.fillStyle = 'rgba(0,0,0,0.10)';
+        g.fillRect(x + 2.5, y + bh - 7, bw - 5, 4.5);
+      }
     }
   });
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(0.5, 0.5); // one tile = 2 m
+  tex.repeat.set(0.5, 0.5);
   return tex;
 }
 
@@ -419,6 +426,7 @@ export function buildHarrowOnTheHill(api, k) {
     k.ibox('glow', 0xfff0c8, x, h + .05, s, .42, .12, .42);
     k.icyl('metal', 0x2c3338, x, h - .02, s, .16, .12);
     api.solid(x, s, .16, .16);
+    api.light(x, s, h, 0xfff0c8);
   }
 
   function planeTree(x, s, scale = 1) {
@@ -515,6 +523,8 @@ export function buildHarrowOnTheHill(api, k) {
   k.ibox('satin', 0xcbb894, 0, HH + .36, -15.1, 28.6, .34, .3);
   k.ibox('satin', 0xcbb894, -14.1, HH + .36, -8.5, .3, .34, 13.4);
   k.ibox('satin', 0xcbb894, 14.1, HH + .36, -8.5, .3, .34, 13.4);
+  // Light soffit so the booking hall reads warm rather than a dark lid.
+  k.ibox('satin', 0xefe7d6, 0, HH - .12, -8.5, 27.4, .1, 12.6);
 
   // Open entrance: stone jambs and a lintel. No collision is added across the
   // 6.4 m gap, so the walking route stays open.
@@ -611,22 +621,29 @@ export function buildHarrowOnTheHill(api, k) {
   for (const pz of [-1.1, 1.3]) k.icyl('metal', 0x8b949c, -10.2, 1.0, pz, .05, 2.0);
   api.solid(-10.2, .1, .08, 1.3);
 
-  // Warm hall lighting.
-  for (const lx of [-8, 0, 8]) {
-    k.ibox('glow', 0xfff0d2, lx, 5.15, -8.5, 1.4, .06, .3);
-    k.lamp(0xffe6bd, 14, 15, lx, 4.9, -8.5);
+  // Warm hall lighting: two rows of luminous strips, three real point lights.
+  for (const lz of [-11.6, -5.2]) for (const lx of [-8.5, 0, 8.5]) {
+    k.ibox('glow', 0xfff0d2, lx, 5.2, lz, 1.5, .06, .32);
   }
+  for (const lx of [-8, 0, 8]) k.lamp(0xffe6bd, 16, 16, lx, 4.8, -8.4);
 
   // ===========================================================================
   // ZONE 2 — COLLEGE ROAD, BUS STATION & EAST FORECOURT  (s -2..32)
   // ===========================================================================
 
   // ---- Harrow Bus Station canopy (roof zone registered below) --------------
-  // Cantilevered steel-and-glass island canopy.
-  k.ibox('satin', 0xdfe6ea, -28, 4.75, 18, 28.4, .22, 16.4);
-  k.ibox('gloss', 0xb9d2dc, -28, 4.6, 18, 27.6, .08, 15.6);
-  for (let x = -41; x <= -15; x += 2.2) k.ibox('metal', 0x5a666e, x, 4.5, 18, .1, .16, 16);
-  for (let s = 11; s <= 25; s += 2.3) k.ibox('metal', 0x5a666e, -28, 4.52, s, 27.6, .14, .1);
+  // Cantilevered steel-and-glass island canopy: steel perimeter frame,
+  // transparent glass infill and a visible purlin grid underneath.
+  k.box(glassRoofMat, -28, 4.74, 18, 27.8, .05, 15.8);
+  k.ibox('metal', 0x46525b, -28, 4.72, 9.95, 28.4, .36, .26);
+  k.ibox('metal', 0x46525b, -28, 4.72, 26.05, 28.4, .36, .26);
+  k.ibox('metal', 0x46525b, -42.05, 4.72, 18, .26, .36, 16.4);
+  k.ibox('metal', 0x46525b, -13.95, 4.72, 18, .26, .36, 16.4);
+  // Red fascia boards on the two long edges.
+  k.ibox('satin', 0xc8102e, -28, 4.42, 9.82, 28.2, .42, .1);
+  k.ibox('satin', 0xc8102e, -28, 4.42, 26.18, 28.2, .42, .1);
+  for (let x = -41; x <= -15; x += 2.2) k.ibox('metal', 0x5a666e, x, 4.55, 18, .1, .16, 15.8);
+  for (let s = 11; s <= 25; s += 2.3) k.ibox('metal', 0x5a666e, -28, 4.57, s, 27.6, .14, .1);
   // Canopy columns kept clear of the s=18 passenger aisle and the pin.
   for (const [cx, cs] of [[-40.4, 11.6], [-40.4, 24.4], [-15.7, 11.6], [-15.7, 24.4]]) {
     k.icyl('metal', 0x6b767e, cx, 2.3, cs, .16, 4.6);
@@ -749,14 +766,15 @@ export function buildHarrowOnTheHill(api, k) {
   k.ibox('satin', 0xdfe3e6, 6, -1.0, -23, 22, 2.4, 2.6);
   k.ibox('gloss', 0x2a3a44, 6, -.5, -21.66, 21, .9, .08);
   k.ibox('satin', 0x1b5fa8, 6, -1.7, -21.6, 22, .5, .1);
-  // Wooded ridge.
-  k.iball('matte', 0x46603c, -18, 2.5, -46, 46, 9, 18);
-  k.iball('matte', 0x517044, 14, 3.2, -50, 52, 11, 20);
-  k.iball('matte', 0x3c5534, 34, 2.2, -44, 30, 8, 16);
-  for (let i = 0; i < 26; i++) {
-    const tx = -44 + (i * 3.7) % 88;
-    const ts = -40 - ((i * 5.3) % 14);
-    k.icone('matte', i % 2 ? 0x3f5c38 : 0x4c6b41, tx, 4.2, ts, 1.6 + (i % 3) * .4, 7 + (i % 4));
+  // Wooded ridge: low rolling masses topped with many conifers.
+  k.iball('matte', 0x46603c, -20, 1.4, -47, 52, 6, 16);
+  k.iball('matte', 0x517044, 12, 1.8, -51, 56, 7, 18);
+  k.iball('matte', 0x3c5534, 36, 1.3, -45, 32, 5.5, 14);
+  for (let i = 0; i < 46; i++) {
+    const tx = -46 + (i * 2.17) % 92;
+    const ts = -39 - ((i * 3.91) % 16);
+    const h = 5.5 + (i % 5) * 1.1;
+    k.icone('matte', i % 2 ? 0x3f5c38 : 0x4c6b41, tx, h / 2 + .6, ts, 1.3 + (i % 3) * .35, h);
   }
   // St Mary's Church tower + slender lead spire on the skyline.
   k.ibox('matte', 0x8d8578, 16, 6, -52, 4.4, 12, 4.4);
@@ -797,8 +815,11 @@ export function buildHarrowOnTheHill(api, k) {
   k.ibox('glow', 0xfff0c8, kx, 3.72, ks, .5, .12, .5);
   // Kiosk serving hatch + artwork facing the central path (+X side). The
   // octagonal body radius is 1.85, so these sit just proud of its east face.
+  const kioskTex = kioskTexture();
   k.ibox('gloss', 0x1d2b22, kx + 1.82, 1.5, ks, .08, 1.1, 2.2);
-  k.sign(kioskTexture(), kx + 1.98, 2.4, ks, 1.9, .95, PI / 2);
+  k.sign(kioskTex, kx + 1.98, 2.4, ks, 1.9, .95, PI / 2);
+  // Second fascia on the north face toward the College Road junction.
+  k.sign(kioskTex, kx, 2.42, ks - 1.92, 1.9, .95, 0);
   k.ibox('satin', 0xc9b48e, kx + 1.75, .92, ks, .4, .1, 2.3);
   api.solid(kx, ks, 1.7, 1.7);
 
@@ -838,16 +859,6 @@ export function buildHarrowOnTheHill(api, k) {
   for (let i = 0; i < ropePts.length - 1; i++) {
     const a = ropePts[i], b = ropePts[i + 1];
     k.irod('metal', 0x6e5226, a[0], a[1], a[2], b[0], b[1], b[2], .028);
-  }
-  // A second lower arc suggesting the rope's swing under the feet.
-  for (let i = 0; i <= 14; i++) {
-    const t = i / 14;
-    const x1 = sx - .5 + 1.0 * t;
-    const y1 = 1.0 - Math.sin(t * PI) * .35;
-    const t2 = (i + 1) / 14;
-    const x2 = sx - .5 + 1.0 * t2;
-    const y2 = 1.0 - Math.sin(t2 * PI) * .35;
-    k.irod('metal', 0x6e5226, x1, y1, ss + .02, x2, y2, ss + .02, .022);
   }
 
   // ---- Victorian / Edwardian retail parades both sides (s 34..74) --------
@@ -1042,17 +1053,24 @@ export function buildHarrowOnTheHill(api, k) {
     api.solid(side * 22.2, 92, 1.8, 14);
     names.forEach((n, i) => {
       const cs = start + bay * (i + .5);
-      k.ibox('gloss', 0x223340, fx, 1.7, cs, .12, 3.0, bay - .3);
-      k.ibox('satin', 0xd8cbb0, fx - side * .05, .3, cs, .2, .6, bay - .3);
+      // Low front stall and an open metal shopfront frame. The merchandise
+      // sits near the front against a dark lit backing so it reads from the
+      // atrium (opaque glass would hide the shelves).
+      k.ibox('satin', 0xd8cbb0, side * 20.5, .32, cs, .5, .64, bay - .3);
+      for (const dz of [-(bay - .2) / 2, (bay - .2) / 2])
+        k.ibox('metal', 0x8a7a55, side * 20.42, 1.7, cs + dz, .1, 2.9, .1);
+      k.ibox('metal', 0x8a7a55, side * 20.42, 3.05, cs, .1, .12, bay - .2);
       k.sign(shopFasciaTexture(n[0], n[1], n[2]), fx - side * .12, 3.5, cs, bay - .4, .7, signRy);
-      // Lit interior back panel + shelves.
-      k.ibox('glow', 0xffe6bd, side * 23.4, 2.4, cs, .08, 2.2, bay - .6);
-      for (const sy of [1.0, 1.7, 2.4]) {
-        k.ibox('metal', 0x8a7a55, side * 22.9, sy, cs, .5, .05, bay - .8);
+      // Dark interior backing + warm lit panel at the rear.
+      k.ibox('matte', 0x1c262c, side * 23.35, 1.7, cs, .12, 3.0, bay - .3);
+      k.ibox('glow', 0xffe6bd, side * 23.2, 2.3, cs, .06, 1.9, bay - .7);
+      // Shelves + merchandise near the shopfront.
+      for (const sy of [.95, 1.6, 2.25]) {
+        k.ibox('metal', 0x8a7a55, side * 21.25, sy, cs, .55, .05, bay - .8);
         for (let j = 0; j < 5; j++) {
           const gz = cs - (bay - 1.2) / 2 + j * ((bay - 1.2) / 4);
           k.ibox('satin', [0xc94f6a, 0x4f7ac9, 0xe0c14e, 0x4fae7a][(i + j) % 4],
-            side * 22.8, sy + .2, gz, .3, .34, .28);
+            side * 21.15, sy + .2, gz, .3, .34, .28);
         }
       }
     });
@@ -1069,15 +1087,21 @@ export function buildHarrowOnTheHill(api, k) {
   api.solid(0, 105.4, 20, 2.6);
   southNames.forEach((n, i) => {
     const cx = -13.4 + i * 13.4;
-    k.ibox('gloss', 0x223340, cx, 1.7, 102.85, 12.6, 3.0, .12);
-    k.ibox('satin', 0xd8cbb0, cx, .3, 102.9, 12.6, .6, .2);
+    // Low front counter + open metal frame (merchandise is forward of the
+    // dark lit backing so the displays read from the atrium).
+    k.ibox('satin', 0xd8cbb0, cx, .32, 103.0, 12.6, .64, .5);
+    for (const dx of [-6.2, 6.2]) k.ibox('metal', 0x8a7a55, cx + dx, 1.7, 102.9, .1, 2.9, .1);
+    k.ibox('metal', 0x8a7a55, cx, 3.05, 102.9, 12.5, .12, .1);
     k.sign(shopFasciaTexture(n[0], n[1], n[2]), cx, 3.5, 102.72, 11.6, .72, 0);
-    k.ibox('glow', 0xffe6bd, cx, 2.4, 106.4, 11.8, 2.2, .08);
-    for (const sy of [1.0, 1.7, 2.4]) {
-      k.ibox('metal', 0x8a7a55, cx, sy, 105.9, 11.4, .05, .5);
+    // Dark rear backing + warm lit panel.
+    k.ibox('matte', 0x1c262c, cx, 1.7, 107.0, 12.6, 3.0, .12);
+    k.ibox('glow', 0xffe6bd, cx, 2.3, 106.85, 11.8, 1.9, .06);
+    // Shelves + goods near the shopfront.
+    for (const sy of [.95, 1.6, 2.25]) {
+      k.ibox('metal', 0x8a7a55, cx, sy, 103.7, 11.4, .05, .55);
       for (let j = 0; j < 8; j++) {
         const gx = cx - 5 + j * 1.4;
-        k.ibox('satin', [0xc94f6a, 0x4f7ac9, 0xe0c14e][(i + j) % 3], gx, sy + .2, 105.8, .34, .34, .3);
+        k.ibox('satin', [0xc94f6a, 0x4f7ac9, 0xe0c14e][(i + j) % 3], gx, sy + .2, 103.6, .34, .34, .3);
       }
     }
   });

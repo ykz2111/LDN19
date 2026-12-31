@@ -52,6 +52,21 @@ test('all district pins route from a walkable station landing; repeated trips re
   }
 });
 
+test('precinct lamp posts register inverse-square lanterns in world space', () => {
+  const zones = buildPrecincts();
+  for (const id of ['harrow', 'southall', 'northwick']) {
+    const place = zones.show(id);
+    assert.ok(place.lamps.length > 0, id + ' missing street lanterns');
+    const { x: ox, s: os } = place.origin;
+    for (const lamp of place.lamps) {
+      const reach = Math.hypot(lamp.x - ox, lamp.s - os);
+      assert.ok(reach > 1 && reach < 220, id + ' lamp ' + reach);
+      assert.ok(lamp.y > 3 && lamp.range > 10 && lamp.power > 20, id + ' lamp energy');
+    }
+  }
+  zones.show(null);
+});
+
 test('Harrow Hall has a clear linked corridor and stairs without a sideways floor jump',()=>{
   const place = buildPrecincts().show('northwick');
   for(let s=101;s<152;s+=.2) assert.ok(place.walkable(56,s),'link blocked at '+s);

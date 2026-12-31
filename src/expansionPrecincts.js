@@ -143,6 +143,7 @@ function lampPost(api, k, x, s, h = 6) {
   k.icyl('metal', 0x2f363b, x, h / 2, s, .09, h);
   k.ibox('glow', 0xfff0c4, x, h + .02, s, .38, .09, .38);
   api.solid(x, s, .2, .2);
+  api.light(x, s, h);
 }
 
 function hedge(api, k, x, s, w, d, colour = 0x456b42) {

@@ -1,8 +1,8 @@
-# LDN19 · London Walk & Graphics Engine (Release 4.0)
+# LDN19 · London Walk & Graphics Engine (Release 1.5)
 
-**[Play London 4.0 on GitHub Pages](https://ykz2111.github.io/LDN19/)** · [Releases](https://github.com/ykz2111/LDN19/releases) · [Patch notes](docs/releases/4.0.md)
+**[Play London 1.5 on GitHub Pages](https://ykz2111.github.io/LDN19/)** · [Releases](https://github.com/ykz2111/LDN19/releases) · [Patch notes](docs/releases/1.5.md)
 
-London 4.0 opens Harrow-on-the-Hill and Southall onto the street, adds walk-in rooms at Jubilee Place, One Canada Square, The O2 and the Designer Outlet, and plays a YouTube album from the speakers in receptions, shops and malls.
+London 1.5 lights the Harrow, Southall and other outdoor street-exit precincts with the same sun, cascaded shadows, bounce light and evening lanterns as Olympic Way. Covered halls keep their own lamps.
 
 Interactive zero-build Three.js (`0.188.0`) first-person London world set in **November 2019**, spanning **Wembley Park**, **Baker Street & Marylebone**, **University of Westminster (35 Marylebone Rd & Harrow)**, **Regent’s Park**, **Oxford Circus & Regent Street**, **Thames Walk**, **Canary Wharf (Reuters Plaza & Jubilee Place B1)**, **The O2 (North Greenwich)**, **Heathrow**, and the **Metropolitan, Jubilee, Bakerloo & Piccadilly Tube lines**.
 

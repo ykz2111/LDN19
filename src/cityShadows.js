@@ -19,6 +19,8 @@ export class CityShadow extends THREE.LightShadow {
     this.center = new THREE.Vector3();
     this.direction = new THREE.Vector3();
     this.up = new THREE.Vector3();
+    this.maxFar = 196;
+    this.lightMargin = 180;
   }
   getCamera(index = 0) { return this.cameras[index]; }
   getFrustum(index = 0) { return this.frustums[index]; }
@@ -30,7 +32,7 @@ export class CityShadow extends THREE.LightShadow {
     else up.set(0, 1, 0);
     basis.lookAt(direction, center.set(0, 0, 0), up);
     viewToLight.copy(basis).transpose().multiply(view.matrixWorld);
-    const far = Math.min(196, view.far);
+    const far = Math.min(this.maxFar, view.far);
     this.splits.set(.085 * far, .31 * far, far);
     const p = view.projectionMatrix.elements;
     // Use the effective guard-band FOV but not the subpixel jitter offsets.
@@ -48,7 +50,7 @@ export class CityShadow extends THREE.LightShadow {
       center.x = Math.round(center.x / texel) * texel;
       center.y = Math.round(center.y / texel) * texel;
       // Allow tall upstream buildings outside the receiver frustum to cast.
-      const margin = 180;
+      const margin = this.lightMargin;
       center.z += radius + margin;
       const cam = this.cameras[i];
       cam.position.copy(center).applyMatrix4(basis);

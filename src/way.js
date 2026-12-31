@@ -737,8 +737,10 @@ export function build(scene, renderer) {
   const lightMall=mallLighting(mallTiles,wharfOrigin);
   function placeLanterns(camera, on, snowNight = false) {
     closest.length = 0;
+    const env = scene.userData.environment;
+    const lamps = env?.zone === 'precinct' && env.precinctLamps?.length ? env.precinctLamps : emitters;
     if (on && camera) {
-      for (const lamp of emitters) {
+      for (const lamp of lamps) {
         const d = (lamp.x-camera.position.x)**2 + (lamp.s+camera.position.z)**2;
         if (d > 48**2) continue;
         lamp.d = d;
@@ -1052,9 +1054,11 @@ export function build(scene, renderer) {
       if(!estate&&!river&&!baker)stadium.update(dt,camera,env);
     }
     sun.shadow.autoUpdate=false;
-    // Lazy Wharf construction and returning from B1 both invalidate the map.
+    // Lazy Wharf construction, returning from B1, and precinct entry all
+    // invalidate the map so the atlas refits to the live casters.
     const shadowZone=zone==='street'&&atWharf(-camera.position.z)
-      ? (env.covered?'wharf-b1':'wharf') : zone;
+      ? (env.covered?'wharf-b1':'wharf')
+      : (zone==='precinct' ? `precinct:${env.precinct || ''}` : zone);
     sun.shadow.needsUpdate=lastZone!==shadowZone||frame++%quality.shadowInterval===0;
     lastZone=shadowZone;
   }

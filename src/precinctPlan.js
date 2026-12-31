@@ -168,7 +168,7 @@ function routePlanner(bounds, boxes, walkable) {
 }
 
 export function makeWalkPlan(def, k) {
-  const boxes=[],roofs=[],ramps=[], lifts=[];
+  const boxes=[],roofs=[],ramps=[], lifts=[], lamps=[];
   const [x0,x1,s0,s1]=def.bounds;
   let pathfinder;
   const inside=(x,s,[a,b,c,d])=>x>a && x<b && s>c && s<d;
@@ -177,11 +177,17 @@ export function makeWalkPlan(def, k) {
     for(const box of boxes)if(inside(x,s,box))return false;
     return true;
   }
-  return {...def, boxes, roofs, walkable,
+  return {...def, boxes, roofs, lamps, walkable,
     solid(x,s,hx,hs){boxes.push([x-hx-.27,x+hx+.27,s-hs-.27,s+hs+.27]);},
     finish(){for(const [a,b,c,d] of k.obstacles) boxes.push([a-.27,b+.27,c-.27,d+.27]);},
     roof(a,b,c,d,zone){roofs.unshift([a,b,c,d,zone]);},
     zone(x,s){return roofs.find(r=>inside(x,s,r))?.[4] ?? (def.id==='northwick'?(s>=90?'park':s>26?'courtyard':'street'):'street');},
+    light(x,s,y,color=0xffd5a5){
+      lamps.push({
+        x:def.origin.x+x, s:def.origin.s+s, y, color,
+        range:y*1.55+9, power:y*y*2.55+10, d:0
+      });
+    },
     surface(a,b,c,d,getY){ramps.unshift([a,b,c,d,getY]);},
     floor(x,s){return ramps.find(r=>x>=r[0]&&x<=r[1]&&s>=r[2]&&s<=r[3])?.[4](x,s) ?? 0;},
     lift(x,s,toX,toS,label){lifts.push({x,s,toX,toS,label});},

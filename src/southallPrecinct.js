@@ -379,6 +379,7 @@ function lampPost(api, k, x, s, h = 5.0) {
   k.ibox('glow', 0xffe9bd, x, h + 0.05, s, 0.42, 0.12, 0.42);
   k.icone('metal', 0x23282c, x, h + 0.22, s, 0.3, 0.22);
   api.solid(x, s, 0.14, 0.14);
+  api.light(x, s, h, 0xffe9bd);
 }
 
 // A closed triangular-prism roof with its ridge running along x (gables at

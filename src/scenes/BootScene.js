@@ -1077,6 +1077,8 @@ export class BootScene extends Scene {
    if(this.population.group.visible)this.population.update(dt,this.game.camera.position,rainFactor,this.traffic.items,this.game.camera,inEstate?this.y:0,this.estate?.elapsed??0);
    const env=this.root.userData.environment??={};this.root.userData.environment=env;
    env.zone=zone;env.covered=covered;env.mallBlend=mallBlend;env.evening=this.evening;
+   env.precinct=this.tube.mode==='precinct'?this.tube.precId:'';
+   env.precinctLamps=this.tube.place?.lamps;
    env.film=this.world.groundWeather.film.value;env.rain=rainFactor;env.winter=winter;
    env.wind=forecast.wet?1.7:forecast.snow?.72:1;env.mode=this.stadiumMode;
    env.quality=this.game.quality.profile;env.destination=this.interiors.activeId;env.coverHeight=coverHeight;
