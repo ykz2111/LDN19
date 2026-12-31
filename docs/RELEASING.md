@@ -74,7 +74,7 @@ When the owner says “redeploy the game” (optionally with a tag name):
 | Tag | Name | Commit | Published | State |
 | --- | --- | --- | --- | --- |
 | `v0.1.0` | London 2019 — Thames & Canary Wharf | `1f01c59` | 2026-12-29 | Frozen baseline |
-| *next* | owner-named | — | — | Unreleased work on `main` (spawn set-up, London 2019 expansion, fidelity pass) |
+| `1.0` | London 1.0 — Legible London UI, Street Realism & Expanded 2019 World | `30a19b3` | 2026-12-31 | Current GitHub Pages deployment |
 
 ## Notes on the Pages host
 

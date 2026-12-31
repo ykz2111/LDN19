@@ -1,8 +1,10 @@
-# LDN19 · London Walk & Graphics Engine
+# LDN19 · London Walk & Graphics Engine (Release 1.0)
 
-Interactive zero-build Three.js (`0.188.0`) first-person London world set in **November 2019**, spanning **Wembley Park**, **Baker Street & Marylebone**, **University of Westminster (35 Marylebone Rd)**, **Regent’s Park**, **Thames Walk**, **Canary Wharf (Reuters Plaza & Jubilee Place B1)**, **The O2 (North Greenwich)**, and the **Metropolitan & Jubilee Tube lines**.
+**[Play London 1.0 on GitHub Pages](https://ykz2111.github.io/LDN19/)** · [Releases](https://github.com/ykz2111/LDN19/releases)
 
-Runs directly over static HTTP with locally vendored Three.js modules, KTX2/Meshopt asset decoders, CC0 Poly Haven scans/models, procedural geometry/textiles, and offline audio.
+Interactive zero-build Three.js (`0.188.0`) first-person London world set in **November 2019**, spanning **Wembley Park**, **Baker Street & Marylebone**, **University of Westminster (35 Marylebone Rd & Harrow)**, **Regent’s Park**, **Oxford Circus & Regent Street**, **Thames Walk**, **Canary Wharf (Reuters Plaza & Jubilee Place B1)**, **The O2 (North Greenwich)**, **Heathrow**, and the **Metropolitan, Jubilee, Bakerloo & Piccadilly Tube lines**.
+
+Runs directly over static HTTP with locally vendored Three.js modules, KTX2/Meshopt asset decoders, CC0 Poly Haven scans/models, self-hosted British wayfinding & display typography (`Cabin` and `Cormorant Garamond`), instanced London heritage street furniture (Sir Giles Gilbert Scott K6 red telephone kiosks, Royal Mail Type K pillar boxes, City of Westminster fluted bollards & enamel corner signs, TfL bus shelters, Santander Cycles docks, BT PCP cabinets, Belisha beacons, Victorian Dolphin Embankment lamps, black cabs & double-decker buses), and offline spatial audio.
 
 [London 2019 expansion · journey guide, place notes and verification status](docs/LONDON_2019_EXPANSION.md)
 
