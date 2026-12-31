@@ -4,7 +4,7 @@ Working record for the November 2019 expansion. **Implemented** means present in
 
 ## Current status · source review
 
-**Six first implementations, nine local maps, no runtime sign-off.** This is an uncommitted working copy. The first preview attempt timed out. The retry confirmed **105.4 MB against a 100 MB maximum**. At least 5.4 MB must be saved before a preview can be published; target more to allow for rounding and updates. Existing runtime models, textures and sound files have been retained. No new asset packs or dependencies were added. There is no confirmed playable-preview ETA.
+**Six first implementations, nine local maps, no runtime sign-off.** The expansion is committed in `0e38cbd`. GitHub Pages serves the static game from the repository root. The separate FreeMilk preview exceeded its limit (**105.4 MB against 100 MB**). Existing runtime models, textures and sound files have been retained.
 
 | Plan | In the working tree | Still to check or finish |
 | --- | --- | --- |
@@ -17,7 +17,7 @@ Working record for the November 2019 expansion. **Implemented** means present in
 
 **Checks:** route, station, walking and disposal test cases written; not executed on this working copy. The prior published game and checks on earlier commits cannot validate these changes. Phone and desktop playthroughs, frame budgets and sustained memory measurements are outstanding.
 
-**Timing and evidence:** the first implementation and documentation are available now. A verified release ETA is unknown. The most recent pushed revision `46b8763` had a successful build/deploy but its GitHub `verify` job never started because of a billing lock. Those results do not cover the uncommitted source. No commit or push was made in this pass.
+**Deployment and verification:** check the [GitHub runs](https://github.com/ykz2111/LDN19/actions) for the published revision. A successful Pages deployment does not run the gameplay tests. The earlier `46b8763` deployment succeeded while the separate `verify` job was billing-blocked; neither result covers the expansion.
 
 ## Starting point of this pass
 
