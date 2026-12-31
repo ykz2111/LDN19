@@ -73,6 +73,9 @@ node tools/verify.mjs --metal --strict --mode both --width 960 --height 540 --vi
 ## Documentation Index
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Engine, render pipelines, coordinate contract, assets, and module map
+- [docs/ROADMAP.md](docs/ROADMAP.md) — Milestone development plan (M0–M12) transposing the whole roadmap, stream by stream
+- [docs/RELEASING.md](docs/RELEASING.md) — Release rule: v0.1.0 stays frozen, every redeploy is a new version, a new owner-named tag and a new Pages version
+- [WIKI](https://github.com/ykz2111/LDN19/wiki) and [Discussions](https://github.com/ykz2111/LDN19/discussions) — Guides, place notes, release threads and ideas
 - [docs/LONDON_REFERENCE_PACK.md](docs/LONDON_REFERENCE_PACK.md) — Dated, confidence-rated source register and public-interior records for the Jubilee street approaches
 - [docs/GRAPHICS_OVERHAUL_STATUS.md](docs/GRAPHICS_OVERHAUL_STATUS.md) — Milestone tracker (Chapters 1 & 2)
 - [docs/PLAIN_GUIDE.md](docs/PLAIN_GUIDE.md) — Plain-English walkthrough, next steps, and agent/skill playbook

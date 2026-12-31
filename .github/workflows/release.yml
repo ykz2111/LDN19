@@ -1,0 +1,70 @@
+name: Cut release
+
+# The owner decides when a release is cut and what its tag is called.
+# Run this workflow (Actions -> Cut release -> Run workflow) with the tag name,
+# or push a tag yourself and the release is opened for that tag.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag name for this release (owner's choice; leave empty for v<game.json version>)
+        required: false
+        type: string
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve tag and version
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./game.json').version")
+          tag="${{ inputs.tag }}"
+          if [ -z "$tag" ]; then
+            if [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then tag="${GITHUB_REF_NAME}"; else tag="v${version}"; fi
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Publishing $tag for game.json $version at $GITHUB_SHA"
+
+      - name: Publish the GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; leaving it as it is."
+            exit 0
+          fi
+          notes=$(mktemp)
+          cat > "$notes" <<EOF
+          ## Play
+          [Open the London game](https://ykz2111.github.io/LDN19/)
+
+          ## Version
+          \`game.json\` ${VERSION} · commit ${GITHUB_SHA}
+
+          ## Verification
+          State here what was run for this release: the Node suites, the browser
+          verification revision and views, and any check that was not run.
+
+          ## Known limits
+          List what this release does not claim (physical-phone performance,
+          estimated interiors, unverified rights, and so on).
+          EOF
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "LDN19 $TAG" --notes-file "$notes"
+          echo "Published release $TAG"
