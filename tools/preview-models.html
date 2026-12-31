@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LDN19 · Model Catalogue Preview</title>
+<link rel="icon" href="../assets/icon.png">
 <style>
   * { margin: 0; box-sizing: border-box; }
   body { background: #1a1a2e; color: #e0e0e0; font-family: system-ui, sans-serif; }
@@ -789,7 +790,7 @@ for (const entry of models) {
   renderer.toneMapping = THREE.AgXToneMapping;
   renderer.toneMappingExposure = 1.1;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const scene = new THREE.Scene();

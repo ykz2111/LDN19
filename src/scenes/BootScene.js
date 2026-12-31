@@ -328,10 +328,15 @@ export class BootScene extends Scene {
    this.setFestive(this.season==='christmas'||!!forecasts[this.weatherIndex].snow);
    this.weatherLabel();
    this.setEvening(pick.evening);
-   // choose(0) already stands the player on the station terrace with the timed
-   // walk ranked; teleporting there would mark it practice, so only move for
-   // another place or when a saved room has to be left first.
-   if(pick.spawnId==='street-station'&&!restored)return true;
+   // A fresh station choice starts a ranked walk even if an old sleep save
+   // briefly restored a room. Unwind that room, then reset the walk clock.
+   if(pick.spawnId==='street-station'){
+    if(restored){
+     if(!this.teleportTo(pick.spawnId,pick.destination))return false;
+     this.choose(0);
+    }
+    return true;
+   }
    if(this.teleportTo(pick.spawnId,pick.destination))return true;
    return this.teleportTo('street-station',this.teleport.destination('street-station'));
   }
