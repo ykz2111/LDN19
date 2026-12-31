@@ -1,20 +1,18 @@
-import { soundPhrase } from './sounds.js';
+import { sound } from './sounds.js';
 
-const PHRASES = {
-  christmas: [784, 988, 1175, 1568, 1175],
-  autumn: [523, 440, 392],
-  spring: [659, 784, 988],
-  summer: [523, 659, 784]
+const CUES = {
+  christmas: 'seasonal-christmas',
+  autumn: 'seasonal-autumn',
+  spring: 'seasonal-spring',
+  summer: 'seasonal-summer'
 };
 
-function playPhrase(season) {
-  const notes = PHRASES[season] || PHRASES.autumn;
-  const christmas = season === 'christmas';
-  soundPhrase(notes, { spacing: christmas ? .19 : .22, volume: christmas ? .045 : .026, bell: christmas });
+function playCue(season) {
+  sound(CUES[season] || CUES.autumn);
 }
 
-// Short synthesized seasonal motifs use the shared, user-unlocked audio mixer;
-// Christmas adds an occasional quiet bell phrase while the player is outdoors.
+// Short recorded seasonal cues use the shared, user-unlocked audio mixer;
+// Christmas adds an occasional quiet cue while the player is outdoors.
 export function createSeasonalAudio(initialSeason = 'autumn') {
   let season = initialSeason;
   let elapsed = 0;
@@ -22,7 +20,7 @@ export function createSeasonalAudio(initialSeason = 'autumn') {
     select(next) {
       season = next;
       elapsed = 0;
-      playPhrase(season);
+      playCue(season);
     },
     update(dt, outdoors) {
       if (!outdoors || season !== 'christmas') {
@@ -32,7 +30,7 @@ export function createSeasonalAudio(initialSeason = 'autumn') {
       elapsed += dt;
       if (elapsed >= 28) {
         elapsed = 0;
-        playPhrase('christmas');
+        playCue('christmas');
       }
     },
     dispose() {
