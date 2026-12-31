@@ -744,6 +744,15 @@ html, body {
   z-index: 12;
 }
 #hud .radio-toggle[hidden] { display: none; }
+.venue-music-player {
+  position: fixed;
+  width: 2px;
+  height: 2px;
+  left: 0;
+  bottom: 0;
+  opacity: 0;
+  pointer-events: none;
+}
 #hud .caption-toast {
   position: absolute;
   left: 50%;

@@ -48,6 +48,7 @@ import {BakerUnderpass,subwayEntry} from '../bakerUnderpass.js';
 import {brookBlockedAt} from '../brookPlan.js';
 import {soundDispose, sound, soundUnlock, soundAttachListener, soundTick, soundPosition, soundAmbient, soundWindowMix, soundLoop, soundUpdate, soundStop, soundFootstep} from '../sounds.js';
 import {radioContext, radioPlayback, radioUnlock, radioDispose, radioCycle, radioUpdate, radioStation, radioSpeaker} from '../radio.js';
+import {venueMusicPlace, venueMusicPlay, venueMusicStop, venueMusicHear, venueMusicUnlock, venueMusicDispose, speakersFor, roomSpeakerWorld, VENUE_LABEL} from '../venueMusic.js';
 import {silenceTubeAudio} from '../tubeAudio.js';
 import {haptic} from '../haptics.js';
 import {WorldPopulation} from '../population.js';
@@ -98,9 +99,9 @@ export class BootScene extends Scene {
   this.result=addText('');this.result.className='result';
   this.buttons=['rotate-ccw','footprints'].map((icon,i)=>addButton({icon,className:`hud-button finish-action ${i?'finish-action--explore':'finish-action--replay'}`,label:i?'Explore freely':'Replay',onPress:()=>this.choose(i)}));
   this.keys=new Set();this.ctrl=new AbortController();const on=(el,n,f)=>el.addEventListener(n,f,{signal:this.ctrl.signal});
-  on(window,'keydown',radioUnlock);
-  on(window,'pointerdown',radioUnlock);
-  on(window,'click',radioUnlock);
+  on(window,'keydown',()=>{radioUnlock();venueMusicUnlock();});
+  on(window,'pointerdown',()=>{radioUnlock();venueMusicUnlock();});
+  on(window,'click',()=>{radioUnlock();venueMusicUnlock();});
   on(window,'keydown',e=>{
    soundUnlock();
    if(this.sleeping){e.preventDefault();return}
@@ -403,6 +404,24 @@ export class BootScene extends Scene {
    }
    this.release();
    return true;
+  }
+  syncVenueMusic(place){
+   if(!place){venueMusicStop();this._venueId=null;return;}
+   if(place.id!==this._venueId){
+    this._venueId=place.id;
+    this.radioToast.show({kicker:'Speakers',text:VENUE_LABEL,duration:3200});
+   }
+   const speakers=place.kind==='room'?this.roomSpeakerWorld():speakersFor(place.id);
+   const ear=this.interiors.active?this.interiors.cameraPosition():{x:this.x,y:this.y,z:-this.s};
+   if(this.interiors.active)ear.y+=(this.interiors.active.spec.entry?.eye??1.66);
+   else ear.y+=1.68;
+   venueMusicPlay(place.id);
+   venueMusicHear(ear,speakers,{duck:this.npcChatter?.playing?.4:1,paused:document.hidden||!!this.sleeping});
+  }
+  roomSpeakerWorld(){
+   const room=this.interiors.active, locals=room?.group.userData.venueSpeakers;
+   if(!locals)return [];
+   return locals.map(local=>roomSpeakerWorld(this.interiors.origin,this.interiors.rot,this.interiors.floorY,local));
   }
   cycleRadio(){
    if(this.teleport?.isOpen||this.localMap?.isOpen||this.presentation?.dialog.open||this.sleeping)return false;
@@ -1101,15 +1120,17 @@ export class BootScene extends Scene {
    if(ambientKey!==this._lastAmbient){this._lastAmbient=ambientKey;soundAmbient({zone:soundZone,weather,evening:this.evening,windowed});}
    if(windowed)soundWindowMix(room.lighting.windowAt(this.interiors.x,this.interiors.s));
    const roomId=this.interiors.activeId;
-   const radio=radioContext({roomId,spec:room?.spec,inCourtyard:courtView,tubeMode:this.tube.mode,street:streetName});
+   const venue=venueMusicPlace({roomId,spec:room?.spec,inCourtyard:courtView,tubeMode:this.tube.mode,street:streetName,mall:atWharf(this.s)&&this.y<-1});
+   const radio=venue?null:radioContext({roomId,spec:room?.spec,inCourtyard:courtView,tubeMode:this.tube.mode,street:streetName});
    this._radioContext=radio;
+   this.syncVenueMusic(venue);
    const radioKey=radio?(roomId||radio):null;
    if(radio&&this.interiors?.origin)radioSpeaker({x:this.interiors.origin.x+1.6,y:1.15,z:this.interiors.origin.z,range:14});
    else radioSpeaker(null);
    if(radioKey!==this._lastRadio){
     this._lastRadio=radioKey;radioPlayback(radio,radioKey);
     this.radioLabel(radioStation());
-    if(!radio)this.radioToast.hide();
+    if(!radio && !venue)this.radioToast.hide();
    }
    const menuOpen=!!(this.teleport.isOpen||this.localMap.isOpen||this.tube.loungeOpen||this.presentation?.dialog.open||this.done);
    this.radioButton.hidden=!radio||menuOpen||!!this.sleeping;
@@ -1375,5 +1396,5 @@ export class BootScene extends Scene {
    this.world?.renderParkReflection(camera,this.root.userData.environment,extraHidden);
   }
  }
- dispose(){this.npcChatter?.dispose();this.captionToast?.dispose();this.radioToast?.dispose();silenceTubeAudio();this.shopping?.dispose();this.tuesday?.dispose();this.presentation?.dispose();this.thames?.dispose();this.estate?.dispose?.();this.world?.dispose?.();this.world?.stadium.dispose();radioDispose();soundDispose();this.seasonAudio?.dispose();this.ctrl.abort();this.interiors?.dispose();this.teleport?.dispose();this.localMap?.dispose();this.bicycle?.dispose();this.scooters?.dispose();this.skyLife?.dispose();clearHUD();if(this.surfaces)this.surfaces.dispose()}
+ dispose(){this.npcChatter?.dispose();this.captionToast?.dispose();this.radioToast?.dispose();venueMusicDispose();silenceTubeAudio();this.shopping?.dispose();this.tuesday?.dispose();this.presentation?.dispose();this.thames?.dispose();this.estate?.dispose?.();this.world?.dispose?.();this.world?.stadium.dispose();radioDispose();soundDispose();this.seasonAudio?.dispose();this.ctrl.abort();this.interiors?.dispose();this.teleport?.dispose();this.localMap?.dispose();this.bicycle?.dispose();this.scooters?.dispose();this.skyLife?.dispose();clearHUD();if(this.surfaces)this.surfaces.dispose()}
 }

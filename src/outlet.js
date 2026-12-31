@@ -5,6 +5,7 @@ import {
   OUTLET_FRONT, OUTLET_BACK, OUTLET_X0, OUTLET_X1, OUTLET_GROUND_H, OUTLET_TERRACE_H,
   OUTLET_UPPER_H, OUTLET_PORTAL, OUTLET_UNITS, OUTLET_TERRACE_SIGN
 } from './outletPlan.js';
+import { registerWorldSpeakers } from './venueMusic.js';
 
 // Real-world aligned London Designer Outlet (3-storey open-air shopping centre
 // + 9-screen Cineworld at Wembley Park Boulevard, ~330..426 m W, 668..724 m S).
@@ -208,6 +209,17 @@ export function buildOutlet(scene, paint, S) {
   // Warm canopy downlights and jamb strips lift the recessed portal out of the
   // shade, so the entrance threshold stays legible in forward daylight too.
   const portalGlow = new THREE.MeshBasicMaterial({ color: 0xffe4b2, toneMapped: false });
+  const speakerMat = new THREE.MeshStandardMaterial({ color: 0x1b2126, roughness: 0.62, metalness: 0.28 });
+  const outletSpeakers = [];
+  for (const x of [portal.x - 9, portal.x + 9]) {
+    const s = F - 1.35, y = groundY + 3.2;
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.18, 0.32), speakerMat);
+    cab.position.set(x, y, -s);
+    cab.name = 'venue-speaker';
+    scene.add(cab);
+    outletSpeakers.push({ x, y, z: -s });
+  }
+  registerWorldSpeakers('outlet-street', outletSpeakers);
   for (const gx of [-3.4, 0, 3.4]) {
     const soffit = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.04, 0.3), portalGlow);
     soffit.position.set(portal.x + gx, groundY + G - 0.015, -(F - 1.5));

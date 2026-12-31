@@ -18,6 +18,7 @@ import { roomUV } from './windowRooms.js';
 import { WATER_PRESETS, createWaterMaterial, createPlanarReflector } from './waterOptics.js';
 import { createCellStreamer } from './districtCells.js';
 import { createHeroProp, heroTemplate } from './heroProps.js';
+import { registerWorldSpeakers } from './venueMusic.js';
 
 const CLOCK_ZONES = [
   { city: 'LONDON', offsetHours: 0 },
@@ -1448,6 +1449,12 @@ export function buildWharf(surfaces = null, renderer = null) {
       }
     }
   }
+  const mallSpeakers = [];
+  for (const [x, z] of [[-40, 20], [-40, -10], [-10, 50], [30, -40]]) {
+    box(x, -1.15, z, 0.62, 0.16, 0.32, 0x1c2228);
+    mallSpeakers.push({ x, y: -1.15, z: -(origin + z) });
+  }
+  registerWorldSpeakers('wharf-mall', mallSpeakers);
   windowBatch.flush();
   const contactStrip=groundContacts(mallContacts,()=>-5.032);
   contactStrip.material.side=T.DoubleSide;

@@ -26,6 +26,7 @@ import { BAKER, M35_RAMP } from './bakerPlan.js';
 import { RAFFLES_COURTYARD_DOORS } from './rafflesBuilding.js';
 import { RETAIL_PARK_DOORS } from './retailParkPlan.js';
 import { RIVER_DOORS } from './approachPlan.js';
+import { mountVenueSpeakers, venueMusicPlace } from './venueMusic.js';
 import { WHARF_DOORS } from './wharfPlan.js';
 
 export const TOURS = { ...ROOM_TOURS };
@@ -317,6 +318,7 @@ export class Interiors {
         : id === 'westminster-studio' ? buildWestminsterRoom(this.surfaces, SPECS[id])
         : SPECS[id]?.outlet ? buildOutletRoom(id, this.surfaces, SPECS[id])
         : MARKET_SPECS[id] ? buildMarketRoom(id, this.surfaces) : buildRoom(id, this.surfaces);
+      if (venueMusicPlace({ roomId: id, spec: built.spec })) mountVenueSpeakers(built.group, built.spec);
       built.lighting = createRoomLight(built, this.surfaces.roomGrain, this.mobile);
       built.group.visible = false;
       built.people = createInteriorPopulation(id, built.group);
