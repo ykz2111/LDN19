@@ -8,7 +8,9 @@
 
 ## Original generated assets
 
-ElevenLabs `eleven_text_to_sound_v3` for designed effects, footsteps and soundscapes; `music_v2_5` for original instrumental music and idents; `eleven_v4` for fictional DJ and NPC voices. Generated assets are not marked CC0. Generation parameters, voice IDs and CC0 source records are in the [asset manifest](audio/manifests/audio_assets.json). No Mixkit media or live radio stream is bundled or fetched. The Novotel’s Chill FM slot uses an offline mix of original in-game instrumentals, not the station’s broadcast.
+ElevenLabs `eleven_text_to_sound_v3` for designed effects, footsteps and soundscapes; `music_v2_5` for original instrumental music and idents; `eleven_v4` for fictional DJ and NPC voices. Generated assets are not marked CC0. Generation parameters, voice IDs and CC0 source records are in the [asset manifest](audio/manifests/audio_assets.json). No Mixkit media or live radio stream is bundled. The Novotel’s Chill FM slot uses an offline mix of original in-game instrumentals, not the station’s broadcast.
+
+The reception, shop and mall speakers stream [Grand Theft Auto VI (GTA VI): The Album](https://www.youtube.com/watch?v=QKVjwfbwZzs) (YouTube `QKVjwfbwZzs`, uploaded by MAIN STREET) through the YouTube player. That recording is not copied into this repository. YouTube Music would not allow the same page to be framed.
 
 ## Existing Tube public address
 

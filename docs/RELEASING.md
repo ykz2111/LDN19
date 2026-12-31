@@ -75,7 +75,18 @@ When the owner says “redeploy the game” (optionally with a tag name):
 | --- | --- | --- | --- | --- |
 | `v0.1.0` | London 2019 — Thames & Canary Wharf | `1f01c59` | 2026-12-29 | Frozen baseline |
 | `1.0` | London 1.0 — Legible London UI, Street Realism & Expanded 2019 World | `30a19b3` | 2026-12-31 | Previous release |
-| `v1.0.3` | Seasonal birds, aircraft geometry and dialogue captions | [Tagged commit](https://github.com/ykz2111/LDN19/commit/v1.0.3) | 2026-12-31 | GitHub Pages |
+| `v1.0.3` | Seasonal birds, aircraft geometry and dialogue captions | [Tagged commit](https://github.com/ykz2111/LDN19/commit/v1.0.3) | 2026-12-31 | Previous release |
+| `v4.0.0` | London 4.0 — street exits, walk-in interiors and venue speakers | [Patch notes](releases/4.0.md) | 2026-12-31 | GitHub Pages |
+
+Patch notes for 4.0: [releases/4.0.md](releases/4.0.md).
+
+### Version 4.0.0 verification
+
+The local syntax sweep passed for 246 modules under `src/` and `tools/`.
+`node --test tools/*.test.mjs` passed 162/162. `node tools/wharf.mjs` passed.
+Browser verification and the remaining standalone workflow scripts were not
+re-run for this release. Physical phones were not tested. The venue album is
+streamed from YouTube and is not bundled.
 
 ### Version 1.0.3 verification
 

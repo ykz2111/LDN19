@@ -1,6 +1,6 @@
 {
   "name": "London",
-  "version": "1.0.3",
+  "version": "4.0.0",
   "entry": "index.html",
   "engine": "three 0.188.0",
   "orientation": "any"
