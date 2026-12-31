@@ -249,11 +249,12 @@ export function tuesdayMode(scene){
   sync();
  }
  function onKeyDown(event){
-  if(event.repeat||event.metaKey||event.ctrlKey||event.altKey)return;
+  if(event.defaultPrevented||event.repeat||event.metaKey||event.ctrlKey||event.altKey)return;
   const target=event.target;
   if(target?.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName||''))return;
-  if(event.code==='KeyJ'&&day&&!scene.paused){event.preventDefault();openMessages();}
-  else if(event.code==='KeyL'&&!messages.open&&!dialog.open&&!scene.shopping?.dialog.open&&!scene.localMap?.isOpen&&!scene.teleport?.isOpen&&!scene.levelMenu){
+  const onTube=scene.tube&&scene.tube.mode!=='street';
+  if(event.code==='KeyJ'&&day&&!scene.paused&&!onTube){event.preventDefault();openMessages();}
+  else if(event.code==='KeyL'&&!messages.open&&!dialog.open&&!scene.shopping?.dialog.open&&!scene.localMap?.isOpen&&!scene.teleport?.isOpen&&!scene.levelMenu&&!scene.tube?.loungeOpen&&(scene.presentation?.dialog.open||!onTube)){
    event.preventDefault();if(scene.presentation?.dialog.open)scene.presentation.dialog.close();open();
   }
  }
