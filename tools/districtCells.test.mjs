@@ -384,3 +384,82 @@ test('seasonal fall stays in world space, outside canopies and clear of the lens
   field.update(1/60, camera, -5, false);
   assert(meshes.every(mesh=>!mesh.visible));
 });
+
+
+
+test('drift clears both Tower Bridge galleries, even when the other roof is nearer', async () => {
+  const {createSeasonalDecorations} = await import('../src/seasonalDecorations.js');
+  const root = new THREE.Group(), camera = new THREE.PerspectiveCamera();
+  const field = createSeasonalDecorations(root, {state:{leafFall:1, petalFall:1}});
+  const matrix = new THREE.Matrix4(), pos = new THREE.Vector3();
+  let visible = 0;
+  for (let frame=0; frame<90; frame++) {
+    const x = -14582 + frame/22;
+    camera.position.set(x,42.68,-6020);
+    const {rect,ceilingY} = nearestOverheadShelter(x,6020,41);
+    field.update(1/30,camera,41,true,rect,ceilingY);
+    for (const mesh of root.children[0].children) for (let i=0;i<mesh.count;i++) {
+      mesh.getMatrixAt(i,matrix);
+      if (matrix.getMaxScaleOnAxis()<.0001) continue;
+      pos.setFromMatrixPosition(matrix);
+      assert(!isUnderOverheadShelter(pos.x,pos.y,-pos.z),`leak at ${pos.toArray()}`);
+      assert(pos.distanceTo(camera.position)>.75);
+      visible++;
+    }
+  }
+  assert(visible>100,'the gap between roofs stays open');
+});
+
+
+
+test('snow shares the live lamps, clears both roofs and stays out of B1', async () => {
+  const {createWeather} = await import('../src/weather.js');
+  const weather=createWeather(new THREE.Scene(),{materials:{}});
+  const [,rain,snow]=weather.skyObjects;
+  const camera=new THREE.PerspectiveCamera();
+  camera.position.set(-14580,42.68,-6020);
+  const {rect,ceilingY}=nearestOverheadShelter(-14580,6020,41);
+  const lamp=new THREE.PointLight(0xffca91,45,14,2);
+  lamp.position.set(-14579,44,-6021);
+  weather.update(1/60,{snow:true},'street',true,41,rect,true,ceilingY);
+  weather.syncPrecipitation(camera,[lamp]);
+  const u=snow.material.uniforms;
+  assert(snow.visible && !rain.visible);
+  assert.equal(snow.geometry.instanceCount,snow.geometry.attributes.fallSeed.count);
+  assert.deepEqual(u.shelter.value.toArray(),rect);
+  assert.equal(u.secondRoof.value.x,-14576);
+  assert.equal(u.secondHeight.value,45.6);
+  const anchor=u.lanterns.value[0];
+  assert.deepEqual(anchor.toArray().slice(0,3),lamp.position.toArray());
+  assert(anchor.w>0 && u.lanterns.value.slice(1).every(p=>p.w===0));
+  camera.position.set(0,1.66,-4061.5);
+  const gate=nearestOverheadShelter(0,4061.5);
+  weather.update(1/60,{snow:true},'street',false,0,gate.rect,true,gate.ceilingY);
+  weather.syncPrecipitation(camera,null);
+  assert.equal(u.secondRoof.value.z,0);
+  assert.equal(anchor.w,0,'daylight must clear light from the last district');
+  weather.update(1/60,{snow:true},'covered',true,-5,null,true);
+  assert(!snow.visible && !rain.visible);
+});
+
+
+
+test('street optics align with their arms and pavement light falls off to zero', async () => {
+  const {addStreetLighting,pavementSpill}=await import('../src/streetLighting.js');
+  const root=new THREE.Group(), lamps=[];
+  addStreetLighting(root,lamps,[]);
+  const heads=root.getObjectByName('street-light-fittings');
+  const m=new THREE.Matrix4(), p=new THREE.Vector3();
+  assert(lamps.length>0);
+  lamps.forEach(([x,s,,y],i)=>{
+    heads.getMatrixAt(i*5+4,m);
+    p.setFromMatrixPosition(m);
+    assert(Math.hypot(p.x-x,p.y-y-.028,p.z+s)<.001,'light detached from rim');
+  });
+  const spill=pavementSpill([[0,230,0,4.8,0xffc28a]],new THREE.MeshBasicMaterial());
+  const c=spill.geometry.attributes.color, centre=(c.count-1)/2;
+  assert(c.array.every(Number.isFinite));
+  assert(c.getX(centre)>c.getZ(centre));
+  assert(c.getX(centre)>c.getX(centre+2) && c.getX(centre+2)>0);
+  assert.equal(c.getX(0),0);
+});

@@ -1,7 +1,7 @@
 import {riverside} from './thamesPlan.js';
 import { bakerStreetAt } from './bakerPlan.js';
 import { buildPark } from './regentsPark.js';
-import {atWharf, origin as wharfOrigin, tiles as mallTiles} from "./wharfPlan.js";
+import {atWharf, origin as wharfOrigin, tiles as mallTiles, podiumLights} from "./wharfPlan.js";
 import * as THREE from 'three';
 import { addTheatreEntrance } from './troubadourRoom.js';
 import { createWeather, forecasts } from './weather.js';
@@ -118,9 +118,9 @@ export function build(scene, renderer) {
   const registerNight = (fn) => nightCallbacks.push(fn);
 
   const glowMap = surfaces.glow;
-  const bulbMaterial = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xfff0cd).multiplyScalar(5), toneMapped: false, fog: false });
+  const bulbMaterial = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffffff).multiplyScalar(3.6), toneMapped: false });
   const poolMaterial = new THREE.MeshBasicMaterial({
-    map: glowMap, color: 0xffd5a5, transparent: true, opacity: 0.125, depthWrite: false,
+    color: 0xffffff, transparent: true, opacity: .16, depthWrite: false,
     blending: THREE.AdditiveBlending, toneMapped: false, fog: false
   });
   const haloMaterial = new THREE.MeshBasicMaterial({
@@ -633,19 +633,26 @@ export function build(scene, renderer) {
     const quad = new THREE.PlaneGeometry(1, 1);
     const matrix = new THREE.Matrix4();
     const across = new THREE.Matrix4().makeRotationY(Math.PI / 2);
-    const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(.18, 8, 6), bulbMaterial, furniture.lamps.length);
+    const bulbs = new THREE.InstancedMesh(new THREE.BoxGeometry(), bulbMaterial, furniture.lamps.length);
+    bulbs.name='street-light-diffusers';
     night.add(pavementSpill(furniture.lamps,poolMaterial));
     const halos = new THREE.InstancedMesh(quad, lampHaloMaterial, furniture.lamps.length * 2);
     halos.renderOrder = 4;
-    furniture.lamps.forEach(([x, s, y0, headY, tint = 0xffebcc], i) => {
-      const colour = new THREE.Color(tint);
-      halos.setColorAt(2*i, colour);
-      halos.setColorAt(2*i+1, colour);
-      bulbs.setMatrixAt(i, matrix.makeScale(1,.53,1).setPosition(x, headY, -s));
-      halos.setMatrixAt(i * 2, matrix.makeTranslation(x, headY, -s)
-        .multiply(new THREE.Matrix4().makeScale(2.85, 2.85, 1)));
-      halos.setMatrixAt(i * 2 + 1, matrix.makeTranslation(x, headY, -s)
-        .multiply(across).multiply(new THREE.Matrix4().makeScale(2.85, 2.85, 1)));
+    halos.name='street-light-halos';
+    const lensSize = new THREE.Vector3();
+    furniture.lamps.forEach(([x,s,y0,headY,tint=0xffd5a5,,angle=0],i) => {
+      const mast=headY-y0>10;
+      const colour = new THREE.Color(mast?0xffead5:tint);
+      bulbs.setColorAt(i,colour);
+      halos.setColorAt(2*i,colour);
+      halos.setColorAt(2*i+1,colour);
+      // A frosted underside just inside the steel lip. The long axis follows
+      // the arm, so side streets don't show the lamp sticking out sideways.
+      lensSize.set(mast ? .72 : .51, .072, mast ? .19 : .27);
+      bulbs.setMatrixAt(i, matrix.makeRotationY(angle).scale(lensSize).setPosition(x,headY,-s));
+      const diameter=mast?1.95:1.55;
+      halos.setMatrixAt(i*2,matrix.makeScale(diameter,diameter,1).setPosition(x,headY,-s));
+      halos.setMatrixAt(i*2+1,matrix.makeTranslation(x,headY,-s).multiply(across).scale(lensSize.set(diameter,diameter,1)));
     });
     for (const mesh of [bulbs, halos]) {
       mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
@@ -716,10 +723,16 @@ export function build(scene, renderer) {
   }
   // The eighth nearest emitter defines the fade boundary. Equal-distance
   // lights reach zero before exchanging slots, including at intersections.
-  const emitters = furniture.lamps.map(([x,s,base,y,color=0xffe6c6]) => {
+  const emitters = furniture.lamps.map(([x,s,base,y,color=0xffd5a5]) => {
     const h = y-base;
-    return {x,s,y,color,range:h*1.65+11,power:1.75*h*h+14,d:0};
+    // Keep the high Olympic Way masts cooler and quieter than the
+    // pedestrian lanterns so their long throws don't flatten the street.
+    return {x,s,y,color:h>10 ? 0xffead5 : color,range:h*1.55+9,power:h*h*(h>10 ? .78 : 2.55)+10,d:0};
   });
+  for(const {x,s,y,front} of podiumLights){
+    emitters.push({x,s:s+wharfOrigin,y,color:front?0xffca91:0xffdfb8,
+      range:front?15:11,power:front?64:38,d:0});
+  }
   const closest = [];
   const lightMall=mallLighting(mallTiles,wharfOrigin);
   function placeLanterns(camera, on, snowNight = false) {
@@ -934,6 +947,9 @@ export function build(scene, renderer) {
     if (place==='platform' && camera) platformLights(camera);
     else if(blend>0 && camera) lightMall(lanterns,camera,blend);
     else placeLanterns(camera, evening && place === 'street', evening && (mode.snow || weather.coverage.value > .12));
+    weather.syncPrecipitation(camera, evening && place==='street' && blend===0 ? lanterns : null);
+    poolMaterial.opacity = .16 + .045*weather.history.film.value - .07*weather.coverage.value;
+    lampHaloMaterial.opacity = mode.snow ? .19 : mode.wet ? .17 : .125;
 
     if (!blend && evening && (mode.snow || weather.coverage.value > .12)) {
       streetFog.color.setHex(0x26374d);

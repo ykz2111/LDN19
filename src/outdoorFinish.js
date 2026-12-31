@@ -55,11 +55,15 @@ const surface=/* glsl */`
     float compact = .0;
     #ifdef WX_WALK
       // Slightly more compacted along the main Wembley walking lines.
-      float pathX = abs(p.x+1.6*(wxPatch.r-.5));
-      compact = (1.-smoothstep(1.15,3.8,abs(pathX-2.8))) * .24;
+      float pathX = abs(p.x+1.6*(wxPatch.r-.5)+.28*(grain.r-.5));
+      compact = (1.-smoothstep(.42,2.4,abs(pathX-2.8))) * (.52+.28*grain.r);
     #endif
+    // A compacted strip turns to darker, smoother slush before the powder
+    // beside it thaws. Keep some exposed paving even in a long snowstorm.
     float depth = wxSnow * (1.-compact) * catchment;
-    float powder = smoothstep(.06,.43,depth + .98*(field-.5)) * smoothstep(.0,.13,depth);
+    float powder = smoothstep(.04,.58,depth + 1.16*(field-.5)) * smoothstep(.0,.13,depth);
+    float packedSnow = compact * smoothstep(.03,.46,wxSnow*catchment);
+    powder *= 1.-.52*packedSnow;
     float frost = min(1.,wxFrost*1.6 + wxSnow*.14)*catchment*(1.-powder);
     float meniscus = smoothstep(.05,.32,pool) * (1.-powder) * (1.-frost*.75);
     float puddleWater = smoothstep(.22,.58,pool) * (1.-powder) * (1.-frost*.75);
@@ -67,8 +71,9 @@ const surface=/* glsl */`
     float gloss = max(puddleWater, frost*.84);
     float viewDist = length(vViewPosition);
     float close = 1.-smoothstep(4.,24.,viewDist);
-    vec3 snowy = mix(vec3(.54,.65,.76),vec3(.89,.94,.995),smoothstep(.2,.8,field));
-    snowy += (grain.a-.5)*.045*close;
+    vec3 snowy = mix(vec3(.42,.53,.65),vec3(.88,.93,.98),smoothstep(.24,.76,field));
+    snowy *= 1.-.24*packedSnow;
+    snowy += (grain.a-.5)*.075*close;
     // Wet porous stone darkens; standing water adds Beer-Lambert film absorption
     // so mirror reflections read cleanly instead of sparkling over brick joints.
     diffuseColor.rgb *= 1.-dampHalo*(.34+.22*pool);
@@ -78,8 +83,9 @@ const surface=/* glsl */`
     roughnessFactor = mix(roughnessFactor, .32 + .18*grain.r, dampHalo);
     roughnessFactor = mix(roughnessFactor, .035 + .072*wxRain + .06*(1.-close), gloss);
     roughnessFactor = mix(roughnessFactor, .86, powder);
+    roughnessFactor = mix(roughnessFactor, .38, packedSnow);
     metalnessFactor *= 1.-powder;
-    vec2 gradient = (wxPatch.gb-.5)*.26 + (grain.gb-.5)*(.09+close*.09);
+    vec2 gradient = (wxPatch.gb-.5)*.38 + (grain.gb-.5)*(.10+close*.20);
     vec3 top = normalize(mat3(viewMatrix)*vec3(-gradient.x,1.,-gradient.y));
     vec2 puddleSlope = vec2(0.0);
     if (meniscus > .02 && viewDist < 42.0) {
@@ -132,7 +138,7 @@ export function createOutdoorFinish(ground, materials, rainUniform = { value: 0 
             ${walk?'#define WX_WALK':''}
           `+shader.fragmentShader.replace('#include <lights_physical_fragment>',surface+'\n#include <lights_physical_fragment>');
         };
-        m.customProgramCacheKey=()=>key+'-outdoor-v3-'+(walk?1:0);
+        m.customProgramCacheKey=()=>key+'-outdoor-v4-'+(walk?1:0);
         m.needsUpdate=true;
       }
     });

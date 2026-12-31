@@ -1,7 +1,7 @@
 import { displayKit, finishes } from './mallDisplays.js';
 import { canopyRib } from '../assets/meshes/city.js';
 import * as T from 'three';
-import { origin, gates, towers, trees, tiles, clocks, beltRate } from './wharfPlan.js';
+import { origin, gates, towers, trees, tiles, clocks, beltRate, podiumLights, podiumHeights } from './wharfPlan.js';
 import { stepsPerLane, treadPitch, treadOffset, treadTop, handrail, railOffset, railSegments, advanceEscalators } from './wharfEscalator.js';
 import {
   streetTreePrototypes,
@@ -176,9 +176,23 @@ export function buildWharf(surfaces = null, renderer = null) {
   const blocks = [];
   const structure = [];
   const lights = [];
-  const towerWindows = [];
-  function towerBox(x, y, z, w, h, d, color) {
-    towerWindows.push([x, y, -z, w, h, d, color]);
+  // Use one atlas batch for the whole skyline. A pane faces outward along
+  // (nx,nz); the horizontal tangent and vertical axis preserve its winding.
+  const towerWindows = new KitMeshWriter();
+  function officeRow(x, z, nx, nz, span, step, y, floorStep, seed) {
+    const edge = span * .46, bays = Math.floor(2 * edge / step);
+    for (let b = 0; b < bays; b++) {
+      // Occupancy is shared by small suites rather than alternating every bay.
+      const suite = Math.imul(seed + Math.floor((b + (seed & 1)) / 3), 0x9e3779b1) >>> 24;
+      if (suite > 101 || (seed + b * 7) % 13 === 0) continue;
+      const u = -edge + (b + .5) * step;
+      const corner = (side, up) => {
+        const t = u + side * (step * .5 - .19);
+        return [x + nz*t + nx*.052, y + up*floorStep*.28, z - nx*t + nz*.052];
+      };
+      towerWindows.appendQuad('window-warm', [corner(-1,-1),corner(1,-1),corner(1,1),corner(-1,1)],
+        [1,1,1], roomUV(seed * 31 + b, true));
+    }
   }
   const streetPaving = [];
   const mallPaving = [];
@@ -544,22 +558,24 @@ export function buildWharf(surfaces = null, renderer = null) {
   }
 
   // ------------------------------------------------ 4. Financial Towers & Recessed Architectural Lobbies
-  const lobbyWriter = new KitMeshWriter();
+  // xfEstate reflects south into -Z. Restore the exterior winding for the
+  // glass, its reveals and the underside of each illuminated canopy.
+  const lobbyWriter = new KitMeshWriter({ reflected: true });
   const C_WHITE = [1, 1, 1];
   const C_WARM = [0.96, 0.94, 0.90];
   const C_DARK = [0.76, 0.80, 0.84];
   const C_SLATE = [0.70, 0.78, 0.85];
 
   const towerPalettes = [
-    { core: 0x899ca6, podium: 'granite', trim: 'metal-bright', bay: 5.2, lobbyH: 6.4 }, // One Canada Square
-    { core: 0x3b6379, podium: 'granite', trim: 'metal-bright', bay: 4.8, lobbyH: 6.0 }, // 8 Canada Square
-    { core: 0x335a72, podium: 'stone', trim: 'metal', bay: 4.6, lobbyH: 6.0 },          // 25 Canada Square
-    { core: 0x456b7d, podium: 'granite', trim: 'metal-bright', bay: 4.8, lobbyH: 5.8 }, // 25 Bank Street
-    { core: 0x627782, podium: 'stone', trim: 'metal-dark', bay: 4.5, lobbyH: 5.8 },     // Cabot Square
-    { core: 0x556c78, podium: 'stone', trim: 'metal-dark', bay: 4.8, lobbyH: 5.6 },     // North Colonnade
-    { core: 0x4b6372, podium: 'granite', trim: 'metal', bay: 5.0, lobbyH: 5.6 },        // Churchill Place
-    { core: 0x526b7a, podium: 'stone', trim: 'metal-bright', bay: 4.6, lobbyH: 5.6 },   // Westferry Circus
-    { core: 0x3e6475, podium: 'granite', trim: 'metal', bay: 4.8, lobbyH: 5.8 }          // 10 Upper Bank Street
+    { core: 0x899ca6, podium: 'granite', trim: 'metal-bright', bay: 5.2 }, // One Canada Square
+    { core: 0x3b6379, podium: 'granite', trim: 'metal-bright', bay: 4.8 }, // 8 Canada Square
+    { core: 0x335a72, podium: 'stone', trim: 'metal', bay: 4.6 },          // 25 Canada Square
+    { core: 0x456b7d, podium: 'granite', trim: 'metal-bright', bay: 4.8 }, // 25 Bank Street
+    { core: 0x627782, podium: 'stone', trim: 'metal-dark', bay: 4.5 },     // Cabot Square
+    { core: 0x556c78, podium: 'stone', trim: 'metal-dark', bay: 4.8 },     // North Colonnade
+    { core: 0x4b6372, podium: 'granite', trim: 'metal', bay: 5.0 },        // Churchill Place
+    { core: 0x526b7a, podium: 'stone', trim: 'metal-bright', bay: 4.6 },   // Westferry Circus
+    { core: 0x3e6475, podium: 'granite', trim: 'metal', bay: 4.8 }          // 10 Upper Bank Street
   ];
 
   // Helper to emit local boxes into KitMeshWriter in estate local (x, y, s) coordinates
@@ -576,7 +592,7 @@ export function buildWharf(surfaces = null, renderer = null) {
     const isOneCanada = h === 235;
     const roof = isOneCanada ? 28 : 0;
     const H = h - roof;
-    const podiumH = pal.lobbyH;
+    const podiumH = podiumHeights[tIdx];
     const southFace = z + d * 0.5;
 
     // Main opaque tower shadow-caster core (keeps Wharf structure <= 64 instances)
@@ -588,11 +604,13 @@ export function buildWharf(surfaces = null, renderer = null) {
     const floorStep = isOneCanada ? 4.0 : (tIdx % 3 === 0 ? 3.8 : 4.2);
     for (let i = Math.ceil(podiumH / floorStep) * floorStep; i < H; i += floorStep) {
       box(x, i, z, w + 0.48, 0.44, d + 0.48, isOneCanada ? 0xc8d2d7 : silver);
-      for (let j = -w * 0.42; j < w * 0.42; j += bayStep) {
-        if ((Math.round(i) * 7 + Math.round(j) * 11 + tIdx * 19 + 200) % 17 < 4) {
-          towerBox(x + j, i - floorStep * 0.42, southFace + 0.04, bayStep * 0.86, floorStep * 0.52, 0.05, gold);
-        }
-      }
+      const y = i - floorStep * .49;
+      if (y - floorStep*.28 < podiumH) continue;
+      const seed = tIdx * 587 + Math.round(i / floorStep) * 71;
+      officeRow(x,-southFace,0,-1,w,bayStep,y,floorStep,seed);
+      officeRow(x,-z+d/2,0,1,w,bayStep,y,floorStep,seed+17);
+      officeRow(x-w/2,-z,-1,0,d,bayStep,y,floorStep,seed+31);
+      officeRow(x+w/2,-z,1,0,d,bayStep,y,floorStep,seed+47);
     }
     const mullionHalfW = w * 0.46;
     const mullionHalfD = d * 0.46;
@@ -782,6 +800,14 @@ export function buildWharf(surfaces = null, renderer = null) {
     }
   });
 
+  // Down-facing diffusers tucked into the lobby soffits and the metal
+  // cornices opposite. Their centres are also the live street-light anchors.
+  for(const {x,s,y,front} of podiumLights){
+    const width=front?2.45:1.55;
+    plazaBatch.add(unitBoxGeo,darkAnodized,x,y+.085,s,width+.14,.12,.43,0,0,0,null,false);
+    plazaBatch.add(unitBoxGeo,warmLedMat,x,y,s,width,.055,.22,0,0,0,null,false);
+  }
+
   // Emit all tower recessed lobbies into a minimal set of material-slot BufferGeometries!
   const lobbyMaterialMap = {
     granite: S.granite ?? mat(0x9a9c9d, 0.66),
@@ -949,6 +975,22 @@ export function buildWharf(surfaces = null, renderer = null) {
   });
   spillMesh.visible = false;
   details.add(spillMesh);
+
+  // Distant pools stay anchored to the façade when a closer fixture takes
+  // over one of the seven real lights. Keep the wash off the building core.
+  const washMat = spillMat.clone();
+  washMat.color.setHex(0xffc48b);
+  const wash = new T.InstancedMesh(spillMesh.geometry,washMat,podiumLights.length);
+  wash.name = 'Wharf entrance pools';
+  podiumLights.forEach(({x,s,front},i)=>{
+    spillPose.position.set(x,.065,-s-(front?1.6:-1.45));
+    spillPose.scale.set(front?11:8,front?7:5,1);
+    spillPose.updateMatrix();
+    wash.setMatrixAt(i,spillPose.matrix);
+  });
+  wash.visible=false;
+  wash.renderOrder=2;
+  details.add(wash);
 
   // Animated escalator treads: 4 gates x 2 lanes x 34 steps = 272 treads!
   const totalTreads = gates.length * 2 * stepsPerLane;
@@ -1247,7 +1289,10 @@ export function buildWharf(surfaces = null, renderer = null) {
   const weather = { film: 0, puddles: 0, snow: 0, evening: false, rain: 0 };
   const wetPaving = new T.MeshStandardMaterial({ color: 0xbcb7aa, roughness: 0.72, metalness: 0.04 });
   const puddleMat = new T.MeshStandardMaterial({ color: 0x738a91, roughness: 0.12, metalness: 0.3, transparent: true, opacity: 0.36 });
-  const snowMat = new T.MeshStandardMaterial({ color: 0xf0f4f3, roughness: 0.92 });
+  // Feather the fountain's local drift over the normal paving response.
+  // Keeping the material transparent avoids a solid 22 m square at 6% snow.
+  const snowMat = new T.MeshStandardMaterial({ color: 0xf0f4f3, roughness: .92,
+    map: spillTexture, transparent: true, depthWrite: false, opacity: 0 });
   const reflectiveAreas = [];
 
   {
@@ -1490,13 +1535,9 @@ export function buildWharf(surfaces = null, renderer = null) {
   group.add(mallPavingMesh);
   unit.dispose();
 
-  if (towerWindows.length) {
-    towerWindowBatch = new T.InstancedMesh(new T.BoxGeometry(), towerWindowMaterial, towerWindows.length);
-    towerWindows.forEach(([x, y, z, w, h, d], i) => {
-      towerWindowBatch.setMatrixAt(i, new T.Matrix4().makeScale(w, h, d).setPosition(x, y, z));
-    });
-    towerWindowBatch.instanceMatrix.setUsage(T.StaticDrawUsage);
-    towerWindowBatch.computeBoundingSphere();
+  const panes = towerWindows.toGeometries()['window-warm'];
+  if (panes) {
+    towerWindowBatch = new T.Mesh(panes, S['room-window-warm'] ?? towerWindowMaterial);
     towerWindowBatch.name = 'Wharf tower windows';
     towerWindowBatch.castShadow = false;
     towerWindowBatch.receiveShadow = false;
@@ -1585,8 +1626,7 @@ export function buildWharf(surfaces = null, renderer = null) {
     wetPaving.color.setRGB(0.74 - 0.08 * wet, 0.72 - 0.04 * wet, 0.67 + 0.08 * wet);
     puddleMat.opacity = 0.08 + weather.puddles * 0.54;
     puddleMat.roughness = 0.3 - weather.puddles * 0.23;
-    snowMat.opacity = 0.12 + snow * 0.88;
-    snowMat.transparent = snow < 0.05;
+    snowMat.opacity = .64 * T.MathUtils.smoothstep(snow,.06,.94);
 
     for (const area of reflectiveAreas) {
       if (area.ripple) {
@@ -1607,7 +1647,6 @@ export function buildWharf(surfaces = null, renderer = null) {
         area.rz * (1 + Math.cos(simTime * 0.37 + area.phase) * weather.rain * 0.018),
         1
       );
-      area.snow.material.opacity = 0.2 + snow * 0.8;
     }
 
     const outside=1-T.MathUtils.smoothstep(state.mallBlend??0,0,.65);
@@ -1620,6 +1659,9 @@ export function buildWharf(surfaces = null, renderer = null) {
     for (const light of canopyLights) light.intensity = outside * canopyIntensity;
     for (const dMat of clockDialMats) dMat.emissiveIntensity = night ? 0.65 : 0.08;
     lobbyWarmMat.emissiveIntensity = night ? 1.35 : 0.38;
+    warmLedMat.color.setHex(0xffe7bd).multiplyScalar(night ? 2.45 : .82);
+    wash.visible = night && outside > .02;
+    washMat.opacity = outside * (.22 + .06*wet - .08*snow);
     spillMesh.visible = outside > 0.02 && (night || wet > 0.3);
     spillMat.opacity = outside * (night ? 0.36 : wet * 0.12);
 
