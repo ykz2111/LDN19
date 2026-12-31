@@ -1067,6 +1067,8 @@ export function buildSouthall(api, k) {
   k.ibox('matte', 0x6c7068, -29, -0.25, -15, 30, 0.5, 2);        // west rear strip
   k.ibox('matte', 0x6c7068, 20.5, -0.25, -9, 13, 0.5, 14);       // east works deck
   k.ibox('matte', 0x6c7068, 34.5, -0.25, -15, 15, 0.5, 2);       // east rear strip
+  k.ibox('matte', 0x6c7068, -43, -0.25, -9, 2, 0.5, 10);         // west outer embankment
+  k.ibox('matte', 0x6c7068, 43, -0.25, -9, 2, 0.5, 10);         // east outer embankment
 
   buildStation(api, k);
   buildBusInterchange(api, k);
