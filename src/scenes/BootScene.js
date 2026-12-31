@@ -422,7 +422,10 @@ export class BootScene extends Scene {
    if(mode&&mode!=='street'){
     if(mode==='precinct'){
      const zone=this.tube.placeZone || 'street';
-     if(zone==='street'&&this.tube.place?.id?.startsWith('heathrow'))return 'airport';
+     const place=this.tube.place?.id;
+     if(zone==='street'&&place?.startsWith('heathrow'))return 'airport';
+     if(place==='paddington')return 'rail-shed';
+     if(place==='northwick'&&(zone==='park'||zone==='courtyard'))return 'campus';
      return zone;
     }
     if(mode==='platform'||mode==='heritage'||mode==='board')return 'platform';

@@ -3,7 +3,7 @@ import { soundGraph, soundUnlock } from './sounds.js';
 
 const station = (id, label) => {
   const base = `assets/audio/radio/${id}/`;
-  return { id, label, tracks: [base + 'music-01.mp3', base + 'music-02.mp3'],
+  return { id, label, tracks: [base + 'music-01.mp3', base + 'music-02.mp3', base + 'music-03.mp3'],
     ident: base + 'ident.mp3', links: [base + 'dj-01.mp3', base + 'dj-02.mp3'], static: base + 'static.mp3' };
 };
 
@@ -62,8 +62,11 @@ function stopSession(fade) {
 }
 
 function scheduleFor(s) {
-  const [a, b] = s.tracks;
-  return s.ident ? [a, s.ident, b, s.links[0], a, s.ident, b, s.links[1]] : [a, b];
+  if (!s.ident) return [...s.tracks];
+  const links = s.links || [];
+  return s.tracks.flatMap((track, i) => i === 0
+    ? [track, s.ident]
+    : [track, ...(links.length ? [links[(i - 1) % links.length]] : [])]);
 }
 
 function track(run, voice) {

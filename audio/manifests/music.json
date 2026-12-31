@@ -153,6 +153,66 @@
         "seam_sample_jump": 0.00437
       },
       "mastering": "Levelled and tail-to-head crossfaded from saved source"
+    },
+    {
+      "category": "music",
+      "file": "music/busker-handpan.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "solo handpan busker loop, meditative metallic shimmering melody, gentle hand percussion, London Underground platform acoustics, no vocals, no intro no outro no fade, seamless loop, 84 BPM, instrumental",
+        "instrumental": true,
+        "requested_duration_s": 24
+      },
+      "duration_s": 16.039,
+      "integrated_lufs": -19.2,
+      "true_peak_dbfs": -2.9,
+      "seam": {
+        "seam_rms_diff_db": 0.78,
+        "seam_sample_jump": 0.01813
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source"
+    },
+    {
+      "category": "music",
+      "file": "music/busker-harp.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "solo Celtic harp busker loop, gentle shimmering arpeggios with busker warmth, London Underground platform acoustics, no vocals, no intro no outro no fade, seamless loop, 88 BPM, instrumental",
+        "instrumental": true,
+        "requested_duration_s": 24
+      },
+      "duration_s": 16.039,
+      "integrated_lufs": -17.9,
+      "true_peak_dbfs": -4.6,
+      "seam": {
+        "seam_rms_diff_db": 1.39,
+        "seam_sample_jump": 0.00744
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source"
+    },
+    {
+      "category": "music",
+      "file": "music/busker-beatbox.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "solo vocal beatbox busker loop, human kick snare and hi-hat percussion, funky groove, no lyrics, no sung words, London Underground platform acoustics, no intro no outro no fade, seamless loop, 96 BPM, instrumental",
+        "instrumental": true,
+        "requested_duration_s": 24
+      },
+      "duration_s": 16.039,
+      "integrated_lufs": -21.1,
+      "true_peak_dbfs": -2.8,
+      "seam": {
+        "seam_rms_diff_db": 4.05,
+        "seam_sample_jump": 0.0191
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source"
     }
   ]
 }

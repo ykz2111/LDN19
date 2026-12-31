@@ -13,7 +13,7 @@ export const MUSIC_CHANNELS = [
 ];
 
 const LOOP_ID = 'tubeMusic';
-const BUSKER_BY_STYLE = { guitar: 'busker-guitar', violin: 'busker-violin', sax: 'busker-sax', keys: 'busker-keys' };
+const BUSKER_BY_STYLE = { guitar: 'busker-guitar', violin: 'busker-violin', sax: 'busker-sax', keys: 'busker-keys', handpan: 'busker-handpan', harp: 'busker-harp', beatbox: 'busker-beatbox' };
 let activeKey = null;
 
 export function updateTubeAudio(dt, { active, channel, buskerStyle, buskerPosition, buskerProximity }) {

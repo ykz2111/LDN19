@@ -879,6 +879,96 @@
       "integrated_lufs": -25.2,
       "true_peak_dbfs": -2.6,
       "mastering": "Levelled from saved source"
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/seasonal/spring.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "short spring morning seasonal cue, bright birdsong, gentle harp arpeggio rising, soft warm breeze, hopeful, no voice",
+        "requested_duration_s": 7
+      },
+      "duration_s": 7.027,
+      "integrated_lufs": -20.5,
+      "true_peak_dbfs": -7.4,
+      "mastering": "Levelled from saved source"
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/seasonal/summer.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "short summer park seasonal cue, warm sunlit acoustic guitar chords, soft bees buzzing, distant happy chatter and bird song, no voice",
+        "requested_duration_s": 7
+      },
+      "duration_s": 7.027,
+      "integrated_lufs": -20.6,
+      "true_peak_dbfs": -1.0,
+      "mastering": "Levelled from saved source"
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/seasonal/autumn.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "short autumn seasonal cue, gentle sparse piano notes, dry leaves rustling and swirling in the wind, calm golden afternoon, no voice",
+        "requested_duration_s": 7
+      },
+      "duration_s": 7.027,
+      "integrated_lufs": -20.7,
+      "true_peak_dbfs": -5.9,
+      "mastering": "Levelled from saved source"
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/seasonal/christmas.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "short Christmas seasonal cue, sleigh bells, warm tubular chime melody in a major key, soft strings pad, festive and gentle, no voice",
+        "requested_duration_s": 8
+      },
+      "duration_s": 8.046,
+      "integrated_lufs": -20.5,
+      "true_peak_dbfs": -8.4,
+      "mastering": "Levelled from saved source"
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/shop-chime.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "small shop entrance brass bell chime as a glass door opens, short, close, no music, no voice",
+        "requested_duration_s": 2
+      },
+      "duration_s": 2.038,
+      "integrated_lufs": -23.5,
+      "true_peak_dbfs": -8.9,
+      "mastering": "Levelled from saved source"
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/tannoy-echo.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "large stadium tannoy chime followed by muffled echoing unintelligible announcement, big concrete venue reverb, no music, no clear speech",
+        "requested_duration_s": 4
+      },
+      "duration_s": 4.049,
+      "integrated_lufs": -23.4,
+      "true_peak_dbfs": -12.8,
+      "mastering": "Levelled from saved source"
     }
   ]
 }

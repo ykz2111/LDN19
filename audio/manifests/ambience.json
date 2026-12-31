@@ -556,6 +556,63 @@
         "seam_sample_jump": 0.00194
       },
       "mastering": "Levelled and tail-to-head crossfaded from saved source"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/campus/fields.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping university campus playing fields ambience, students chatting on grass, distant cricket bat hit and gentle cheer, birdsong, light breeze, far city traffic, no music, no voice, seamless loop",
+        "requested_duration_s": 30
+      },
+      "duration_s": 28.029,
+      "integrated_lufs": -35.0,
+      "true_peak_dbfs": -19.7,
+      "seam": {
+        "seam_rms_diff_db": 0.91,
+        "seam_sample_jump": 0.00439
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/station/rail-shed.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping Paddington London rail shed concourse ambience, echoing iron and glass train shed, diesel trains idling, footsteps on stone, traveller murmur, distant muffled station announcements, no music, no voice, seamless loop",
+        "requested_duration_s": 30
+      },
+      "duration_s": 28.029,
+      "integrated_lufs": -34.9,
+      "true_peak_dbfs": -21.3,
+      "seam": {
+        "seam_rms_diff_db": 1.83,
+        "seam_sample_jump": 0.00159
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/wharf/mall.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping Canary Wharf underground shopping mall concourse ambience, lunchtime office crowd murmur, echoing polished corridor, distant lift chime, soft ventilation, no music, no voice, seamless loop",
+        "requested_duration_s": 30
+      },
+      "duration_s": 28.029,
+      "integrated_lufs": -35.0,
+      "true_peak_dbfs": -20.8,
+      "seam": {
+        "seam_rms_diff_db": 1.38,
+        "seam_sample_jump": 0.00248
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
     }
   ]
 }

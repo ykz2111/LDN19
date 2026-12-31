@@ -22,9 +22,9 @@ export const BUSKERS = {
     tipReply: 'Thank you kindly! Mind the gap on Platform 7!'
   },
   [GREEN_PARK_INDEX]: {
-    name: 'Hannah Lind', act: 'Solo Cello & Strings', instrument: 'violin', style: 'violin',
+    name: 'Hannah Lind', act: 'Handpan & Harmonics', instrument: 'handpan', style: 'handpan',
     s: -11, songTitle: 'Autumn Leaves in St James',
-    greeting: 'Classical strings echoing through the Jubilee concourse.',
+    greeting: 'Meditative handpan echoing through the Jubilee concourse.',
     tipReply: 'Thanks so much — lovely acoustics down here!'
   },
   [WESTMINSTER_INDEX]: {
@@ -34,9 +34,9 @@ export const BUSKERS = {
     tipReply: 'Much appreciated! Enjoy Parliament Square upstairs!'
   },
   [WATERLOO_INDEX]: {
-    name: 'Elena Costa', act: 'Chamber Violin', instrument: 'violin', style: 'violin',
+    name: 'Elena Costa', act: 'Chamber Harp', instrument: 'harp', style: 'harp',
     s: -11, songTitle: 'Southbank Promenade',
-    greeting: 'Strings for the Southbank commuters.',
+    greeting: 'Shimmering harp for the Southbank commuters.',
     tipReply: 'Thank you! Have a brilliant evening by the river!'
   },
   [SOUTHWARK_INDEX]: {
@@ -46,9 +46,9 @@ export const BUSKERS = {
     tipReply: 'Nice one, thanks! Tate Modern’s just up the road!'
   },
   [LONDON_BRIDGE_INDEX]: {
-    name: 'Nadia Osei', act: 'Electric Piano Soul', instrument: 'keys', style: 'keys',
+    name: 'Nadia Osei', act: 'Vocal Beatbox Groove', instrument: 'beatbox', style: 'beatbox',
     s: -11, songTitle: 'Borough Market Groove',
-    greeting: 'Warm soulful keys for the London Bridge rush.',
+    greeting: 'Human beatbox for the London Bridge rush.',
     tipReply: 'Thank you! Grab a coffee at Borough Market!'
   },
   [CANARY_WHARF_INDEX]: {

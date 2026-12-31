@@ -547,6 +547,102 @@
       "integrated_lufs": -22.3,
       "true_peak_dbfs": -10.0,
       "loop": false
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/ldn19/music-03.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "warm upbeat indie pop instrumental loop for student radio, bright clean guitars, gentle synth pads, lively drums, youthful energy, no vocals, no intro no outro no fade, seamless loop, 118 BPM, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 20.036,
+      "integrated_lufs": -18.0,
+      "true_peak_dbfs": -4.8,
+      "station": "ldn19",
+      "mastering": "Levelled and trimmed from saved source"
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/raffles/music-03.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "elegant light classical chamber instrumental loop for a classic FM station, gentle piano and strings, refined calm, no vocals, no intro no outro no fade, seamless loop, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 20.036,
+      "integrated_lufs": -18.0,
+      "true_peak_dbfs": -6.8,
+      "station": "raffles",
+      "mastering": "Levelled and trimmed from saved source"
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/boxpark/music-03.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "energetic afrobeat and UK funky instrumental loop for food hall radio, percussive drums, bright bass, dance energy, no vocals, no intro no outro no fade, seamless loop, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 20.036,
+      "integrated_lufs": -18.0,
+      "true_peak_dbfs": -6.1,
+      "station": "boxpark",
+      "mastering": "Levelled and trimmed from saved source"
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/market/music-03.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "warm acoustic soul and world groove instrumental loop for a London market radio, hand percussion, acoustic guitar, mellow organ, no vocals, no intro no outro no fade, seamless loop, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 20.036,
+      "integrated_lufs": -18.0,
+      "true_peak_dbfs": -5.2,
+      "station": "market",
+      "mastering": "Levelled and trimmed from saved source"
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/outlet/music-03.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "sleek nu-disco instrumental loop for a designer outlet mall radio, crisp guitar, smooth synth bass, light house beat, no vocals, no intro no outro no fade, seamless loop, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 20.036,
+      "integrated_lufs": -18.0,
+      "true_peak_dbfs": -5.2,
+      "station": "outlet",
+      "mastering": "Levelled and trimmed from saved source"
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/travel/music-03.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "calm ambient travel radio bed instrumental loop, soft warm pads, gentle piano, steady quiet pulse, no vocals, no intro no outro no fade, seamless loop, 84 BPM, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 20.036,
+      "integrated_lufs": -18.1,
+      "true_peak_dbfs": -5.5,
+      "station": "travel",
+      "mastering": "Levelled and trimmed from saved source"
     }
   ]
 }

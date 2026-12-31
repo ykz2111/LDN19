@@ -306,29 +306,21 @@ audio.sound('click'); await setImmediate(); assert.equal(clickCount(ctx), 0);
 document.hidden = false; document.dispatchEvent(new Event('visibilitychange'));
 assert.equal(ctx.state, 'running');
 audio.sound('click'); await setImmediate(); assert.equal(clickCount(ctx), 1);
-// Seasonal chimes are synthesized into the shared sfx bus and must not depend
-// on a recorded asset. Entries without a src are ignored rather than fetched.
-const phraseFrom = ctx.oscillators.length;
+// Seasonal cues play recorded assets on the shared sfx bus and do not start
+// while the player is indoors. Entries without a src are ignored.
+const cueCount = () => ctx.sources.filter(s => s.buffer?.src?.includes('/sfx/seasonal/')).length;
+const cuesBefore = cueCount();
 const season = createSeasonalAudio('autumn');
 season.select('christmas');
-const notes = ctx.oscillators.slice(phraseFrom);
-assert.equal(notes.length, 5, 'Christmas phrase should schedule five notes');
-const phraseBus = notes[0].outputs[0].outputs[0];
-assert.ok(phraseBus);
-for (const [i, osc] of notes.entries()) {
-  const gain = osc.outputs[0];
-  assert.equal(osc.type, 'sine');
-  assert.equal(gain.outputs[0], phraseBus);
-  assert.ok(Math.abs(osc.startTime - notes[0].startTime - i * .19) < 1e-6);
-  assert.ok(osc.startTime < gain.gain.fadeEnd && gain.gain.fadeEnd < osc.stopTime);
-  osc.onended();
-  assert.deepEqual(osc.outputs, []);
-  assert.deepEqual(gain.outputs, []);
-}
+await setImmediate(); await setImmediate();
+assert.ok(ctx.sources.some(s => s.buffer.src === audio.SOUNDS['seasonal-christmas'].src));
+assert.equal(cueCount(), cuesBefore + 1, 'Season change should play one recorded cue');
 season.update(28, false);
-assert.equal(ctx.oscillators.length, phraseFrom + 5, 'No indoor repeat');
+await setImmediate(); await setImmediate();
+assert.equal(cueCount(), cuesBefore + 1, 'No indoor repeat');
 season.update(28, true);
-assert.equal(ctx.oscillators.length, phraseFrom + 10, 'Outdoor repeat');
+await setImmediate(); await setImmediate();
+assert.equal(cueCount(), cuesBefore + 2, 'Outdoor repeat');
 season.dispose();
 const beforeInvalid = requests.length;
 audio.soundNow(null); audio.soundNow({});

@@ -50,7 +50,7 @@ for (const [surface, gaits] of Object.entries(FOOTSTEP_POOLS)) {
   }
 }
 for (const station of RADIO_STATIONS) {
-  assert.equal(station.tracks.length, 2);
+  assert.ok(station.tracks.length >= 2, `${station.id}: a station needs at least two tracks`);
   for (const url of [...station.tracks, station.static, ...(station.links || []), station.ident].filter(Boolean)) use(url);
 }
 for (const exchange of NPC_EXCHANGES) for (const line of exchange.lines) use(line.clip);
