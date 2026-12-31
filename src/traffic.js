@@ -12,7 +12,9 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 // reuses one array instead of allocating five fresh arrays every frame.
 const DRIVE_CORNERS=[[-1,-1],[1,-1],[-1,1],[1,1]];
 const colours=[0x243b53,0x646c70,0xd4d7d2,0x8e3337,0x292d31,0xb7a58d,0x1f4d3a,0xc5c9ce];
-const material=(color,metalness=.12,roughness=.36)=>new THREE.MeshStandardMaterial({color,metalness,roughness});
+const material=(color,metalness=.18,roughness=.34)=>new THREE.MeshPhysicalMaterial({
+  color,metalness,roughness,clearcoat:.82,clearcoatRoughness:.12,envMapIntensity:1.2
+});
 const hermite=(a,b,before,after,t)=>{
   const m0=(b-before)*.5,m1=(after-a)*.5;
   return (2*t*t*t-3*t*t+1)*a+(t*t*t-2*t*t+t)*m0+(-2*t*t*t+3*t*t)*b+(t*t*t-t*t)*m1;
@@ -327,10 +329,13 @@ export function buildUKCar(style='saloon',colour=0x243b53,plate='LN19 WBY'){
   batchFittings(driver);
   chassis.add(driver);
 
-  // Roof furniture: taxi light or aerial.
+  // Roof furniture: amber "TAXI" illuminated sign on London Black Cab, or aerial.
   if(taxi){
-    part(chassis,box,trim,0,roofY+.06,-.05,.72,.14,.34);
-    part(chassis,box,lamp,0,roofY+.13,-.05,.54,.05,.24);
+    const taxiAmber=material(0xffa91f,.1,.2);
+    taxiAmber.emissive.setHex(0xff9d14);
+    taxiAmber.emissiveIntensity=1.65;
+    part(chassis,box,trim,0,roofY+.055,-.38,.64,.12,.22);
+    part(chassis,box,taxiAmber,0,roofY+.062,-.48,.52,.085,.045);
   }else{
     const aerial=part(chassis,new THREE.CylinderGeometry(.008,.01,.32,8),trim,0,roofY+.16,roofRear-.2);
     aerial.rotation.x=-.35;
@@ -393,14 +398,18 @@ export class Traffic {
       ...[[-95,-15.6,1,-148,148],[74,-19.4,-1,-148,148],
           [-112,BAKER.roadS+6,1,-132,132],[-32,BAKER.roadS+6,1,-132,132],[112,BAKER.roadS-6,-1,-132,132],[27,BAKER.roadS-6,-1,-132,132],
           [-112,231.6,1,-126,126],[95,228.4,-1,-126,126],[-100,475.6,1,-112,128],[110,472.4,-1,-112,128]]
-          .map(([x,s,dir,min,max],i)=>({x,s,dir,min,max,yaw:dir*Math.PI/2,style:i===1?'taxi':i%3===0?'saloon':'hatch'})),
+          .map(([x,s,dir,min,max],i)=>({x,s,dir,min,max,yaw:dir*Math.PI/2,style:(i===1||i===3||i===7)?'taxi':i%3===0?'saloon':'hatch'})),
       {x:18,s:-15.6,dir:1,min:-148,max:148,yaw:Math.PI/2,isBus:true,route:'182',dest:'Brent Cross',halfLen:5.6},
-      {x:-72,s:BAKER.roadS-6,dir:-1,min:-132,max:132,yaw:-Math.PI/2,isBus:true,route:'18',dest:'Baker Street',halfLen:5.6}
+      {x:-56,s:-19.4,dir:-1,min:-148,max:148,yaw:-Math.PI/2,isBus:true,route:'83',dest:'Golders Green',halfLen:5.6},
+      {x:-72,s:BAKER.roadS-6,dir:-1,min:-132,max:132,yaw:-Math.PI/2,isBus:true,route:'18',dest:'Baker Street',halfLen:5.6},
+      {x:44,s:BAKER.roadS+6,dir:1,min:-132,max:132,yaw:Math.PI/2,isBus:true,route:'205',dest:'Paddington',halfLen:5.6},
+      {x:-42,s:231.6,dir:1,min:-126,max:126,yaw:Math.PI/2,isBus:true,route:'92',dest:'Wembley Park',halfLen:5.6}
     ];
     specs.forEach((v,i)=>{
+      const carColour = v.style === 'taxi' ? 0x15181c : colours[i%colours.length];
       const group=v.isBus
         ? buildBus(v.route,v.dest)
-        : buildUKCar(v.style,colours[i%colours.length],`LN19 ${String.fromCharCode(65+i)}${String.fromCharCode(66+i)}${19+i}`);
+        : buildUKCar(v.style,carColour,`LN19 ${String.fromCharCode(65+(i%20))}${String.fromCharCode(67+(i%20))}${19+i}`);
       group.position.set(v.x,bakerStreetAt(v.x,v.s)?0:terrainY(v.x,v.s),-v.s);group.rotation.y=-v.yaw;group.userData.driver.visible=!v.parked;root.add(group);
       this.items.push({...v,group,speed:0,phase:i*3.1});
     });

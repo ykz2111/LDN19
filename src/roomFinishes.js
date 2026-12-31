@@ -5,20 +5,22 @@ import * as THREE from 'three';
 export function interiorShell(S, spec, ceilingTint) {
   const timber = spec.floor === 'wood-floor';
   const floorSource = (timber ? S['wood-floor'] : S['honed-stone']) || S[spec.floor] || S.granite;
-  function surface(source, color, roughness, normal, envMapIntensity, role) {
-    const mat = new THREE.MeshStandardMaterial({
+  function surface(source, color, roughness, normal, envMapIntensity, role, extra = {}) {
+    const mat = new THREE.MeshPhysicalMaterial({
       color, roughness, envMapIntensity, dithering: true,
       map: source?.map ?? null, normalMap: source?.normalMap ?? null,
       roughnessMap: source?.roughnessMap ?? null, aoMap: source?.aoMap ?? null,
-      normalScale: new THREE.Vector2(normal,normal), aoMapIntensity: .65
+      normalScale: new THREE.Vector2(normal,normal), aoMapIntensity: .65,
+      ...extra
     });
     mat.userData.roomFinish = role;
     return mat;
   }
   return {
-    floor: surface(floorSource,spec.floorTint,timber ? .55 : .44,timber ? .38 : .32,.82,'floor'),
-    wall: surface(S.render,spec.wall,.96,.18,.38,'paint'),
-    ceiling: surface(null,ceilingTint,.94,0,.24,'paint')
+    floor: surface(floorSource,spec.floorTint,timber ? .55 : .44,timber ? .38 : .32,.88,'floor',
+      { clearcoat: timber ? .26 : .38, clearcoatRoughness: timber ? .42 : .26 }),
+    wall: surface(S.render,spec.wall,.96,.18,.38,'paint',{ diffuseRoughness: .38 }),
+    ceiling: surface(null,ceilingTint,.94,0,.24,'paint',{ diffuseRoughness: .32 })
   };
 }
 

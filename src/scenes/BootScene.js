@@ -21,7 +21,7 @@ import { worldEcology, SLEEP_HALF_DAY_SECONDS, SLEEP_REAL_SECONDS } from '../eco
 import {createSeasonalDecorations} from '../seasonalDecorations.js';
 import {createSeasonalAudio} from '../seasonalAudio.js';
 import {Scene} from '../scene.js';
-import {addText,addButton,clearHUD,addToast,hide,label,text,routeReadout} from '../hud.js';
+import {addText,addButton,clearHUD,addToast,hide,label,text,routeReadout,pulse} from '../hud.js';
 import {registerIcons} from '../icons.js';
 import {Tube, nearbyStation} from '../tube.js';
 import {JUB_STOPS, WEMBLEY_INDEX, NORTH_GREENWICH_INDEX} from '../railPlan.js';
@@ -247,7 +247,8 @@ export class BootScene extends Scene {
   this.weatherLabel();
   this.restScreen=addText('');this.restScreen.className='rest-screen';this.restScreen.hidden=true;
   this.restScreen.setAttribute('role','status');
-  this.foot=this.bob=this.bobWeight=0;this._lastAmbient=null;this._lastRadio=null;this._radioContext=null;this.currentFootSurface='pavement';
+  this.foot=this.bob=this.bobWeight=0;this._baseFov=52;this._fovOffset=0;this._trauma=0;this._feelTime=0;
+  this._lastAmbient=null;this._lastRadio=null;this._radioContext=null;this.currentFootSurface='pavement';
   this.captionToast=addToast();
   this.radioToast=addToast({className:'caption-toast radio-caption'});
   this.npcChatter=new NpcChatter({camera:this.game.camera,onCaption:opts=>this.captionToast.show(opts),onClear:()=>this.captionToast.hide()});
@@ -926,7 +927,8 @@ export class BootScene extends Scene {
  resize(w,h){
   const c=this.game.camera, touring=this.interiors?.active?.spec.suite;
   // Architectural perspective (52 deg vertical desktop, 68 deg mobile) avoids peripheral stretching
-  c.fov=touring?(w<h?84:68):(w<h?68:52);
+  this._baseFov=touring?(w<h?84:68):(w<h?68:52);
+  c.fov=this._baseFov+(this.reducedMotion?.matches?0:(this._fovOffset??0));
   c.near=touring?.045:.1;
   c.updateProjectionMatrix();
  }
@@ -1219,6 +1221,7 @@ export class BootScene extends Scene {
    }else{
    const l=Math.hypot(a,b),speed=(this.localMap.zone===true&&this.localMap.realPace?1.4:5)*(running?1.6:1)/Math.max(1,l),u=Math.sin(this.yaw),v=Math.cos(this.yaw);
    const oldX=this.x,oldS=this.s;
+   const prevV=this.v;
    if(!this.walker || this.walker.x!==x || this.walker.s!==s)
     this.walker={x,s,vx:0,vs:0};
    Object.assign(this.walker,{y:this.y,v:this.v});
@@ -1226,6 +1229,12 @@ export class BootScene extends Scene {
     covered?0:this.world.groundWeather.slip,(px,ps)=>this.moveAllowed(px,ps),(px,ps)=>this.groundAt(px,ps));
    ({x:this.x,s:this.s,y:this.y,v:this.v}=this.walker);
    x=this.x;s=this.s;spanish=isSpanish(x,s);
+   if(prevV<-1.8 && this.v===0){
+    this._trauma=Math.min(.32,this._trauma+Math.min(.28,-prevV*.055));
+    haptic('tick');
+   }
+   this._trauma=Math.max(0,this._trauma-dt*2.4);
+   this._feelTime+=dt;
    // Ease the camera to rest, and don't play full-speed steps for a slight
    // thumb movement or when carried along by an escalator.
    const stride=l?Math.min(dt,Math.hypot(x-oldX,s-oldS)/(speed*Math.max(1,l))):0;
@@ -1235,9 +1244,18 @@ export class BootScene extends Scene {
    this.foot+=stride;
    const step=running ? .4 : .55;
    if(stride&&this.foot>=step){this.foot-=step;soundFootstep(this.currentFootSurface,running)}
-   const bob=this.reducedMotion.matches?0:Math.sin(this.bob)*(running ? .038 : .024)*this.bobWeight;
+   const noMotion=this.reducedMotion.matches;
+   const targetFov=noMotion?0:(running&&weight>.2?3.2:0);
+   if(Math.abs(targetFov-this._fovOffset)>.01){
+    this._fovOffset+=(targetFov-this._fovOffset)*(1-Math.exp(-dt*8));
+    cam.fov=this._baseFov+this._fovOffset;
+    cam.updateProjectionMatrix();
+   }
+   const shake=noMotion?0:this._trauma*this._trauma;
+   const bob=noMotion?0:Math.sin(this.bob)*(running ? .038 : .024)*this.bobWeight-shake*.045;
+   const roll=noMotion?0:Math.cos(this.bob*.5)*(running?.0032:.0015)*this.bobWeight+shake*.008*Math.sin(this._feelTime*28);
    cam.position.set(x,this.y+1.68+bob,-s);
-  cam.rotation.set(this.pitch,-this.yaw,0,'YXZ');
+  cam.rotation.set(this.pitch+shake*.01*Math.cos(this._feelTime*23),-this.yaw,roll,'YXZ');
   this.furniture.update(cam);
   }
   }
@@ -1245,6 +1263,7 @@ export class BootScene extends Scene {
    if(this.walk.advance(dt,!!(a||b),x,s)){
     if(this.cp===3)return this.finishWalk();
     haptic('tick');
+    pulse(this.bar,{scale:1.03,duration:220});
    }
   }
   // The door prompt: what is beside you, and whether F would open it.
@@ -1268,7 +1287,10 @@ export class BootScene extends Scene {
      label(this.doorButton,`Enter ${door.label}`);
     }
    }
-   text(this.prompt,prompt);hide(this.prompt,!prompt);
+   text(this.prompt,prompt);
+   const wasHidden = this.prompt.hidden;
+   hide(this.prompt,!prompt);
+   if(wasHidden && prompt) pulse(this.prompt,{scale:1.035,duration:200});
    hide(this.doorButton,!door);hide(this.liftButton,true);
    hide(this.tip,!riding&&(this.free||this.t>4));
    this.rideControl(this.bikeButton,bikeNear,bike,'bike','Mount bicycle','Dismount bicycle');
