@@ -55,6 +55,15 @@ function contact(x,s,upper=false){
  assert.ok(hits.some(hit=>Math.abs(hit.distance-1)<.06),`Missing deck at ${x},${s} floor ${h}`);
 }
 for(const {x,s} of stops)contact(x,s);
+// A readable dial at dusk must not require a separate light per face.
+const dials=scene.district.getObjectByName('Elizabeth Tower opal clock dials');
+assert.equal(dials?.count,4);
+const daylightGlow=dials.material.emissiveIntensity;
+const sky={sunDir:new T.Vector3(0,1,0),sunColor:new T.Color(0xffffff),sunIntensity:1,skyHorizon:new T.Color(0xb3c3d1),skyZenith:new T.Color(0x5780a0),rain:0,snow:0,ice:0,wind:1,evening:true};
+scene.update(.016,sky);
+assert.ok(dials.material.emissiveIntensity>daylightGlow);
+scene.update(.016,{...sky,evening:false});
+assert.equal(dials.material.emissiveIntensity,daylightGlow);
 const shard=scene.district.getObjectByName('The Shard');
 const station=stops.find(stop=>stop.id==='river-london');
 const tower=shard.getWorldPosition(new T.Vector3());

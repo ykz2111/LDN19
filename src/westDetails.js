@@ -8,37 +8,7 @@ import { canvasTexture } from './interiorKit.js';
 
 // ---------------------------------------------------------------- K8 kiosk
 
-/// The Grade II listed K8 telephone kiosk (Mark 2) on Northwick Park's island
-/// platform: square cast-iron red box, glazed sides and shallow domed crown.
-export function kioskK8(k, x, s, ry = 0) {
-  const w = .94, h = 2.42, red = 0xb3201c;
-  const cos = Math.cos(ry), sin = Math.sin(ry);
-  const part = (finish, colour, lx, y, ls, ww, hh, dd) => {
-    k.ibox(finish, colour, x + lx * cos - ls * sin, y, s + lx * sin + ls * cos, ww, hh, dd, ry);
-  };
-  part('matte', 0x2c2a27, 0, .05, 0, w + .12, .1, w + .12);
-  k.icone('satin', red, x, h + .26, s, .55, .24);
-  k.icyl('glow', 0xffecbf, x, h + .21, s, .33, .035);
-  part('satin', red, 0, h + .075, 0, w + .1, .15, w + .1);
-  for (const side of [-1, 1]) {
-    part('satin', red, side * (w / 2 - .055), h / 2 + .06, 0, .11, h, .11);
-    part('satin', red, 0, h / 2 + .06, side * (w / 2 - .055), .11, h, .11);
-  }
-  for (const side of [-1, 1]) {
-    part('satin', red, side * (w / 2 - .025), 1.32, 0, .065, .46, w - .08);
-    part('satin', red, side * (w / 2 - .025), .33, 0, .065, .44, w - .08);
-    part('gloss', 0x27343d, side * (w / 2 - .025), 1.06, 0, .045, 1.04, w - .16);
-    if (side > 0) {
-      part('gloss', 0x27343d, 0, 1.06, side * (w / 2 - .025), w - .16, 1.04, .045);
-    } else {
-      part('satin', red, 0, 1.1, side * (w / 2 - .02), w - .08, 1.04, .06);
-      part('gloss', 0x27343d, 0, 1.22, side * (w / 2 - .002), w - .3, .74, .03);
-      part('metal', 0xb8bec0, .24, 1.0, side * (w / 2 + .02), .035, .24, .04);
-      part('satin', red, 0, h - .05, side * (w / 2 - .025), w - .08, .36, .065);
-    }
-  }
-  k.solid(x, s, .57, .57);
-}
+// Both Northwick arrival scenes use staffKiosk in transportFixtures.js.
 
 // ---------------------------------------------------------------- park pitches
 
@@ -48,6 +18,12 @@ export function pitch(k, { x0, x1, s0, s1, colour = 0xf1efe5, y = .052, goals = 
   const w = x1 - x0, d = s1 - s0, cx = (x0 + x1) / 2, cs = (s0 + s1) / 2;
   const stroke = (x, s, lw, ld) => k.ibox('matte', colour, x, y, s, lw, .018, ld);
   const lw = .16;
+  // Alternating mower passes sit flush underneath the touch lines.
+  const alongWidth=w>=d, bands=10;
+  for(let i=0;i<bands;i++){
+    k.ibox('matte',i%2?0x607a4c:0x658052,alongWidth?x0+w*(i+.5)/bands:cx,y-.021,
+      alongWidth?cs:s0+d*(i+.5)/bands,alongWidth?w/bands:w,.01,alongWidth?d:d/bands);
+  }
   stroke(cx, s0 + lw / 2, w, lw);
   stroke(cx, s1 - lw / 2, w, lw);
   stroke(x0 + lw / 2, cs, lw, d);

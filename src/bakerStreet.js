@@ -1,3 +1,5 @@
+import { arcade } from './districtArcades.js';
+
 import { parkAt, parkBlocked, parkBoundaryBlockedAt, parkFloor, roads, nearLine, garden, lake } from './regentsPlan.js';
 import { districtWear } from './maryleboneFinishes.js';
 // Baker Street Underground Station, Chiltern Court, Marylebone Road, and the
@@ -558,6 +560,20 @@ export function buildBakerStreetScene(scene, surfaces) {
   box(uniDoorX - 6.2, 1.55, uniFront - 1.8, 0.96, 3.1, 0.24, 0x162231, 'metal-dark', true);
   signPlane(uniTotemTex, uniDoorX - 6.2, 1.6, uniFront - 1.93, 0.88, 2.85, 0);
 
+  // Historic England 1239815: seven Portland-stone arches. The centre of
+  // this staged frontage remains tied to the existing recessed entrance.
+  const bayCentres=Array.from({length:7},(_,i)=>stationDoorX+(i-2)*5.6);
+  arcade(group,'Baker Street · seven Portland-stone bays',bayCentres.map(x=>[x,4.14,-stationFront-.31]),
+    {radius:2.55,rise:2.34,band:.19,depth:.25,colour:0xd9cfb8,yaw:Math.PI,range:65});
+  for(const x of bayCentres){
+    box(x,6.5,stationFront+.46,.43,.65,.36,0xd7cab0,'stone');
+    for(const dir of [-1,1]){
+      const pier=x+dir*2.56;
+      box(pier,4.09,stationFront+.34,.5,.21,.53,0xe5dac5,'stone');
+      // Above the portal head; no change to the recessed player threshold.
+      box(pier,4.31,stationFront+.38,.54,.11,.58,0xccbea5,'stone');
+    }
+  }
   // Baker Street Station classical fascia + London Underground roundel street totem
   const bakerFasciaTex = makeBannerCanvas(1024, 160, (g, w, h) => {
     g.fillStyle = '#102952';

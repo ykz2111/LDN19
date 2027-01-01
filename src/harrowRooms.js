@@ -114,6 +114,10 @@ export function fitPavilion(t) {
   }
   k.ibox('satin',0x38594b,-19.35,.67,34.69,9.07,1.33,.16);
   k.box(M.timber,-19.35,1.36,34.64,9.07,.08,.2);
+  // Tongue-and-groove boards and a worn boot rail on the back of the
+  // sports hall, behind the existing benches rather than across the aisle.
+  for(let i=0;i<60;i++)k.ibox('matte',i%5===0?0x516a54:0x304d40,-23.78+i*.15,.68,34.595,.012,1.26,.018);
+  k.irod('metal',0x7d847c,-23.8,.17,34.52,-14.9,.17,34.52,.033);
   t.sign(board('MATCH DAY',['09:30   Junior football','11:00   Football · seniors','13:30   Gaelic games','16:00   Hall hire'],{bg:'#1d483e',accent:'#dea755'}),-20,2.39,34.59,2.68,1.77);
   t.sign(clockFace('Brent'),-17.35,2.55,34.59,.92,.92,0,{transparent:true});
   for(const x of [-22.4,-19,-15.65]){ t.bench(x,33.92);fx.shade(x,33.92,3.4,1.25); }

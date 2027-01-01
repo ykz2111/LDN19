@@ -1,3 +1,5 @@
+import { arcade } from './districtArcades.js';
+
 import * as T from 'three';
 import {south,north,spans,bridges,lifts,deck,landing,streets,stations,shardSite} from './thamesPlan.js';
 import {JUB_STOPS} from './railPlan.js';
@@ -33,25 +35,26 @@ function makeClockDialTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 512;
   const g = canvas.getContext('2d');
-  g.fillStyle = '#17365c';
-  g.fillRect(0, 0, 512, 512);
-  if (g.beginPath && g.arc && g.fill && g.stroke) {
-    g.fillStyle = '#1d4674';
-    g.beginPath(); g.arc(256, 256, 248, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = '#d7b76b'; g.lineWidth = 7;
-    g.beginPath(); g.arc(256, 256, 240, 0, Math.PI * 2); g.stroke();
-    g.strokeStyle = '#a98b4c'; g.lineWidth = 2;
-    g.beginPath(); g.arc(256, 256, 205, 0, Math.PI * 2); g.stroke();
-    if (g.save && g.translate && g.rotate && g.restore) {
-      for (let i = 0; i < 60; i++) {
-        g.save(); g.translate(256, 256); g.rotate(i * Math.PI / 30);
-        g.fillStyle = '#e2c36e';
-        g.fillRect(-1.5, -232, i % 5 ? 3 : 5, i % 5 ? 12 : 20);
-        g.restore();
+  // Opal glass, with an original radial glazing pattern rather than a
+  // photograph. Seams are drawn once; all four dials share the same texture.
+  const blue='#163b58';
+  g.fillStyle='#eeeedd';g.fillRect(0,0,512,512);
+  if(g.beginPath && g.arc && g.stroke && g.lineTo){
+    for(const [inner,outer,count] of [[15,53,12],[53,92,24],[92,146,36],[146,209,60],[209,244,60]]){
+      g.strokeStyle='#657678';g.lineWidth=1.6;
+      for(let j=0;j<count;j++){
+        const a=j*2*Math.PI/count,c=Math.cos(a),s=Math.sin(a);
+        g.beginPath();g.moveTo(256+inner*c,256+inner*s);g.lineTo(256+outer*c,256+outer*s);g.stroke();
       }
+      g.strokeStyle=blue;g.lineWidth=outer>=146?3.5:2;
+      g.beginPath();g.arc(256,256,outer,0,Math.PI*2);g.stroke();
+    }
+    for(let i=0;i<60;i++){
+      g.save();g.translate(256,256);g.rotate(i*Math.PI/30);g.fillStyle=blue;
+      g.fillRect(-1.7,-242,i%5?3.4:5,i%5?10:21);g.restore();
     }
   }
-  g.fillStyle = '#f0d47a';
+  g.fillStyle = blue;
   g.font = 'bold 31px Georgia, serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
@@ -60,9 +63,7 @@ function makeClockDialTexture() {
     const a = i * Math.PI / 6;
     g.fillText(value, 256 + Math.sin(a) * 174, 256 - Math.cos(a) * 174);
   });
-  g.fillStyle = '#e0c371';
-  g.font = 'bold 15px Georgia, serif';
-  g.fillText('WESTMINSTER', 256, 322);
+  // No invented lettering across the opal centre.
   const texture = new T.CanvasTexture(canvas);
   texture.colorSpace = T.SRGBColorSpace;
   texture.anisotropy = 4;
@@ -341,6 +342,17 @@ export function buildThames(root, renderer = null){
     for(let j=0;j<count;j++)box(...p(a+(b-a)*j/count,r,.6),.11,1.2,.11,c);
    }
   }
+  // The concrete London Bridge reads as three haunched spans, unlike
+  // Westminster Bridge's open iron arches. Thicken the girder at its piers
+  // only below the deck, preserving the existing crossing and quay clearance.
+  if(i===13){
+   for(const r of [-w/2+.38,w/2-.38])for(const t of piers){
+    for(const dir of [-1,1])for(let j=0;j<12;j++){
+     const u=j/12,v=(j+1)/12;
+     beam(p(t+dir*u*.105,r,-.91-1.6*(1-u)**2),p(t+dir*v*.105,r,-.91-1.6*(1-v)**2),.76,.76,0xb1aaa0);
+    }
+   }
+  }
   const bays=[landing/L,...piers,1-landing/L];
   if(arch||i===8)for(let k=1;k<bays.length;k++){
    const a=bays[k-1],b=bays[k];
@@ -441,7 +453,7 @@ export function buildThames(root, renderer = null){
  const pinnacleMat=new T.MeshStandardMaterial({color:0x8b7654,roughness:.62,metalness:.15});
  const pinnacles=new T.InstancedMesh(pinnacleGeo,pinnacleMat,4);
  for(let i=0;i<4;i++){
-  const a=i*Math.PI/2;tmp.position.set(clockX+Math.sin(a)*5.45,85.1,clockZ+Math.cos(a)*5.45);
+  tmp.position.set(clockX+(i%2?1:-1)*5.45,85.1,clockZ+(i<2?-1:1)*5.45);
   tmp.rotation.set(0,0,0);tmp.scale.set(1,1,1);tmp.updateMatrix();pinnacles.setMatrixAt(i,tmp.matrix);
  }
  pinnacles.name='Elizabeth Tower corner pinnacles';pinnacles.instanceMatrix.setUsage(T.StaticDrawUsage);district.add(pinnacles);
@@ -449,13 +461,18 @@ export function buildThames(root, renderer = null){
  towerRoof.rotation.y=Math.PI/4;towerRoof.name='Elizabeth Tower slate spire';
 
  const dialTexture=makeClockDialTexture();
- const dialMaterial=new T.MeshStandardMaterial({map:dialTexture,emissive:0x27446a,emissiveMap:dialTexture,emissiveIntensity:.07,roughness:.62,metalness:.16});
+ const dialMaterial=new T.MeshStandardMaterial({map:dialTexture,emissive:0xfff1d2,emissiveMap:dialTexture,emissiveIntensity:.07,roughness:.46,metalness:.03});
  const dialGold=new T.MeshStandardMaterial({color:0xd8b963,roughness:.34,metalness:.58});
  const dialGeo=new T.CircleGeometry(3.5,64),dialRimGeo=new T.TorusGeometry(3.66,.22,10,64);
  const innerRimGeo=new T.TorusGeometry(3.18,.045,8,64);
- const hourGeo=new T.BoxGeometry(.2,2.05,.1);hourGeo.translate(0,1.025,0);
- const minuteGeo=new T.BoxGeometry(.13,2.75,.09);minuteGeo.translate(0,1.375,0);
- const handMaterial=new T.MeshStandardMaterial({color:0xe0c36d,roughness:.38,metalness:.62});
+ // Lengths include the counterweight. The pivot stays fixed as the hands turn.
+ function clockHand(tip,tail,width){
+  const shape=new T.Shape();shape.moveTo(0,tip);
+  for(const [x,y] of [[-width*.8,tip*.71],[-width*.42,.23],[-width*.85,-tail*.78],[0,-tail],[width*.85,-tail*.78],[width*.42,.23],[width*.8,tip*.71]])shape.lineTo(x,y);
+  shape.closePath();return new T.ExtrudeGeometry(shape,{depth:.045,bevelEnabled:true,bevelSegments:2,bevelSize:.014,bevelThickness:.012});
+ }
+ const hourGeo=clockHand(2.15,.55,.16),minuteGeo=clockHand(3.28,.92,.105);
+ const handMaterial=new T.MeshStandardMaterial({color:0x173b58,roughness:.39,metalness:.34});
  const hubGeo=new T.SphereGeometry(.24,12,8);
  const faceSlots=[];
  const dialBatch=new T.InstancedMesh(dialGeo,dialMaterial,4);
@@ -464,7 +481,7 @@ export function buildThames(root, renderer = null){
  const hubBatch=new T.InstancedMesh(hubGeo,dialGold,4);
  const hourBatch=new T.InstancedMesh(hourGeo,handMaterial,4);
  const minuteBatch=new T.InstancedMesh(minuteGeo,handMaterial,4);
- dialBatch.name='Elizabeth Tower blue clock dials';
+ dialBatch.name='Elizabeth Tower opal clock dials';
  rimBatch.name='Elizabeth Tower brass clock rims';
  innerRimBatch.name='Elizabeth Tower inner clock rings';
  hubBatch.name='Elizabeth Tower clock hubs';
@@ -534,6 +551,21 @@ export function buildThames(root, renderer = null){
   box(x,6.6,z+.23*side,10,3.2,.25,0x102333);
   for(const a of [-5,-2.5,0,2.5,5])box(x+a,6.6,z+.44*side,.22,3.2,.23,white);
   box(x,8.2,z+1.5*side,12,.18,3.1,iron);
+  if(id==='london'){
+   // A brick viaduct rhythm to either side of the contemporary glazed portal.
+   // The centre bay and existing teleport forecourt stay clear.
+   const offsets=[-30,-22,-14,14,22,30];
+   arcade(district,'London Bridge · viaduct arcade',offsets.map(d=>[x+d,9.3,z+.36*side]),
+     {radius:3.47,rise:2.86,band:.28,depth:.3,colour:0xb48066,yaw:angle,range:68});
+   for(const d of offsets){
+    box(x+d,7.23,z+.18*side,6.6,4.42,.22,0x40525b);
+    for(const dir of [-1,1]){
+     box(x+d+dir*3.48,7.18,z+.31*side,.61,4.35,.48,brick);
+     box(x+d+dir*3.48,9.25,z+.38*side,.77,.23,.55,stone);
+    }
+    box(x+d,7.17,z+.34*side,.11,4.21,.11,iron);
+   }
+  }
   mesh(new T.TorusGeometry(1.05,.25,8,36),x,11.3,z+.8*side,0xd22939);
   panel(x,11.3,z+1.15*side,'UNDERGROUND',angle,3.7);
   panel(x,9.1,z+.8*side,JUB_STOPS[stop].toUpperCase(),angle,10);
@@ -657,8 +689,25 @@ export function buildThames(root, renderer = null){
  // Borough Market and Southwark Cathedral are west of the station.
  facade(2350,-627,26,41,40,stone);
  for(let i=0;i<8;i++){
-  box(2249+i*6,10,-556,5.8,1,32,i%2?white:0x38724f);
-  for(const z of [-542,-570])box(2249+i*6,7.5,z,.35,5,.35,iron);
+  const x=2249+i*6,green=0x345f4c;
+  for(const dir of [-1,1]){
+   beam([x,11.9,-556],[x,10.1,-556+dir*16],5.92,.17,i%3===0?0xafbbb2:0x829a92);
+   for(const dx of [-2.83,0,2.83])beam([x+dx,12,-556],[x+dx,10.2,-556+dir*16],.11,.16,green);
+   const z=-556+dir*14;
+   box(x,7.56,z,.35,5.12,.35,green);box(x,9.12,z,.52,.13,.52,green);
+   for(const dx of [-1,1])beam([x,8.94,z],[x+dx*2.35,10.02,z],.13,.14,green);
+  }
+  box(x,12.02,-556,5.98,.12,.32,green);
+  const stallZ=-558;
+  // Only dress bays outside the walking envelope. The path has priority
+  // over the staged stall arrangement where it cuts across a market row.
+  if(streets.some(({points,width=6})=>points.slice(1).some(([p,q],j)=>distToSegmentSq(x,stallZ,...points[j],p,q)<(width+3)**2)))continue;
+  box(x,5.51,stallZ,3.8,1.02,1.45,0x64513c);box(x,6.06,stallZ,4,.13,1.6,0xc3a17b);
+  for(let j=0;j<3;j++){
+   const bx=x-1.22+j*1.22;
+   box(bx,6.18,stallZ,1.1,.19,.91,0x9b7751);
+   for(let n=0;n<6;n++)box(bx+(n%3-1)*.27,6.32,stallZ+(Math.floor(n/3)-.5)*.33,.23,.17,.24,[0xaa4235,0xa5ad60,0xe3aa52][(i+j)%3]);
+  }
  }
  panel(2270,10,-573,'BOROUGH MARKET',Math.PI,16);
  // London Bridge: the Shard's broken, tapering glass planes own the skyline; shorter office blocks sit behind it.
@@ -844,7 +893,7 @@ export function buildThames(root, renderer = null){
    time.value+=dt;
    const clockSeconds=16*3600+45*60+time.value;
    updateClockHands(clockSeconds);
-   if(envState)lastEnv=envState;
+   if(envState){lastEnv=envState;dialMaterial.emissiveIntensity=envState.evening ? .85 : .07;}
    const u=water.uniforms;
    boats.forEach((boat,i)=>{
     const s=(time.value*.0018+i/6)%1;

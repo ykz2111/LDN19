@@ -1,3 +1,5 @@
+import { arcade } from './districtArcades.js';
+
 import { paddingtonFitOut } from './paddingtonFitOut.js';
 import { cinemaFitOut } from './cinemaFitOut.js';
 import { buildHarrowOnTheHill } from './harrowOnTheHill.js';
@@ -295,6 +297,20 @@ function buildNorthwick(api, k) {
     k.ibox('metal',0x596271,x,.54,-9,.45,1.08,1.9);
     k.ibox('glow',0x84cd88,x,1.11,-9,.32,.06,.36);
     api.solid(x,-9,.24,1);
+  }
+  // Ceramic courses and window reveals continue from the entrance through
+  // the station, keeping the open middle lanes in the existing barrier line.
+  for(const dir of [-1,1]){
+    const u=dir*8.74;
+    k.ibox('gloss',0xe8dfce,u,1.27,-9.5,.1,2.46,8.5);
+    for(const h of [.22,1.8,2.45])k.ibox('satin',0x773955,u-dir*.065,h,-9.5,.045,.095,8.5);
+    for(let d=-13.36;d< -5.3;d+=.64)k.ibox('matte',0xc1b9a6,u-dir*.057,1.22,d,.02,2.18,.013);
+    for(let j=0;j<4;j++){
+      const x=dir*(3.92+j*1.24);
+      k.ibox('satin',0xbbac97,x,2.54,-4.76,1.18,1.36,.18);
+      k.ibox('gloss',0x506365,x,2.56,-4.64,.96,1.09,.08);
+      k.ibox('metal',0x776b5e,x,2.71,-4.58,.99,.055,.05);
+    }
   }
   sign(k,'HARROW CAMPUS   →','←   Pryors Path   ·   The Fairway',0,2.82,-5.64,5.6,1.1);
   // The kiosk is on the island, not on Northwick Avenue.
@@ -594,6 +610,18 @@ function buildRegent(api, k) {
     k.ibox('matte', col, (x0 + x1) / 2, h / 2, (s0 + s1) / 2, x1 - x0, h, s1 - s0);
     api.solid((x0 + x1) / 2, (s0 + s1) / 2, (x1 - x0) / 2, (s1 - s0) / 2);
     const faceX = x0 < 0 ? x1 + .03 : x0 - .03;
+    const dir=x0<0?1:-1;
+    // Continuous plinths, recessed display panes and brass glazing bars.
+    // These are scenery on the solid frontage, not additional shop doors.
+    const bays=Math.max(1,Math.floor((s1-s0)/4.2)), pitch=(s1-s0)/bays;
+    for(let i=0;i<bays;i++){
+      const c=s0+(i+.5)*pitch;
+      k.ibox('satin',0x343b37,faceX+dir*.09,1.64,c,.16,3.15,pitch-.22);
+      k.ibox('gloss',i%3?0x536465:0x4c5550,faceX+dir*.19,1.62,c,.055,2.43,pitch-.57);
+      for(const j of [-1,0,1])k.ibox('metal',0x84755c,faceX+dir*.234,1.65,c+j*(pitch-.56)*.49,.044,2.51,.045);
+      k.ibox('satin',0xd6cbb7,faceX+dir*.13,2,c+pitch*.5,.34,4,.27);
+      k.ibox('satin',0xe8dfce,faceX+dir*.17,3.29,c,.41,.13,pitch);
+    }
     for (let y = 4.5; y < h - 1; y += 3.4) for (let s = s0 + 2.4; s < s1 - 1; s += 3.1) {
       k.ibox('gloss', 0x2f3d4a, faceX, y, s, .08, 1.7, 1.35);
     }
@@ -637,6 +665,11 @@ function buildRegent(api, k) {
   });
   liftBank(k,-24,43.6,Math.PI,1,0x727d7b,'The Deep End');
   api.lift(-24,45.1,-34,63,'Lift · The Deep End');api.lift(-34,63,-24,45.1,'Lift · Foyer');
+  // Model the architrave proud of each glazed bay. The street door falls
+  // between the middle pair; nothing projects into its clear opening.
+  arcade(k.group,'309 Regent Street · moulded stone windows',
+    [40,46,52,58,64,70].map(s=>[-8.63,6.8,-s]),
+    {radius:1.55,rise:1.55,band:.18,depth:.19,colour:0xe6dcc8,yaw:Math.PI/2});
   for (let s = 40; s <= 70; s += 6) {
     k.ibox('satin', 0xf1eade, -8.86, 4.9, s, .14, 3.8, 3.6);
     k.ibox('gloss', 0x33414d, -8.76, 4.5, s, .1, 2.9, 2.5);
@@ -660,6 +693,16 @@ function buildRegent(api, k) {
   k.ibox('satin', 0x8e6236, -15.4, .78, 41.5, 5.4, .12, 1.5);
   for (const dx of [-18.2, -12.6]) k.ibox('satin', 0x8e6236, dx, .39, 41.5, .22, .78, 1.3);
   api.solid(-15.4, 41.5, 2.8, .85);
+  // Rail-and-stile oak panelling and ceiling coffers stop at the wing wall;
+  // the existing centre aisle and opening are unchanged.
+  for(const u of [-20.36,-9.64]){
+    for(const h of [.31,1.15,2.64])k.ibox('satin',0x60452f,u,h,41.55,.09,.11,8.9);
+    for(let d=37.42;d<46;d+=1.15)k.ibox('satin',0xac835b,u,1.51,d,.1,2.26,.072);
+  }
+  for(const d of [38.3,40.5,42.7,44.9]){
+    k.ibox('satin',0xb6a487,-14.92,6.57,d,11.25,.25,.23);
+    k.ibox('satin',0xe4d9c6,-14.92,6.43,d,11.33,.065,.3);
+  }
   sign(k,'FYVIE HALL','Oak panelled hall',-13.6,3.3,46.67,4.4,1.1,Math.PI,'#6c4a2c');
   sign(k,'← THE DEEP END','Café · Lower ground',-17.8,2.4,48.95,3.6,.85,Math.PI,'#2c5c63');
   k.ibox('satin', 0xa9a39a, -18, .56, 58, 3.8, 1.12, 1.1);

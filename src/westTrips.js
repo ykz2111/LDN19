@@ -15,7 +15,8 @@ import {
   roofShellMesh, foliage,
   roundelSign, wordmark, flightBoard, wayfinding, poster, label, board
 } from './westScenery.js';
-import { kioskK8, pitch, cricketSquare, playground, outdoorGym, noticeBoard, fountain, tiltedGlass, airliner } from './westDetails.js';
+import { staffKiosk } from './transportFixtures.js';
+import { pitch, cricketSquare, playground, outdoorGym, noticeBoard, fountain, tiltedGlass, airliner } from './westDetails.js';
 
 // Two west-London sites reached from Wembley Park: the Metropolitan station,
 // park and University of Westminster Harrow Campus at Northwick Park, and
@@ -218,6 +219,11 @@ function northwickPark(scene) {
   k.box(M.stone,-30,7.1,9,18.4,.3,13.4);
   k.box(M.banding,-30,3.25,2.38,18.6,.22,.34);
   fitStation(t);
+  // The rain canopy has a folded fascia, drainage at its ends and a run of
+  // steel ribs above the existing doors, rather than a bare concrete slab.
+  k.ibox('metal',0x515e5c,-30,3.96,-1.13,13.18,.34,.15);
+  for(let i=0;i<9;i++)k.ibox('metal',0x61706e,-35.85+i*1.46,3.71,1.58,.075,.13,5.22);
+  for(const u of [-36.29,-23.71])k.ibox('metal',0x56625e,u,3.94,1.6,.12,.27,5.44);
   // Canopy over the doors, on two posts.
   k.box(M.concrete, -30, 3.9, 1.6, 13, .28, 5.4);
   for (const x of [-35.6, -24.4]) k.icyl('metal', 0x4d5355, x, 1.9, 3.6, .12, 3.8);
@@ -234,7 +240,7 @@ function northwickPark(scene) {
   k.box(M.concrete, -30, 4.6, 12, 17.4, .24, 6.4);
   for (const x of [-37.4, -22.6]) k.icyl('metal', 0x4d5355, x, 2.3, 13.6, .1, 4.6);
   // The listed Grade II K8 is an island-platform object, not a street-side kiosk.
-  kioskK8(k, -27.1, 14.4, Math.PI / 2);
+  staffKiosk(k, -27.1, 14.4);
   // The station canopy stays over the island; the kiosk sits clear of its posts.
   for(const s of [10.1,12.3,14.4])k.ibox('glow',0xfff1cf,-30,4.46,s,15,.06,.17);
   k.ibox('satin', 0xa0141c, -30, .55, 15.2, 16, .9, .2);

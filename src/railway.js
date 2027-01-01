@@ -1,3 +1,5 @@
+import { arcade } from './districtArcades.js';
+
 import { ballast, ceramic, tactile, terrazzo } from './railFinishes.js';
 import {
   tubePosterTextures, tubeBillboardTextures, buskerPitchTexture, newspaperBinTexture
@@ -373,6 +375,13 @@ function jleIsland(k, x, s, i, blueMosaic, screens, billboards) {
 
   // Iconic station-specific architectural geometry!
   if (style === 'westminster') {
+    // Recessed panel joints and the sleeves at the ends of the steel braces
+    // sit on the concourse side, well clear of boarding and screen doors.
+    for(let d=-78;d<=78;d+=6){
+      const u=outerWall-concourseSide*.15;
+      k.ibox('matte',0x383c3d,u,1.6,s+d,.035,3.8,.047);
+      k.ibox('metal',0x788087,x+concourseSide*5.79,1.21,s+d+.5,.43,.47,.12);
+    }
     // Hopkins monumental cross-braced dark steel struts & concrete beam bays
     for (let d = -72; d <= 72; d += 12) {
       k.ibox('metal', 0x323a42, x + concourseSide * 3.2, 3.6, s + d, 6.2, .45, .45);
@@ -407,6 +416,14 @@ function jleIsland(k, x, s, i, blueMosaic, screens, billboards) {
       k.ibox('glow', 0xdcf0ff, x + concourseSide * 2.2, 6.5, s + d + 3, 4.4, .09, 5.2);
     }
   } else {
+    // The London Bridge platform has a restrained metal-lined rhythm; keep
+    // the screen-door gaps untouched and distinguish it from the other bays.
+    if(style==='london-bridge')for(let d=-72;d<=72;d+=6){
+      const u=outerWall-concourseSide*.16;
+      for(const h of [.46,1.15,2.95])k.ibox('metal',0x9ca5a8,u,h,s+d,.035,.038,5.92);
+      k.ibox('metal',0x454e52,u,1.65,s+d-2.95,.05,3.35,.04);
+      k.ibox('satin',0x899295,u-concourseSide*.028,2.82,s+d,.04,.16,5.85);
+    }
     // Waterloo, London Bridge, Canada Water: crisp JLE structural steel arch piers
     for (let d = -72; d <= 72; d += 12) {
       k.ibox('metal', 0x6f7b86, x + concourseSide * 3.8, 3.2, s + d, .55, 6.4, .55);
@@ -525,6 +542,10 @@ function heritage(k) {
     for (let i = 0; i <= 10; i++) { g.beginPath(); g.moveTo(256, 256); g.lineTo(256 + 256 * Math.cos(i * .314), 256 - 256 * Math.sin(i * .314)); g.stroke(); }
   });
   for (const side of [-1, 1]) {
+    // White glazed reveals catch the light around the older flat lunette
+    // panes. Registered to the same spring line; no geometry on the tracks.
+    arcade(k.group,'Fowler vault · glazed lunette reveals',Array.from({length:12},(_,n)=>[side*6.37,1.20,40-n*8]),
+      {radius:1.72,rise:1.72,band:.14,depth:.19,colour:0xe9e3ce,yaw:-side*Math.PI/2});
     track(k, side * 4, -50, 50);
     const direction = board(side > 0 ? '5   Eastbound' : '6   Westbound', 'Circle   /   Hammersmith & City', '#efa627');
     k.ibox('matte', 0x925941, side * 6.8, 1, 0, .4, 4.3, 98);

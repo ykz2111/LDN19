@@ -44,6 +44,14 @@ export function staffKiosk(k, x, s) {
     k.ibox('metal',frame,u,1.14,v,.75,1.71,.045,yaw);
     k.ibox('gloss',0x465e69,u,1.14,v,.68,1.64,.05,yaw);
   }
+  // Raised glazing beads, door hinges and the thin flange below the Mark 1
+  // roof catch light at eye level without filling the three single lights.
+  k.ibox('satin',0xd6d2c8,x,2.24,s,1.015,.035,1.015);
+  for(const dir of [-1,1]){
+    for(const offset of [-.35,.35])k.ibox('metal',frame,x+dir*.465,1.14,s+offset,.025,1.68,.026);
+    k.ibox('metal',frame,x+dir*.35,1.14,s-.468,.026,1.68,.025);
+  }
+  for(const h of [.46,1.86])k.icyl('metal',frame,x-.38,h,s-.478,.021,.12);
   k.irod('metal',frame,x+.32,.94,s-.5,x+.32,1.25,s-.5,.021);
   k.solid(x,s,.48,.5);
 }
