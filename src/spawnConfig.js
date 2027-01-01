@@ -5,9 +5,9 @@ import { DEFAULT_SEASON, normalizeSeasonId } from './seasons.js';
 import { forecasts } from './forecasts.js';
 
 // Offered places, each naming a destination in src/destinations.js. Only
-// street, venue and precinct destinations can begin a visit: an interior needs
-// a door or lift the player has not reached yet.
-export const PLACE_TYPES = Object.freeze(['street', 'venue', 'precinct']);
+// street, venue, precinct and west-site destinations can begin a visit: an
+// interior needs a door or lift the player has not reached yet.
+export const PLACE_TYPES = Object.freeze(['street', 'venue', 'precinct', 'west']);
 
 export const SPAWN_GROUPS = Object.freeze([
   { id: 'wembley', label: 'Wembley Park', places: [
@@ -24,7 +24,7 @@ export const SPAWN_GROUPS = Object.freeze([
     { id: 'street-park', name: 'Regent’s Park · Clarence Gate', note: 'Boating lake · Queen Mary’s Gardens' },
     { id: 'regent-0', name: 'Oxford Circus · Regent Street', note: '309 Regent Street · West End' },
     { id: 'cavendish-0', name: 'Great Portland Street · Cavendish', note: '115 New Cavendish Street' },
-    { id: 'northwick-0', name: 'Northwick Park · Harrow Campus', note: 'Northwick Avenue · The Forum' }
+    { id: 'west-0-0', name: 'Northwick Park · Harrow Campus', note: 'Station · playing fields · campus' }
   ] },
   { id: 'thames', label: 'Thames & Canary Wharf', places: [
     { id: 'river-westminster', name: 'Westminster Bridge', note: 'Big Ben · river walkway' },
@@ -34,7 +34,7 @@ export const SPAWN_GROUPS = Object.freeze([
   { id: 'airport', label: 'Paddington & Heathrow', places: [
     { id: 'paddington-0', name: 'Paddington station', note: 'Praed Street · train shed' },
     { id: 'heathrow-central-0', name: 'Heathrow Central', note: 'Terminals 2 & 3 concourse' },
-    { id: 'heathrow-t5-0', name: 'Heathrow Terminal 5', note: 'Departures · arrivals' }
+    { id: 'west-1-0', name: 'Heathrow Terminal 5', note: 'Departures · arrivals · aircraft' }
   ] }
 ]);
 

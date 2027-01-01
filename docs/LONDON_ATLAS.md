@@ -96,3 +96,8 @@ Walkability is checked by `tools/thames.mjs` (continuous floor, stops, headroom 
 | Canada Water masterplan records, 2018–2023 | Excluded as evidence of built 2019 fabric. Jamaica Road, Moodkee Street and Surrey Quays Road forecourts remain illustrative, as do the West End foreground blocks. |
 
 Use factual relationships only; no licence to reproduce drawings, photographs or recordings is inferred. The NPC manifest documents generation provenance, not independent distribution clearance.
+
+## West London sites · checked 31 December 2026
+
+[Northwick Park, Harrow Campus, Harrow Hall and Heathrow Terminal 5](WEST_LONDON_SITES.md) records the published references used for the west-area rebuild: Northwick Park station (1923/1937, Brent, H18/H19, listed K8 kiosk), the Brent playing-field park (1950 pavilion, no pond), Harrow Campus (redeveloped 1995, not the Kodak works; stop BB routes 182/483/N18; The Street, Gallery West, Harrow Library, Smoke Radio/TV, The Forum), Harrow Hall cluster accommodation and Terminal 5 (six-section roof, 6.5° glazing, frontal building, fountain courtyard and 40 London planes, ground Arrivals, level-3 Departures, zones A–J, security boundary, gates A1–A23, BA/Iberia, Piccadilly line and Heathrow Express). All playable geometry and signs are original procedural work; room plans, dimensions and service frequencies remain estimates.
+

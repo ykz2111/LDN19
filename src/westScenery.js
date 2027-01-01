@@ -220,4 +220,53 @@ export function label(text, {bg = '#132a3d', ink = '#f2f1e8', ratio = 5} = {}) {
   });
 }
 
+/// A framed notice, park board or room directory: a heading and a short list.
+export function board(title, lines = [], {bg = '#1d4b34', ink = '#f3efe3', accent = '#f0c75e', ratio = 1.45} = {}) {
+  return canvasTexture(768, Math.round(768 / ratio), (g, w, h) => {
+    g.fillStyle = bg;
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = accent;
+    g.fillRect(0, 0, w, Math.max(6, h * .028));
+    g.fillRect(36, h * .19, w - 72, 3);
+    fitText(g, title, 36, h * .12, w - 72, Math.round(h * .082), ink, 800, 'left');
+    const rows = Math.max(1, lines.length), top = h * .25, step = (h * .69) / rows;
+    lines.forEach((line, i) => {
+      fitText(g, line, 38, top + step * (i + .42), w - 76,
+        Math.round(Math.min(h * .062, step * .62)), ink, 600, 'left');
+    });
+  });
+}
+
+/// A concourse clock: black bezel, white dial, 10:09 hands and a small label.
+export function clockFace(labelText = '', {bg = '#f6f3ea', ink = '#1d2630', bezel = '#1b2026'} = {}) {
+  return canvasTexture(256, 256, (g, w, h) => {
+    const r = w * .43, cx = w / 2, cy = h / 2;
+    g.fillStyle = bezel;
+    g.beginPath(); g.arc(cx, cy, r + 9, 0, Math.PI * 2); g.fill();
+    g.fillStyle = bg;
+    g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill();
+    for (let i = 0; i < 12; i++) {
+      const a = i * Math.PI / 6;
+      g.strokeStyle = ink;
+      g.lineWidth = i % 3 === 0 ? 6 : 3;
+      g.beginPath();
+      g.moveTo(cx + Math.sin(a) * r * .8, cy - Math.cos(a) * r * .8);
+      g.lineTo(cx + Math.sin(a) * r * .92, cy - Math.cos(a) * r * .92);
+      g.stroke();
+    }
+    g.strokeStyle = ink; g.lineCap = 'round';
+    g.lineWidth = 7;
+    g.beginPath(); g.moveTo(cx, cy);
+    g.lineTo(cx + Math.sin(-Math.PI * 1.2) * r * .46, cy - Math.cos(-Math.PI * 1.2) * r * .46);
+    g.stroke();
+    g.lineWidth = 4;
+    g.beginPath(); g.moveTo(cx, cy);
+    g.lineTo(cx + Math.sin(Math.PI * .1) * r * .7, cy - Math.cos(Math.PI * .1) * r * .7);
+    g.stroke();
+    g.fillStyle = ink; g.beginPath(); g.arc(cx, cy, 6, 0, Math.PI * 2); g.fill();
+    if (labelText) fitText(g, labelText, cx, cy + r * .56, r * 1.15, 19, ink, 700);
+  });
+}
+
 export const SIGNS = {SANS};
+
