@@ -391,6 +391,13 @@ export const APPROACH_BUILDINGS = [
     confidence: 'medium for 2019 form; estimated canopy',
     polygon: [[5098,318],[5124,318],[5124,398],[5098,398]],
     note: 'TfL interchange bus station west of the library; enclosed concourse massing and canopy are illustrative estimates.'
+  },
+  {
+    id: 'southwark-park-pavilion', name: 'Southwark Park Pavilion · Café & Lake Gallery', kind: 'park-pavilion', height: 6.2,
+    sources: ['he-southwark-park-1000838', 'southwark-park-southwark'], status: 'supported',
+    confidence: 'medium–high for park café & gallery facilities; estimated footprint and dimensions',
+    polygon: [[4691,344],[4717,344],[4717,374],[4691,374]],
+    note: 'Representative larch-and-brick lakeside park pavilion housing the park café and Lake Gallery exhibition space; dimensions and layout are estimates.'
   }
 ];
 
@@ -455,7 +462,19 @@ export const APPROACH_PATHS = [
     id: 'southwark-park-loop', name: 'Southwark Park · garden loop', kind: 'path', width: 5,
     points: [[4626,338],[4656,350],[4656,382],[4626,372],[4626,338]],
     sources: ['he-southwark-park-1000838'], estimated: true,
-    note: 'Estimated short garden loop; wider park, lake and galleries lie outside the expanded block.'
+    note: 'Estimated garden loop inside Jamaica Road gates linking to the bandstand lawn and lakeside pavilion.'
+  },
+  {
+    id: 'southwark-park-bandstand-walk', name: 'Southwark Park · bandstand & Ada Salter walk', kind: 'path', width: 4.5,
+    points: [[4626,372],[4604,398],[4626,418],[4656,382]],
+    sources: ['he-southwark-park-1000838', 'southwark-park-southwark'], estimated: true,
+    note: 'Estimated park walk framing the 1884 octagonal bandstand and Ada Salter flower beds.'
+  },
+  {
+    id: 'southwark-park-pavilion-walk', name: 'Southwark Park · lakeside pavilion terrace', kind: 'forecourt', width: 4.8,
+    points: [[4656,350],[4684,356],[4684,388],[4656,382]],
+    sources: ['he-southwark-park-1000838', 'southwark-park-southwark'], estimated: true,
+    note: 'Estimated paved terrace serving the Southwark Park Café, Lake Gallery and boating lake.'
   },
   {
     id: 'canada-water-library-plaza', name: 'Canada Water Library plaza', kind: 'plaza', width: 7,
@@ -513,7 +532,15 @@ export const APPROACH_STOPS = [
   },
   {
     id: 'southwark-park', name: 'Southwark Park · north gardens (est. path)', at: [4641,344], yaw: 1.19,
-    sources: ['he-southwark-park-1000838', 'southwark-park-southwark'], note: 'Registered Grade II park; short estimated path inside the Jamaica Road gates.'
+    sources: ['he-southwark-park-1000838', 'southwark-park-southwark'], note: 'Registered Grade II park; estimated path inside the Jamaica Road gates.'
+  },
+  {
+    id: 'southwark-bandstand', name: 'Southwark Park · 1884 Bandstand & Ada Salter Garden', at: [4604,398], yaw: 1.85,
+    sources: ['he-southwark-park-1000838', 'southwark-park-southwark'], note: 'Victorian octagonal iron-and-timber bandstand and formal flower beds; estimated placement.'
+  },
+  {
+    id: 'southwark-pavilion', name: 'Southwark Park Pavilion · Café & Lake Gallery', at: [4684,358], yaw: -1.57,
+    sources: ['he-southwark-park-1000838', 'southwark-park-southwark'], note: 'Representative park café, gallery interior and lakeside terrace.'
   },
   {
     id: 'canada-water-library', name: 'Canada Water Library', at: [5173,376], yaw: 0.351,
@@ -587,6 +614,12 @@ export const RIVER_DOORS = [
     address: '197 Piccadilly · Representative nave · Estimated layout',
     at: [-872,-847], radius: 2.4,
     sources: ['he-st-james-piccadilly-1226621', 'sjp-history']
+  },
+  {
+    id: 'southwark-park-pavilion', label: 'Southwark Park Pavilion · Café & Gallery',
+    address: 'Southwark Park · Representative café & gallery · Estimated layout',
+    at: [4686,358], radius: 2.6,
+    sources: ['he-southwark-park-1000838', 'southwark-park-southwark']
   }
 ].map(door => {
   const x = -11000 - door.at[0], s = 6800 + door.at[1];
@@ -612,10 +645,11 @@ export const APPROACH_SPACES = [
   },
   {
     id: 'southwark-park', kind: 'park', name: 'Southwark Park',
-    plane: { centre: [4650,344], w: 220, d: 150, colour: 0x567a49 },
-    trees: [[4560,286],[4590,300],[4680,286],[4712,300],[4555,330],[4562,372],[4700,330],[4715,372],[4678,392],[4580,392]],
+    plane: { centre: [4648,358], w: 256, d: 196, colour: 0x567a49 },
+    lake: { centre: [4714,412], rx: 30, rz: 20, colour: 0x386676 },
+    trees: [[4560,286],[4590,300],[4680,286],[4712,300],[4555,330],[4562,372],[4732,350],[4735,384],[4668,434],[4568,430]],
     railing: { from: [4500,258], to: [4740,258], gap: [4618,4632] },
-    sources: ['he-southwark-park-1000838', 'southwark-park-southwark'], note: 'Registered Grade II park; only the north-garden loop is walkable, with illustrative lawn and tree placement.'
+    sources: ['he-southwark-park-1000838', 'southwark-park-southwark'], note: 'Registered Grade II park; north gardens, 1884 bandstand, Ada Salter flower beds, pavilion and boating lake are illustrative estimates.'
   },
   {
     id: 'canada-water-basin', kind: 'water', name: 'Canada Water basin',

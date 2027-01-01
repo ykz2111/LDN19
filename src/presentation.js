@@ -10,7 +10,7 @@ export function presentation(scene) {
   dialog.setAttribute('aria-labelledby','presentation-heading');
   dialog.innerHTML=`
     <form method="dialog">
-      <header><div><small>LONDON &nbsp; / &nbsp; PAUSED</small><h2 id="presentation-heading">World settings</h2></div></header>
+      <header><div><h2 id="presentation-heading">World settings</h2></div></header>
       <div class="tuesday-entry"><div><strong>An ordinary Tuesday</strong><span>Build a personal, editable student day.</span></div></div>
       <fieldset class="conditions"><legend>Conditions</legend></fieldset>
       <fieldset><legend>Wembley Stadium</legend>

@@ -21,15 +21,23 @@ export function roomKit(spec, surfaces) {
   const transform = new THREE.Matrix4(), normal = new THREE.Matrix3();
   const white = 0xf6f5f0, dark = 0x26272b;
 
-  function finish(color, roughness, metalness = 0, source = null) {
-    const m = source ? source.clone() : new THREE.MeshStandardMaterial();
+  function finish(color, roughness, metalness = 0, source = null, extra = {}) {
+    const role = metalness ? 'metal' : roughness >= .9 ? 'fabric' : roughness <= .3 ? 'gloss' : 'paint';
+    const phys = role === 'fabric' || role === 'metal' || role === 'gloss';
+    const m = source ? source.clone() : (phys ? new THREE.MeshPhysicalMaterial() : new THREE.MeshStandardMaterial());
     m.color.set(color);
     m.roughness = roughness;
     m.metalness = metalness;
-    m.envMapIntensity = metalness ? .95 : .39;
+    m.envMapIntensity = metalness ? .98 : .39;
     if (m.normalMap) m.normalScale.setScalar(.32);
     m.vertexColors = true;
-    m.userData.roomFinish = metalness ? 'metal' : roughness >= .9 ? 'fabric' : roughness <= .3 ? 'gloss' : 'paint';
+    if (!source && phys) {
+      if (role === 'fabric') { m.sheen = .65; m.sheenRoughness = .72; }
+      else if (role === 'metal') { m.anisotropy = metalness < .75 ? .45 : .15; }
+      else if (role === 'gloss') { m.clearcoat = .55; m.clearcoatRoughness = .16; }
+    }
+    Object.assign(m, extra);
+    m.userData.roomFinish = role;
     return m;
   }
   const S = surfaces.materials;

@@ -1,67 +1,155 @@
 /* A pocket till in the same enamel and signal colours as the street signs. */
 #hud .shopping-toggle {
-  position:absolute; top:calc(var(--top) + 56px); right:var(--right);
-  width:48px; height:48px; border-radius:9px; background-color:var(--glass); z-index:11;
+  position: absolute;
+  top: calc(var(--top) + 56px);
+  right: var(--right);
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background-color: var(--glass);
+  z-index: 11;
 }
-#hud .shopping-toggle:is([data-mode=shopping-basket],[data-mode=refrigerator]) {background-color:#126d65;border-color:#94ead9}
+#hud .shopping-toggle:is([data-mode="shopping-basket"], [data-mode="refrigerator"]) {
+  background-color: var(--emerald);
+  border-color: #94ead9;
+}
 #hud .shopping-toggle[data-count]:not([data-count="0"])::after {
-  content:attr(data-count); position:absolute; bottom:-5px; right:-5px;
-  min-width:19px; padding:0 2px; border:2px solid var(--ink); border-radius:12px;
-  font:800 12px/19px var(--face); background:var(--signal); color:var(--ink);
+  content: attr(data-count);
+  position: absolute;
+  bottom: -5px;
+  right: -5px;
+  min-width: 19px;
+  padding: 0 3px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  font: 700 11.5px/18px var(--face);
+  background: var(--signal);
+  color: var(--ink);
 }
-#hud:has(.local-map-toggle.indoors) .shopping-toggle {top:calc(var(--top) + 112px)}
-@media (max-width:600px) and (orientation:portrait) {
-  #hud .shopping-toggle {top:calc(var(--top) + 108px);width:46px;height:46px}
-  #hud:has(.local-map-toggle.indoors) .shopping-toggle {top:calc(var(--top) + 162px)}
+#hud:has(.local-map-toggle.indoors) .shopping-toggle { top: calc(var(--top) + 112px); }
+@media (max-width: 600px) and (orientation: portrait) {
+  #hud .shopping-toggle { top: calc(var(--top) + 108px); width: 46px; height: 46px; }
+  #hud:has(.local-map-toggle.indoors) .shopping-toggle { top: calc(var(--top) + 162px); }
 }
-@media (max-height:560px) and (orientation:landscape) {
-  #hud:has(.local-map-toggle.indoors) .shopping-toggle {top:calc(var(--top) + 56px);right:calc(var(--right) + 56px)}
+@media (max-height: 560px) and (orientation: landscape) {
+  #hud:has(.local-map-toggle.indoors) .shopping-toggle { top: calc(var(--top) + 56px); right: calc(var(--right) + 56px); }
 }
 .shopping-menu {
-  --mint:#95ebd3; margin:auto; padding:0; color:var(--paper); background:var(--ink);
-  border:1px solid var(--line); border-radius:13px; box-shadow:0 12px 40px #02091170;
-  width:min(440px,100vw - var(--left) - var(--right));
-  height:min(635px,100dvh - var(--top) - var(--base)); overflow:hidden;
-  font:600 14px/1.3 var(--face);font-variant-numeric:tabular-nums;touch-action:pan-y;
+  --mint: #95ebd3;
+  margin: auto;
+  padding: 0;
+  color: var(--paper);
+  background: var(--ink-elevated);
+  border: none;
+  border-radius: 16px;
+  box-shadow: var(--modal-shadow);
+  width: min(440px, 100vw - var(--left) - var(--right));
+  height: min(635px, 100dvh - var(--top) - var(--base));
+  overflow: hidden;
+  font: 600 14px/1.35 var(--face);
+  font-variant-numeric: tabular-nums;
+  touch-action: pan-y;
 }
-.shopping-menu[open] {display:grid;grid-template-rows:auto auto minmax(0,1fr) auto}
-.shopping-menu::backdrop {background:#06101ac9}
-.shopping-menu [hidden] {display:none!important}
-.shopping-menu header,.shopping-menu footer,.stock-line,.shopping-totals,.stock-destinations,.stock-destinations div {display:flex;align-items:center;gap:7px}
-.shopping-menu header,.shopping-menu footer {padding:14px 16px}
-.shopping-menu header>div,.stock-line>div,.shopping-menu footer>div {flex:1;min-width:0;overflow-wrap:anywhere}
-.shopping-menu small,.shopping-menu h3 {font-weight:800;letter-spacing:1.45px;font-size:10px;color:var(--signal);text-transform:uppercase}
-.shopping-menu h2 {font-size:clamp(17px,4.6vw,22px);line-height:1.15;margin-top:3px}
-.shopping-totals {justify-content:space-between;padding:9px 16px;background:#1a303d;font-size:13px;color:var(--mist)}
-.shopping-totals b {color:var(--paper);margin-left:3px}
-.shopping-totals span:first-child b {color:var(--mint)}
-.shopping-list {min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#658094 transparent;padding:0 14px 12px}
-.shopping-menu h3 {margin:16px 0 2px}
-.stock-line {padding:9px 0;border-bottom:1px solid var(--line)}
-.stock-line i {width:23px;height:23px;background:var(--mist);mask:var(--food-icon) center/contain no-repeat;-webkit-mask:var(--food-icon) center/contain no-repeat;flex:none;margin-right:3px}
-.stock-line.in-basket i {background:var(--mint)}
-.stock-line strong {display:block;font-weight:700}
-.stock-line span,.shopping-menu p {display:block;color:var(--mist);font-size:12px;margin-top:2px}
-.stock-line b {width:2ch;text-align:center}
-.stock-action {cursor:pointer;flex:none;width:44px;height:44px;border:1px solid var(--line);border-radius:7px;background:var(--row) center/21px no-repeat;touch-action:manipulation}
-.stock-action:focus-visible {outline:3px solid var(--signal);outline-offset:-3px}
-.stock-action:disabled {opacity:.36;cursor:default}
-.stock-action:enabled:active {transform:scale(.94)}
-.stock-line .stock-action:last-child:enabled,.shopping-menu footer button:enabled {background-color:#126d65}
-.stock-destinations {margin:14px 0 6px;gap:10px;justify-content:space-around}
-.stock-destinations div {font-size:12px;line-height:1.15}
-.shopping-menu footer {border-top:1px dashed #88a6b766;background:#0a1723}
-.shopping-menu footer strong {font-size:16px}
-.shopping-menu footer button {width:60px;height:48px;background-size:24px}
-@media (hover:hover) {.stock-action:enabled:hover {border-color:var(--signal)}}
-@media (max-width:365px) {
-  .stock-line {gap:4px} .stock-line i {width:18px;height:18px;margin:0}
-  .shopping-list {padding-inline:9px} .shopping-menu header,.shopping-menu footer {padding:10px}
-  .shopping-menu {font-size:13px} .stock-line span {font-size:11px}
+.shopping-menu[open] { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; }
+.shopping-menu::backdrop {
+  background: rgba(5, 13, 22, 0.78);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
-@media (max-height:480px) {
-  .shopping-menu {width:min(560px,100vw - var(--left) - var(--right))}
-  .shopping-menu header,.shopping-menu footer {padding:6px 12px}
-  .shopping-menu h2 {font-size:16px} .shopping-menu small {display:none}
-  .shopping-totals,.stock-line {padding-block:5px}
+.shopping-menu [hidden] { display: none !important; }
+.shopping-menu header, .shopping-menu footer, .stock-line, .shopping-totals, .stock-destinations, .stock-destinations div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.shopping-menu header, .shopping-menu footer { padding: 14px 16px; }
+.shopping-menu header > div, .stock-line > div, .shopping-menu footer > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.shopping-menu h3 {
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  font-size: 10.5px;
+  color: var(--signal);
+  text-transform: uppercase;
+  margin: 16px 0 4px;
+}
+.shopping-menu h2 {
+  font-family: var(--serif);
+  font-size: clamp(20px, 4.8vw, 26px);
+  font-weight: 700;
+  line-height: 1.12;
+}
+.shopping-totals {
+  justify-content: space-between;
+  padding: 9px 16px;
+  background: #132739;
+  border-block: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--mist);
+}
+.shopping-totals b { color: var(--paper); margin-left: 4px; }
+.shopping-totals span:first-child b { color: var(--mint); }
+.shopping-list {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: #4f6c82 transparent;
+  padding: 0 16px 14px;
+}
+.stock-line { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.stock-line i {
+  width: 23px;
+  height: 23px;
+  background: var(--mist);
+  mask: var(--food-icon) center/contain no-repeat;
+  -webkit-mask: var(--food-icon) center/contain no-repeat;
+  flex: none;
+  margin-right: 3px;
+}
+.stock-line.in-basket i { background: var(--mint); }
+.stock-line strong { display: block; font-weight: 600; }
+.stock-line span, .shopping-menu p { display: block; color: var(--mist); font-size: 12px; margin-top: 2px; }
+.stock-line b { width: 2ch; text-align: center; }
+.stock-action {
+  cursor: pointer;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--row) center/20px no-repeat;
+  touch-action: manipulation;
+}
+.stock-action:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+.stock-action:disabled { opacity: 0.36; cursor: default; }
+.stock-action:enabled:active { transform: scale(0.94); }
+.stock-line .stock-action:last-child:enabled, .shopping-menu footer button:enabled {
+  background-color: var(--emerald);
+  border-color: rgba(148, 234, 217, 0.35);
+}
+.stock-destinations { margin: 14px 0 6px; gap: 10px; justify-content: space-around; }
+.stock-destinations div { font-size: 12px; line-height: 1.15; }
+.shopping-menu footer { border-top: 1px solid var(--line); background: #0b1825; }
+.shopping-menu footer strong { font-size: 16px; }
+.shopping-menu footer button { width: 60px; height: 48px; background-size: 23px; }
+@media (hover: hover) { .stock-action:enabled:hover { border-color: var(--signal); } }
+@media (max-width: 365px) {
+  .stock-line { gap: 4px; }
+  .stock-line i { width: 18px; height: 18px; margin: 0; }
+  .shopping-list { padding-inline: 10px; }
+  .shopping-menu header, .shopping-menu footer { padding: 10px; }
+  .shopping-menu { font-size: 13px; }
+  .stock-line span { font-size: 11px; }
+}
+@media (max-height: 480px) {
+  .shopping-menu { width: min(560px, 100vw - var(--left) - var(--right)); }
+  .shopping-menu header, .shopping-menu footer { padding: 6px 12px; }
+  .shopping-menu h2 { font-size: 18px; }
+  .shopping-sub { display: none; }
+  .shopping-totals, .stock-line { padding-block: 5px; }
 }

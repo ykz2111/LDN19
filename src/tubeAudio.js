@@ -8,11 +8,12 @@ export const MUSIC_CHANNELS = [
   { id: 'lofi', label: 'Jubilee Lo-Fi', desc: 'Warm Rhodes chords & gentle commuter groove', sound: 'tube-lofi' },
   { id: 'jazz', label: 'London Jazz', desc: 'Walking bass & late-evening piano voicings', sound: 'tube-jazz' },
   { id: 'acoustic', label: 'West End Acoustic', desc: 'Fingerpicked acoustic guitar melodies', sound: 'tube-acoustic' },
+  { id: 'ambient', label: 'Thames Ambient', desc: 'Warm synth pads & slow night-travel arpeggio', sound: 'tube-ambient' },
   { id: 'quiet', label: 'Quiet Car', desc: 'No lounge music — rails, traction & announcements', sound: null },
 ];
 
 const LOOP_ID = 'tubeMusic';
-const BUSKER_BY_STYLE = { guitar: 'busker-guitar', violin: 'busker-violin', sax: 'busker-sax', keys: 'busker-keys' };
+const BUSKER_BY_STYLE = { guitar: 'busker-guitar', violin: 'busker-violin', sax: 'busker-sax', keys: 'busker-keys', handpan: 'busker-handpan', harp: 'busker-harp', beatbox: 'busker-beatbox' };
 let activeKey = null;
 
 export function updateTubeAudio(dt, { active, channel, buskerStyle, buskerPosition, buskerProximity }) {

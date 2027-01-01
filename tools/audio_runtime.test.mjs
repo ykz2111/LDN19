@@ -169,8 +169,8 @@ assert.equal(radio.radioStation().id, 'outlet');
 radio.radioPlayback(null);
 radio.radioPlayback('outlet', 'shop-A');
 assert.equal(radio.radioStation().id, 'travel');
-const order = Array.from({ length: 7 }, () => radio.radioCycle().id);
-assert.deepEqual(order, ['chill', 'ldn19', 'raffles', 'boxpark', 'market', 'outlet', 'travel']);
+const order = Array.from({ length: radio.RADIO_STATIONS.length }, () => radio.radioCycle().id);
+assert.deepEqual(order, ['chill', 'bbc1', 'bbc4', 'capital', 'ldn19', 'raffles', 'boxpark', 'market', 'outlet', 'travel']);
 const stationRequest = radio.radioStation();
 const pendingCount = ctx.sources.length;
 radio.radioPlayback(null);
@@ -187,13 +187,13 @@ chatter.update(8, { ...area, menuOpen: true });
 await setImmediate(); assert.deepEqual(heard, []);
 chatter.update(6, area);
 await setImmediate(); assert.deepEqual(heard, [lines[0].speaker]);
-assert.equal(audio.busGain('radio'), .9 * .4);
-ctx.advance(10.2); chatter.update(.1, area); await setImmediate();
+assert.equal(audio.busGain('radio'), .4);
+ctx.advance(10.4); chatter.update(.1, area); await setImmediate();
 assert.deepEqual(heard, lines.map(l => l.speaker));
 await audio.playPA(['gap']);
 assert.equal(chatter.playing, false);
 assert.ok(audio.busGain('music') < .5);
-audio.silencePA(); assert.equal(audio.busGain('music'), .85);
+audio.silencePA(); assert.equal(audio.busGain('music'), .9);
 chatter.dispose();
 
 // Chatter uses a seeded draw and will not replay one of the five most recent
@@ -217,6 +217,16 @@ contextualChat.update(0,{zone:'boxpark',anchor:{x:1,y:1.6,z:2},evening:false});
 assert.equal(contextualChat.run,null,'night-time dialogue should not play during the day');
 contextualChat.update(0,{zone:'boxpark',anchor:{x:1,y:1.6,z:2},evening:true});
 assert.equal(contextualChat.run?.exchangeId,'boxpark');
+contextualChat.stop();contextualChat.cooldown=0;
+const sourcesBeforeRevisit=ctx.sources.length;
+const revisitCaptions=[];
+contextualChat.onCaption=cue=>revisitCaptions.push(cue.text);
+contextualChat.update(0,area);
+await setImmediate();
+assert.equal(contextualChat.run?.exchangeId,'boxpark-b');
+assert.equal(revisitCaptions.length,1);
+assert.notEqual(revisitCaptions[0],lines[0].text);
+assert.equal(ctx.sources.length,sourcesBeforeRevisit,'alternate captions must not replay the original recording');
 contextualChat.stop();contextualChat.cooldown=0;
 contextualChat.update(0,{zone:'thames',anchor:{x:1,y:1.6,z:2},evening:false,weather:{wet:true}});
 assert.equal(contextualChat.run,null,'morning river dialogue should be suppressed in wet weather');
@@ -296,29 +306,21 @@ audio.sound('click'); await setImmediate(); assert.equal(clickCount(ctx), 0);
 document.hidden = false; document.dispatchEvent(new Event('visibilitychange'));
 assert.equal(ctx.state, 'running');
 audio.sound('click'); await setImmediate(); assert.equal(clickCount(ctx), 1);
-// Seasonal chimes are synthesized into the shared sfx bus and must not depend
-// on a recorded asset. Entries without a src are ignored rather than fetched.
-const phraseFrom = ctx.oscillators.length;
+// Seasonal cues play recorded assets on the shared sfx bus and do not start
+// while the player is indoors. Entries without a src are ignored.
+const cueCount = () => ctx.sources.filter(s => s.buffer?.src?.includes('/sfx/seasonal/')).length;
+const cuesBefore = cueCount();
 const season = createSeasonalAudio('autumn');
 season.select('christmas');
-const notes = ctx.oscillators.slice(phraseFrom);
-assert.equal(notes.length, 5, 'Christmas phrase should schedule five notes');
-const phraseBus = notes[0].outputs[0].outputs[0];
-assert.ok(phraseBus);
-for (const [i, osc] of notes.entries()) {
-  const gain = osc.outputs[0];
-  assert.equal(osc.type, 'sine');
-  assert.equal(gain.outputs[0], phraseBus);
-  assert.ok(Math.abs(osc.startTime - notes[0].startTime - i * .19) < 1e-6);
-  assert.ok(osc.startTime < gain.gain.fadeEnd && gain.gain.fadeEnd < osc.stopTime);
-  osc.onended();
-  assert.deepEqual(osc.outputs, []);
-  assert.deepEqual(gain.outputs, []);
-}
+await setImmediate(); await setImmediate();
+assert.ok(ctx.sources.some(s => s.buffer.src === audio.SOUNDS['seasonal-christmas'].src));
+assert.equal(cueCount(), cuesBefore + 1, 'Season change should play one recorded cue');
 season.update(28, false);
-assert.equal(ctx.oscillators.length, phraseFrom + 5, 'No indoor repeat');
+await setImmediate(); await setImmediate();
+assert.equal(cueCount(), cuesBefore + 1, 'No indoor repeat');
 season.update(28, true);
-assert.equal(ctx.oscillators.length, phraseFrom + 10, 'Outdoor repeat');
+await setImmediate(); await setImmediate();
+assert.equal(cueCount(), cuesBefore + 2, 'Outdoor repeat');
 season.dispose();
 const beforeInvalid = requests.length;
 audio.soundNow(null); audio.soundNow({});

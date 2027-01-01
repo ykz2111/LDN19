@@ -6,6 +6,8 @@ export function interiorShell(S, spec, ceilingTint) {
   const timber = spec.floor === 'wood-floor';
   const floorSource = (timber ? S['wood-floor'] : S['honed-stone']) || S[spec.floor] || S.granite;
   function surface(source, color, roughness, normal, envMapIntensity, role) {
+    // Standard shading keeps the interior shell at one BRDF. Clearcoat here
+    // added a second specular lobe to every wall, floor and ceiling pixel.
     const mat = new THREE.MeshStandardMaterial({
       color, roughness, envMapIntensity, dithering: true,
       map: source?.map ?? null, normalMap: source?.normalMap ?? null,
@@ -16,7 +18,7 @@ export function interiorShell(S, spec, ceilingTint) {
     return mat;
   }
   return {
-    floor: surface(floorSource,spec.floorTint,timber ? .55 : .44,timber ? .38 : .32,.82,'floor'),
+    floor: surface(floorSource,spec.floorTint,timber ? .55 : .44,timber ? .38 : .32,.86,'floor'),
     wall: surface(S.render,spec.wall,.96,.18,.38,'paint'),
     ceiling: surface(null,ceilingTint,.94,0,.24,'paint')
   };

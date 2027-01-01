@@ -319,14 +319,69 @@ export function buildPublicRoom(id,surfaces,spec){
     for(const x of [-5,5])for(const s of spec.escalators?[7,33]:[6,11]){
       table(k,x,s,2);seat(k,x,s+1.3);k.solid(x,s+1.3,.6,.7);
     }
+    if(spec.lift?.group==='outlet'){
+      // Cabana Unit 67a storefront portal on the left rear terrace & open-air wayfinding
+      const cx=-9.2, cs=37.8;
+      for(const side of [-1,1]){
+        k.ibox('matte',0x13263a,cx+side*2.1,1.9,cs,.38,3.8,.32);
+        k.ibox('glow',0xffd23f,cx+side*1.75,1.8,cs-.14,.14,2.5,.04);
+      }
+      k.ibox('matte',0x111c2b,cx,3.85,cs,4.6,.46,.34);
+      plaque(k,'CABANA · RIO STREET FOOD · UNIT 67A',cx,4.45,cs-.1,5.2,0,'#45a6dd');
+      plaque(k,'LEVEL 2 TERRACE · LIFTS & ESCALATORS TO L4 CINEMA ↑',0,4.2,10.5,8.4,0,'#ffd33b');
+      // Open-air terrace glass balustrade along the Boulevard overlook
+      k.ibox('metal',0x2c343c,0,1.08,d-.35,w-4,.08,.08);
+      for(let rx=-12;rx<=12;rx+=4)k.ibox('metal',0x2c343c,rx,.54,d-.35,.07,1.08,.07);
+    }
+  }else if(spec.kind==='cabana-terrace'){
+    // Cabana Rio Street Food (Unit 67a, July/Dec 2019 LDO directory & June 2019 terrace photo):
+    // Churrasco rotisserie grill & Rio tile bar on the right, colourful distressed-timber booths
+    // on the left, hanging tropical festoon lights & Boulevard terrace balcony ahead.
+    const rioBlue=0x1e7fb0, marigold=0xe8a829, teak=0x8e5d38, charcoal=0x222830;
+    // Right-hand Brasilian barbecue pass & tiled bar (clear of central x=0 spine)
+    k.ibox('satin',rioBlue,6.8,.54,11.5,2.2,1.08,9.2);k.solid(6.8,11.5,1.25,4.75);
+    k.ibox('satin',teak,6.8,1.12,11.5,2.4,.08,9.4);
+    // Copper churrasco rotisserie hood & glowing charcoal bed behind the pass
+    k.ibox('metal',0xb56d3b,8.8,2.65,12.2,1.9,1.15,5.4);
+    k.ibox('glow',0xff8638,9.1,1.18,12.2,.85,.22,4.2);
+    k.ibox('matte',charcoal,9.2,.56,12.2,1.5,1.12,5.6);k.solid(9.2,12.2,.85,2.9);
+    for(const bs of [7.8,9.6,11.4,13.2,15.0]){
+      k.icyl('metal',0x2e353d,5.15,.38,bs,.06,.76);
+      k.icyl('fabric',marigold,5.15,.78,bs,.21,.09);
+      k.solid(5.15,bs,.28,.28);
+    }
+    plaque(k,'CABANA · BRASILIAN BARBECUE · UNIT 67A',6.6,3.35,11.5,7.2,-Math.PI/2,'#45a6dd');
+    // Left-hand colourful Rio street-food dining booths
+    for(const [i,bs] of [6.2,10.6,15.0].entries()){
+      const seatCol=i%2?rioBlue:0xc94f38;
+      table(k,-6.4,bs,2.3);
+      for(const dir of [-1,1]){
+        k.ibox('fabric',seatCol,-6.4,.46,bs+dir*1.18,2.3,.48,.58);
+        k.ibox('fabric',marigold,-6.4,.92,bs+dir*1.42,2.3,.52,.14);
+      }
+      k.solid(-6.4,bs,1.35,1.65);
+    }
+    // Covered Boulevard Terrace overlook along rear glazed wall (s = 17.6..19.6)
+    k.ibox('metal',charcoal,0,1.08,19.4,18,.08,.08);
+    for(let tx=-8;tx<=8;tx+=2)k.ibox('metal',charcoal,tx,.54,19.4,.07,1.08,.07);
+    for(const wx of [-6,0,6])k.ibox('glow',0xd9ebf4,wx,2.2,19.76,5.4,3.4,.06);
+    plaque(k,'BOULEVARD TERRACE OVERLOOK · EST. LAYOUT',0,3.82,19.55,8.2,0,'#ffd23f');
+    plant(k,-9.4,3.6,1.15);plant(k,9.4,3.6,1.15);plant(k,-9.4,17.8,1.2);
+    for(const ls of [5.5,10.5,15.5]){
+      ceilingLight(k,0,ls,h-.18,4.6,.18);
+      for(const lx of [-3.6,3.6])k.iball('glow',0xffdc96,lx,h-.55,ls,.26,.32,.26);
+    }
   }else if(spec.kind==='foyer'){
     for(const x of [-w*.3,w*.3]){
       counter(k,x,d-5);
-      plaque(k,'BOX OFFICE · REFRESHMENTS',x,2.8,d-3.5,7);
+      plaque(k,x<0?'BOX OFFICE · ACCESSIBLE TICKETS':'MERCHANDISE & REFRESHMENTS',x,2.8,d-3.5,7);
     }
     for(const x of [-5,5])for(const s of [6,11]){
       table(k,x,s,2);seat(k,x,s+1.3);k.solid(x,s+1.3,.6,.7);
     }
+    // Step-free auditorium & accessible viewing bay directory + acoustic ceiling baffles
+    plaque(k,'STEP-FREE LIFT TO AUDITORIUM & ACCESSIBLE VIEWING BAYS',0,3.85,d-.35,10.5,0,'#5bb4e5');
+    for(let bx=-14;bx<=14;bx+=3.5)k.ibox('satin',0x323942,bx,h-.25,d/2,.16,.38,d-3);
   }else if(spec.kind==='shops'){
     const labels=['FASHION','BOOKS','GIFTS','HOME','SHOES'];
     for(const side of [-1,1])for(let i=0;i<5;i++){
@@ -337,6 +392,10 @@ export function buildPublicRoom(id,surfaces,spec){
       for(let j=-1;j<=1;j++)k.ibox('satin',[0x9b6949,0x568378,0xd1bd85][(i+j+3)%3],x-side*1.7,.85,s+j*1.2,.35,1.4,.65);
       plaque(k,labels[i],x-side*2.1,3.65,s,4.8,side>0?-Math.PI/2:Math.PI/2);
     }
+    // Open-air retail street canopy beams & multi-level wayfinding totem (off central aisle)
+    for(let rs=8;rs<=38;rs+=6)k.ibox('metal',0x343d46,0,h-.32,rs,w-1.2,.24,.22);
+    k.ibox('matte',0x182028,-3.8,1.55,8.5,.95,3.1,.32);k.solid(-3.8,8.5,.58,.26);
+    plaque(k,'L1 GALLERY · L2 CABANA & DINING · L4 CINEMA',-3.8,2.45,8.3,2.8,0,'#ffd33b');
     plaque(k,'LIFTS · STEP-FREE TO EVERY LEVEL',0,3.8,7.5,6);
   }else if(spec.kind==='arena'||spec.kind==='cinema'){
     const cinema=spec.kind==='cinema';
@@ -368,8 +427,39 @@ export function buildPublicRoom(id,surfaces,spec){
       plaque(k,'CINEMA · NO FILM PLAYING',0,3.5,d-8.2,10);
       plaque(k,'AUDITORIUM · ESTIMATED LAYOUT',0,2.6,4.1,7);
     }else{
+      // Step-free accessible wheelchair viewing bays at the front of both lower tiers
+      // (x = ±7.2, s = 12.6), keeping central aisle |x| < 2.25 and lateral gangways clear.
+      for(const side of [-1,1]){
+        const ax=side*7.2, as=12.6;
+        k.ibox('satin',0x2c4a63,ax,.03,as,6.4,.06,2.3);
+        // Front glazed safety rail & companion seating
+        k.ibox('metal',0x7d8892,ax,.92,as+1.12,6.4,.06,.06);
+        k.ibox('gloss',0x56768c,ax,.48,as+1.12,6.2,.82,.04);
+        k.solid(ax,as+1.12,3.25,.16);
+        seat(k,ax-side*2.1,as-.35,0,true);
+        k.solid(ax-side*2.1,as-.35,.45,.45);
+        plaque(k,'ACCESSIBLE VIEWING BAY · STEP-FREE',ax,1.35,as+1.14,4.4,Math.PI,'#4aa3df');
+        // Outer tier circulation gangway markers, handrails & illuminated vomitory portals
+        const gx=side*27.5;
+        k.irod('metal',0x7d868c,gx,.95,14,gx,.95,50,.032);
+        for(const [bi,bs] of [18,30,42].entries()){
+          k.ibox('matte',0x1c2229,side*(w/2-.18),2.2,bs,.24,3.4,2.6);
+          k.ibox('glow',0xffd596,side*(w/2-.32),3.75,bs,.08,.12,2.1);
+          plaque(k,`BLOCK ${side<0?'A':'B'}${bi+1} · TIER PORTAL`,side*(w/2-.35),3.25,bs,2.6,side>0?-Math.PI/2:Math.PI/2,'#e5a93c');
+        }
+      }
+      // Concert rigging: line-array PA clusters, lighting spots & stage wedges
       for(const x of [-16,16])k.ibox('metal',0x272d32,x,9,d-10,.5,18,.5);
       k.ibox('metal',0x272d32,0,18,d-10,32,.5,.5);
+      for(const side of [-1,1]){
+        for(let boxIdx=0;boxIdx<6;boxIdx++){
+          k.ibox('matte',0x15181d,side*13.5,16.4-boxIdx*.52,d-10.2,1.35,.46,.95);
+        }
+      }
+      for(let lx=-12;lx<=12;lx+=4){
+        k.icyl('metal',0x232830,lx,17.55,d-10,.18,.44);
+        k.icyl('glow',0xffe6b3,lx,17.31,d-10,.15,.05);
+      }
       plaque(k,'THE SSE ARENA, WEMBLEY',0,10,d-.3,24);
       for(let s=10;s<d;s+=10)k.ibox('matte',0xbcbab1,0,h-.6,s,w,.8,.6);
     }
@@ -564,6 +654,102 @@ export function buildPublicRoom(id,surfaces,spec){
     }
     plaque(k,'ST JAMES’S CHURCH · PICCADILLY · 1684',0,9.1,31.7,9,0,'#8a6c50');
     for(const s of [6,13,20,27])ceilingLight(k,0,s,h-.2,3,.2);
+  }else if(spec.kind==='park-pavilion'){
+    // Left wing: Southwark Park Café counter, pastry case and park-view tables.
+    // Central spine x = 0 stays completely clear from entry to the lakeside glazing.
+    counter(k,-7.2,17.8);
+    plaque(k,'SOUTHWARK PARK CAFÉ · TEA & PASTRIES',-7.2,2.95,16.6,6.4,0,'#4f7553');
+    k.ibox('gloss',0x9ac1cf,-5.4,1.22,17.4,1.35,.48,.58);
+    for(let i=0;i<4;i++)k.icyl('satin',0xd9a15b,-5.85+i*.3,1.16,17.4,.09,.07);
+    for(const [tx,ts] of [[-8.2,7.2],[-4.4,7.2],[-8.2,11.8],[-4.4,11.8]]){
+      table(k,tx,ts,1.8);seat(k,tx,ts+1.15);seat(k,tx,ts-1.15,0,true);
+      k.solid(tx,ts,1.1,1.75);
+    }
+    plant(k,-10.6,4.2,1.15);plant(k,10.6,4.2,1.15);
+    // Right wing: Lake Gallery (Southwark Park Galleries) contemporary art displays.
+    plaque(k,'LAKE GALLERY · SOUTHWARK PARK GALLERIES',7.4,3.35,4.6,7.0,0,'#4f7553');
+    const frames=[0x355c7d,0xc06c84,0x6c5b7b,0xd99b52,0x487860];
+    for(let i=0;i<4;i++){
+      const s=7.2+i*4.2;
+      k.ibox('satin',0x2c3238,11.65,2.15,s,.1,1.95,2.45);
+      k.ibox('matte',frames[i%frames.length],11.58,2.15,s,.05,1.68,2.18);
+      k.ibox('glow',0xfff2d6,11.55,3.32,s,.08,.06,1.8);
+    }
+    // Freestanding gallery partition & sculptural plinths off the central aisle
+    k.ibox('matte',0xf4f0e6,6.8,1.7,13.4,4.6,3.4,.28);k.solid(6.8,13.4,2.45,.32);
+    k.ibox('matte',frames[3],6.8,1.85,13.22,2.4,1.5,.05);
+    k.ibox('matte',frames[4],6.8,1.85,13.58,2.4,1.5,.05);
+    for(const [px,ps,col] of [[5.2,7.8,0xb87a4b],[8.6,19.4,0x4c6b78]]){
+      k.ibox('satin',0xe3ddd0,px,.58,ps,.88,1.16,.88);k.solid(px,ps,.58,.58);
+      k.icyl('metal',col,px,1.52,ps,.24,.72);
+    }
+    // Rear lakeside window wall & Ada Salter park heritage board
+    for(const wx of [-6.8,0,6.8]){
+      k.ibox('glow',0xd5e8ee,wx,2.1,25.72,5.6,3.2,.08);
+      k.ibox('metal',0x36444b,wx,2.1,25.68,5.8,.1,0.12);
+    }
+    plaque(k,'ADA SALTER HERITAGE & BOATING LAKE VIEW · EST.',0,3.88,25.55,9.2,0,'#4f7553');
+    for(const s of [6.5,13.0,19.5])ceilingLight(k,0,s,h-.2,5.4,.2);
+  }else if(spec.kind==='wharf-florist'){
+    counter(k,5.4,8.6);
+    plaque(k,'WRAPPING · BOUQUETS',5.4,2.7,7.2,4.6,0,'#245649');
+    for(const [i,s] of [5.4,8.2,11].entries()){
+      k.icyl('metal',0x8a8478,5.6,.42,s,.28,.84);
+      k.iball('matte',[0xf88067,0xffcb76,0xb02e57][i],5.6,1.15,s,.34);
+      k.solid(5.6,s,.42,.42);
+    }
+    plant(k,-5.6,5.2,1.1);plant(k,-5.6,10.4,1.15);
+    for(const s of [5.5,10])ceilingLight(k,0,s,h-.18,4,.18);
+  }else if(spec.kind==='wharf-tailor'){
+    k.irod('metal',0x24364a,5.4,1.7,6.2,5.4,1.7,11.4,.04);
+    for(const s of [7,8.6,10.2]){
+      k.ibox('fabric',0x977257,5.4,1.15,s,.55,1.3,.16);
+      k.solid(5.4,s,.4,.7);
+    }
+    k.ibox('gloss',0xd5dde2,5.8,1.55,12.2,.08,1.7,.9);
+    k.solid(5.8,12.2,.2,.9);
+    k.ibox('fabric',0x3d4a58,-5.4,.46,8.2,2.4,.48,.7);
+    k.solid(-5.4,8.2,1.4,.5);
+    plaque(k,'FITTING · ALTERATIONS',5.2,2.8,8.4,4.8,-Math.PI/2,'#24364a');
+    for(const s of [5.5,10])ceilingLight(k,0,s,h-.18,4,.18);
+  }else if(spec.kind==='wharf-cafe'){
+    counter(k,5.2,9.2);
+    plaque(k,'COFFEE · PASTRY',5.2,2.7,7.6,4.2,0,'#813428');
+    for(const s of [5.6,9.4]){
+      table(k,-5.2,s,1.8);seat(k,-5.2,s+1.15);seat(k,-5.2,s-1.15,0,true);
+      k.solid(-5.2,s,1.15,1.6);
+    }
+    plant(k,6.4,4.4,1);
+    for(const s of [5.5,10])ceilingLight(k,0,s,h-.18,4,.18);
+  }else if(spec.kind==='wharf-lobby'){
+    k.ibox('satin',0x1b2832,4.8,.62,11.2,4.2,1.24,1.3);k.solid(4.8,11.2,2.3,.8);
+    plaque(k,'RECEPTION',4.8,2.15,10.2,3.6,0,'#d7c39a');
+    for(const side of [-1,1]){
+      k.ibox('metal',0x8d97a0,side*4.6,.7,6.8,.9,1.05,.28);
+      k.solid(side*4.6,6.8,.7,.3);
+      k.ibox('satin',0x13222e,side*8.2,2.2,8.4,.55,4.4,.55);k.solid(side*8.2,8.4,.4,.4);
+    }
+    plaque(k,'TURNSTILES · VISITORS',0,2.4,6.6,5.2,0,'#d7c39a');
+    plaque(k,'ONE CANADA SQUARE · EST. LOBBY',-6.2,2.6,4.8,5,0,'#d7c39a');
+    for(const s of [5.2,10.4])ceilingLight(k,0,s,h-.2,6,.2);
+  }else if(spec.kind==='o2-lounge'||spec.kind==='o2-grill'){
+    const grill=spec.kind==='o2-grill';
+    k.ibox('satin',grill?0x6a3a28:0x243044,4.6,.55,7.4,2.4,1.1,4.2);k.solid(4.6,7.4,1.4,2.3);
+    if(grill)k.ibox('glow',0xff8638,4.8,1.15,7.4,1.2,.16,2.4);
+    for(const s of [5.2,8.4]){
+      table(k,-4.2,s,1.7);seat(k,-4.2,s+1.05);k.solid(-4.2,s,1.05,1.3);
+    }
+    plaque(k,grill?'GRILL · EST. LAYOUT':'LOUNGE · EST. LAYOUT',4.4,2.5,5.2,4.2,-Math.PI/2,'#f5bd1a');
+    for(const s of [4.8,8.6])ceilingLight(k,0,s,h-.18,3.4,.16);
+  }else if(spec.kind==='o2-coffee'||spec.kind==='o2-dining'){
+    const dining=spec.kind==='o2-dining';
+    counter(k,4.6,7.6);
+    plaque(k,dining?'DINING · EST. LAYOUT':'COFFEE · EST. LAYOUT',4.6,2.55,6.2,4.4,0,dining?'#083b87':'#5a4636');
+    for(const s of [5.2,8.6]){
+      table(k,-4.2,s,1.7);seat(k,-4.2,s+1.05);seat(k,-4.2,s-1.05,0,true);
+      k.solid(-4.2,s,1.05,1.45);
+    }
+    for(const s of [4.8,8.6])ceilingLight(k,0,s,h-.18,3.4,.16);
   }
   if(spec.escalators)escalators(base);
   if(spec.lift?.group==='outlet' && spec.links?.some(link=>link.arrivalFloor>0))plaque(k,'DOWN ESCALATOR · USE ARROW',-8,2.8,5.5,4);

@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import {westArrival} from './precinctPlan.js';
+import {cinematicBusPose, createCinematicInterior, CINEMATIC_BUS_SHOT_SECONDS} from './cinematicBus.js';
 import {createCharacter} from './characters.js';
 import {Thresholds} from './thresholds.js';
 import {sound} from './sounds.js';
@@ -23,13 +25,18 @@ import { kioskK8, pitch, cricketSquare, playground, outdoorGym, noticeBoard, fou
 // calls. Interior planning is an estimated reading of published plans, never a
 // survey; every room and route says so on the way through.
 
+// Direct walks use the detailed sites. Transport arrivals share the rail
+// district's map, accessible levels and return stands.
 const names = ['Northwick Park', 'Heathrow Terminal 5'];
 const modes = ['Tube', 'Bus', 'Black cab'];
-export const westStops = names.flatMap((name, area) => ['Walk', ...modes].map((kind, i) => ({
-  id: `west-${area}-${i}`, area, mode: i - 1, kind, type: 'west', group: 'WEST LONDON · ' + name,
-  name: name + ' · ' + (i ? kind + ' from Wembley Park' : area ? 'Arrivals & departures' : 'Station, park & Harrow Campus'),
-  keywords: area ? 'airport LHR Piccadilly taxi' : 'northwich Westminster university Metropolitan taxi'
-})));
+export const westStops = [
+  ...names.flatMap((name, area) => ['Walk', ...modes].map((kind, i) => ({
+    id: `west-${area}-${i}`, area, mode: i - 1, kind, type: 'west', group: 'WEST LONDON · ' + name,
+    name: area && i === 2 ? 'Heathrow Terminal 5 · Bus 482 from Southall Broadway' : name + ' · ' + (i ? kind + ' from Wembley Park' : area ? 'Arrivals & departures' : 'Station, park & Harrow Campus'),
+    keywords: area ? 'airport LHR Piccadilly taxi' : 'northwich Westminster university Metropolitan taxi'
+  }))),
+  {id:'west-cinematic-bus',area:1,mode:1,cinematic:true,kind:'Cinematic bus',type:'west',group:'LONDON · DOUBLE-DECKER',name:'Route 18 upper deck · Marylebone to Euston',keywords:'route 18 double decker bus upper deck cinematic Marylebone Baker Street Regents Park Euston'}
+];
 
 const origin = 32000;
 
@@ -43,10 +50,6 @@ function plain(key, hex) {
   return material;
 }
 
-// ------------------------------------------------------------------ site kit
-// Wraps the shared interior kit with the handful of conveniences these sites
-// need: metred slabs and walls, collision rectangles in the street footprint,
-// and a cast of locals that walk their own short beat.
 function site(scene) {
   const surfaces = scene.surfaces;
   const materials = surfaces?.materials || {};
@@ -86,7 +89,6 @@ function site(scene) {
     banding: mat('banding', 0xd9d4c8),
     planting: mat('planting', 0x71804f)
   };
-
   function block(material, x0, x1, s0, s1, y0, y1) {
     if (!material) return;
     const w = Math.abs(x1 - x0), d = Math.abs(s1 - s0), h = Math.abs(y1 - y0);
@@ -1180,12 +1182,16 @@ function terminal5(scene) {
 // rails and catenary for the Tube, a carriageway with pavements, lamps and
 // front gardens for the bus and the cab. Each call has a lit platform or a
 // stop flag so the route readout matches what passes the window.
-function corridor(scene, area, rail) {
+function corridor(scene, area, rail, cinematic = false, service = '') {
   const t = site(scene);
   const {k, M} = t;
-  const calls = rail
+  const calls = cinematic
+    ? ['Marylebone Station', 'Old Marylebone Town Hall', 'Baker Street Station', 'Harley Street', 'Regent’s Park Station', 'Great Portland St / Euston Rd', 'Warren Street Station', 'Euston Square Station', 'Euston Station']
+    : rail
     ? (area ? ['Green Park', 'Hammersmith', 'Hounslow West', 'Heathrow Terminals 2 & 3'] : ['Preston Road'])
-    : area ? ['Hanger Lane', 'Southall', 'Hayes', 'Bath Road', 'Western Perimeter Road'] : ['Preston Road', 'Kenton', 'Watford Road'];
+    : service === '482'
+    ? ['Southall Broadway', 'Park Avenue', 'Southall Station', 'The Green', 'King Street', 'Hounslow West Station', 'Hatton Cross Station', 'Heathrow Terminal 4', 'Heathrow Terminal 5']
+    : area ? ['Hanger Lane', 'Southall', 'Hayes', 'Bath Road', 'Western Perimeter Road'] : service==='182' ? ['Sudbury Court Road','The Green','Northwick Park Hospital'] : ['Preston Road', 'Kenton', 'Watford Road'];
   const length = (calls.length + 1) * (rail ? 220 : 350);
   const s0 = -60, s1 = length + 80, mid = (s0 + s1) / 2, span = s1 - s0;
 
@@ -1193,22 +1199,18 @@ function corridor(scene, area, rail) {
   if (rail) {
     t.slab(M.asphalt, -7, 7, s0, s1, -.02, .3);
     for (const x of [-2.7, -1.3, 1.3, 2.7]) k.ibox('metal', 0xb8bcba, x, .17, mid, .1, .14, span);
-    for (let s = s0; s < s1; s += .68) k.ibox('satin', 0x6b5a45, 0, .07, s, 3.1, .15, .3);
-    for (let s = s0; s < s1; s += 18) {
-      for (const side of [-1, 1]) {
-        k.icyl('metal', 0x5f6669, side * 5.2, 3.6, s, .1, 7.2);
-        k.ibox('metal', 0x5f6669, side * 2.7, 7.1, s, 5, .16, .16);
-      }
-      k.ibox('metal', 0x3f4548, 0, 6.2, s, .06, .06, 18);
+    for (const x of [-2,2]) {
+      for(let s=s0;s<s1;s+=.72) k.ibox('satin',0x6b5a45,x,.065,s,3.1,.12,.24);
+      for(const dx of [0,Math.sign(x)*1.24]) k.ibox('metal',0x73787b,x+dx,.22,mid,.115,.12,span);
     }
-    // Tunnel lengths between the open cuttings, the way the Piccadilly line
-    // runs once it leaves the streets.
-    if (area) {
-      for (let s = 240; s < length - 160; s += 440) {
-        for (const side of [-1, 1]) k.box(M.concrete, side * 7.4, 3.4, s + 70, .5, 6.8, 140);
-        k.box(M.concrete, 0, 6.9, s + 70, 14.6, .6, 140);
-        for (let d = -60; d <= 60; d += 20) for (const side of [-1, 1]) k.ibox('glow', 0xfff0c8, side * 6.9, 6.4, s + 70 + d, .3, .1, 1.6);
+    // Green Park to the Barons Court portal, then the Heathrow approach.
+    if(area) for(const [a,b] of [[85,385],[610,s1]]) {
+      const centre=(a+b)/2;
+      for(const side of [-1,1]) {
+        k.box(M.concrete,side*9.5,3.4,centre,.5,6.8,b-a);
+        for(let d=a+4;d<b;d+=12) k.ibox('glow',0xfff0c8,side*9.18,5,d,.13,.14,1.6);
       }
+      k.box(M.concrete,0,6.9,centre,19,.6,b-a);
     }
     calls.forEach((name, i) => {
       const s = (i + 1) * length / (calls.length + 1);
@@ -1222,8 +1224,8 @@ function corridor(scene, area, rail) {
           t.sign(roundelSign(name), side * 5.6, 2.6, s + d - side * .03, 2.6, 1.1);
         }
       }
-      k.box(M.concrete, 0, 3.2, s + 46, 12.6, 6.4, 3.2);
-      t.sign(roundelSign(name, {paper: '#f4f2ea'}), 0, 4.6, s + 44.4, 6.4, 2.7, Math.PI);
+      k.box(M.concrete, 0, 6.15, s + 46, 19, .8, 3.2);
+      t.sign(roundelSign(name, {paper: '#f4f2ea'}), 0, 5.85, s + 44.35, 4, 1.4);
       t.lamp(-11, s + 10); t.lamp(11, s - 10);
     });
   } else {
@@ -1267,36 +1269,37 @@ function corridor(scene, area, rail) {
       }
     });
   }
-  return {...t.finish(), length, calls};
+  return {group:k.flush(), length, calls};
 }
 
-function train() {
-  const group = new THREE.Group();
-  const body = new THREE.MeshStandardMaterial({color: 0xe9e6da, roughness: .44, metalness: .18, envMapIntensity: .9});
-  const band = new THREE.MeshStandardMaterial({color: 0x1d2b52, roughness: .38, metalness: .2, envMapIntensity: .9});
-  const pane = new THREE.MeshStandardMaterial({color: 0x25333c, roughness: .12, metalness: .55, envMapIntensity: 1.2});
-  const shell = new THREE.Mesh(new THREE.BoxGeometry(2.9, 3.1, 17.6), body);
-  shell.position.y = 1.74;
-  group.add(shell);
-  const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.94, 1.15, 17.62), band);
-  stripe.position.y = 1.0;
-  group.add(stripe);
-  for (const s of [-6.2, -2.1, 2.1, 6.2]) {
-    const window = new THREE.Mesh(new THREE.BoxGeometry(2.92, 1.1, 1.5), pane);
-    window.position.set(0, 2.5, -s);
-    group.add(window);
+// Lightweight exterior for the chase camera. The full interactive
+// interiors belong to rollingStock.js.
+function train(met) {
+  const k=new InteriorKit(), half=met?1.46:1.315, h=met?3.55:3.13;
+  const red=0xc12738, navy=0x172b52, glass=0x213644;
+  k.ibox('satin',0xe8e8e4,0,h/2+.24,0,2*half,h-.66,17.6);
+  k.ibox('satin',navy,0,.92,0,2*half+.02,.82,17.64);
+  k.icyl('satin',0xa8acae,0,h-.51,0,.45,17.6,Math.PI/2);
+  k.ibox('metal',0xb7bdbe,0,h-.22,0,2*half-.42,.38,17.6);
+  for(const dir of [-1,1]) {
+    for(let i=0;i<5;i++) {
+      const s=i*3.5-7;
+      k.ibox('gloss',glass,dir*(half+.014),h-.98,s, .032,.91,1.92);
+      if(i===4) continue;
+      for(const d of [-.36,.36]) {
+        k.ibox('satin',red,dir*(half+.02),h/2+.12,s+1.75+d,.05,h-.82,.695);
+        k.ibox('gloss',glass,dir*(half+.052),h-.98,s+1.75+d,.024,.88,.51);
+      }
+    }
+    k.ibox('satin',red,0,h/2+.15,dir*8.83,2*half-.03,h-.62,.23);
+    k.ibox('gloss',glass,0,h-1,dir*8.96,2*half-.37,1.06,.07);
+    k.ibox('metal',navy,0,.36,dir*5.7,2.25,.44,2.65);
+    for(const side of [-1,1]) {
+      k.icyl('glow',dir>0?0xfff4d8:0xff3020,side*.88,1.03,dir*9.04,.105,.09,Math.PI/2);
+      k.icyl('matte',0x27282b,0,.32,dir*5.7+side*.88,.29,2.34,0,0,Math.PI/2);
+    }
   }
-  for (const s of [-8.3, 8.3]) {
-    const cab = new THREE.Mesh(new THREE.BoxGeometry(2.86, 2.4, .8), pane);
-    cab.position.set(0, 2.1, -s);
-    group.add(cab);
-  }
-  for (const s of [-5.4, 5.4]) {
-    const bogie = new THREE.Mesh(new THREE.BoxGeometry(2.4, .7, 2.6), band);
-    bogie.position.set(0, .42, -s);
-    group.add(bogie);
-  }
-  return group;
+  return k.flush();
 }
 
 // ------------------------------------------------------------------- controller
@@ -1307,25 +1310,39 @@ export class WestTrips {
     this.cache = new Map();
     this.vehicles = [];
     this.time = 0;
+    this.cinematic = false;
+    this.cinematicShot = 0;
+    this.cinematicInterior = null;
   }
   close() {
     if(this.active) {
       this.active.group.visible=false;
-      this.active.doors.reset();
+      this.active.doors?.reset();
       this.prompt('',false);
     }
+    this.near=null;
+    if (this.cinematicInterior) this.cinematicInterior.visible = false;
+    if (this.vehicle) this.vehicle.visible = true;
+    if (this.cinematic) {
+      const cam = this.scene.game.camera;
+      cam.fov = this.scene._baseFov || 52;
+      cam.updateProjectionMatrix();
+    }
+    this.cinematic = false;
     this.active = null;
-    this.near = null;
   }
-  start({area, mode}, returning = false) {
+  start({area, mode, cinematic = false}, returning = false) {
     this.close();
     const g = this.scene;
     this.area = area;
     this.mode = mode;
     this.returning = returning;
-    const key = area + ':' + Math.sign(mode);
+    this.cinematic = !!cinematic && mode === 1;
+    this.cinematicShot = 0;
+    const key = area + ':' + mode + (this.cinematic ? ':cinematic' : '');
     if (!this.cache.has(key)) {
-      const chunk = mode < 0 ? (area ? terminal5(g) : northwickPark(g)) : corridor(g, area, !mode);
+      const chunk = mode < 0 ? (area ? terminal5(g) : northwickPark(g))
+        : corridor(g, area, !mode, this.cinematic, mode === 1 ? (area ? '482' : '182') : mode === 2 ? 'taxi' : '');
       chunk.group.position.x = origin;
       g.root.add(chunk.group);
       this.cache.set(key, chunk);
@@ -1333,9 +1350,17 @@ export class WestTrips {
     this.active = this.cache.get(key);
     this.active.group.visible = true;
     if (mode >= 0) {
-      this.vehicle = this.vehicles[mode] ??= mode === 0 ? train() : mode === 1 ? buildBus('EX', 'Special service') : buildUKCar('taxi', 0x101010);
+      const vehicleKey = this.cinematic ? 3 : mode + area*4;
+      this.vehicle = this.vehicles[vehicleKey] ??= this.cinematic
+        ? buildBus('18', 'Euston')
+        : mode === 0 ? train(!area) : mode === 1 ? buildBus(area ? '482' : '182', area ? 'Southall Broadway' : 'Wembley Park') : buildUKCar('taxi', 0x101010);
       this.active.group.add(this.vehicle);
       for (const v of this.vehicles) if (v) v.visible = v === this.vehicle;
+      if (this.cinematic) {
+        if (!this.cinematicInterior) this.cinematicInterior = createCinematicInterior();
+        this.active.group.add(this.cinematicInterior);
+        this.cinematicInterior.visible = false;
+      }
     }
     this.distance = 0;
     this.next = 0;
@@ -1356,6 +1381,7 @@ export class WestTrips {
     this.update(0, 0, 0);
   }
   roofAt(x,s) {
+    if (!this.active?.roofs) return null;
     let distance=12.5, nearest=null;
     for (const roof of this.active.roofs) {
       const [cx,cz,w,d]=roof.mask;
@@ -1385,6 +1411,10 @@ export class WestTrips {
       return;
     }
     if (this.hold) { this.hold = 0; return; }
+    if (this.cinematic) {
+      this.cinematicShot = (this.cinematicShot + 1) % 4;
+      return;
+    }
     this.alt = !this.alt;
   }
   prompt(message, action) {
@@ -1428,58 +1458,79 @@ export class WestTrips {
     }
     return 'Airside · Security boundary & gates';
   }
+  cinematicCamera(cam) {
+    const pose = cinematicBusPose(this.time + this.cinematicShot * CINEMATIC_BUS_SHOT_SECONDS);
+    const vehicle = this.vehicle;
+    const yaw = vehicle.rotation.y;
+    const cos = Math.cos(yaw), sin = Math.sin(yaw);
+    const rotate = point => ({
+      x: point.x * cos + point.z * sin,
+      y: point.y,
+      z: -point.x * sin + point.z * cos
+    });
+    const offset = rotate(pose.position), targetOffset = rotate(pose.target);
+    cam.position.set(origin + vehicle.position.x + offset.x, vehicle.position.y + offset.y, vehicle.position.z + offset.z);
+    cam.lookAt(origin + vehicle.position.x + targetOffset.x, vehicle.position.y + targetOffset.y, vehicle.position.z + targetOffset.z);
+    cam.rotateZ(pose.roll);
+    cam.fov = pose.fov;
+    cam.updateProjectionMatrix();
+    vehicle.visible = pose.kind === 'exterior';
+    if (this.cinematicInterior) {
+      this.cinematicInterior.visible = pose.kind === 'onboard';
+      this.cinematicInterior.position.copy(vehicle.position);
+      this.cinematicInterior.rotation.copy(vehicle.rotation);
+    }
+    return pose;
+  }
   update(dt, a, b) {
     const g = this.scene, cam = g.game.camera, chunk = this.active;
     if (!chunk) return;
     this.time += dt;
-    if (this.mode >= 0) {
-      const {length, calls} = chunk, dir = this.returning ? -1 : 1, rail = this.mode === 0;
-      const stop = (this.next + 1) * length / (calls.length + 1);
-      if (this.hold) this.hold = Math.max(0, this.hold - dt);
-      else {
-        const target = (rail ? 24 : this.mode === 1 ? 14 : 19) * (1 + Math.max(0, b) * .8);
-        this.speed += (target - this.speed) * (1 - Math.exp(-dt * 2));
-        this.distance += this.speed * dt;
-        if (this.distance >= length) {
-          if (this.returning) return g.teleportTo('street-station');
-          const mode = this.mode;
-          this.start({area: this.area, mode: -1});
-          // Arrive beside the stand the journey used, facing the buildings.
-          const drop = this.area
-            ? [[-35, 27, 0], [-39.8, -1.2, 0], [32.3, 2.8, 0]]
-            : [[-27, 7.6, Math.PI], [14.4, 53.2, 0], [15.8, 14.5, 0]];
-          g.x = origin + drop[mode][0];
-          g.s = drop[mode][1];
-          g.yaw = drop[mode][2] || 0;
-          return;
-        }
-        if (this.distance >= stop) {
-          this.next++;
-          if (this.mode !== 2) {
-            this.distance = stop;
-            this.hold = rail && this.area && calls[this.returning ? calls.length - this.next : this.next - 1] === 'Green Park' ? Infinity : 3;
-            this.speed = 0;
-          }
+    if (this.mode < 0) return this.walk(dt,a,b);
+    const {length, calls} = chunk, dir = this.returning ? -1 : 1, rail = this.mode === 0;
+    const stop = (this.next + 1) * length / (calls.length + 1);
+    if (this.hold) this.hold = Math.max(0, this.hold - dt);
+    else {
+      const target = (rail ? 24 : this.mode === 1 ? 14 : 19) * (1 + Math.max(0, b) * .8);
+      this.speed += (target - this.speed) * (1 - Math.exp(-dt * 2));
+      this.distance += this.speed * dt;
+      if (this.distance >= length) {
+        if (this.returning) return g.teleportTo('street-station');
+        if (this.cinematic) return g.teleportTo('street-baker');
+        return g.teleportTo(westArrival(this.area,this.mode).id);
+      }
+      if (this.distance >= stop) {
+        this.next++;
+        if (this.mode !== 2) {
+          this.distance = stop;
+          this.hold = rail && this.area && calls[this.returning ? calls.length - this.next : this.next - 1] === 'Green Park' ? Infinity : 3;
+          this.speed = 0;
         }
       }
-      g.s = this.returning ? length - this.distance : this.distance;
-      g.x = origin - 2 * dir;
-      this.vehicle.position.set(-2 * dir, rail ? .2 : 0, -g.s);
-      this.vehicle.rotation.y = dir < 0 ? Math.PI : 0;
-      g.yaw += a * dt;
+    }
+    g.s = this.returning ? length - this.distance : this.distance;
+    g.x = origin - 2 * dir;
+    this.vehicle.position.set(-2 * dir, rail ? .2 : 0, -g.s);
+    this.vehicle.rotation.y = dir < 0 ? Math.PI : 0;
+    g.yaw += a * dt;
+    let cinematicPose = null;
+    if (this.cinematic) {
+      cinematicPose = this.cinematicCamera(cam);
+    } else {
       const angle = g.yaw + (dir < 0 ? Math.PI : 0);
       const r = this.alt ? 0 : rail ? 16 : this.mode === 1 ? 14 : 8;
       cam.position.set(g.x - r * Math.sin(angle), this.alt ? (rail ? 3.7 : this.mode === 1 ? 4.7 : 2.1) : rail ? 5 : 6, -g.s + r * Math.cos(angle));
       cam.rotation.set(g.pitch, -angle, 0, 'YXZ');
-      const idx = this.next - (this.hold ? 1 : 0);
-      const call = calls[this.returning ? calls.length - 1 - idx : idx] || (this.returning ? 'Wembley Park' : names[this.area]);
-      const line = rail ? (this.area ? ((this.returning ? g.s <= 220 : g.s < 220) ? 'Jubilee' : 'Piccadilly') : 'Metropolitan') : modes[this.mode];
-      g.showRoute(line + ' · Compressed route', (this.hold ? 'At ' : 'Next · ') + call, Math.floor(100 * this.distance / length) + '%');
-      this.prompt(this.hold === Infinity ? 'Change at Green Park' : this.hold ? 'Continue' : 'Change view · Forward speeds up, back slows', true);
-      return;
     }
+    const idx = this.next - (this.hold ? 1 : 0);
+    const call = calls[this.returning ? calls.length - 1 - idx : idx] || (this.returning ? 'Wembley Park' : this.cinematic ? 'Euston Station' : names[this.area]);
+    const line = rail ? (this.area ? ((this.returning ? g.s <= 220 : g.s < 220) ? 'Jubilee' : 'Piccadilly') : 'Metropolitan') : modes[this.mode];
+    g.showRoute(this.cinematic ? 'Route 18 · Upper deck' : line + ' · Compressed route', (this.hold ? 'At ' : 'Next · ') + call, Math.floor(100 * this.distance / length) + '%');
+    this.prompt(this.hold === Infinity ? 'Change at Green Park' : this.hold ? 'Continue' : this.cinematic ? cinematicPose.label + ' · Change view' : 'Change view · Forward speeds up, back slows', true);
+  }
 
-    // ---- first-person walk ----------------------------------------------------
+  walk(dt,a,b) {
+    const g=this.scene, cam=g.game.camera, chunk=this.active;
     let x = g.x - origin, s = g.s;
     const speed = dt * (g.sprinting ? 7 : 3.35) / Math.max(1,Math.hypot(a,b)), u=Math.sin(g.yaw), v=Math.cos(g.yaw);
     const bd=this.bounds;

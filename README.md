@@ -1,8 +1,12 @@
-# LDN19 · London Walk & Graphics Engine
+# LDN19 · London Walk & Graphics Engine (Release 1.5)
 
-Interactive zero-build Three.js (`0.188.0`) first-person London world set in **November 2019**, spanning **Wembley Park**, **Baker Street & Marylebone**, **University of Westminster (35 Marylebone Rd)**, **Regent’s Park**, **Thames Walk**, **Canary Wharf (Reuters Plaza & Jubilee Place B1)**, **The O2 (North Greenwich)**, and the **Metropolitan & Jubilee Tube lines**.
+**[Play London 1.5 on GitHub Pages](https://ykz2111.github.io/LDN19/)** · [Releases](https://github.com/ykz2111/LDN19/releases) · [Patch notes](docs/releases/1.5.md)
 
-Runs directly over static HTTP with locally vendored Three.js modules, KTX2/Meshopt asset decoders, CC0 Poly Haven scans/models, procedural geometry/textiles, and offline audio.
+London 1.5 lights the Harrow, Southall and other outdoor street-exit precincts with the same sun, cascaded shadows, bounce light and evening lanterns as Olympic Way. Covered halls keep their own lamps.
+
+Interactive zero-build Three.js (`0.188.0`) first-person London world set in **November 2019**, spanning **Wembley Park**, **Baker Street & Marylebone**, **University of Westminster (35 Marylebone Rd & Harrow)**, **Regent’s Park**, **Oxford Circus & Regent Street**, **Thames Walk**, **Canary Wharf (Reuters Plaza & Jubilee Place B1)**, **The O2 (North Greenwich)**, **Heathrow**, and the **Metropolitan, Jubilee, Bakerloo & Piccadilly Tube lines**.
+
+Runs directly over static HTTP with locally vendored Three.js modules, KTX2/Meshopt asset decoders, CC0 Poly Haven scans/models, self-hosted British wayfinding & display typography (`Cabin` and `Cormorant Garamond`), instanced London heritage street furniture (Sir Giles Gilbert Scott K6 red telephone kiosks, Royal Mail Type K pillar boxes, City of Westminster fluted bollards & enamel corner signs, TfL bus shelters, Santander Cycles docks, BT PCP cabinets, Belisha beacons, Victorian Dolphin Embankment lamps, black cabs & double-decker buses), and offline spatial audio.
 
 [London 2019 expansion · journey guide, place notes and verification status](docs/LONDON_2019_EXPANSION.md)
 
@@ -49,10 +53,11 @@ Additional standalone tools:
 
 ## Districts & Transport
 
-- **Wembley Park (`HA9`)**: Wembley Park Underground Station, Bobby Moore Bridge mosaic underpass, Olympic Way, BOXPARK, Wembley Park Market, Troubadour Wembley Park Theatre, Stadium Retail Park (Lidl, JD Sports, Currys, McDonald’s), OVO Arena & Square of Fame, London Designer Outlet, Wembley Stadium podium & sunken pitch, Felda / Scape / Raffles residences, and Wealdstone Brook.
+- **Wembley Park (`HA9`)**: Wembley Park Underground Station, Bobby Moore Bridge mosaic underpass, Olympic Way, BOXPARK, Wembley Park Market, Troubadour Wembley Park Theatre, Stadium Retail Park (Lidl, JD Sports, Currys, McDonald’s), SSE Arena foyer and bowl, Arena Square, London Designer Outlet including Cabana, Wembley Stadium podium & sunken pitch, Felda / Scape / Raffles residences, and Wealdstone Brook.
 - **Baker Street, Marylebone & Regent’s Park (`NW1`)**: Chiltern Court & Baker Street Station, 221B Sherlock Holmes Museum, Sherlock Holmes statue, Madame Tussauds & Planetarium dome, University of Westminster (35 Marylebone Rd: Ground foyer, Learning Platform, P3 Ambika, P1 CAT Lab/Print, 1F–3F Library/Café/Seminars, 4F/5F Studios), and Regent’s Park (Clarence & York Bridges, Boating Lake, Queen Mary’s Gardens).
-- **Canary Wharf (`E14`)**: One Canada Square, Foster glass canopies, animated dual-lane escalators, six Reuters Plaza world-time clocks, North & South Docks water optics, and Jubilee Place B1 shopfronts.
-- **Thames Walk & The O2 (`SE1 / SE10`)**: Westminster Bridge to Tower Bridge glass-floor walkways, Big Ben, London Eye, The Shard, riverboats with Kelvin wakes, and The O2 dome at North Greenwich.
+- **Canary Wharf (`E14`)**: One Canada Square reception, Foster glass canopies, animated dual-lane escalators, six Reuters Plaza world-time clocks, North & South Docks water optics, and walk-in Jubilee Place B1 shops.
+- **Thames Walk & The O2 (`SE1 / SE10`)**: Westminster Bridge to Tower Bridge glass-floor walkways, Big Ben, London Eye, The Shard, riverboats with Kelvin wakes, Southwark Park’s bandstand and pavilion, and The O2 dome with walk-in Entertainment Avenue rooms.
+- **Harrow-on-the-Hill & Southall**: College Road booking hall and bus station, St Anns Road, Southall station bridge, Bus 482, Himalaya Palace bazaar and Manor House Green.
 - **London Underground**: Metropolitan S8 Stock (semi-fast) and Jubilee 1996 Stock (20 stations Wembley Park ↔ North Greenwich) with cross-platform transfer at Finchley Road and 43 PA announcement clips.
 
 ## Verification

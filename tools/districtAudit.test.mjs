@@ -16,6 +16,8 @@ const {Interiors,DOORS}=await import('../src/interiors.js');
 const {LEVEL_GROUPS,PUBLIC_ROOMS,levelTargets}=await import('../src/publicAccessPlan.js');
 const {buildPublicRoom}=await import('../src/publicRooms.js');
 const {OUTLET_UNITS,OUTLET_FRONT}=await import('../src/outletPlan.js');
+const {WHARF_DOORS,walkable:wharfWalkable}=await import('../src/wharfPlan.js');
+const {AVENUE_UNITS,AVENUE_DOOR_X,buildArena}=await import('../src/venue.js');
 const material=new THREE.MeshStandardMaterial();
 const surfaces={materials:new Proxy({}, {get:()=>material})};
 
@@ -161,6 +163,72 @@ test('all four original outlet shopfront interiors remain reachable and return t
     const pose={...i.streetPose};
     assert(i.walkable(i.x,i.s),`${unit.id} entry is blocked`);
     assert.deepEqual(i.leave(),pose);
+  }
+});
+
+test('arena accessible viewing bays and LDO Level 2 Cabana Unit 67a terrace restaurant are walkable and return cleanly',()=>{
+  const bowl=buildPublicRoom('wembley-arena-bowl',surfaces,PUBLIC_ROOMS['wembley-arena-bowl']);
+  const check=manager();check.active=bowl;check.floorY=0;
+  // Step-free accessible viewing aprons at x = ±7.2, s = 12.6 and outer tier gangways at x = ±26
+  for(const side of [-1,1]){
+    assert(check.walkable(side*6.2,12.6),`accessible viewing bay blocked on side ${side}`);
+    for(let s=16;s<=46;s+=3)assert(check.walkable(side*26.2,s),`outer tier gangway blocked at ${side*26.2},${s}`);
+  }
+
+  // Enter LDO from street -> lift to Level 2 Dining Terrace -> enter Cabana Unit 67a -> return
+  const door=DOORS.find(d=>d.id==='outlet-arcade');
+  const i=manager();i.enter('outlet-arcade',door.x,door.s,0);
+  const pose={...i.streetPose};
+  i.takeLift(levelTargets('outlet').find(stop=>stop.target==='outlet-dining'));
+  assert.equal(i.activeId,'outlet-dining');
+  i.walkRoom(0,36.5-i.s);i.walkRoom(-9.2,0);
+  assert.equal(i.nearLift?.target,'outlet-cabana','Cabana Unit 67a doorway missing from dining terrace');
+  assert.equal(i.nearLift.door,true);
+  assert.equal(i.takeLift(),0);
+  assert.equal(i.activeId,'outlet-cabana');
+  for(let s=2.2;s<=17.5;s+=0.5)assert(i.walkable(0,s),`Cabana central promenade blocked at s=${s}`);
+  i.walkRoom(0,1.8-i.s);
+  assert.equal(i.nearLift?.target,'outlet-dining','Cabana lacks return doorway to dining terrace');
+  assert.equal(i.takeLift(),Math.PI);
+  assert.equal(i.activeId,'outlet-dining');
+  i.walkRoom(-i.x,0);i.walkRoom(0,2-i.s);
+  i.takeLift(levelTargets('outlet').find(stop=>stop.target==='outlet-arcade'));
+  assert.deepEqual(i.leave(),pose);
+});
+
+test('Jubilee Place shops, One Canada Square lobby and O2 avenue rooms open and return',()=>{
+  for(const door of WHARF_DOORS){
+    const y=door.id==='wharf-one-canada'?0:-5;
+    assert(wharfWalkable(door.x,door.s,y),`${door.id} door is not on a walkable floor`);
+    assert(DOORS.find(d=>d.id===door.id),`${door.id} missing from street doors`);
+    const i=manager();i.enter(door.id,door.x,door.s,0);
+    const pose={...i.streetPose};
+    for(let s=1.1;s<=8;s+=.5)assert(i.walkable(0,s),`${door.id} aisle blocked at ${s}`);
+    assert.deepEqual(i.leave(),pose);
+  }
+  const avenue=buildArena(surfaces);
+  for(const unit of AVENUE_UNITS){
+    const x=unit.side*AVENUE_DOOR_X;
+    assert(!avenue.obstacles.some(([x0,x1,s0,s1])=>x>x0&&x<x1&&unit.s>s0&&unit.s<s1),`${unit.id} doorway is inside an obstacle`);
+    assert.equal(PUBLIC_ROOMS[unit.id].links[0].arrivalX,x);
+    assert.equal(PUBLIC_ROOMS[unit.id].links[0].arrivalS,unit.s);
+  }
+  for(let s=2;s<=12;s+=1){
+    assert(!avenue.obstacles.some(([x0,x1,s0,s1])=>0>x0&&0<x1&&s>s0&&s<s1),`Peninsula Square door blocked at s=${s}`);
+  }
+  const i=manager();i.enter('greenwich',0,0,0);
+  for(const unit of AVENUE_UNITS){
+    i.x=unit.side*AVENUE_DOOR_X;i.s=unit.s;
+    assert.equal(i.nearLift?.target,unit.id,`${unit.id} avenue door missing`);
+    assert.equal(i.takeLift(),0);
+    assert.equal(i.activeId,unit.id);
+    assert(i.walkable(0,6),`${unit.id} aisle blocked`);
+    i.walkRoom(0,1.8-i.s);
+    assert.equal(i.nearLift?.target,'greenwich');
+    assert.equal(i.takeLift(),0);
+    assert.equal(i.activeId,'greenwich');
+    assert.equal(i.x,unit.side*AVENUE_DOOR_X);
+    assert.equal(i.s,unit.s);
   }
 });
 

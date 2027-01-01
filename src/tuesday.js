@@ -40,7 +40,7 @@ export function tuesdayMode(scene){
  dialog.innerHTML=`
   <section class="tuesday-card">
    <header class="tuesday-head">
-    <div><small>MARYLEBONE · TUESDAY 12 NOVEMBER 2019</small><h2 id="tuesday-heading">An ordinary Tuesday</h2></div>
+    <div><h2 id="tuesday-heading">An ordinary Tuesday</h2><span class="tuesday-sub">Marylebone &nbsp;·&nbsp; Tuesday 12 November 2019</span></div>
    </header>
    <p class="tuesday-intro">Start in student halls, ride the Jubilee to Baker Street, find your seminar, meet friends for lunch and settle into the library. Names and memories are yours to change; this is an illustrative day, not a claim about your exact timetable or the weather in 2019.</p>
    <form class="tuesday-form" autocomplete="off">
@@ -81,7 +81,7 @@ export function tuesdayMode(scene){
  messages.className='tuesday-dialog tuesday-journal';
  messages.setAttribute('aria-labelledby','tuesday-journal-heading');
  messages.innerHTML=`<section class="tuesday-card">
-  <header class="tuesday-head"><div><small>12 NOVEMBER 2019 · COURSE GROUP</small><h2 id="tuesday-journal-heading">Messages</h2></div></header>
+  <header class="tuesday-head"><div><h2 id="tuesday-journal-heading">Messages</h2><span class="tuesday-sub">12 November 2019 &nbsp;·&nbsp; Course group</span></div></header>
   <div class="tuesday-thread" aria-live="polite"></div>
   <footer class="tuesday-commands"></footer>
  </section>`;
@@ -249,11 +249,12 @@ export function tuesdayMode(scene){
   sync();
  }
  function onKeyDown(event){
-  if(event.repeat||event.metaKey||event.ctrlKey||event.altKey)return;
+  if(event.defaultPrevented||event.repeat||event.metaKey||event.ctrlKey||event.altKey)return;
   const target=event.target;
   if(target?.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName||''))return;
-  if(event.code==='KeyJ'&&day&&!scene.paused){event.preventDefault();openMessages();}
-  else if(event.code==='KeyL'&&!messages.open&&!dialog.open&&!scene.shopping?.dialog.open&&!scene.localMap?.isOpen&&!scene.teleport?.isOpen&&!scene.levelMenu){
+  const onTube=scene.tube&&scene.tube.mode!=='street';
+  if(event.code==='KeyJ'&&day&&!scene.paused&&!onTube){event.preventDefault();openMessages();}
+  else if(event.code==='KeyL'&&!messages.open&&!dialog.open&&!scene.shopping?.dialog.open&&!scene.localMap?.isOpen&&!scene.teleport?.isOpen&&!scene.levelMenu&&!scene.tube?.loungeOpen&&(scene.presentation?.dialog.open||!onTube)){
    event.preventDefault();if(scene.presentation?.dialog.open)scene.presentation.dialog.close();open();
   }
  }

@@ -29,6 +29,15 @@ export function seating(parent,cx,cs,rx,rs,tiers,colour,entry=false) {
   return seats;
 }
 
+// Two units a side open onto the avenue. Positions match the fascia titles.
+export const AVENUE_UNITS = [
+  {id:'o2-lounge',side:-1,s:79,label:'Enter Lounge'},
+  {id:'o2-grill',side:-1,s:97,label:'Enter Grill'},
+  {id:'o2-coffee',side:1,s:79,label:'Enter Coffee'},
+  {id:'o2-dining',side:1,s:97,label:'Enter Dining'}
+];
+export const AVENUE_DOOR_X = 6.2;
+
 // North Greenwich is a separate quick-travel area. Dimensions of the
 // entrance, internal avenue and stage are estimates. Dome span is 365 m.
 export function buildArena(surfaces){
@@ -85,7 +94,15 @@ export function buildArena(surfaces){
     for(let i=0;i<6;i++){
       const s=70+i*9;
       wall(side*20,s,22,8.95,9,i%2?steel:0x735542);
-      for(let j=-3;j<=3;j++) box(j%2?0x38536b:0x95816f,side*8.95,2.4,s+j,.15,4.7,.92);
+      const open=AVENUE_UNITS.some(unit=>unit.side===side&&unit.s===s);
+      for(let j=-3;j<=3;j++){
+        if(open&&Math.abs(j)<=1)continue;
+        box(j%2?0x38536b:0x95816f,side*8.95,2.4,s+j,.15,4.7,.92);
+      }
+      if(open){
+        for(const j of [-1.7,1.7])box(steel,side*8.9,1.55,s+j,.14,3.1,.14);
+        box(gold,side*8.88,3.15,s,.16,.12,3.5);
+      }
       box(i%2?gold:blue,side*8.85,5.25,s,.4,.84,8.9);
     }
     wall(side*18,120,28,2,15,steel);
@@ -122,6 +139,15 @@ export function buildArena(surfaces){
     panel(ngSign, sx + 2.95, 4.75, ss, 5.4, 1.35, Math.PI / 2);
     panel(ngSign, sx + .3, 4.75, ss + 2.85, 4.8, 1.2, 0);
   }
+  // East bus standing row on Peninsula Square. Posts collide; the canopy is
+  // overhead, leaving the dome door and the Jubilee pavilion clear.
+  for(const bx of [17.5,25.5]){
+    for(const ds of [-1.7,1.7])wall(bx,3.9+ds,.14,.14,3.2,steel);
+    box(steel,bx+1.6,3.15,3.9,3.4,.1,3.8);
+    box(m.glass,bx+1.6,1.5,2.25,3.1,1.4,.06);
+    box(0x102336,bx-.1,2.35,3.9,.08,1.5,.5);
+  }
+  sign('BUSES',21.6,3.45,3.9,4.2,.7,'#102336');
   for(let s=68;s<119;s+=6){
     box(steel,0,9.5,s,19,.26,.34);
     for(const x of [-6,0,6])box(m.white,x,9.29,s,3,.12,.35);
@@ -164,7 +190,9 @@ export function buildArena(surfaces){
       },true);
       panel(name,side*8.59,5.25,s,4.4,.78,-side*Math.PI/2);
       box(m.light,side*8.62,4.68,s,.11,.08,8.85);
+      const open=AVENUE_UNITS.some(unit=>unit.side===side&&unit.s===s);
       for(let j=-4;j<=4;j++) {
+        if(open&&Math.abs(j)<=1)continue;
         box(m.steel,side*8.76,2.4,s+j,.15,4.8,.074);
         box(m.glass,side*8.81,2.4,s+j,.035,4.68,.92);
       }
@@ -204,5 +232,9 @@ export function buildArena(surfaces){
   venueLighting(group,true,[-15,-9,-3,3,9,15].map(x=>[x,16.17,184]),0x55caff);
   const built=k.flush();
   group.userData.daylight=false;
+  spec.links=AVENUE_UNITS.map(unit=>({
+    x:unit.side*AVENUE_DOOR_X,s:unit.s,radius:1.6,target:unit.id,
+    arrivalX:0,arrivalS:2.2,arrivalYaw:0,door:true,label:unit.label
+  }));
   return {...built,obstacles};
 }

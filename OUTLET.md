@@ -21,7 +21,7 @@ Order as the player meets the row walking along Lakeside Way from the Wembley Pa
 | `outlet-gap` | GAP Outlet | 80 | Shop | Dec 2019 directory; June 2019 GAP sign and sale posters | 3.0 m |
 | `outlet-treatz` | Treatz | 5a | Dessert café | Dec 2019 directory; June 2019 edge sign | 2.0 m |
 
-**Upper terrace:** Cabana (unit 67a) appears in the site guide and above the entrance in the June 2019 photograph. It is modelled only as exterior signage on the first-floor terrace band; the terrace and the centre's other levels (including Cineworld on Level Four) are outside the walkable row.
+**Upper terrace:** Cabana (unit 67a) appears in the site guide and above the entrance in the June 2019 photograph. Its exterior terrace parasols, tables, planters, skybridge and glazed lift core appear above the boulevard entrance, and a representative walkable **Cabana Rio Street Food · Unit 67a** restaurant & boulevard-overlook interior opens off Level 2 (`outlet-dining`) via the main LDO lifts and escalators.
 
 **Connection:** the `London Designer Outlet` pedestrian path leaves Lakeside Way at the Wembley Park Boulevard junction and runs along the frontage (`src/outletPlan.js`, consumed by `src/streets.js` and the map router). The row occupies the block at x 182–252, s 588–600, facing the forecourt. An arrival totem at the forecourt's eastern end lists the four walkable units. The generic street frontage that previously stood on this parcel was removed; the neighbouring return block now starts behind the outlet at s 600 so the two do not overlap.
 

@@ -759,6 +759,216 @@
       "duration_s": 2.1,
       "integrated_lufs": -51.7,
       "true_peak_dbfs": -33.2
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/suitcase.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "hard-shell suitcase wheels rolling across a smooth airport terminal floor, passing by, short, no music, no voice",
+        "requested_duration_s": 4
+      },
+      "duration_s": 4.049,
+      "integrated_lufs": -23.4,
+      "true_peak_dbfs": -7.5,
+      "mastering": "Levelled from saved source"
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/gate-chime.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "airport gate boarding announcement chime, three soft bell notes, echoing terminal speaker, no voice",
+        "requested_duration_s": 3
+      },
+      "duration_s": 3.03,
+      "integrated_lufs": -23.5,
+      "true_peak_dbfs": -11.1,
+      "mastering": "Levelled from saved source"
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/arena-roar.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "indoor arena crowd cheer swell, big event reaction echoing inside a concrete concourse, no music, no voice",
+        "requested_duration_s": 3
+      },
+      "duration_s": 3.03,
+      "integrated_lufs": -23.5,
+      "true_peak_dbfs": -12.6,
+      "mastering": "Levelled from saved source"
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/cycle-bell.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "Santander hire bicycle bell, two quick bright dings with light freewheel ticks, passing on a London street, no music, no voice",
+        "requested_duration_s": 3
+      },
+      "duration_s": 3.03,
+      "integrated_lufs": -23.2,
+      "true_peak_dbfs": -4.5,
+      "mastering": "Levelled from saved source"
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/bus-airbrake.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "London double-decker bus pulling up and stopping, pneumatic air brake hiss, low diesel engine idle, street pass-by, no music, no voice",
+        "requested_duration_s": 5
+      },
+      "duration_s": 5.042,
+      "integrated_lufs": -29.7,
+      "true_peak_dbfs": -1.1,
+      "mastering": "Levelled from saved source"
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/dlr.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "DLR driverless train passing on elevated tracks overhead, electric whine and rumble, short pass-by, no music, no voice",
+        "requested_duration_s": 5
+      },
+      "duration_s": 5.042,
+      "integrated_lufs": -23.4,
+      "true_peak_dbfs": -9.4,
+      "mastering": "Levelled from saved source"
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/page-turn.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "quiet library reading room details, single page turn and soft wooden chair scrape, subtle, no music, no voice",
+        "requested_duration_s": 2
+      },
+      "duration_s": 2.038,
+      "integrated_lufs": -25.1,
+      "true_peak_dbfs": -3.1,
+      "mastering": "Levelled from saved source"
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/espresso.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "cafe espresso machine steam wand hiss and a ceramic cup set down on a saucer, close, no music, no voice",
+        "requested_duration_s": 3
+      },
+      "duration_s": 3.03,
+      "integrated_lufs": -25.2,
+      "true_peak_dbfs": -2.6,
+      "mastering": "Levelled from saved source"
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/seasonal/spring.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "short spring morning seasonal cue, bright birdsong, gentle harp arpeggio rising, soft warm breeze, hopeful, no voice",
+        "requested_duration_s": 7
+      },
+      "duration_s": 7.027,
+      "integrated_lufs": -20.5,
+      "true_peak_dbfs": -7.4,
+      "mastering": "Levelled from saved source"
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/seasonal/summer.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "short summer park seasonal cue, warm sunlit acoustic guitar chords, soft bees buzzing, distant happy chatter and bird song, no voice",
+        "requested_duration_s": 7
+      },
+      "duration_s": 7.027,
+      "integrated_lufs": -20.6,
+      "true_peak_dbfs": -1.0,
+      "mastering": "Levelled from saved source"
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/seasonal/autumn.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "short autumn seasonal cue, gentle sparse piano notes, dry leaves rustling and swirling in the wind, calm golden afternoon, no voice",
+        "requested_duration_s": 7
+      },
+      "duration_s": 7.027,
+      "integrated_lufs": -20.7,
+      "true_peak_dbfs": -5.9,
+      "mastering": "Levelled from saved source"
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/seasonal/christmas.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "short Christmas seasonal cue, sleigh bells, warm tubular chime melody in a major key, soft strings pad, festive and gentle, no voice",
+        "requested_duration_s": 8
+      },
+      "duration_s": 8.046,
+      "integrated_lufs": -20.5,
+      "true_peak_dbfs": -8.4,
+      "mastering": "Levelled from saved source"
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/shop-chime.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "small shop entrance brass bell chime as a glass door opens, short, close, no music, no voice",
+        "requested_duration_s": 2
+      },
+      "duration_s": 2.038,
+      "integrated_lufs": -23.5,
+      "true_peak_dbfs": -8.9,
+      "mastering": "Levelled from saved source"
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/tannoy-echo.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "large stadium tannoy chime followed by muffled echoing unintelligible announcement, big concrete venue reverb, no music, no clear speech",
+        "requested_duration_s": 4
+      },
+      "duration_s": 4.049,
+      "integrated_lufs": -23.4,
+      "true_peak_dbfs": -12.8,
+      "mastering": "Levelled from saved source"
     }
   ]
 }

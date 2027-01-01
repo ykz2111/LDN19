@@ -317,6 +317,14 @@ test('contactLight binds newly revealed materials on Canary Wharf, Wharf B1, Tha
   contacts.begin(scene, cam);
   assert.ok(glassMesh.material.customProgramCacheKey().includes('-city-csm'), 'Non-receiver should get shadow-only variant');
 
+  // Precinct geometry is a new district; the cache key must include precinct id.
+  const precinctMesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial({ name: 'harrow-paver' }));
+  scene.add(precinctMesh);
+  scene.userData.environment = { zone: 'precinct', precinct: 'harrow', covered: false, cellGen: 0 };
+  cam.position.set(38100, 1.7, -64500);
+  contacts.begin(scene, cam);
+  assert.ok(precinctMesh.material.customProgramCacheKey().includes('-city-light'), 'precinct entry should auto-bind contactLight');
+
   contacts.dispose();
   assert.ok(!wembleyMesh.material.customProgramCacheKey().includes('-city-light'), 'dispose restores original material hooks');
 });
@@ -339,6 +347,25 @@ test('place distinguishes deck cover, courtyard exposure and plaza lighting', as
   const plaza = classifyPlace(player);
   assert.equal(plaza.zone,'plaza');
   assert.equal(plaza.lightContext,'street');
+});
+
+test('outdoor precincts keep street lights and join the city shadow / GI set', async () => {
+  const { classifyPlace } = await import('../src/place.js');
+  const { isCityOutdoorZone } = await import('../src/cityLighting.js');
+  const player = { x:0, s:10, y:0, interiors:{}, tube:{ mode:'precinct', placeZone:'street' } };
+  const outdoor = classifyPlace(player);
+  assert.equal(outdoor.zone, 'precinct');
+  assert.equal(outdoor.lightContext, 'street');
+  assert.equal(outdoor.outdoor, true);
+  assert.equal(isCityOutdoorZone(outdoor.zone), true);
+  assert.equal(isCityOutdoorZone('street'), true);
+  assert.equal(isCityOutdoorZone('pitch'), true);
+  player.tube.placeZone = 'station';
+  const indoor = classifyPlace(player);
+  assert.equal(indoor.zone, 'lobby');
+  assert.equal(indoor.lightContext, 'lobby');
+  assert.equal(indoor.outdoor, false);
+  assert.equal(isCityOutdoorZone(indoor.zone), false);
 });
 
 

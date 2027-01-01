@@ -66,6 +66,60 @@ export const PUBLIC_ROOMS = {
   'outlet-arcade':publicRoom('London Designer Outlet · Arcade',15200,30,44,'shops','outlet',9.4),
   'outlet-gallery':publicRoom('London Designer Outlet · Upper gallery',15400,30,44,'shops','outlet',9.4),
   'outlet-dining':publicRoom('London Designer Outlet · Dining terrace',15600,30,44,'food','outlet',9.4),
+  'wharf-florist':{
+    ...publicRoom('Jubilee Place · Florist',17600,18,14,'wharf-florist',null,4.2),
+    lift:null,floorTint:0xd7d0c2,wall:0xf4f1ea,accent:0x245649,
+    tag:'JUBILEE PLACE B1 · FLORIST · EST.',
+    note:'Estimated florist wrapping the existing B1 window display. F returns to the concourse.'
+  },
+  'wharf-tailor':{
+    ...publicRoom('Jubilee Place · Tailor',17800,18,14,'wharf-tailor',null,4.2),
+    lift:null,floorTint:0xc8c0b4,wall:0xf3efe6,accent:0x24364a,
+    tag:'JUBILEE PLACE B1 · TAILOR · EST.',
+    note:'Estimated tailor fitting the existing B1 window display. F returns to the concourse.'
+  },
+  'wharf-cafe':{
+    ...publicRoom('Jubilee Place · Café',18000,18,14,'wharf-cafe',null,4.2),
+    lift:null,floor:'wood-floor',floorTint:0xb78b5e,wall:0xf6efe4,accent:0x813428,
+    tag:'JUBILEE PLACE B1 · CAFÉ · EST.',
+    note:'Estimated café off the Canada Place mall run. F returns to the concourse.'
+  },
+  'wharf-one-canada':{
+    ...publicRoom('One Canada Square · Reception',18200,24,16,'wharf-lobby',null,5.4),
+    lift:null,floorTint:0xc5c8c6,wall:0xe7e4dc,accent:0x13222e,
+    tag:'ONE CANADA SQUARE · RECEPTION · EST.',
+    note:'Estimated reception lobby behind the south porch. F returns to Reuters Plaza.'
+  },
+  'o2-lounge':{
+    ...publicRoom('Entertainment Avenue · Lounge',18400,16,12,'o2-lounge',null,4.4),
+    lift:null,floorTint:0x2a3140,wall:0x1c2433,accent:0xf5bd1a,
+    tag:'ENTERTAINMENT AVENUE · LOUNGE · EST.',
+    note:'Estimated late-2019 avenue lounge. The doorway returns to the avenue. F leaves The O2.'
+  },
+  'o2-grill':{
+    ...publicRoom('Entertainment Avenue · Grill',18600,16,12,'o2-grill',null,4.4),
+    lift:null,floorTint:0x3a2c24,wall:0x241c18,accent:0xf5bd1a,
+    tag:'ENTERTAINMENT AVENUE · GRILL · EST.',
+    note:'Estimated late-2019 avenue grill. The doorway returns to the avenue. F leaves The O2.'
+  },
+  'o2-coffee':{
+    ...publicRoom('Entertainment Avenue · Coffee',18800,16,12,'o2-coffee',null,4.2),
+    lift:null,floorTint:0xc4b5a4,wall:0xf3ece3,accent:0x083b87,
+    tag:'ENTERTAINMENT AVENUE · COFFEE · EST.',
+    note:'Estimated late-2019 avenue coffee bar. The doorway returns to the avenue. F leaves The O2.'
+  },
+  'o2-dining':{
+    ...publicRoom('Entertainment Avenue · Dining',19000,16,12,'o2-dining',null,4.4),
+    lift:null,floorTint:0xb78b5e,wall:0xf4efe6,accent:0x083b87,
+    tag:'ENTERTAINMENT AVENUE · DINING · EST.',
+    note:'Estimated late-2019 avenue dining room. The doorway returns to the avenue. F leaves The O2.'
+  },
+  'outlet-cabana':{
+    ...publicRoom('Cabana Rio Street Food · Unit 67a',17200,22,20,'cabana-terrace','outlet',4.4),
+    lift:null,floor:'wood-floor',floorTint:0xb78b5e,wall:0xf3ebd9,accent:0x2186b5,
+    tag:'UNIT 67A · CABANA RIO STREET FOOD · EST.',
+    note:'Estimated late-2019 Unit 67a terrace restaurant & Brasilian barbecue fit-out · Entered from Level 2 Dining Terrace · F returns to the street.'
+  },
   'outlet-cinema-lobby':{
     ...publicRoom('Level Four · Cinema lobby & concessions',16800,30,28,'cinema-lobby','outlet',6.2),
     floorTint:0x9f9b93,wall:0xd8d3c9,accent:0xffd33b,
@@ -105,6 +159,12 @@ export const PUBLIC_ROOMS = {
     origin:[16600,0],width:18,depth:32,height:10.5,rot:0,entryX:0,entryS:2,entryYaw:0,
     representative:true,pace:2.4,floor:'stone',floorTint:0xb6b0a3,wall:0xeae5db,
     accent:0x8a6c50,kind:'church',note:'Representative Wren nave with galleries and chancel from the Grade I listing. Dimensions and furnishings are estimates. F returns to Piccadilly.'
+  },
+  'southwark-park-pavilion':{
+    name:'Southwark Park Pavilion · Café & Lake Gallery',tag:'PARK CAFÉ & GALLERY · ESTIMATED VISITOR LAYOUT',
+    origin:[17000,0],width:24,depth:26,height:4.6,rot:0,entryX:0,entryS:2,entryYaw:0,
+    representative:true,pace:2.4,floor:'granite',floorTint:0xc4beb2,wall:0xede8dc,
+    accent:0x4f7553,kind:'park-pavilion',note:'Representative park café and Lake Gallery exhibition space from Southwark Park records. Dimensions and layout are estimates. F returns to the park.'
   }
 };
 
@@ -160,6 +220,14 @@ for (let i=0;i<LEVEL_GROUPS.outlet.stops.length;i++) {
   const lobby=PUBLIC_ROOMS['outlet-cinema-lobby'], auditorium=PUBLIC_ROOMS['outlet-cinema'];
   lobby.links.push({x:-8.2,s:25.6,radius:1.8,target:'outlet-cinema',arrivalX:0,arrivalS:3.4,arrivalYaw:0,door:true,label:'Enter Screen 1 · Auditorium'});
   auditorium.links=[{x:0,s:1.9,radius:1.25,target:'outlet-cinema-lobby',arrivalX:-8.2,arrivalS:23.3,arrivalYaw:Math.PI,door:true,label:'Return to cinema lobby'}];
+  const dining=PUBLIC_ROOMS['outlet-dining'], cabana=PUBLIC_ROOMS['outlet-cabana'];
+  dining.links.push({x:-9.2,s:36.5,radius:1.8,target:'outlet-cabana',arrivalX:0,arrivalS:3.2,arrivalYaw:0,door:true,label:'Enter Cabana Rio Street Food · Unit 67a'});
+  cabana.links=[{x:0,s:1.8,radius:1.3,target:'outlet-dining',arrivalX:-9.2,arrivalS:34.2,arrivalYaw:Math.PI,door:true,label:'Return to Level 2 Dining Terrace'}];
+  const avenueReturn=(x,s)=>[{x:0,s:1.8,radius:1.3,target:'greenwich',arrivalX:x,arrivalS:s,arrivalYaw:0,door:true,label:'Return to Entertainment Avenue'}];
+  PUBLIC_ROOMS['o2-lounge'].links=avenueReturn(-6.2,79);
+  PUBLIC_ROOMS['o2-grill'].links=avenueReturn(-6.2,97);
+  PUBLIC_ROOMS['o2-coffee'].links=avenueReturn(6.2,79);
+  PUBLIC_ROOMS['o2-dining'].links=avenueReturn(6.2,97);
 }
 
 export const onTread = x => Math.abs(Math.abs(x)-8) <= .85;

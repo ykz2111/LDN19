@@ -4,6 +4,8 @@ import * as THREE from 'three';
 
 export const cloudBase = 750, cloudDepth = 700, cloudPeriod = 5120;
 export const rayleigh = new THREE.Vector3(.005802, .013558, .0331); // per km
+// Chappuis ozone absorption (1/km) integrated over ~15 km stratospheric layer.
+const ozone = new THREE.Vector3(.00065, .001881, .000085);
 const size = 128, slices = 32, plane = size * size;
 const clamp = x => Math.max(0, Math.min(1, x));
 const smooth = x => x * x * (3 - 2 * x);
@@ -94,20 +96,24 @@ function illuminate(volume, fields, sun, mode) {
 function scatter(sky, sun, sunlight, horizon, mode, evening) {
   const {data,width,height}=sky.image;
   const aerosol=.014+.052*mode.precipitation;
-  const scale=evening?.016:(mode.sun??1);
+  const scale=evening?.018:(mode.sun??1);
+  // Prevent infinite optical path at exact horizon angles (+0.15 offset per Hillaire/atmosphere-shader).
+  const sunDenom=Math.max(.04,sun.y+.15);
   for(let c=0;c<3;c++) {
     const r=rayleigh.getComponent(c)*8;
-    const direct=Math.exp(-(r+aerosol)/Math.max(.04,sun.y));
-    sunlight.setComponent(c,direct*(evening?[.9,1,1.3][c]:1));
+    const o=ozone.getComponent(c)*15;
+    const direct=Math.exp(-(r+aerosol+o)/sunDenom);
+    sunlight.setComponent(c,direct*(evening?[.86,1.0,1.34][c]:1));
     for(let x=0;x<width;x++) {
       const mu=1-2*(x/(width-1))**2;
       const rayPhase=.059683*(1+mu*mu);
-      const miePhase=.079577*(1-.8**2)/(1+.8**2-1.6*mu)**1.5;
-      const forwardHalo=.079577*(1-.92**2)/(1+.92**2-1.84*mu)**1.5;
-      const source=19*scale*(r*rayPhase+(.82*aerosol*miePhase+.18*aerosol*forwardHalo))/(r+aerosol);
+      const miePhase=.079577*(1-.76**2)/Math.max(1e-4,1+.76**2-1.52*mu)**1.5;
+      const forwardHalo=.079577*(1-.92**2)/Math.max(1e-4,1+.92**2-1.84*mu)**1.5;
+      const source=19*scale*(r*rayPhase+(.82*aerosol*miePhase+.18*aerosol*forwardHalo))/(r+aerosol+o);
       for(let y=0;y<height;y++) {
         const elevation=y/(height-1);
-        const opacity=1-Math.exp(-(r+aerosol)/Math.sqrt(elevation*elevation+.0016));
+        const path=Math.sqrt(elevation*elevation+.0016);
+        const opacity=1-Math.exp(-(r+aerosol+o)/path);
         const scatter=source*opacity*(.65+.35*direct)+horizon.getComponent(c)*(.05+.31*mode.precipitation);
         const radiance=blend(horizon.getComponent(c),scatter,smooth(clamp(elevation*4.6)));
         data[(y*width+x)*4+c]=THREE.DataUtils.toHalfFloat(radiance);

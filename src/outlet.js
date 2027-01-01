@@ -5,6 +5,7 @@ import {
   OUTLET_FRONT, OUTLET_BACK, OUTLET_X0, OUTLET_X1, OUTLET_GROUND_H, OUTLET_TERRACE_H,
   OUTLET_UPPER_H, OUTLET_PORTAL, OUTLET_UNITS, OUTLET_TERRACE_SIGN
 } from './outletPlan.js';
+import { registerWorldSpeakers } from './venueMusic.js';
 
 // Real-world aligned London Designer Outlet (3-storey open-air shopping centre
 // + 9-screen Cineworld at Wembley Park Boulevard, ~330..426 m W, 668..724 m S).
@@ -208,6 +209,17 @@ export function buildOutlet(scene, paint, S) {
   // Warm canopy downlights and jamb strips lift the recessed portal out of the
   // shade, so the entrance threshold stays legible in forward daylight too.
   const portalGlow = new THREE.MeshBasicMaterial({ color: 0xffe4b2, toneMapped: false });
+  const speakerMat = new THREE.MeshStandardMaterial({ color: 0x1b2126, roughness: 0.62, metalness: 0.28 });
+  const outletSpeakers = [];
+  for (const x of [portal.x - 9, portal.x + 9]) {
+    const s = F - 1.35, y = groundY + 3.2;
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.18, 0.32), speakerMat);
+    cab.position.set(x, y, -s);
+    cab.name = 'venue-speaker';
+    scene.add(cab);
+    outletSpeakers.push({ x, y, z: -s });
+  }
+  registerWorldSpeakers('outlet-street', outletSpeakers);
   for (const gx of [-3.4, 0, 3.4]) {
     const soffit = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.04, 0.3), portalGlow);
     soffit.position.set(portal.x + gx, groundY + G - 0.015, -(F - 1.5));
@@ -251,6 +263,27 @@ export function buildOutlet(scene, paint, S) {
   });
   signPlane(terraceSign, terrace.x, terrace.y, F + 0.2, terrace.width, terrace.height);
 
+  // Open-air multi-level retail street & Cabana Unit 67a terrace activation:
+  // Outdoor parasols, Rio turquoise/marigold tables & planters along the Level 1/2
+  // terrace deck, plus upper pedestrian skybridges & visible glazed lift core.
+  for (const tx of [358, 363.5, 369, 374.5]) {
+    block(tx - 0.65, tx + 0.65, G + 0.2, G + 0.96, F - 0.05, 0.9, 0xd89c4a, 'paint');
+    block(tx - 0.06, tx + 0.06, G + 0.96, G + 2.55, F + 0.35, 0.12, 0x242a30, 'metal-dark');
+    block(tx - 1.25, tx + 1.25, G + 2.55, G + 2.72, F - 0.35, 1.8, tx % 2 ? 0x2186b5 : 0xe5ad2b, 'paint');
+  }
+  for (const px of [354.5, 378.0, 389.5]) {
+    block(px - 0.7, px + 0.7, G + 0.2, G + 0.78, F - 0.18, 0.65, 0x353c42, 'metal-dark');
+    block(px - 0.58, px + 0.58, G + 0.78, G + 1.32, F - 0.14, 0.52, 0x457044, 'paint-matte');
+  }
+  // Open-air arcade skybridges & glazed vertical lift tower above the main portal
+  block(portal.x - 3.6, portal.x + 3.6, TERR - 0.35, TERR + 0.15, F - 0.35, 5.2, 0x30373f, 'metal-dark');
+  block(portal.x - 3.5, portal.x + 3.5, TERR + 0.15, TERR + 1.28, F - 0.32, 0.08, 0x9bb3bf, 'glass');
+  block(portal.x + 6.4, portal.x + 10.2, G + 0.2, TOP + 1.8, F - 0.15, 3.4, 0x7d97a6, 'glass');
+  for (const ly of [G + 0.2, TERR, TOP, TOP + 1.75]) {
+    block(portal.x + 6.3, portal.x + 10.3, ly, ly + 0.22, F - 0.2, 3.5, 0x1e242a, 'metal-dark');
+  }
+  label(portal.x + 8.3, TOP + 1.1, F - 0.24, 3.6, 0.52, 'LIFTS 0–4', '#14181c', '#ffd33b');
+
   // ---------------------------------------------- vertical brand blade signs
   const finX = pLeft - 0.35;
   block(finX - 0.17, finX + 0.17, 9.6, 15.8, F - 1.15, 1.2, 0x171b1f, 'metal-dark');
@@ -273,7 +306,7 @@ export function buildOutlet(scene, paint, S) {
     g.fillStyle = '#f2c53d'; g.font = 'bold 14px Arial';
     g.fillText('SHOPS · DINING', 128, 190, 232);
     g.fillStyle = '#c9d2d8'; g.font = 'bold 21px Arial';
-    ['WAGAMAMA', 'PREZZO', 'GAP OUTLET', 'TREATZ'].forEach((line, i) => g.fillText(line, 128, 252 + i * 42, 232));
+    ['WAGAMAMA', 'PREZZO', 'GAP OUTLET', 'TREATZ', 'CABANA · L2', 'CINEWORLD · L4'].forEach((line, i) => g.fillText(line, 128, 236 + i * 38, 232));
     g.fillStyle = '#7f8c94'; g.font = '13px Arial';
     g.fillText('WEMBLEY PARK BLVD', 128, 486, 236);
     g.fillStyle = '#f2c53d'; g.fillRect(28, 512, 200, 3);

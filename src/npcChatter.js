@@ -1,7 +1,12 @@
 // Multi-voice NPC conversations and busker replies. Exchanges are short
-// multi-turn scenes with a separate clip per line. Playback is spatial, ducks
+// multi-turn scenes. Recorded lines use spatial playback. Alternate lines
+// without matching recordings are captioned only. Voice playback ducks
 // radio/music by 8 dB while a conversation runs, and publishes one caption per
 // line through the HUD toast callback.
+//
+// Conversations are keyed to location (tube stop, world zone, anchor point)
+// so the same exchange never plays in two different places, and each location
+// carries several variants so a revisit does not repeat the same chat.
 
 import { soundGraph, duckBus, onPAState } from './sounds.js';
 import {
@@ -12,12 +17,29 @@ import {
 
 const line = (speaker, text, file) => ({ speaker, text, clip: `assets/audio/npc/${file}.mp3` });
 
+// Only the primary lines have recordings. Keep revisits distinct without
+// replaying the first conversation under a different transcript.
+const caption = (speaker, text) => ({ speaker, text, clip: null });
+export function dialogueVariants(exchanges) {
+  return exchanges.flatMap(exchange => exchange.alternate
+    ? [exchange, { ...exchange, id: exchange.id + '-b', lines: exchange.alternate, captionOnly: true }]
+    : [exchange]);
+}
+
+// ---------------------------------------------------------------- Tube
+// Each exchange is anchored to a stop (or a train), so the conversation heard
+// on the Wembley platform differs from the one heard on the carriage.
+
 export const TUBE_EXCHANGES = [
   {
     id: 'wembley-platform', area: 'tube', stops: [WEMBLEY_INDEX], zone: 'platform',
     lines: [
       line('Maya', '“Heading back to Felda or Raffles? I’m grabbing dinner at BOXPARK before the rain hits.”', 'tube/wembley-platform-01'),
       line('Jonah', '“Good plan. I’ll drop my bag and meet you by the food hall in ten.”', 'tube/wembley-platform-02'),
+    ],
+    alternate: [
+      caption('Maya', '“The arch is lit up already. It must be match day.”'),
+      caption('Jonah', '“I’ll grab a programme on the concourse before we head up.”'),
     ],
   },
   {
@@ -26,12 +48,20 @@ export const TUBE_EXCHANGES = [
       line('Callum', '“Took the Metropolitan up to Wembley Park. You can already see the stadium arch lit up.”', 'tube/wembley-carriage-01'),
       line('Priya', '“It looks brilliant from this side. I hope the match is a good one.”', 'tube/wembley-carriage-02'),
     ],
+    alternate: [
+      caption('Callum', '“Last train out of Wembley after the show. It’s properly quiet now.”'),
+      caption('Priya', '“I’ll take quiet after ninety minutes of chanting any day.”'),
+    ],
   },
   {
     id: 'finchley-road', area: 'tube', stops: [FINCHLEY], zone: 'platform',
     lines: [
       line('Daniel', '“Cross-platform interchange at Finchley Road. The fast Metropolitan is right across the island.”', 'tube/finchley-road-01'),
       line('Ruth', '“Perfect. That saves me five minutes before the studio crit.”', 'tube/finchley-road-02'),
+    ],
+    alternate: [
+      caption('Daniel', '“Bakerloo north or Metropolitan fast — pick your poison.”'),
+      caption('Ruth', '“Fast it is. I’m already late for the studio.”'),
     ],
   },
   {
@@ -40,12 +70,20 @@ export const TUBE_EXCHANGES = [
       line('Priya', '“Studio crit ran late at thirty-five Marylebone Road. Did you catch the show in Ambika P three?”', 'tube/baker-street-01'),
       line('Arthur', '“Not yet. I’ll pop over after a look at the eighteen sixty-three vaults on platforms five and six.”', 'tube/baker-street-02'),
     ],
+    alternate: [
+      caption('Priya', '“Marylebone Road at rush hour. Never again.”'),
+      caption('Arthur', '“Meet me at the vaults instead. Quieter, and the acoustics are proper.”'),
+    ],
   },
   {
     id: 'bond-street', area: 'tube', stops: [BOND_INDEX], zone: 'platform',
     lines: [
       line('Sloe', '“Bond Street to Oxford Street in one stop. Are we looking for the exhibition first?”', 'tube/bond-street-01'),
       line('Nina', '“Coffee first. Then the exhibition, then the shops.”', 'tube/bond-street-02'),
+    ],
+    alternate: [
+      caption('Sloe', '“Oxford Street is rammed. I’m cutting through the arcades.”'),
+      caption('Nina', "“Meet you at the top of the escalator. Don't get lost.”"),
     ],
   },
   {
@@ -54,12 +92,20 @@ export const TUBE_EXCHANGES = [
       line('Evan', '“Wait until you see Westminster station. Giant concrete beams, and Big Ben straight outside.”', 'tube/westminster-01'),
       line('Mira', '“We’re crossing the bridge and walking all the way to Tower Bridge after this.”', 'tube/westminster-02'),
     ],
+    alternate: [
+      caption('Evan', '“The Jubilee line platforms are the deepest on the network.”'),
+      caption('Mira', '“I’ll take the escalator. Stairs are for tourists.”'),
+    ],
   },
   {
     id: 'waterloo', area: 'tube', stops: [WATERLOO_INDEX], zone: 'platform',
     lines: [
       line('Clara', '“Exit at Waterloo for the Southbank Book Market. The stalls are right under the bridge.”', 'tube/waterloo-01'),
       line('Theo', '“Then Tate Modern after? I’ve wanted to see the gallery all week.”', 'tube/waterloo-02'),
+    ],
+    alternate: [
+      caption('Clara', '“I always get turned around in Waterloo. Follow the signs for the Southbank.”'),
+      caption('Theo', '“Tate Modern’s on the other side. We’ll cross by the river.”'),
     ],
   },
   {
@@ -68,12 +114,20 @@ export const TUBE_EXCHANGES = [
       line('Sofia', '“I picked up warm sourdough and spiced cider at Borough Market right outside London Bridge.”', 'tube/london-bridge-01'),
       line('Ben', '“Look straight up when you leave. The Shard disappears into the cloud.”', 'tube/london-bridge-02'),
     ],
+    alternate: [
+      caption('Sofia', '“Borough Market closes at five. We should have come earlier.”'),
+      caption('Ben', '“The Shard’s still open. Drinks with a view instead.”'),
+    ],
   },
   {
     id: 'canary-wharf', area: 'tube', stops: [CANARY_WHARF_INDEX], zone: 'platform',
     lines: [
       line('Owen', '“Canary Wharf station still feels like a glass and concrete spaceship every morning.”', 'tube/canary-wharf-01'),
       line('Meera', '“Take the escalators straight up to Reuters Plaza, or cut through Jubilee Place if it rains.”', 'tube/canary-wharf-02'),
+    ],
+    alternate: [
+      caption('Owen', '“Six clocks in Reuters Plaza and never two the same time.”'),
+      caption('Meera', '“I set my watch by the DLR arrival board instead.”'),
     ],
   },
   {
@@ -82,8 +136,16 @@ export const TUBE_EXCHANGES = [
       line('Luca', '“Blue mosaic tiles mean we’ve made it to North Greenwich. Doors at The O two open soon.”', 'tube/north-greenwich-01'),
       line('Amber', '“Two huge venues on one silver line. I love how quick the Jubilee is.”', 'tube/north-greenwich-02'),
     ],
+    alternate: [
+      caption('Luca', '“The Emirates Air Line’s just over the water if you want a view.”'),
+      caption('Amber', '“I’m saving my legs for the venue. Jubilee straight up.”'),
+    ],
   },
 ];
+
+// ---------------------------------------------------------------- World
+// World exchanges are keyed to zone and (optionally) an anchor point, so a
+// chat in the park is never the same as one in the station hall or the outlet.
 
 export const WORLD_EXCHANGES = [
   {
@@ -94,6 +156,11 @@ export const WORLD_EXCHANGES = [
       line('Dad', '“Arena Square is just ahead. We’ll grab a photo by the OVO Arena before the show.”', 'world/olympic-arena-02'),
       line('Lily', '“And then we can walk down to the designer outlet after lunch.”', 'world/olympic-arena-03'),
     ],
+    alternate: [
+      caption('Mum', '“Look up — the arch is lit in team colours tonight.”'),
+      caption('Dad', '“We’ll meet by the OVO Arena after the match, same spot as last time.”'),
+      caption('Lily', '“Can we get chips at the outlet on the way back?”'),
+    ],
   },
   {
     id: 'boxpark', area: 'world', zones: ['boxpark'], anchor: null, when: { evening: true },
@@ -101,12 +168,20 @@ export const WORLD_EXCHANGES = [
       line('Rhys', '“BOXPARK Radio is playing again. The food hall is packed tonight.”', 'world/boxpark-01'),
       line('Zara', '“I’ve got the table by the window. Order the halloumi wrap, trust me.”', 'world/boxpark-02'),
     ],
+    alternate: [
+      caption('Rhys', '“They’ve got a new stall on the left — Korean fried chicken.”'),
+      caption('Zara', '“Save me a seat. I’m on my way with drinks.”'),
+    ],
   },
   {
     id: 'market', area: 'world', zones: ['market'], anchor: null, when: { evening: false },
     lines: [
       line('Trader', '“Fresh bread, still warm. Last few loaves of the afternoon.”', 'world/market-01'),
       line('Customer', '“I’ll take one, and a slice of the lemon cake as well, please.”', 'world/market-02'),
+    ],
+    alternate: [
+      caption('Trader', '“Try the spiced apple loaf — it came out ten minutes ago.”'),
+      caption('Customer', '“One of those, and whatever cake is going.”'),
     ],
   },
   {
@@ -117,12 +192,21 @@ export const WORLD_EXCHANGES = [
       line('Noah', '“Come to the Scape common room instead. LDN nineteen Student Radio is on and there’s space.”', 'world/student-halls-02'),
       line('Ella', '“Bring snacks. I’ve got a deadline and absolutely no intention of finishing it tonight.”', 'world/student-halls-03'),
     ],
+    alternate: [
+      caption('Ava', '“Someone left their washing in the dryer again. Felda life.”'),
+      caption('Noah', '“Common room’s free. Student Radio’s playing and there’s a sofa.”'),
+      caption('Ella', '“I’m not leaving until this essay is done. Pass the snacks.”'),
+    ],
   },
   {
     id: 'outlet', area: 'world', zones: ['outlet'], anchor: null,
     lines: [
       line('Grace', '“Designer Outlet Radio always makes me spend more than I planned.”', 'world/outlet-01'),
       line('Sam', '“Look, the blue coat is half price. That counts as saving money.”', 'world/outlet-02'),
+    ],
+    alternate: [
+      caption('Grace', '“I came in for socks and I’m leaving with a coat. Again.”'),
+      caption('Sam', '“Half price is half price. That’s basic maths.”'),
     ],
   },
   {
@@ -131,12 +215,20 @@ export const WORLD_EXCHANGES = [
       line('Tourist', '“Hold still by the railing. I want the river and Big Ben in the same photo.”', 'world/thames-walk-01'),
       line('Jogger', '“Lovely morning for it. The gulls are out and the boat is coming under the bridge.”', 'world/thames-walk-02'),
     ],
+    alternate: [
+      caption('Tourist', '“Can you get the dome in the shot too? Just the edge of it.”'),
+      caption('Jogger', '“The river bus is early today. I’ll wave as it passes.”'),
+    ],
   },
   {
     id: 'regents-park', area: 'world', zones: ['park'], anchor: null, when: { evening: false },
     lines: [
       line('Dog walker', '“The lake is just beyond the trees. The ducks have been very vocal this morning.”', 'world/regents-park-01'),
       line('Local', '“It’s peaceful here after the Marylebone Road traffic. Listen to those birds.”', 'world/regents-park-02'),
+    ],
+    alternate: [
+      caption('Dog walker', '“She’s chasing the gulls again. Not much lake left in winter.”'),
+      caption('Local', '“Still, it’s green. That’s what counts after a week at a desk.”'),
     ],
   },
   {
@@ -145,12 +237,20 @@ export const WORLD_EXCHANGES = [
       line('Analyst', '“Meeting in One Canada Square at nine. The wind between these towers is brutal today.”', 'world/canary-wharf-realm-01'),
       line('Colleague', '“Cut through Jubilee Place. It’s warm, and the coffee place on the lower level opens early.”', 'world/canary-wharf-realm-02'),
     ],
+    alternate: [
+      caption('Analyst', '“The Jubilee Place food court does a decent breakfast roll.”'),
+      caption('Colleague', '“I’ll meet you at the lower-level coffee place before the meeting.”'),
+    ],
   },
   {
     id: 'novotel-lobby', area: 'world', zones: ['hotel'], anchor: null, when: { evening: true },
     lines: [
       line('Guest', '“Is Chill FM always on in the Novotel lobby? It’s a lovely way to arrive in Wembley.”', 'world/novotel-lobby-01'),
       line('Receptionist', '“Every evening. If you’re heading to the arena, Olympic Way is a two-minute walk.”', 'world/novotel-lobby-02'),
+    ],
+    alternate: [
+      caption('Guest', '“Check-in was fast. The room’s overlooking Olympic Way.”'),
+      caption('Receptionist', '“Arena events start at seven. Olympic Way’s two minutes out the door.”'),
     ],
   },
   {
@@ -159,12 +259,20 @@ export const WORLD_EXCHANGES = [
       line('Commuter', '“Wembley Park Travel Radio says drizzle later. Did you bring a coat?”', 'world/station-hall-01'),
       line('Visitor', '“No, but I’ve got a ticket to The O two. I’ll risk it and take the Jubilee.”', 'world/station-hall-02'),
     ],
+    alternate: [
+      caption('Commuter', '“The Jubilee’s running well this evening. No delays on the board.”'),
+      caption('Visitor', '“Good. I’m headed to The O two and I don’t want to miss the support act.”'),
+    ],
   },
   {
     id: 'campus-foyer', area: 'world', zones: ['student'], anchor: null,
     lines: [
       line('Student', '“The crit is upstairs in the architecture studio. Did you see the Ambika P three show yet?”', 'world/campus-foyer-01'),
       line('Tutor', '“Take the rear lift to the fourth floor. Bring your sketchbook and be ready to talk.”', 'world/campus-foyer-02'),
+    ],
+    alternate: [
+      caption('Student', '“Ambika P three’s open until six. I’m going between crits.”'),
+      caption('Tutor', '“Fourth floor, rear lift. Don’t be late — the panel’s waiting.”'),
     ],
   },
   {
@@ -173,6 +281,10 @@ export const WORLD_EXCHANGES = [
       line('Supporter', '“Listen to that crowd. Wembley is absolutely rocking today.”', 'world/stadium-01'),
       line('Steward', '“Keep moving along the podium, please. Spanish Steps are just to the right.”', 'world/stadium-02'),
     ],
+    alternate: [
+      caption('Supporter', '“That was a brilliant goal. You could hear it from the concourse.”'),
+      caption('Steward', '“Please keep to the right towards Spanish Steps. No stopping on the podium.”'),
+    ],
   },
   {
     id: 'o2-arena', area: 'world', zones: ['o2'], anchor: null, when: { evening: true },
@@ -180,10 +292,15 @@ export const WORLD_EXCHANGES = [
       line('Concertgoer', '“The O two looks incredible all lit up. Our seats are on the upper level.”', 'world/o2-arena-01'),
       line('Friend', '“Let’s grab a drink on Entertainment Avenue before the support act starts.”', 'world/o2-arena-02'),
     ],
+    alternate: [
+      caption('Concertgoer', '“Upper level seats — we can see the whole rig from here.”'),
+      caption('Friend', '“Entertainment Avenue first. One drink before the doors open.”'),
+    ],
   },
 ];
 
 export const NPC_EXCHANGES = [...TUBE_EXCHANGES, ...WORLD_EXCHANGES];
+const worldDialogue = dialogueVariants(WORLD_EXCHANGES);
 
 export const BUSKER_REPLY_BY_STOP = {
   [WEMBLEY_INDEX]: { key: 'wembley', speaker: 'Samir Patel · Busker', text: 'Cheers! Enjoy the walk down Olympic Way!' },
@@ -227,6 +344,8 @@ export class NpcChatter {
     this.used = new Set();
     this.elapsed = 0;
     this.recent = new Map();
+    // Per-location memory: stops the same exchange dominating one area.
+    this.locationSeen = new Map();
     this.run = null;
     this.captionVisible = false;
     this.paActive = false;
@@ -256,6 +375,12 @@ export class NpcChatter {
     for (const [id, playedAt] of this.recent) {
       if (this.elapsed - playedAt > RECENT_EXCHANGE_SECONDS) this.recent.delete(id);
     }
+    // Forget location history older than the recent window so a location can
+    // recycle its variants after a decent gap.
+    const locationKey = ctx.place ?? ctx.zone ?? 'unknown';
+    for (const [key, info] of this.locationSeen) {
+      if (this.elapsed - info.at > RECENT_EXCHANGE_SECONDS) this.locationSeen.delete(key);
+    }
     this.advance();
     if (ctx.disableWorld || this.playing || this.blocked) return;
     this.cooldown = Math.max(0, this.cooldown - dt);
@@ -264,7 +389,7 @@ export class NpcChatter {
     const camera = this.camera?.position;
     const source = near ? { x: near.x, y: near.y, z: -near.s } : ctx.anchor;
     const candidates = [];
-    for (const exchange of WORLD_EXCHANGES) {
+    for (const exchange of worldDialogue) {
       if (!exchange.zones.includes(ctx.zone) || !fitsConditions(exchange, ctx)) continue;
       const anchor = (exchange.anchors || (exchange.anchor ? [exchange.anchor] : [])).find(a =>
         Math.hypot(ctx.x - a.x, ctx.s - a.s) <= a.radius);
@@ -275,12 +400,21 @@ export class NpcChatter {
     if (!candidates.length) return;
     const fresh = candidates.filter(({ exchange }) => !this.recent.has(exchange.id));
     if (!fresh.length) { this.cooldown = 3; return; }
-    let pool = fresh.filter(({ exchange }) => !this.used.has(exchange.id));
-    if (!pool.length) { this.used.clear(); pool = fresh; }
+    // Prefer exchanges not yet heard at this location, so the same place does
+    // not keep repeating the same conversation.
+    const seenHere = this.locationSeen.get(locationKey)?.ids ?? new Set();
+    const unfoundHere = fresh.filter(({ exchange }) => !seenHere.has(exchange.id));
+    const poolSource = unfoundHere.length ? unfoundHere : fresh;
+    let pool = poolSource.filter(({ exchange }) => !this.used.has(exchange.id));
+    if (!pool.length) { this.used.clear(); pool = poolSource; }
+    const recorded = pool.filter(({ exchange }) => !exchange.captionOnly);
+    if (recorded.length) pool = recorded;
     const { exchange, position } = pool[Math.floor(this.random() * pool.length)];
     if (this.playExchange(exchange, { position, place: ctx.place })) {
       this.used.add(exchange.id);
       this.recent.set(exchange.id, this.elapsed);
+      if (!seenHere.has(exchange.id)) seenHere.add(exchange.id);
+      this.locationSeen.set(locationKey, { ids: seenHere, at: this.elapsed });
       this.cooldown = 30 + this.random() * 30;
     }
   }
@@ -291,7 +425,7 @@ export class NpcChatter {
     this.stop();
     const run = this.run = { graph, position, place, moving, area: exchange.area, exchangeId: exchange.id,
       lines: exchange.lines, index: 0, next: Infinity, buffers: null, voice: null };
-    void Promise.all(run.lines.map(entry => graph.loadBuffer(entry.clip))).then(buffers => {
+    void Promise.all(run.lines.map(entry => entry.clip ? graph.loadBuffer(entry.clip) : null)).then(buffers => {
       if (this.run !== run) return;
       run.buffers = buffers;
       run.next = graph.audio.currentTime + delay;
@@ -315,14 +449,16 @@ export class NpcChatter {
     const duration = buffer?.duration ?? 4.2;
     if (buffer) {
       for (const bus of ['music', 'radio']) duckBus(bus, .4, 'npc');
-      run.voice = run.graph.playBuffer(buffer, { bus: 'voice', volume: .72,
-        position: { ...run.position, x: run.position.x + (run.index % 2 ? -.38 : .38), range: 19 }, fadeIn: .015 });
+      const mouth = run.index % 2 ? -.42 : .42;
+      run.voice = run.graph.playBuffer(buffer, { bus: 'voice', volume: .92,
+        position: { x: run.position.x + mouth, y: (run.position.y || 1.5), z: run.position.z, range: 12, voice: true },
+        fadeIn: .03 });
     }
     this.captionVisible = true;
     this.onCaption?.({ speaker: entry.speaker, text: entry.text,
       kicker: run.area === 'tube' ? 'Overheard on the Underground' : null,
       duration: 1000 * Math.max(4.2, duration + .25) });
-    run.next = now + duration + .18;
+    run.next = now + duration + .32;
   }
 
   stop(clear = true) {

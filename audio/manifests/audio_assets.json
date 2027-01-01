@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generated": "2026-12-30",
+  "generated": "2026-12-31",
   "assets": [
     {
       "category": "ambience",
@@ -5412,6 +5412,543 @@
       "duration_s": 0.91,
       "integrated_lufs": -13.7,
       "true_peak_dbfs": -3.3
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/airport/terminal.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping Heathrow airport departures terminal concourse ambience, echoing high ceiling, rolling suitcases, traveller murmur, distant muffled announcements, no music, no voice, seamless loop",
+        "requested_duration_s": 30
+      },
+      "duration_s": 28.029,
+      "integrated_lufs": -34.4,
+      "true_peak_dbfs": -18.6,
+      "seam": {
+        "seam_rms_diff_db": 1.71,
+        "seam_sample_jump": 0.00087
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/arena/concourse.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping OVO Arena Wembley indoor concourse ambience, event crowd murmur, echoing concrete foyer, distant arena PA rumble, no music, no voice, seamless loop",
+        "requested_duration_s": 30
+      },
+      "duration_s": 28.029,
+      "integrated_lufs": -34.5,
+      "true_peak_dbfs": -20.8,
+      "seam": {
+        "seam_rms_diff_db": 0.82,
+        "seam_sample_jump": 0.00168
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/library/reading-room.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping quiet university library reading room room tone, soft ventilation, faint page turns and chair shifts, calm, no music, no voice, seamless loop",
+        "requested_duration_s": 30
+      },
+      "duration_s": 28.029,
+      "integrated_lufs": -35.1,
+      "true_peak_dbfs": -22.4,
+      "seam": {
+        "seam_rms_diff_db": 0.58,
+        "seam_sample_jump": 0.001
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/dining/cafe.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping cosy London cafe interior ambience, espresso machine hiss, light chatter, cups and cutlery clinking, no music, no voice, seamless loop",
+        "requested_duration_s": 30
+      },
+      "duration_s": 28.029,
+      "integrated_lufs": -35.2,
+      "true_peak_dbfs": -11.6,
+      "seam": {
+        "seam_rms_diff_db": 0.15,
+        "seam_sample_jump": 0.00268
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/outlet/avenue.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping open-air London designer outlet pedestrian avenue ambience, shoppers chatting, footsteps on paving, distant fountain, soft breeze, no music, no voice, seamless loop",
+        "requested_duration_s": 30
+      },
+      "duration_s": 28.029,
+      "integrated_lufs": -34.9,
+      "true_peak_dbfs": -20.9,
+      "seam": {
+        "seam_rms_diff_db": 0.86,
+        "seam_sample_jump": 0.00194
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source"
+    },
+    {
+      "category": "music",
+      "file": "music/tube-ambient.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "calm ambient electronic instrumental loop for a London Underground radio lounge, warm analogue synth pads, soft slow arpeggio, gentle sub pulse, night travel, no vocals, no intro no outro no fade, seamless loop, 90 BPM, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 28.082,
+      "integrated_lufs": -18.0,
+      "true_peak_dbfs": -5.9,
+      "seam": {
+        "seam_rms_diff_db": 4.14,
+        "seam_sample_jump": 0.00437
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source"
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/suitcase.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "hard-shell suitcase wheels rolling across a smooth airport terminal floor, passing by, short, no music, no voice",
+        "requested_duration_s": 4
+      },
+      "duration_s": 4.049,
+      "integrated_lufs": -23.4,
+      "true_peak_dbfs": -7.5,
+      "mastering": "Levelled from saved source"
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/gate-chime.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "airport gate boarding announcement chime, three soft bell notes, echoing terminal speaker, no voice",
+        "requested_duration_s": 3
+      },
+      "duration_s": 3.03,
+      "integrated_lufs": -23.5,
+      "true_peak_dbfs": -11.1,
+      "mastering": "Levelled from saved source"
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/arena-roar.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "indoor arena crowd cheer swell, big event reaction echoing inside a concrete concourse, no music, no voice",
+        "requested_duration_s": 3
+      },
+      "duration_s": 3.03,
+      "integrated_lufs": -23.5,
+      "true_peak_dbfs": -12.6,
+      "mastering": "Levelled from saved source"
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/cycle-bell.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "Santander hire bicycle bell, two quick bright dings with light freewheel ticks, passing on a London street, no music, no voice",
+        "requested_duration_s": 3
+      },
+      "duration_s": 3.03,
+      "integrated_lufs": -23.2,
+      "true_peak_dbfs": -4.5,
+      "mastering": "Levelled from saved source"
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/bus-airbrake.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "London double-decker bus pulling up and stopping, pneumatic air brake hiss, low diesel engine idle, street pass-by, no music, no voice",
+        "requested_duration_s": 5
+      },
+      "duration_s": 5.042,
+      "integrated_lufs": -29.7,
+      "true_peak_dbfs": -1.1,
+      "mastering": "Levelled from saved source"
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/dlr.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "DLR driverless train passing on elevated tracks overhead, electric whine and rumble, short pass-by, no music, no voice",
+        "requested_duration_s": 5
+      },
+      "duration_s": 5.042,
+      "integrated_lufs": -23.4,
+      "true_peak_dbfs": -9.4,
+      "mastering": "Levelled from saved source"
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/page-turn.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "quiet library reading room details, single page turn and soft wooden chair scrape, subtle, no music, no voice",
+        "requested_duration_s": 2
+      },
+      "duration_s": 2.038,
+      "integrated_lufs": -25.1,
+      "true_peak_dbfs": -3.1,
+      "mastering": "Levelled from saved source"
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/espresso.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "cafe espresso machine steam wand hiss and a ceramic cup set down on a saucer, close, no music, no voice",
+        "requested_duration_s": 3
+      },
+      "duration_s": 3.03,
+      "integrated_lufs": -25.2,
+      "true_peak_dbfs": -2.6,
+      "mastering": "Levelled from saved source"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/campus/fields.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping university campus playing fields ambience, students chatting on grass, distant cricket bat hit and gentle cheer, birdsong, light breeze, far city traffic, no music, no voice, seamless loop",
+        "requested_duration_s": 30
+      },
+      "duration_s": 28.029,
+      "integrated_lufs": -35.0,
+      "true_peak_dbfs": -19.7,
+      "seam": {
+        "seam_rms_diff_db": 0.91,
+        "seam_sample_jump": 0.00439
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/station/rail-shed.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping Paddington London rail shed concourse ambience, echoing iron and glass train shed, diesel trains idling, footsteps on stone, traveller murmur, distant muffled station announcements, no music, no voice, seamless loop",
+        "requested_duration_s": 30
+      },
+      "duration_s": 28.029,
+      "integrated_lufs": -34.9,
+      "true_peak_dbfs": -21.3,
+      "seam": {
+        "seam_rms_diff_db": 1.83,
+        "seam_sample_jump": 0.00159
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "ambience",
+      "file": "ambience/wharf/mall.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "looping Canary Wharf underground shopping mall concourse ambience, lunchtime office crowd murmur, echoing polished corridor, distant lift chime, soft ventilation, no music, no voice, seamless loop",
+        "requested_duration_s": 30
+      },
+      "duration_s": 28.029,
+      "integrated_lufs": -35.0,
+      "true_peak_dbfs": -20.8,
+      "seam": {
+        "seam_rms_diff_db": 1.38,
+        "seam_sample_jump": 0.00248
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source; overlapping ambience passes"
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/seasonal/spring.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "short spring morning seasonal cue, bright birdsong, gentle harp arpeggio rising, soft warm breeze, hopeful, no voice",
+        "requested_duration_s": 7
+      },
+      "duration_s": 7.027,
+      "integrated_lufs": -20.5,
+      "true_peak_dbfs": -7.4,
+      "mastering": "Levelled from saved source"
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/seasonal/summer.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "short summer park seasonal cue, warm sunlit acoustic guitar chords, soft bees buzzing, distant happy chatter and bird song, no voice",
+        "requested_duration_s": 7
+      },
+      "duration_s": 7.027,
+      "integrated_lufs": -20.6,
+      "true_peak_dbfs": -1.0,
+      "mastering": "Levelled from saved source"
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/seasonal/autumn.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "short autumn seasonal cue, gentle sparse piano notes, dry leaves rustling and swirling in the wind, calm golden afternoon, no voice",
+        "requested_duration_s": 7
+      },
+      "duration_s": 7.027,
+      "integrated_lufs": -20.7,
+      "true_peak_dbfs": -5.9,
+      "mastering": "Levelled from saved source"
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/seasonal/christmas.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "short Christmas seasonal cue, sleigh bells, warm tubular chime melody in a major key, soft strings pad, festive and gentle, no voice",
+        "requested_duration_s": 8
+      },
+      "duration_s": 8.046,
+      "integrated_lufs": -20.5,
+      "true_peak_dbfs": -8.4,
+      "mastering": "Levelled from saved source"
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/shop-chime.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "small shop entrance brass bell chime as a glass door opens, short, close, no music, no voice",
+        "requested_duration_s": 2
+      },
+      "duration_s": 2.038,
+      "integrated_lufs": -23.5,
+      "true_peak_dbfs": -8.9,
+      "mastering": "Levelled from saved source"
+    },
+    {
+      "category": "sfx",
+      "file": "sfx/spot/tannoy-echo.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "prompt": "large stadium tannoy chime followed by muffled echoing unintelligible announcement, big concrete venue reverb, no music, no clear speech",
+        "requested_duration_s": 4
+      },
+      "duration_s": 4.049,
+      "integrated_lufs": -23.4,
+      "true_peak_dbfs": -12.8,
+      "mastering": "Levelled from saved source"
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/ldn19/music-03.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "warm upbeat indie pop instrumental loop for student radio, bright clean guitars, gentle synth pads, lively drums, youthful energy, no vocals, no intro no outro no fade, seamless loop, 118 BPM, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 20.036,
+      "integrated_lufs": -18.0,
+      "true_peak_dbfs": -4.8,
+      "station": "ldn19",
+      "mastering": "Levelled and trimmed from saved source"
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/raffles/music-03.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "elegant light classical chamber instrumental loop for a classic FM station, gentle piano and strings, refined calm, no vocals, no intro no outro no fade, seamless loop, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 20.036,
+      "integrated_lufs": -18.0,
+      "true_peak_dbfs": -6.8,
+      "station": "raffles",
+      "mastering": "Levelled and trimmed from saved source"
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/boxpark/music-03.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "energetic afrobeat and UK funky instrumental loop for food hall radio, percussive drums, bright bass, dance energy, no vocals, no intro no outro no fade, seamless loop, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 20.036,
+      "integrated_lufs": -18.0,
+      "true_peak_dbfs": -6.1,
+      "station": "boxpark",
+      "mastering": "Levelled and trimmed from saved source"
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/market/music-03.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "warm acoustic soul and world groove instrumental loop for a London market radio, hand percussion, acoustic guitar, mellow organ, no vocals, no intro no outro no fade, seamless loop, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 20.036,
+      "integrated_lufs": -18.0,
+      "true_peak_dbfs": -5.2,
+      "station": "market",
+      "mastering": "Levelled and trimmed from saved source"
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/outlet/music-03.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "sleek nu-disco instrumental loop for a designer outlet mall radio, crisp guitar, smooth synth bass, light house beat, no vocals, no intro no outro no fade, seamless loop, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 20.036,
+      "integrated_lufs": -18.0,
+      "true_peak_dbfs": -5.2,
+      "station": "outlet",
+      "mastering": "Levelled and trimmed from saved source"
+    },
+    {
+      "category": "radio-music",
+      "file": "radio/travel/music-03.mp3",
+      "loop": false,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "calm ambient travel radio bed instrumental loop, soft warm pads, gentle piano, steady quiet pulse, no vocals, no intro no outro no fade, seamless loop, 84 BPM, instrumental",
+        "instrumental": true
+      },
+      "duration_s": 20.036,
+      "integrated_lufs": -18.1,
+      "true_peak_dbfs": -5.5,
+      "station": "travel",
+      "mastering": "Levelled and trimmed from saved source"
+    },
+    {
+      "category": "music",
+      "file": "music/busker-handpan.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "solo handpan busker loop, meditative metallic shimmering melody, gentle hand percussion, London Underground platform acoustics, no vocals, no intro no outro no fade, seamless loop, 84 BPM, instrumental",
+        "instrumental": true,
+        "requested_duration_s": 24
+      },
+      "duration_s": 16.039,
+      "integrated_lufs": -19.2,
+      "true_peak_dbfs": -2.9,
+      "seam": {
+        "seam_rms_diff_db": 0.78,
+        "seam_sample_jump": 0.01813
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source"
+    },
+    {
+      "category": "music",
+      "file": "music/busker-harp.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "solo Celtic harp busker loop, gentle shimmering arpeggios with busker warmth, London Underground platform acoustics, no vocals, no intro no outro no fade, seamless loop, 88 BPM, instrumental",
+        "instrumental": true,
+        "requested_duration_s": 24
+      },
+      "duration_s": 16.039,
+      "integrated_lufs": -17.9,
+      "true_peak_dbfs": -4.6,
+      "seam": {
+        "seam_rms_diff_db": 1.39,
+        "seam_sample_jump": 0.00744
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source"
+    },
+    {
+      "category": "music",
+      "file": "music/busker-beatbox.mp3",
+      "loop": true,
+      "source": {
+        "type": "elevenlabs",
+        "model": "music_v2_5",
+        "prompt": "solo vocal beatbox busker loop, human kick snare and hi-hat percussion, funky groove, no lyrics, no sung words, London Underground platform acoustics, no intro no outro no fade, seamless loop, 96 BPM, instrumental",
+        "instrumental": true,
+        "requested_duration_s": 24
+      },
+      "duration_s": 16.039,
+      "integrated_lufs": -21.1,
+      "true_peak_dbfs": -2.8,
+      "seam": {
+        "seam_rms_diff_db": 4.05,
+        "seam_sample_jump": 0.0191
+      },
+      "mastering": "Levelled and tail-to-head crossfaded from saved source"
     }
   ]
 }

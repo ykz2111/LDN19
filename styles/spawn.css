@@ -1,7 +1,5 @@
-/* Spawn set-up on the load screen. Same midnight enamel signage as the HUD:
-   the card replaces the arrival text while the city builds and asks where and
-   when the visit starts before the first frame. Tokens come from
-   styles/wayfinding.css (:root), loaded before this file. */
+/* Spawn set-up on the load screen. Atmospheric London twilight arrival card
+   using the shared Legible London design system tokens from styles/wayfinding.css. */
 .spawn-setup {
   position: fixed;
   inset: 0;
@@ -10,7 +8,9 @@
   place-items: center;
   padding: calc(env(safe-area-inset-top) + 14px) calc(env(safe-area-inset-right) + 14px)
            calc(env(safe-area-inset-bottom) + 14px) calc(env(safe-area-inset-left) + 14px);
-  background: radial-gradient(120% 90% at 50% 0%, #17293b 0%, var(--ink) 64%);
+  background:
+    linear-gradient(180deg, rgba(8, 17, 27, 0.72) 0%, rgba(10, 22, 34, 0.94) 100%),
+    url("../assets/ui/london-hero.jpg") center / cover no-repeat;
   color: var(--paper);
   font-family: var(--face);
   overflow: auto;
@@ -20,29 +20,92 @@
 .spawn-card {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
-  gap: 12px;
-  width: min(780px, 100%);
+  gap: 14px;
+  width: min(820px, 100%);
   max-height: 100%;
   min-height: 0;
-  padding: clamp(14px, 2.6vw, 26px);
+  padding: clamp(16px, 2.8vw, 26px);
   color: var(--paper);
-  background: var(--ink);
-  border: 1px solid var(--line);
-  border-radius: 13px;
-  box-shadow: 0 12px 40px #02091170;
+  background: rgba(12, 25, 38, 0.94);
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  border-radius: 16px;
+  box-shadow: var(--modal-shadow);
 }
-.spawn-head { border-bottom: 1px solid var(--line); padding-bottom: 10px; }
-.spawn-head small { color: var(--signal); font-weight: 800; font-size: 10px; letter-spacing: 1.55px; }
-.spawn-head h1 { font-size: clamp(34px, 7vw, 56px); line-height: 1; font-weight: 850; letter-spacing: -.01em; }
-.spawn-status { margin-top: 6px; color: var(--mist); font-size: 13px; }
+.spawn-head {
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  padding: clamp(16px, 2.8vw, 24px);
+  background:
+    linear-gradient(95deg, rgba(8, 19, 31, 0.92) 0%, rgba(10, 24, 38, 0.72) 55%, rgba(10, 24, 38, 0.45) 100%),
+    url("../assets/ui/london-hero.jpg") center 56% / cover no-repeat;
+  outline: 1px solid rgba(255, 255, 255, 0.12);
+  outline-offset: -1px;
+}
+.spawn-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+.spawn-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.spawn-emblem {
+  width: 54px;
+  height: 54px;
+  border-radius: 12px;
+  object-fit: cover;
+  flex: none;
+  outline: 1px solid rgba(255, 255, 255, 0.18);
+  outline-offset: -1px;
+}
+.spawn-head h1 {
+  font-family: var(--serif);
+  font-size: clamp(38px, 6.5vw, 58px);
+  line-height: 0.96;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--paper);
+}
+.spawn-era {
+  margin-top: 4px;
+  color: #d6e4ee;
+  font-size: 13px;
+  font-weight: 500;
+}
+.spawn-status {
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(10, 22, 34, 0.78);
+  border: 1px solid var(--line);
+  color: var(--signal);
+  font-size: 12px;
+  font-weight: 600;
+}
 .spawn-body {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  gap: 14px;
+  grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
+  gap: 16px;
   min-height: 0;
 }
-.spawn-places { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
-.spawn-places h2 { font-size: 13px; font-weight: 750; letter-spacing: .04em; color: var(--paper); margin-bottom: 6px; }
+.spawn-places {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+}
+.spawn-places h2 {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--mist);
+  margin-bottom: 7px;
+}
 .spawn-place-list {
   display: grid;
   gap: 6px;
@@ -51,9 +114,16 @@
   overflow-y: auto;
   padding-right: 4px;
   scrollbar-width: thin;
-  scrollbar-color: #658094 transparent;
+  scrollbar-color: #4f6c82 transparent;
 }
-.spawn-group { margin-top: 6px; color: var(--signal); font-weight: 800; font-size: 10px; letter-spacing: 1.35px; }
+.spawn-group {
+  margin-top: 8px;
+  color: var(--signal);
+  font-weight: 700;
+  font-size: 10.5px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
 .spawn-group:first-child { margin-top: 0; }
 .spawn-place {
   display: grid;
@@ -61,100 +131,130 @@
   justify-items: start;
   width: 100%;
   min-height: 48px;
-  padding: 8px 12px;
+  padding: 9px 13px;
   color: var(--paper);
   background: var(--row);
-  border: 1px solid transparent;
-  border-radius: 7px;
+  border: 1px solid rgba(173, 205, 227, 0.08);
+  border-radius: 10px;
   font: 600 13px/1.3 var(--face);
   text-align: left;
   cursor: pointer;
   touch-action: manipulation;
+  transition: background-color 140ms ease-out, border-color 140ms ease-out, transform 110ms ease-out;
 }
-.spawn-place strong { font-size: 14px; font-weight: 700; }
-.spawn-place span { color: var(--mist); font-size: 11px; font-weight: 600; }
+.spawn-place strong { font-size: 14px; font-weight: 600; }
+.spawn-place span { color: var(--mist); font-size: 11.5px; font-weight: 500; }
 .spawn-place[aria-pressed="true"] {
-  background: #314458;
+  background: var(--row-selected);
   border-color: var(--signal);
-  box-shadow: inset 3px 0 0 var(--signal);
 }
+.spawn-place[aria-pressed="true"] strong { color: #ffffff; }
 .spawn-place[aria-pressed="true"] span { color: #dbe9f2; }
-.spawn-conditions { display: grid; gap: 10px; align-content: start; min-height: 0; }
+.spawn-conditions {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  min-height: 0;
+}
 .spawn-set { border: 0; display: grid; gap: 6px; min-width: 0; }
 .spawn-set--wide { grid-column: 1 / -1; }
 .spawn-set legend {
   padding: 0;
   margin-bottom: 2px;
   color: var(--mist);
-  font: 700 11px var(--face);
-  letter-spacing: .5px;
+  font: 700 11.5px var(--face);
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
-.spawn-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+.spawn-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .spawn-set--wide .spawn-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .spawn-toggle {
   display: flex;
   align-items: center;
   gap: 6px;
   min-height: 46px;
-  padding: 8px 10px 8px 34px;
+  padding: 8px 10px 8px 36px;
   color: var(--paper);
   background-color: var(--row);
   background-repeat: no-repeat;
-  background-position: 10px center;
+  background-position: 11px center;
   background-size: 18px;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  font: 650 13px/1.2 var(--face);
+  border: 1px solid rgba(173, 205, 227, 0.08);
+  border-radius: 10px;
+  font: 600 13px/1.2 var(--face);
   overflow-wrap: anywhere;
   cursor: pointer;
   touch-action: manipulation;
+  transition: background-color 140ms ease-out, border-color 140ms ease-out, transform 110ms ease-out;
 }
-.spawn-toggle[aria-pressed="true"] { color: var(--paper); background-color: #314458; border-color: var(--signal); box-shadow: inset 0 0 0 1px var(--signal); }
+.spawn-toggle[aria-pressed="true"] {
+  color: #ffffff;
+  background-color: var(--row-selected);
+  border-color: var(--signal);
+}
 .spawn-foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding-top: 10px;
+  gap: 12px;
+  padding-top: 12px;
   border-top: 1px solid var(--line);
 }
-.spawn-summary { color: var(--mist); font-size: 12px; font-weight: 600; flex: 1 1 180px; min-width: 0; }
+.spawn-summary {
+  color: var(--mist);
+  font-size: 12.5px;
+  font-weight: 600;
+  flex: 1 1 180px;
+  min-width: 0;
+}
 .spawn-start {
   min-height: 48px;
-  padding: 10px 22px;
+  padding: 10px 26px;
   color: var(--paper);
-  background: #126d65;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  box-shadow: var(--depth);
-  font: 750 15px var(--face);
+  background: var(--emerald);
+  border: 1px solid rgba(148, 234, 217, 0.38);
+  border-radius: 999px;
+  font: 700 15px var(--face);
   cursor: pointer;
   touch-action: manipulation;
+  transition: background-color 140ms ease-out, border-color 140ms ease-out, transform 110ms ease-out;
 }
-.spawn-start:disabled { background: var(--row); color: var(--mist); cursor: progress; box-shadow: none; }
-.spawn-setup button:focus-visible { outline: 3px solid var(--signal); outline-offset: -3px; }
-.spawn-setup button:active:not(:disabled) { filter: brightness(1.25); }
+.spawn-start:disabled {
+  background: var(--row);
+  border-color: transparent;
+  color: var(--mist);
+  cursor: progress;
+}
+.spawn-setup button:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+.spawn-setup button:active:not(:disabled) { transform: scale(0.97); }
 @media (hover: hover) {
-  .spawn-place:hover { background-color: #2b3f52; }
+  .spawn-place:hover { background-color: var(--row-hover); }
   .spawn-toggle:hover { border-color: var(--signal); }
-  .spawn-start:hover:not(:disabled) { border-color: var(--signal); }
+  .spawn-start:hover:not(:disabled) { background-color: #178e81; border-color: var(--signal); }
 }
 @media (max-width: 720px) {
-  .spawn-card { max-height: 100%; }
-  .spawn-body { grid-template-columns: minmax(0, 1fr); }
+  .spawn-setup { place-items: start center; }
+  .spawn-card { max-height: none; grid-template-rows: auto auto auto; }
+  .spawn-body { grid-template-columns: minmax(0, 1fr); min-height: auto; }
+  .spawn-places { grid-template-rows: auto auto; min-height: auto; }
+  .spawn-conditions { min-height: auto; }
   .spawn-place-list { max-height: 38dvh; }
   .spawn-set--wide .spawn-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .spawn-foot { flex-direction: column-reverse; align-items: stretch; }
   .spawn-start { width: 100%; }
   .spawn-summary { text-align: center; }
 }
+@media (max-width: 480px) {
+  .spawn-place-list { max-height: 24dvh; }
+}
 @media (max-height: 560px) and (orientation: landscape) {
+  .spawn-head { padding: 10px 14px; }
+  .spawn-emblem { width: 40px; height: 40px; }
   .spawn-head h1 { font-size: 30px; }
   .spawn-place-list { max-height: 26dvh; }
-  .spawn-place { min-height: 42px; padding: 6px 10px; }
-  .spawn-toggle { min-height: 40px; }
+  .spawn-place { min-height: 44px; padding: 6px 10px; }
+  .spawn-toggle { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .spawn-setup * { transition: none !important; animation: none !important; }

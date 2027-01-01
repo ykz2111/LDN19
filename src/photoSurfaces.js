@@ -142,8 +142,10 @@ export function photoFinish(key) {
 const diagnostics = ['off', 'height', 'final-uv', 'hit-miss', 'normal', 'coverage', 'self-shadow'];
 const reliefRange={value:38};
 export function configureRelief(profile) {
-  reliefRange.value=profile.mobile || profile.preference==='performance' ? 0
-    : profile.level>=2 ? 18 : profile.preference==='cinematic' ? 52 : 38;
+  // Adaptive levels shed the ray-marched relief before resolution bottoms out:
+  // level 1 halves the range, level 2 removes it from the default desktop path.
+  reliefRange.value=profile.mobile || profile.preference==='performance' || profile.level>=2 ? 0
+    : profile.level>=1 ? 18 : profile.preference==='cinematic' ? 52 : 38;
 }
 const diagnostic = { value: 0 };
 

@@ -34,7 +34,9 @@ export function teleportDestinations() {
     id:i===0?'street-baker':i===1?'street-westminster':'street-'+id,
     group:'MARYLEBONE & BAKER STREET',kind:i===0?'Station':i===1?'Campus':'Landmark',
     name,type:'street',x,s,yaw:i===1?0:id==='museum'?Math.PI/2:id==='park'?-2.33:id==='bridge'?.88:Math.PI
-  }))
+  })),
+  {id:'street-baker-subway',group:'MARYLEBONE & BAKER STREET',kind:'Heritage reconstruction',name:'Chiltern House corridor · Baker Street',type:'underpass',entry:'chiltern',x:46,s:2590,yaw:Math.PI},
+  {id:'street-baker-underpass',group:'MARYLEBONE & BAKER STREET',kind:'Heritage reconstruction',name:'Baker Street station · Chiltern House corridor',type:'underpass',entry:'station',x:18,s:2544,yaw:0}
  ];
  for(const [id,profile] of Object.entries(COURTYARD_PROFILES)){
   const {label}=door(id);
@@ -55,6 +57,9 @@ export function teleportDestinations() {
   list.push({id:`${id}-interior`,group:'STATION, MARKETS & SHOPS',kind:interiorKinds[id]||'Interior',name:item.label,type:'interior',building:id,door:item});
  }
  list.push(...campusDestinations(door('westminster')));
+ for(const item of DOORS.filter(entry=>entry.wharf)){
+  list.push({id:`${item.id}-interior`,group:'CANARY WHARF',kind:'Interior',name:item.label,type:'interior',building:item.id,door:item});
+ }
  for(const item of DOORS.filter(entry=>entry.outlet)){
   list.push({id:`${item.id}-interior`,group:'LONDON DESIGNER OUTLET · 2019',kind:item.address,name:item.label,type:'interior',building:item.id,door:item});
  }

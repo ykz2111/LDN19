@@ -69,6 +69,7 @@ export function bakerPlace(x, s) {
 }
 
 export function bakerBlocked(x, s) {
+  if (Math.abs(Math.abs(x-46)-2.75)<.33 && Math.abs(s-2590)<2.88) return true;
   if (parkBoundaryBlockedAt(x,s)) return true;
   if (parkAt(x,s) && parkBlocked(x,s)) return true;
   if (x > 98 && x < 120 && s > 2345 && s < 2508) return true;
@@ -710,6 +711,33 @@ export function buildBakerStreetScene(scene, surfaces) {
   streetBlade(uniDoorX - 14.5, uniFront - 3.2, 'MARYLEBONE ROAD', 'CITY OF WESTMINSTER · NW1', 0);
   streetBlade(stationDoorX + 13.5, stationFront + 3.2, 'BAKER STREET', 'UNDERGROUND STATION · NW1', Math.PI);
   streetBlade(bakerX - 9.2, uniFront + 5.5, 'BAKER STREET', 'MARYLEBONE · W1', -Math.PI / 2);
+
+  // Chiltern Street subway portal. The walkable passage is staged separately;
+  // this surface threshold keeps its entrance readable from the pavement.
+  const subwayPortalTex = makeBannerCanvas(768, 192, (g, w, h) => {
+    g.fillStyle = '#132949'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#efc230'; g.fillRect(0, 0, w, 10);
+    fitText(g, 'BAKER STREET  ·  SUBWAY', w / 2, h * .42, w - 60, 54, '#ffffff', 900);
+    fitText(g, 'UNDER MARYLEBONE ROAD  ·  TICKET HALL', w / 2, h * .76, w - 80, 28, '#ffd583', 700);
+  });
+  box(46, .065, 2590, 5.2, .05, 5.2, 0x11181d, 'metal-dark');
+  for (const side of [-1, 1]) {
+    box(46 + side * 2.75, .62, 2590, .09, 1.24, 5.2, 0x313b43, 'metal-dark');
+    box(46 + side * 2.75, 1.25, 2590, .12, .08, 5.2, 0x9aa3a6, 'metal');
+  }
+  for(const s of [2587.55,2592.45]) {
+    for(const x of [43.25,48.75]) box(x,1.8,s,.12,3.6,.12,0x313b43,'metal-dark');
+    box(46,3.66,s,5.7,.12,.22,0x313b43,'metal-dark');
+  }
+  const campusWay=makeBannerCanvas(1024,192,(g,w,h)=>{
+    g.fillStyle='#132949';g.fillRect(0,0,w,h);
+    fitText(g,'SUBWAY  ·  MARYLEBONE ROAD',w/2,h*.33,w-48,54,'#ffffff',800);
+    fitText(g,'University of Westminster  ·  Chiltern Street',w/2,h*.73,w-48,38,'#ffd583',700);
+  });
+  signPlane(campusWay,18,3.35,2541,5.6,1.05,Math.PI);
+
+  signPlane(subwayPortalTex, 46, 2.97, 2587.42, 5.4, 1.35, 0);
+  signPlane(subwayPortalTex, 46, 2.97, 2592.58, 5.4, 1.35, Math.PI);
 
   // Mature branched London Plane & flowering ornamental trees in flush Silva Cell grilles
   const barkMat = createBarkMaterial();

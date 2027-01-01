@@ -9,7 +9,10 @@ export function qualityProfile(mobile, preference='auto', level=0) {
     preference, mobile, level, minScale:mobile?.55:.70, maxScale,
     startScale:preference==='cinematic'?maxScale:Math.min(maxScale,mobile?.84:.96),
     pixelRatio:performance?1:mobile?1.5:2, shadow:low?1024:preference==='cinematic' && level<2?3072:2048,
-    shadowInterval:level>=1 ? (low?4:2) : 1,
+    // The three-cascade sun atlas re-renders every caster in the city. Refreshing
+    // it at 30 Hz on the default profile is visually identical on static streets
+    // and halves that geometry cost; cinematic keeps every frame.
+    shadowInterval:preference==='cinematic' && level<2 ? 1 : level>=1 ? (low?4:3) : (low?4:2),
     maxActors:Math.round((mobile?16:40)*(level>=2?.55:1)*(performance?.75:1)),
     detail:(mobile?.78:1)*(performance?.8:1)*(level>=4?.66:1),
     bloom:level>=3?0:low?1:2

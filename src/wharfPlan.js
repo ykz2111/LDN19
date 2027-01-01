@@ -78,6 +78,15 @@ export function walkable(x,s,y){
     && !trees.some(([a,b])=>Math.hypot(x-a,z-b)<.8)
     && !gates.some(([a,b])=>Math.abs(x-a-6)<2&&Math.abs(z-b-7)<2);
 }
+// Representative B1 shop doors and the One Canada Square porch. Coordinates are
+// the first walkable point in front of an existing fascia or revolving door.
+export const WHARF_DOORS = [
+  {id:'wharf-florist',x:-35.9,s:origin+30,radius:1.7,label:'Jubilee Place · Florist',address:'B1 · Estimated shop',wharf:true},
+  {id:'wharf-tailor',x:-44.1,s:origin+30,radius:1.7,label:'Jubilee Place · Tailor',address:'B1 · Estimated shop',wharf:true},
+  {id:'wharf-cafe',x:-36.15,s:origin,radius:1.7,label:'Jubilee Place · Café',address:'B1 · Estimated café',wharf:true},
+  {id:'wharf-one-canada',x:0,s:origin+19.6,radius:2.4,label:'One Canada Square',address:'Reception lobby · Estimated',wharf:true}
+];
+
 export function wharfAction(x,s,y){
   const z=s-origin;
   for(const [a,b,name] of gates){

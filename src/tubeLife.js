@@ -5,7 +5,7 @@ import {
   PLATFORM_NAMES
 } from './railPlan.js';
 import { MUSIC_CHANNELS } from './tubeAudio.js';
-import { TUBE_EXCHANGES } from './npcChatter.js';
+import { TUBE_EXCHANGES, dialogueVariants } from './npcChatter.js';
 
 // Licensed TfL buskers stationed at major Jubilee interchanges and destinations.
 export const BUSKERS = {
@@ -22,9 +22,9 @@ export const BUSKERS = {
     tipReply: 'Thank you kindly! Mind the gap on Platform 7!'
   },
   [GREEN_PARK_INDEX]: {
-    name: 'Hannah Lind', act: 'Solo Cello & Strings', instrument: 'violin', style: 'violin',
+    name: 'Hannah Lind', act: 'Handpan & Harmonics', instrument: 'handpan', style: 'handpan',
     s: -11, songTitle: 'Autumn Leaves in St James',
-    greeting: 'Classical strings echoing through the Jubilee concourse.',
+    greeting: 'Meditative handpan echoing through the Jubilee concourse.',
     tipReply: 'Thanks so much — lovely acoustics down here!'
   },
   [WESTMINSTER_INDEX]: {
@@ -34,9 +34,9 @@ export const BUSKERS = {
     tipReply: 'Much appreciated! Enjoy Parliament Square upstairs!'
   },
   [WATERLOO_INDEX]: {
-    name: 'Elena Costa', act: 'Chamber Violin', instrument: 'violin', style: 'violin',
+    name: 'Elena Costa', act: 'Chamber Harp', instrument: 'harp', style: 'harp',
     s: -11, songTitle: 'Southbank Promenade',
-    greeting: 'Strings for the Southbank commuters.',
+    greeting: 'Shimmering harp for the Southbank commuters.',
     tipReply: 'Thank you! Have a brilliant evening by the river!'
   },
   [SOUTHWARK_INDEX]: {
@@ -46,9 +46,9 @@ export const BUSKERS = {
     tipReply: 'Nice one, thanks! Tate Modern’s just up the road!'
   },
   [LONDON_BRIDGE_INDEX]: {
-    name: 'Nadia Osei', act: 'Electric Piano Soul', instrument: 'keys', style: 'keys',
+    name: 'Nadia Osei', act: 'Vocal Beatbox Groove', instrument: 'beatbox', style: 'beatbox',
     s: -11, songTitle: 'Borough Market Groove',
-    greeting: 'Warm soulful keys for the London Bridge rush.',
+    greeting: 'Human beatbox for the London Bridge rush.',
     tipReply: 'Thank you! Grab a coffee at Borough Market!'
   },
   [CANARY_WHARF_INDEX]: {
@@ -69,6 +69,7 @@ export const BUSKERS = {
 // exchange holds its own per-line clips; Tube passes the exchange to
 // src/npcChatter.js for spatial playback and captions.
 export const CONVERSATIONS = TUBE_EXCHANGES;
+const dialogue = dialogueVariants(CONVERSATIONS);
 
 export const POEMS = [
   {
@@ -245,8 +246,8 @@ export class TubeLife {
 
   pickConversation(stop, mode = 'platform') {
     const train = mode === 'ride' || mode === 'arrived';
-    const local = CONVERSATIONS.filter(c => c.zone === 'platform' && c.stops?.includes(stop));
-    const carriage = CONVERSATIONS.filter(c => c.zone === 'train');
+    const local = dialogue.filter(c => c.zone === 'platform' && c.stops?.includes(stop));
+    const carriage = dialogue.filter(c => c.zone === 'train');
     const pool = !train && local.length ? local : carriage;
     const eligible = pool.filter(c => !this.heard.has(c.id));
     if (!eligible.length) for (const c of pool) this.heard.delete(c.id);

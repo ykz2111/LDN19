@@ -1,112 +1,284 @@
-/* A private, editable memory route, styled like a pocket campus notice. */
+/* A private, editable memory route, styled in the shared London editorial theme. */
 .tuesday-dialog {
-  margin:auto;
-  width:min(760px,calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)));
-  max-height:calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-  padding:0;
-  overflow:auto;
-  overscroll-behavior:contain;
-  border:1px solid #ffffff30;
-  border-radius:22px;
-  background:#102842;
-  color:#f4f0e7;
-  box-shadow:0 22px 70px #020a14b8;
-  touch-action:pan-y;
-  scrollbar-width:thin;
-  scrollbar-color:#607b8d transparent;
+  margin: auto;
+  width: min(760px, calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: none;
+  border-radius: 16px;
+  background: var(--ink-elevated);
+  color: var(--paper);
+  box-shadow: var(--modal-shadow);
+  font-family: var(--face);
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: #4f6c82 transparent;
 }
-.tuesday-dialog::backdrop {background:#061427c9;backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
-.tuesday-card {display:flex;flex-direction:column;gap:12px;padding:clamp(14px,3vw,24px)}
-.tuesday-head {display:flex;align-items:center;justify-content:space-between;gap:12px}
-.tuesday-head small {color:#ffda8d;font-size:9px;font-weight:850;letter-spacing:1.3px}
-.tuesday-head h2 {margin-top:4px;color:#fff;font-size:clamp(20px,5vw,27px);line-height:1.1;letter-spacing:-.5px}
-.tuesday-intro {max-width:66ch;color:#cad8e2;font-size:13px;line-height:1.5}
-.tuesday-form {display:flex;flex-direction:column;gap:11px}
-.tuesday-fields {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
-.tuesday-fields label {display:flex;min-width:0;flex-direction:column;gap:5px;color:#dbe5ed;font-size:11px;font-weight:700}
-.tuesday-fields .tuesday-wide {grid-column:1/-1}
-.tuesday-fields input,.tuesday-fields select,.tuesday-fields textarea {
-  width:100%;min-width:0;min-height:42px;padding:9px 10px;border:1px solid #ffffff28;border-radius:10px;
-  background:#0b2033;color:#fff;font:600 13px/1.35 -apple-system,system-ui,sans-serif;color-scheme:dark;
+.tuesday-dialog::backdrop {
+  background: rgba(5, 13, 22, 0.78);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
-.tuesday-fields textarea {min-height:64px;resize:vertical}
-.tuesday-fields input:focus-visible,.tuesday-fields select:focus-visible,.tuesday-fields textarea:focus-visible {outline:2px solid #ffda8d;outline-offset:1px}
-.tuesday-fields input[type=file] {padding:7px;font-size:11px}
-.tuesday-photo-label[data-attached=true]::after {content:'A personal JPEG is saved with this memory.';color:#9fe2d6;font-size:10px;font-weight:600}
-.tuesday-preview {padding:9px 11px;border-radius:10px;background:#183958;color:#fff;font-size:12px;font-variant-numeric:tabular-nums}
-.tuesday-local,.tuesday-form-status {color:#a9bdc4;font-size:10px;line-height:1.45}
-.tuesday-form-status {min-height:1.2em;color:#ffda8d}
-.tuesday-commands {display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:9px;padding-top:3px}
-.tuesday-command {display:flex;align-items:center;gap:7px;color:#b8c9d5;font-size:11px}
-.tuesday-command.tuesday-primary {order:1}
-.tuesday-command.tuesday-secondary {order:2}
-.tuesday-command.tuesday-close {flex:none}
-.tuesday-close {margin-left:auto}
-.tuesday-icon-button {flex:none;width:46px;height:46px;border:1px solid #ffffff30;border-radius:50%;background:#203f5b center/21px no-repeat;color:#fff;cursor:pointer}
-.tuesday-primary .tuesday-icon-button {background-color:#d5533e;border-color:#ffb27d}
-.tuesday-icon-button:focus-visible,.tuesday-clear-photo:focus-visible {outline:3px solid #ffda8d;outline-offset:2px}
-.tuesday-clear-photo {min-height:38px;padding:6px 10px;border:1px solid #ffffff30;border-radius:9px;background:#183958;color:#e6eff5;font:650 11px system-ui,sans-serif;cursor:pointer}
-.tuesday-thread {display:flex;flex-direction:column;gap:8px;min-height:180px;max-height:min(58dvh,520px);overflow:auto;overscroll-behavior:contain;padding:2px 3px;touch-action:pan-y}
-.tuesday-message {align-self:flex-start;max-width:min(86%,540px);padding:9px 12px;border:1px solid #ffffff17;border-radius:14px 14px 14px 4px;background:#183958}
-.tuesday-message:nth-child(even) {align-self:flex-end;background:#254663;border-radius:14px 14px 4px 14px}
-.tuesday-message small {display:block;margin-bottom:3px;color:#ffda8d;font-size:9px;font-weight:800;letter-spacing:.6px}
-.tuesday-message p,.tuesday-empty {color:#f4f0e7;font-size:13px;line-height:1.4;overflow-wrap:anywhere}
-.tuesday-message.is-memory {border-color:#f2ca7880;background:#403a2d}
-.tuesday-message img {display:block;max-width:min(100%,360px);max-height:300px;margin-top:8px;border-radius:9px;object-fit:contain}
-.tuesday-empty {align-self:center;margin:auto;color:#b8c9d5;text-align:center}
+.tuesday-card { display: flex; flex-direction: column; gap: 12px; padding: clamp(16px, 3vw, 24px); }
+.tuesday-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.tuesday-head h2 {
+  font-family: var(--serif);
+  color: var(--paper);
+  font-size: clamp(22px, 5vw, 30px);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+.tuesday-intro { max-width: 68ch; color: #cad8e3; font-size: 13.5px; line-height: 1.5; }
+.tuesday-form { display: flex; flex-direction: column; gap: 11px; }
+.tuesday-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.tuesday-fields label {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 5px;
+  color: #dbe6ef;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.tuesday-fields .tuesday-wide { grid-column: 1 / -1; }
+.tuesday-fields input, .tuesday-fields select, .tuesday-fields textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #0a1622;
+  color: var(--paper);
+  font: 500 13.5px/1.35 var(--face);
+  color-scheme: dark;
+}
+.tuesday-fields textarea { min-height: 66px; resize: vertical; }
+.tuesday-fields input:focus-visible, .tuesday-fields select:focus-visible, .tuesday-fields textarea:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 1px;
+}
+.tuesday-fields input[type="file"] { padding: 8px; font-size: 11.5px; }
+.tuesday-photo-label[data-attached="true"]::after {
+  content: "A personal JPEG is saved with this memory.";
+  color: #9fe2d6;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+.tuesday-preview {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--row);
+  color: var(--paper);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.tuesday-local, .tuesday-form-status { color: var(--mist); font-size: 11px; line-height: 1.45; }
+.tuesday-form-status { min-height: 1.2em; color: var(--signal); }
+.tuesday-commands {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  padding-top: 4px;
+}
+.tuesday-command { display: flex; align-items: center; gap: 7px; color: #b8cad6; font-size: 11.5px; }
+.tuesday-command.tuesday-primary { order: 1; }
+.tuesday-command.tuesday-secondary { order: 2; }
+.tuesday-command.tuesday-close { flex: none; }
+.tuesday-close { margin-left: auto; }
+.tuesday-icon-button {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--row) center/20px no-repeat;
+  color: #fff;
+  cursor: pointer;
+}
+.tuesday-primary .tuesday-icon-button {
+  background-color: var(--emerald);
+  border-color: rgba(148, 234, 217, 0.45);
+}
+.tuesday-icon-button:focus-visible, .tuesday-clear-photo:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+}
+.tuesday-clear-photo {
+  min-height: 40px;
+  padding: 6px 11px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--row);
+  color: var(--paper);
+  font: 600 11.5px var(--face);
+  cursor: pointer;
+}
+.tuesday-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 180px;
+  max-height: min(58dvh, 520px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 2px 3px;
+  touch-action: pan-y;
+}
+.tuesday-message {
+  align-self: flex-start;
+  max-width: min(86%, 540px);
+  padding: 10px 13px;
+  border: 1px solid var(--line);
+  border-radius: 14px 14px 14px 4px;
+  background: var(--row);
+}
+.tuesday-message:nth-child(even) {
+  align-self: flex-end;
+  background: var(--row-selected);
+  border-radius: 14px 14px 4px 14px;
+}
+.tuesday-message small {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--signal);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+.tuesday-message p, .tuesday-empty {
+  color: var(--paper);
+  font-size: 13.5px;
+  line-height: 1.42;
+  overflow-wrap: anywhere;
+}
+.tuesday-message.is-memory { border-color: rgba(245, 213, 101, 0.45); background: #2d2c24; }
+.tuesday-message img {
+  display: block;
+  max-width: min(100%, 360px);
+  max-height: 300px;
+  margin-top: 8px;
+  border-radius: 10px;
+  object-fit: contain;
+  outline: 1px solid rgba(255, 255, 255, 0.12);
+  outline-offset: -1px;
+}
+.tuesday-empty { align-self: center; margin: auto; color: var(--mist); text-align: center; }
 #hud .tuesday-status {
-  z-index:11;top:calc(132px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);
-  display:flex;align-items:center;gap:9px;width:max-content;max-width:min(88vw,380px);padding:7px 11px;
-  border:1px solid #ffffff24;border-radius:12px;background:#0b1e34ed;color:#fff;box-shadow:0 5px 18px #06142655;
-  font-variant-numeric:tabular-nums;pointer-events:none;
+  z-index: 11;
+  top: calc(132px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: max-content;
+  max-width: min(88vw, 380px);
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: var(--paper);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
 }
-#hud .tuesday-status[hidden],#hud .tuesday-messages-toggle[hidden],#hud .tuesday-action[hidden] {display:none!important}
-.tuesday-status small {flex:none;color:#ffda8d;font-size:8px;font-weight:850;letter-spacing:.8px}
-.tuesday-status strong {flex:none;color:#9fe2d6;font-size:15px;font-weight:850}
-.tuesday-status span {min-width:0;overflow:hidden;color:#d8e4ed;font-size:10px;font-weight:650;text-overflow:ellipsis;white-space:nowrap}
-#hud .tuesday-messages-toggle,#hud .tuesday-action {position:absolute;z-index:14;width:50px;height:50px;border:1px solid #ffffff3d;background-color:#173e5c;box-shadow:0 5px 18px #06142677}
-#hud .tuesday-messages-toggle {left:max(18px,env(safe-area-inset-left));top:calc(402px + env(safe-area-inset-top))}
+#hud .tuesday-status[hidden], #hud .tuesday-messages-toggle[hidden], #hud .tuesday-action[hidden] { display: none !important; }
+.tuesday-status small { flex: none; color: var(--signal); font-size: 8.5px; font-weight: 700; letter-spacing: 0.06em; }
+.tuesday-status strong { flex: none; color: #9fe2d6; font-size: 14.5px; font-weight: 700; }
+.tuesday-status span { min-width: 0; overflow: hidden; color: #d8e4ed; font-size: 10.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+#hud .tuesday-messages-toggle, #hud .tuesday-action {
+  position: absolute;
+  z-index: 14;
+  width: 50px;
+  height: 50px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background-color: var(--glass);
+}
+#hud .tuesday-messages-toggle { left: max(18px, env(safe-area-inset-left)); top: calc(402px + env(safe-area-inset-top)); }
 #hud .tuesday-messages-toggle[data-count]:not([data-count=""])::after {
-  content:attr(data-count);position:absolute;right:-5px;bottom:-4px;min-width:20px;padding:0 4px;border:2px solid #102842;border-radius:12px;
-  background:#ffda8d;color:#102842;font:850 11px/17px system-ui,sans-serif;text-align:center;
+  content: attr(data-count);
+  position: absolute;
+  right: -5px;
+  bottom: -4px;
+  min-width: 20px;
+  padding: 0 4px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: var(--signal);
+  color: var(--ink);
+  font: 700 11px/17px var(--face);
+  text-align: center;
 }
-#hud .tuesday-action {right:max(18px,env(safe-area-inset-right));bottom:calc(96px + env(safe-area-inset-bottom));background-color:#9d553b}
-#hud .tuesday-notice {bottom:calc(172px + env(safe-area-inset-bottom));z-index:22}
-.presentation .tuesday-entry {display:flex;align-items:center;gap:12px;margin:8px 0 12px;padding:10px 12px;border:1px solid #ffffff20;border-radius:12px;background:#183958}
-.presentation .tuesday-entry>div {flex:1;min-width:0}
-.presentation .tuesday-entry strong,.presentation .tuesday-entry span {display:block}
-.presentation .tuesday-entry strong {color:#fff;font-size:14px}
-.presentation .tuesday-entry span {margin-top:2px;color:#b8c9d5;font-size:11px;line-height:1.35}
-.presentation .tuesday-entry .tuesday-entry-button {flex:none;background:#234568 center/22px no-repeat}
-@media (max-width:600px) {
-  .tuesday-fields {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-  .tuesday-fields label {font-size:10px}
-  .tuesday-fields input,.tuesday-fields select,.tuesday-fields textarea {font-size:12px}
-  .tuesday-command {gap:5px;font-size:10px}
-  .tuesday-commands {gap:6px}
-  .tuesday-icon-button {width:44px;height:44px}
-  #hud .tuesday-status {top:calc(128px + env(safe-area-inset-top));gap:7px;padding:6px 9px}
-  .tuesday-status small {font-size:7px;letter-spacing:.45px}
-  .tuesday-status span {max-width:34vw;font-size:9px}
+#hud .tuesday-action {
+  right: max(18px, env(safe-area-inset-right));
+  bottom: calc(96px + env(safe-area-inset-bottom));
+  background-color: var(--emerald);
 }
-@media (max-width:370px) {
-  .tuesday-fields {grid-template-columns:minmax(0,1fr)}
-  .tuesday-fields .tuesday-wide {grid-column:auto}
-  .tuesday-commands {justify-content:space-between}
-  .tuesday-command span {max-width:68px;line-height:1.2}
-  #hud .tuesday-status {max-width:94vw;gap:5px;padding:5px 7px}
-  .tuesday-status span {max-width:30vw}
+#hud .tuesday-notice { bottom: calc(172px + env(safe-area-inset-bottom)); z-index: 22; }
+.presentation .tuesday-entry {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 0 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(173, 205, 227, 0.12);
+  border-radius: 10px;
+  background: var(--row);
 }
-@media (max-height:560px) and (orientation:landscape) {
-  .tuesday-card {gap:8px;padding:12px}
-  .tuesday-intro {font-size:11px}
-  .tuesday-fields {grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-  .tuesday-fields .tuesday-wide {grid-column:span 2}
-  .tuesday-fields input,.tuesday-fields select,.tuesday-fields textarea {min-height:34px;padding:6px 8px}
-  #hud .tuesday-status {top:calc(12px + env(safe-area-inset-top));left:50%;max-width:45vw}
-  #hud .tuesday-messages-toggle {left:auto;right:max(18px,env(safe-area-inset-right));top:calc(126px + env(safe-area-inset-top));width:44px;height:44px}
-  .tuesday-thread {max-height:45dvh}
+.presentation .tuesday-entry > div { flex: 1; min-width: 0; }
+.presentation .tuesday-entry strong, .presentation .tuesday-entry span { display: block; }
+.presentation .tuesday-entry strong { color: var(--paper); font-size: 14px; font-weight: 600; }
+.presentation .tuesday-entry span { margin-top: 2px; color: var(--mist); font-size: 11.5px; line-height: 1.35; }
+.presentation .tuesday-entry .tuesday-entry-button {
+  flex: none;
+  border-radius: 10px;
+  background: var(--row-hover) center/21px no-repeat;
 }
-@media (prefers-reduced-motion:reduce) {
-  .tuesday-dialog::backdrop {backdrop-filter:none;-webkit-backdrop-filter:none}
+@media (max-width: 600px) {
+  .tuesday-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .tuesday-fields label { font-size: 10.5px; }
+  .tuesday-fields input, .tuesday-fields select, .tuesday-fields textarea { font-size: 12.5px; }
+  .tuesday-command { gap: 5px; font-size: 10.5px; }
+  .tuesday-commands { gap: 6px; }
+  .tuesday-icon-button { width: 44px; height: 44px; }
+  #hud .tuesday-status { top: calc(128px + env(safe-area-inset-top)); gap: 7px; padding: 6px 10px; }
+  .tuesday-status small { font-size: 7.5px; letter-spacing: 0.04em; }
+  .tuesday-status span { max-width: 34vw; font-size: 9.5px; }
+}
+@media (max-width: 370px) {
+  .tuesday-fields { grid-template-columns: minmax(0, 1fr); }
+  .tuesday-fields .tuesday-wide { grid-column: auto; }
+  .tuesday-commands { justify-content: space-between; }
+  .tuesday-command span { max-width: 68px; line-height: 1.2; }
+  #hud .tuesday-status { max-width: 94vw; gap: 5px; padding: 5px 8px; }
+  .tuesday-status span { max-width: 30vw; }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .tuesday-card { gap: 8px; padding: 12px; }
+  .tuesday-intro { font-size: 11.5px; }
+  .tuesday-fields { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .tuesday-fields .tuesday-wide { grid-column: span 2; }
+  .tuesday-fields input, .tuesday-fields select, .tuesday-fields textarea { min-height: 36px; padding: 6px 8px; }
+  #hud .tuesday-status { top: calc(12px + env(safe-area-inset-top)); left: 50%; max-width: 45vw; }
+  #hud .tuesday-messages-toggle { left: auto; right: max(18px, env(safe-area-inset-right)); top: calc(126px + env(safe-area-inset-top)); width: 44px; height: 44px; }
+  .tuesday-thread { max-height: 45dvh; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tuesday-dialog::backdrop { backdrop-filter: none; -webkit-backdrop-filter: none; }
 }

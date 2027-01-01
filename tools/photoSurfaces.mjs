@@ -54,9 +54,10 @@ for(const mobile of [true,false]){
   const start=controller.scale;
   for(let i=0;i<45;i++) controller.sample(1/(mobile?30:60));
   assert.equal(controller.scale,start);
-  for(let i=0;i<45;i++) controller.sample(1/20);
+  // Two sustained slow windows are required before the first downshift.
+  for(let i=0;i<45*2;i++) controller.sample(1/20);
   assert(controller.scale<start);
-  for(let i=0;i<45*10;i++) controller.sample(1/20);
+  for(let i=0;i<45*18;i++) controller.sample(1/20);
   assert.equal(controller.scale,controller.profile.minScale);
   assert.equal(controller.profile.level,4);
 }

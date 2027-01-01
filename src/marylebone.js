@@ -2,7 +2,13 @@ import * as THREE from 'three';
 import { BAKER } from './bakerPlan.js';
 import { addMaryleboneGrid } from './maryleboneGrid.js';
 import { createHeroProp } from './heroProps.js';
-import { postBoxPrototype } from './streetProps.js';
+import {
+  postBoxPrototype,
+  phoneBoxPrototype,
+  westminsterBollardPrototype,
+  telecomCabinetPrototype,
+  santanderDockPrototype
+} from './streetProps.js';
 
 // The northern blocks meet the Park Road fork. All box
 // details feed the street's existing material batches, including the railings.
@@ -246,11 +252,106 @@ function addStreetFurniture({ box, label, group }) {
     pot.position.set(96.6, 0.04, -2421.3);
     group.add(pot);
   }
-  // Royal Mail Type K pillar box on Marylebone Road south pavement
+  // Royal Mail Type K pillar boxes on Marylebone Road & Baker Street north arm
   const pb = postBoxPrototype();
-  const postBox = new THREE.Mesh(pb.geometry, pb.material);
-  postBox.position.set(-30, 0.04, -2586);
-  postBox.rotation.y = Math.PI / 2;
-  postBox.castShadow = postBox.receiveShadow = true;
-  group.add(postBox);
+  for (const [px, ps, ry] of [[-30, 2586, Math.PI / 2], [95.8, 2400, -Math.PI / 2], [32, 2544, Math.PI]]) {
+    const postBox = new THREE.Mesh(pb.geometry, pb.material);
+    postBox.position.set(px, 0.04, -ps);
+    postBox.rotation.y = ry;
+    postBox.castShadow = postBox.receiveShadow = true;
+    group.add(postBox);
+  }
+
+  // Iconic K6 Red Telephone Kiosks outside 221B Baker Street, Baker St Station & Marylebone Rd
+  const k6 = phoneBoxPrototype();
+  const k6Coords = [[95.7, 2387.5, -Math.PI / 2], [35.2, 2544.2, 0], [-14.5, 2592.2, Math.PI]];
+  const k6ShellInst = new THREE.InstancedMesh(k6.shellGeo, k6.shellMat, k6Coords.length);
+  const k6GlassInst = new THREE.InstancedMesh(k6.glassGeo, k6.glassMat, k6Coords.length);
+  const propDummy = new THREE.Object3D();
+  k6Coords.forEach(([kx, ks, ry], idx) => {
+    propDummy.position.set(kx, 0.04, -ks);
+    propDummy.rotation.set(0, ry, 0);
+    propDummy.scale.set(1, 1, 1);
+    propDummy.updateMatrix();
+    k6ShellInst.setMatrixAt(idx, propDummy.matrix);
+    k6GlassInst.setMatrixAt(idx, propDummy.matrix);
+  });
+  k6ShellInst.castShadow = k6ShellInst.receiveShadow = true;
+  k6ShellInst.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+  k6GlassInst.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+  k6ShellInst.computeBoundingSphere();
+  k6GlassInst.computeBoundingSphere();
+  group.add(k6ShellInst, k6GlassInst);
+
+  // City of Westminster cast-iron fluted heritage bollards guarding kerb corners & crossings
+  const wb = westminsterBollardPrototype();
+  const wbCoords = [
+    [77.0, 2551.8], [77.0, 2548.2], [91.0, 2551.8], [91.0, 2548.2],
+    [77.0, 2585.2], [77.0, 2588.8], [91.0, 2585.2], [91.0, 2588.8],
+    [30.4, 2585.2], [41.6, 2585.2], [-6.6, 2551.5], [4.6, 2551.5],
+    [90.8, 2390], [90.8, 2396]
+  ];
+  const wbInst = new THREE.InstancedMesh(wb.geometry, wb.material, wbCoords.length);
+  wbCoords.forEach(([bx, bs], idx) => {
+    propDummy.position.set(bx, 0.04, -bs);
+    propDummy.rotation.set(0, 0, 0);
+    propDummy.scale.set(1, 1, 1);
+    propDummy.updateMatrix();
+    wbInst.setMatrixAt(idx, propDummy.matrix);
+  });
+  wbInst.castShadow = wbInst.receiveShadow = true;
+  wbInst.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+  wbInst.computeBoundingSphere();
+  group.add(wbInst);
+
+  // London OpenReach green street cabinets & Santander Cycles red docking row outside Westminster Campus
+  const cab = telecomCabinetPrototype();
+  for (const [cx, cs, ry] of [[-52, 2593.5, Math.PI], [64, 2543.6, 0]]) {
+    const m = new THREE.Mesh(cab.geometry, cab.material);
+    m.position.set(cx, 0.04, -cs);
+    m.rotation.y = ry;
+    m.castShadow = m.receiveShadow = true;
+    group.add(m);
+  }
+  const dock = santanderDockPrototype();
+  const dockMesh = new THREE.Mesh(dock.geometry, dock.material);
+  dockMesh.position.set(6.5, 0.04, -2592.4);
+  dockMesh.rotation.y = -Math.PI / 2;
+  dockMesh.castShadow = dockMesh.receiveShadow = true;
+  group.add(dockMesh);
+
+  // Westminster white-and-black enamel borough street nameplates mounted directly on corner masonry
+  const cornerPlates = [
+    [71.06, 2.85, 2547.5, Math.PI / 2, 'BAKER STREET', 'CITY OF WESTMINSTER · NW1'],
+    [43.8, 2.85, 2595.88, 0, 'MARYLEBONE ROAD', 'CITY OF WESTMINSTER · NW1'],
+    [42.94, 2.85, 2601.5, -Math.PI / 2, 'CHILTERN STREET', 'CITY OF WESTMINSTER · W1'],
+    [97.18, 2.85, 2384.2, -Math.PI / 2, 'BAKER STREET', 'CITY OF WESTMINSTER · NW1']
+  ];
+  for (const [px, py, ps, pry, streetTitle, boroughLine] of cornerPlates) {
+    label(px, py, ps, 1.38, 0.42, pry, streetTitle, boroughLine, '#f6f5ef', '#14181e');
+  }
+
+  // Double-yellow kerb parking restrictions & zig-zag white pedestrian crossing approaches on Baker St
+  for (const side of [-1, 1]) {
+    for (const [sA, sB] of [[2372, 2377], [2383, 2407], [2413, 2462], [2468, 2545], [2591, 2684]]) {
+      const len = sB - sA, mid = (sA + sB) * 0.5;
+      box(BAKER.bakerX + side * 5.75, 0.043, mid, 0.075, 0.008, len, 0xe8bf48, 'paint-matte');
+      box(BAKER.bakerX + side * 5.58, 0.043, mid, 0.075, 0.008, len, 0xe8bf48, 'paint-matte');
+    }
+  }
+
+  // Classic London Belisha Beacon striped posts & glowing amber globes at Baker Street zebra crossings
+  const belishaAmber = new THREE.MeshBasicMaterial({ color: 0xffb31a });
+  const belishaSphere = new THREE.SphereGeometry(0.18, 14, 10);
+  for (const zs of [2380, 2465]) {
+    for (const side of [-1, 1]) {
+      const bx = BAKER.bakerX + side * 6.55;
+      for (let seg = 0; seg < 6; seg++) {
+        box(bx, 0.28 + seg * 0.46, zs + side * 2.3, 0.10, 0.46, 0.10, seg % 2 ? 0xf6f6f2 : 0x181b1e, 'paint-matte');
+      }
+      const globe = new THREE.Mesh(belishaSphere, belishaAmber);
+      globe.position.set(bx, 2.96, -(zs + side * 2.3));
+      group.add(globe);
+    }
+  }
 }

@@ -290,6 +290,7 @@ export function buildApproachGeometry(ctx) {
     if (building.kind === 'arcade') continue;
     if (building.kind === 'library') continue;
     if (building.kind === 'bus') continue;
+    if (building.kind === 'park-pavilion') continue;
     const poly = building.polygon;
     if (!poly) continue;
     const height = building.height;
@@ -508,6 +509,69 @@ export function buildApproachGeometry(ctx) {
     box(5146, 5 + 4.32, 355, 42.4, 0.1, 98, 0xb7c5c8, 0);
     for (const [pe, pn] of [[5128,312],[5128,400],[5164,310],[5164,400]]) {
       flatMesh(new T.CylinderGeometry(0.18, 0.22, 4.3, 8), pe, 5 + 2.15, pn, materials.concrete);
+    }
+  }
+
+  // ---- Southwark Park: 1884 Bandstand, Ada Salter Garden & Pavilion -----
+  {
+    // 1884 Victorian octagonal iron-and-timber bandstand (west of bandstand walk)
+    const bx = 4582, bz = 404;
+    const plinth = flatMesh(new T.CylinderGeometry(6.2, 6.5, 0.95, 8), bx, 5 + 0.475, bz, materials.brick);
+    plinth.name = 'Southwark Park 1884 Bandstand plinth';
+    flatMesh(new T.CylinderGeometry(6.45, 6.45, 0.14, 8), bx, 5 + 0.98, bz, materials.stone);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * TAU + Math.PI / 8;
+      const cx = bx + Math.cos(a) * 5.35, cz = bz + Math.sin(a) * 5.35;
+      flatMesh(new T.CylinderGeometry(0.11, 0.14, 3.6, 8), cx, 5 + 2.82, cz, materials.pole);
+      // Wrought-iron balustrade segments (leave east step entry open at i === 0)
+      const nextA = ((i + 1) / 8) * TAU + Math.PI / 8;
+      if (i !== 7) {
+        const mx = bx + (Math.cos(a) + Math.cos(nextA)) * 2.67;
+        const mz = bz + (Math.sin(a) + Math.sin(nextA)) * 2.67;
+        const ry = Math.atan2(Math.cos(nextA) - Math.cos(a), Math.sin(nextA) - Math.sin(a));
+        box(mx, 5 + 1.48, mz, 0.08, 0.86, 4.1, 0x26333c, ry);
+      }
+    }
+    const eaves = flatMesh(new T.CylinderGeometry(6.7, 6.9, 0.28, 8), bx, 5 + 4.68, bz, materials.bronze);
+    eaves.name = 'Southwark Park Bandstand eaves';
+    const roofLower = flatMesh(new T.ConeGeometry(6.85, 2.35, 8), bx, 5 + 5.95, bz, materials.slate);
+    roofLower.rotation.y = Math.PI / 8;
+    const lantern = flatMesh(new T.CylinderGeometry(1.45, 1.65, 1.05, 8), bx, 5 + 7.35, bz, materials.pole);
+    lantern.rotation.y = Math.PI / 8;
+    flatMesh(new T.ConeGeometry(1.75, 1.4, 8), bx, 5 + 8.45, bz, materials.slate).rotation.y = Math.PI / 8;
+    flatMesh(new T.CylinderGeometry(0.04, 0.06, 1.5, 6), bx, 5 + 9.6, bz, materials.gold);
+    panel(bx + 6.6, 5 + 1.55, bz, 'BANDSTAND · 1884', Math.PI / 2, 4.4);
+
+    // Ada Salter Rose & Herbaceous Garden beds (west of north garden loop)
+    const gx = 4588, gz = 354;
+    box(gx, 5 + 0.18, gz, 16, 0.32, 18, 0xb9ae99, 0);
+    for (const [dx, dz, col] of [[-4.2, -4.6, 0xb93b5e], [4.2, -4.6, 0xd88b3a], [-4.2, 4.6, 0xc94a72], [4.2, 4.6, 0x8f56a3]]) {
+      box(gx + dx, 5 + 0.42, gz + dz, 5.4, 0.28, 6.2, 0x45683d, 0);
+      box(gx + dx, 5 + 0.62, gz + dz, 4.4, 0.18, 5.0, col, 0);
+    }
+    // Timber rose pergola arch framing the garden view
+    for (const dz of [-2.2, 2.2]) {
+      for (const dx of [-1.6, 1.6]) box(gx + 8.2 + dx, 5 + 1.4, gz + dz, 0.18, 2.8, 0.18, 0x6f5138, 0);
+      box(gx + 8.2, 5 + 2.88, gz + dz, 3.8, 0.18, 0.22, 0x6f5138, 0);
+    }
+    panel(gx + 8.4, 5 + 3.25, gz, 'ADA SALTER GARDEN', Math.PI / 2, 5.2);
+
+    // Southwark Park Pavilion: Café & Lake Gallery (4691..4717, 344..374)
+    const pav = APPROACH_BUILDINGS.find(b => b.kind === 'park-pavilion');
+    if (pav) {
+      prism(pav.polygon, pav.height, materials.brick, 5);
+      // Warm larch timber upper cladding & overhanging zinc roof
+      box(4704, 5 + 4.55, 359, 26.4, 3.1, 30.4, 0x9b744d, 0);
+      box(4703.2, 5 + 6.32, 359, 29.2, 0.32, 32.4, 0x495658, 0);
+      // Full-height west terrace & south lakeside glazing
+      box(4690.88, 5 + 2.25, 359, 0.18, 3.9, 22.0, 0x365261, 0);
+      box(4704, 5 + 2.25, 374.12, 20.0, 3.9, 0.18, 0x365261, 0);
+      // Entrance doors facing the forecourt at (4691, 358)
+      box(4690.75, 5 + 2.05, 358, 0.26, 3.6, 3.2, 0x26353d, 0);
+      panel(4690.5, 5 + 5.15, 358, 'SOUTHWARK PARK PAVILION · CAFÉ & GALLERY', -Math.PI / 2, 11.5);
+      // Lakeside jetty balustrade overlooking the boating lake
+      box(4704, 5 + 0.15, 389, 14, 0.24, 4.2, 0x8f7456, 0);
+      box(4704, 5 + 0.95, 391, 14, 0.1, 0.1, 0x2f3c42, 0);
     }
   }
 

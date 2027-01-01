@@ -18,7 +18,7 @@ import { buildPrecincts } from './expansionPrecincts.js';
 const split = stationS(FINCHLEY) + 90;
 const baker = stationS(BAKER_INDEX);
 const endCorridor = stationS(NORTH_GREENWICH_INDEX);
-const steel = 0x46525b, stone = 0xbcb8af, navy = 0x142b52, lamp = 0xfff5dc;
+const steel = 0x46525b, stone = 0xbcb8af, navy = 0x142b52, lamp = 0xfff5dc, led = 0xe3f2fd;
 
 function board(text, sub = '', stripe = '#da2033') {
   return canvasTexture(768, 180, (g, w, h) => {
@@ -134,9 +134,13 @@ function canopy(k, x, s, glazed = false, colour = navy) {
     if (glazed) k.box(glass, centre, 4.35, s, 3.12, .08, 160);
     else k.ibox('satin', stone, centre, 4.35, s, 3.12, .12, 160);
     k.ibox('metal', steel, x + side * 3.1, 4.2, s, .12, .28, 160);
-    k.ibox('glow', lamp, x + side * 1.32, 3.99, s, .105, .055, 159);
+    k.ibox('glow', led, x + side * 1.32, 3.99, s, .105, .055, 159);
   }
   k.ibox('metal', steel, x, 3.9, s, .24, .22, 160);
+  // Modern LED platform-edge guide strip (Jubilee Line Extension stations).
+  for (let d = -76; d <= 76; d += 1.2) {
+    k.ibox('glow', 0x22c55e, x + .42, .012, s + d, .16, .006, 1.1);
+  }
   for (let d = -76; d <= 76; d += 8) {
     k.ibox('satin', colour, x + .65, 1.63, s + d, .183, .56, .183);
     k.ibox('metal', 0x282e34, x + .65, .21, s + d, .223, .42, .223);

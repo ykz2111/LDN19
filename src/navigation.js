@@ -388,7 +388,7 @@ export class LocalMap {
     const compassX = view.w - (zone || river ? 46 : 34), compassY = 46;
     const barX = river ? 30 : 26, barY = view.h - (river ? 28 : 32);
     this.panel.innerHTML = `<div class="local-map-card">
-      <header class="local-map-head"><div><div class="local-map-kicker">${district.toUpperCase()}</div><h2>Local street map</h2></div></header>
+      <header class="local-map-head"><div><h2>${district}</h2><span class="local-map-sub">Local street map &amp; walking routes</span></div></header>
       <div class="local-map-layout">
         <div class="local-map-stage">
           <svg class="local-map-svg ${zone ? 'zone-map'+(zone===true?' zone-map--baker':'') : ''}" viewBox="${river ? '0 0 1000 430' : zone ? '0 0 1000 1000' : '0 0 548 650'}" role="img" aria-label="Local street map of ${district} with your heading and destination markers">

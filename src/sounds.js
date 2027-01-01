@@ -91,6 +91,14 @@ export const SOUNDS = {
   'ambient-wharf': { kind: 'buffer', src: 'assets/audio/ambience/wharf/plaza.mp3', volume: 0.9, bus: 'ambience', loop: true },
   'ambient-stadium': { kind: 'buffer', src: 'assets/audio/ambience/stadium/crowd.mp3', volume: 0.85, bus: 'ambience', loop: true },
   'ambient-o2': { kind: 'buffer', src: 'assets/audio/ambience/o2/arena.mp3', volume: 0.85, bus: 'ambience', loop: true },
+  'ambient-airport': { kind: 'buffer', src: 'assets/audio/ambience/airport/terminal.mp3', volume: 0.85, bus: 'ambience', loop: true },
+  'ambient-arena': { kind: 'buffer', src: 'assets/audio/ambience/arena/concourse.mp3', volume: 0.85, bus: 'ambience', loop: true },
+  'ambient-library': { kind: 'buffer', src: 'assets/audio/ambience/library/reading-room.mp3', volume: 0.8, bus: 'ambience', loop: true },
+  'ambient-dining': { kind: 'buffer', src: 'assets/audio/ambience/dining/cafe.mp3', volume: 0.85, bus: 'ambience', loop: true },
+  'ambient-outlet-avenue': { kind: 'buffer', src: 'assets/audio/ambience/outlet/avenue.mp3', volume: 0.9, bus: 'ambience', loop: true },
+  'ambient-campus': { kind: 'buffer', src: 'assets/audio/ambience/campus/fields.mp3', volume: 0.9, bus: 'ambience', loop: true },
+  'ambient-rail-shed': { kind: 'buffer', src: 'assets/audio/ambience/station/rail-shed.mp3', volume: 0.85, bus: 'ambience', loop: true },
+  'ambient-wharf-mall': { kind: 'buffer', src: 'assets/audio/ambience/wharf/mall.mp3', volume: 0.85, bus: 'ambience', loop: true },
   'ambient-rain': { kind: 'buffer', src: 'assets/audio/ambience/weather/rain.mp3', volume: 0.75, bus: 'ambience', loop: true },
   'ambient-rain-roof': { kind: 'buffer', src: 'assets/audio/ambience/weather/rain-roof.mp3', volume: 0.72, bus: 'ambience', loop: true },
   'ambient-wind': { kind: 'buffer', src: 'assets/audio/ambience/weather/wind.mp3', volume: 0.7, bus: 'ambience', loop: true },
@@ -112,12 +120,31 @@ export const SOUNDS = {
   'spot-shout': { kind: 'buffer', src: 'assets/audio/sfx/spot/shout.mp3', volume: 0.55, bus: 'sfx' },
   'spot-birds': { kind: 'buffer', src: 'assets/audio/sfx/spot/birds.mp3', volume: 0.55, bus: 'sfx' },
   'spot-crowd-swell': { kind: 'buffer', src: 'assets/audio/sfx/spot/crowd-swell.mp3', volume: 0.55, bus: 'sfx' },
+  'spot-suitcase': { kind: 'buffer', src: 'assets/audio/sfx/spot/suitcase.mp3', volume: 0.55, bus: 'sfx' },
+  'spot-gate-chime': { kind: 'buffer', src: 'assets/audio/sfx/spot/gate-chime.mp3', volume: 0.5, bus: 'sfx' },
+  'spot-arena-roar': { kind: 'buffer', src: 'assets/audio/sfx/spot/arena-roar.mp3', volume: 0.55, bus: 'sfx' },
+  'spot-cycle-bell': { kind: 'buffer', src: 'assets/audio/sfx/spot/cycle-bell.mp3', volume: 0.5, bus: 'sfx' },
+  'spot-bus-airbrake': { kind: 'buffer', src: 'assets/audio/sfx/spot/bus-airbrake.mp3', volume: 0.5, bus: 'sfx' },
+  'spot-dlr': { kind: 'buffer', src: 'assets/audio/sfx/spot/dlr.mp3', volume: 0.5, bus: 'sfx' },
+  'spot-page-turn': { kind: 'buffer', src: 'assets/audio/sfx/spot/page-turn.mp3', volume: 0.5, bus: 'sfx' },
+  'spot-espresso': { kind: 'buffer', src: 'assets/audio/sfx/spot/espresso.mp3', volume: 0.55, bus: 'sfx' },
+  'spot-shop-chime': { kind: 'buffer', src: 'assets/audio/sfx/spot/shop-chime.mp3', volume: 0.5, bus: 'sfx' },
+  'spot-tannoy': { kind: 'buffer', src: 'assets/audio/sfx/spot/tannoy-echo.mp3', volume: 0.5, bus: 'sfx' },
+  // Seasonal cues
+  'seasonal-spring': { kind: 'buffer', src: 'assets/audio/sfx/seasonal/spring.mp3', volume: 0.6, bus: 'sfx' },
+  'seasonal-summer': { kind: 'buffer', src: 'assets/audio/sfx/seasonal/summer.mp3', volume: 0.6, bus: 'sfx' },
+  'seasonal-autumn': { kind: 'buffer', src: 'assets/audio/sfx/seasonal/autumn.mp3', volume: 0.6, bus: 'sfx' },
+  'seasonal-christmas': { kind: 'buffer', src: 'assets/audio/sfx/seasonal/christmas.mp3', volume: 0.6, bus: 'sfx' },
   // Busker and tube lounge music loops
   'busker-guitar': { kind: 'buffer', src: 'assets/audio/music/busker-guitar.mp3', volume: 0.55, bus: 'music', loop: true },
   'busker-violin': { kind: 'buffer', src: 'assets/audio/music/busker-violin.mp3', volume: 0.55, bus: 'music', loop: true },
   'busker-sax': { kind: 'buffer', src: 'assets/audio/music/busker-sax.mp3', volume: 0.55, bus: 'music', loop: true },
   'busker-keys': { kind: 'buffer', src: 'assets/audio/music/busker-keys.mp3', volume: 0.55, bus: 'music', loop: true },
   'tube-lofi': { kind: 'buffer', src: 'assets/audio/music/tube-lofi.mp3', volume: 0.5, bus: 'music', loop: true },
+  'tube-ambient': { kind: 'buffer', src: 'assets/audio/music/tube-ambient.mp3', volume: 0.5, bus: 'music', loop: true },
+  'busker-handpan': { kind: 'buffer', src: 'assets/audio/music/busker-handpan.mp3', volume: 0.55, bus: 'music', loop: true },
+  'busker-harp': { kind: 'buffer', src: 'assets/audio/music/busker-harp.mp3', volume: 0.55, bus: 'music', loop: true },
+  'busker-beatbox': { kind: 'buffer', src: 'assets/audio/music/busker-beatbox.mp3', volume: 0.55, bus: 'music', loop: true },
   'tube-jazz': { kind: 'buffer', src: 'assets/audio/music/tube-jazz.mp3', volume: 0.5, bus: 'music', loop: true },
   'tube-acoustic': { kind: 'buffer', src: 'assets/audio/music/tube-acoustic.mp3', volume: 0.5, bus: 'music', loop: true },
   // Legacy requests and the surface-specific footstep pools.
@@ -227,17 +254,18 @@ export const SOUNDS = {
 };
 
 export const BUS_LEVELS = Object.freeze({
-  ui: 0.95,
-  sfx: 1.0,
-  ambience: 0.95,
-  radio: 0.9,
-  voice: 1.05,
-  music: 0.85,
+  ui: 1,
+  sfx: 1.12,
+  ambience: 1.05,
+  radio: 1,
+  voice: 1.2,
+  music: 0.9,
 });
 
 // Spatial and time-of-day beds keyed by the sound zone reported by BootScene.
 export const AMBIENCE_ZONES = {
-  street: { bed: 'ambient-street', spots: ['spot-taxi', 'spot-siren', 'spot-plane', 'spot-crowd', 'spot-pigeon'], outdoor: true },
+  street: { bed: 'ambient-street', spots: ['spot-taxi', 'spot-siren', 'spot-plane', 'spot-crowd', 'spot-pigeon', 'spot-cycle-bell', 'spot-bus-airbrake'], outdoor: true },
+  airport: { bed: 'ambient-airport', spots: ['spot-suitcase', 'spot-gate-chime', 'spot-crowd'], roofRain: true },
   thames: { bed: 'ambient-thames', spots: ['spot-gull', 'spot-boat', 'spot-bridge'], outdoor: true },
   park: { bed: 'ambient-park', spots: ['spot-waterfowl', 'spot-birds'], outdoor: true },
   station: { bed: 'ambient-station', spots: ['spot-crowd', 'spot-door', 'spot-till'], roofRain: true },
@@ -247,21 +275,24 @@ export const AMBIENCE_ZONES = {
   hotel: { bed: 'ambient-hotel', spots: ['spot-door', 'spot-creak'] },
   theatre: { bed: 'ambient-theatre', spots: ['spot-crowd', 'spot-door'] },
   gallery: { bed: 'ambient-gallery', spots: ['spot-creak', 'spot-door'] },
-  retail: { bed: 'ambient-retail', spots: ['spot-till', 'spot-door'] },
-  dining: { bed: 'ambient-market', spots: ['spot-cutlery', 'spot-door', 'spot-till'], level: .59 },
-  library: { bed: 'ambient-gallery', spots: ['spot-creak', 'spot-door'], level: .46 },
+  retail: { bed: 'ambient-retail', spots: ['spot-till', 'spot-door', 'spot-shop-chime'] },
+  dining: { bed: 'ambient-dining', spots: ['spot-espresso', 'spot-cutlery', 'spot-door', 'spot-till'], level: .59 },
+  library: { bed: 'ambient-library', spots: ['spot-page-turn', 'spot-creak', 'spot-door'], level: .46 },
   student: { bed: 'ambient-student', spots: ['spot-door', 'spot-creak'] },
   boxpark: { bed: 'ambient-boxpark', spots: ['spot-cutlery', 'spot-till', 'spot-shout'], roofRain: true },
   market: { bed: 'ambient-market', spots: ['spot-shout', 'spot-till'], roofRain: true },
-  outlet: { bed: 'ambient-outlet', spots: ['spot-door', 'spot-till'], roofRain: true },
+  outlet: { bed: 'ambient-outlet', spots: ['spot-door', 'spot-till', 'spot-shop-chime'], roofRain: true },
+  'outlet-avenue': { bed: 'ambient-outlet-avenue', spots: ['spot-cycle-bell', 'spot-crowd', 'spot-bus-airbrake', 'spot-shop-chime'], outdoor: true },
+  campus: { bed: 'ambient-campus', spots: ['spot-birds', 'spot-crowd', 'spot-cycle-bell'], outdoor: true },
+  'rail-shed': { bed: 'ambient-rail-shed', spots: ['spot-crowd', 'spot-door'], roofRain: true },
   suite: { bed: 'ambient-suite', spots: ['spot-creak', 'spot-door'] },
   courtyard: { bed: 'ambient-courtyard', spots: ['spot-birds', 'spot-creak'], outdoor: true },
-  wharf: { bed: 'ambient-wharf', spots: ['spot-bridge', 'spot-crowd', 'spot-door'], outdoor: true },
-  'wharf-mall': { bed: 'ambient-outlet', spots: ['spot-door', 'spot-till', 'spot-crowd'], roofRain: true },
-  pitch: { bed: 'ambient-stadium', spots: ['spot-crowd-swell'], outdoor: true, eveningLevel: 0.55 },
-  stadium: { bed: 'ambient-stadium', spots: ['spot-crowd-swell'], outdoor: true, eveningLevel: 0.55 },
-  arena: { bed: 'ambient-stadium', spots: ['spot-crowd-swell'], outdoor: true, eveningLevel: 0.55 },
-  o2: { bed: 'ambient-o2', spots: ['spot-crowd', 'spot-crowd-swell'], roofRain: true, eveningLevel: 0.55 },
+  wharf: { bed: 'ambient-wharf', spots: ['spot-bridge', 'spot-crowd', 'spot-door', 'spot-dlr'], outdoor: true },
+  'wharf-mall': { bed: 'ambient-wharf-mall', spots: ['spot-door', 'spot-till', 'spot-crowd', 'spot-shop-chime'], roofRain: true },
+  pitch: { bed: 'ambient-stadium', spots: ['spot-crowd-swell', 'spot-tannoy'], outdoor: true, eveningLevel: 0.55 },
+  stadium: { bed: 'ambient-stadium', spots: ['spot-crowd-swell', 'spot-tannoy'], outdoor: true, eveningLevel: 0.55 },
+  arena: { bed: 'ambient-arena', spots: ['spot-arena-roar', 'spot-crowd-swell', 'spot-tannoy'], eveningLevel: 0.55 },
+  o2: { bed: 'ambient-o2', spots: ['spot-crowd', 'spot-crowd-swell', 'spot-tannoy'], roofRain: true, eveningLevel: 0.55 },
 };
 
 const LEGACY_AMBIENCE = {
@@ -314,7 +345,7 @@ function ensureContext() {
     safety.ratio.value = 12;
     safety.attack.value = 0.003;
     safety.release.value = 0.16;
-    masterGain.gain.value = 0.9;
+    masterGain.gain.value = 1;
     masterGain.connect(safety).connect(context.destination);
     for (const name of Object.keys(BUS_LEVELS)) {
       const gain = context.createGain();
@@ -696,9 +727,14 @@ function startBuffer(audio, buffer, { bus, at, loop = false, position, pan, lowp
     spatial = audio.createPanner();
     spatial.panningModel = 'HRTF';
     spatial.distanceModel = 'linear';
-    spatial.refDistance = 2.5;
+    spatial.refDistance = position.voice ? 0.65 : 2.2;
     spatial.maxDistance = position.range ?? 32;
     spatial.rolloffFactor = 1;
+    if (position.voice) {
+      spatial.coneInnerAngle = 150;
+      spatial.coneOuterAngle = 300;
+      spatial.coneOuterGain = 0.4;
+    }
     setPosition(spatial, position);
   } else if (pan != null && typeof audio.createStereoPanner === 'function') {
     spatial = audio.createStereoPanner();
@@ -834,6 +870,34 @@ export function soundDispose() {
   if (audio && audio.state !== 'closed') void audio.close().catch(() => {});
 }
 
+// Rail joints are synthesised. The sampled clip kept speaking the prompt.
+let jointNoise = null;
+export function metalJoint() {
+  const audio = playbackContext();
+  if (!audio || !masterGain) return;
+  if (!jointNoise || jointNoise.sampleRate !== audio.sampleRate) {
+    const frames = Math.floor(audio.sampleRate * 0.22);
+    jointNoise = audio.createBuffer(1, frames, audio.sampleRate);
+    const data = jointNoise.getChannelData(0);
+    for (let i = 0; i < frames; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audio.sampleRate * 0.028));
+  }
+  const hit = (delay, hz, level) => {
+    const source = audio.createBufferSource();
+    source.buffer = jointNoise;
+    const band = audio.createBiquadFilter();
+    band.type = 'bandpass';
+    band.frequency.value = hz;
+    band.Q.value = 0.9;
+    const gain = audio.createGain();
+    gain.gain.value = level;
+    source.connect(band).connect(gain).connect(busFor('sfx'));
+    source.start(audio.currentTime + delay);
+    source.onended = () => { source.disconnect(); band.disconnect(); gain.disconnect(); };
+  };
+  // A single clean clack per rail joint — no double hit, no lingering tail.
+  hit(0, 420, 0.72);
+}
+
 // ------------------------------------------------------------------ traction
 let motor = null;
 let motorPending = false;
@@ -877,7 +941,7 @@ export function traction(met, speed) {
 function applyMotor(met, speed, audio) {
   if (!motor?.voice || !audio || audio.state === 'closed') return;
   const now = audio.currentTime;
-  const targetGain = (met ? 0.24 : 0.31) * Math.min(1, Math.sqrt(Math.max(0, speed)));
+  const targetGain = (met ? 0.32 : 0.4) * Math.min(1, Math.sqrt(Math.max(0, speed)));
   const rate = met ? 0.86 + 0.22 * speed : 0.72 + 0.38 * speed;
   motor.voice.gain.gain.setTargetAtTime(targetGain, now, 0.05);
   motor.voice.source.playbackRate.setTargetAtTime(rate, now, 0.05);

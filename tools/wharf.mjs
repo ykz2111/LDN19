@@ -116,7 +116,7 @@ assert.equal(details.filter(o=>o.name==='Wharf florist wrapping').length,12);
 assert.equal(details.filter(o=>o.name==='Wharf tailor rail').length,4);
 assert.equal(details.filter(o=>o.name==='Wharf tailor jacket').length,4);
 assert.equal(details.filter(o=>o.name==='Wharf fitting mirror').length,4);
-assert.equal(details.filter(o=>o.name==='Wharf tailor warm window').length,5);
+assert.equal(details.filter(o=>o.name==='Wharf tailor warm window').length,4);
 assert(details.filter(o=>o.name==='Wharf florist wrapping'||o.name==='Wharf fitting mirror').every(o=>!o.castShadow));
 
 const sharedPaving=new T.MeshStandardMaterial({color:0x123456});

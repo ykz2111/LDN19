@@ -12,6 +12,9 @@ registerHooks({ resolve(id, ctx, next) {
   return next(id === 'three' ? new URL('../vendor/three/three.module.min.js', import.meta.url).href : id, ctx);
 } });
 const root = fileURLToPath(new URL('../', import.meta.url));
+// Source WAVs are kept outside Git. A clean checkout can still audit every
+// shipped MP3, while a production workspace with masters checks those too.
+const hasSourceMasters = existsSync(join(root, 'audio/masters'));
 const { SOUNDS, BUS_LEVELS, AMBIENCE_ZONES } = await import('../src/sounds.js');
 const { FOOTSTEP_POOLS } = await import('../src/soundPools.js');
 const { RADIO_STATIONS } = await import('../src/radio.js');
@@ -47,7 +50,7 @@ for (const [surface, gaits] of Object.entries(FOOTSTEP_POOLS)) {
   }
 }
 for (const station of RADIO_STATIONS) {
-  assert.equal(station.tracks.length, 2);
+  assert.ok(station.tracks.length >= 2, `${station.id}: a station needs at least two tracks`);
   for (const url of [...station.tracks, station.static, ...(station.links || []), station.ident].filter(Boolean)) use(url);
 }
 for (const exchange of NPC_EXCHANGES) for (const line of exchange.lines) use(line.clip);
@@ -97,7 +100,7 @@ for (const [file, { source, category }] of rows) {
     case 'elevenlabs-take':
       assert.ok(source.model && (source.prompt || source.text || source.voice_id), file);
       if (source.voice_id) assert.ok(voiceIds.has(source.voice_id), file);
-      if (source.source_master) assert.ok(existsSync(join(root, source.source_master)), file);
+      if (hasSourceMasters && source.source_master) assert.ok(existsSync(join(root, source.source_master)), file);
       break;
     case 'archive':
       assert.equal(category, 'tube-pa', file);
@@ -108,7 +111,7 @@ for (const [file, { source, category }] of rows) {
     case 'macos-say': assert.equal(category, 'tube-pa', file); break;
     default: assert.fail(`${file}: unspecified provenance (${source.type})`);
   }
-  if (category !== 'tube-pa') assert.ok(existsSync(join(root, 'audio/masters', file.replace(/\.mp3$/, '.wav'))), `No source master: ${file}`);
+  if (hasSourceMasters && category !== 'tube-pa') assert.ok(existsSync(join(root, 'audio/masters', file.replace(/\.mp3$/, '.wav'))), `No source master: ${file}`);
 }
 for (const exchange of NPC_EXCHANGES) {
   const voices = exchange.lines.map(line => {

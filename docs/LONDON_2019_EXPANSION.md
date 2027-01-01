@@ -14,6 +14,8 @@ Working record for the November 2019 expansion. **Implemented** means present in
 | D · Regent Street | Oxford Circus, curved approach, 309, hall, auditorium, cafés and basement | Test cinema aisle, stair, lift, street return and rain |
 | E · Cavendish | Great Portland Street, 115, library deck, The Hive, tower and clinic exterior | Check tower visibility from both approaches and return to Baker Street |
 | C · Airport | Paddington, two interim street landings, all four landside terminals and rail transfers | Walk the four halls; profile T2/T3 and T5; independent T2/T3 detail streaming is outstanding |
+| G · Harrow-on-the-Hill | Metropolitan terminus exit, 1938–48 brick booking hall, Harrow Bus Station (`182` / `140`), College Road, St Anns Road, Katie’s Statue & St Anns atrium ([HARROW_ON_THE_HILL.md](HARROW_ON_THE_HILL.md)) | Precinct build & route/disposal verification in `src/harrowOnTheHill.js` |
+| H · Southall | TfL Rail brick road-bridge exit (`SOUTHALL · ਸਾਊਥਾਲ`), Bus `482` stand on The Green, 1937 Grade II Himalaya Palace bazaar, King Street parade & 1587 Manor House Green ([SOUTHALL.md](SOUTHALL.md)) | Precinct build & route/disposal verification in `src/southallPrecinct.js` |
 
 **Checks:** route, station, walking and disposal test cases written; not executed on this working copy. The prior published game and checks on earlier commits cannot validate these changes. Phone and desktop playthroughs, frame budgets and sustained memory measurements are outstanding.
 
@@ -90,6 +92,14 @@ Pryors Path runs towards the brick pavilion on The Fairway, with two brook cross
 - **Terminal 4:** its own low hall and check-in. Choose the Piccadilly loop out via Central, or use the TfL Rail local service or free terminal shuttle.
 
 The baggage area is visible behind a continuous non-walkable boundary. Flight rows are fictional. The hall layouts are horizontal, compressed representations rather than a multi-storey reproduction. Aircraft gates and airside are excluded. The game uses existing lighting and ambient zones; a dedicated airport PA and independent streaming of each hall inside the Central stop have not been verified.
+
+## G · Harrow-on-the-Hill
+
+**Documented and wired for build ([HARROW_ON_THE_HILL.md](HARROW_ON_THE_HILL.md)).** Ride either Metropolitan northbound pattern (`metAll` via Northwick Park or `metFast` non-stop from Wembley Park) to its Zone 5 terminus and exit into the 1938–48 elevated brick booking hall on College Road. In keeping with November 2019, the station is stairs-only (TfL’s four step-free lifts opened in March 2022) and the post-2019 sorting-office towers are omitted. Harrow Bus Station stands to the west with routes 182 and 140; St Anns Road runs ahead past Katie’s Statue into a representative ground-floor atrium of St Anns Shopping Centre (`ESTIMATED VISITOR LAYOUT`), with wooded Harrow Hill and St Mary’s spire forming distant southern scenery.
+
+## H · Southall
+
+**Documented and wired for build ([SOUTHALL.md](SOUTHALL.md)).** Take the TfL Rail stopping service from Paddington or Heathrow Central/T4 to Southall and leave through the pre-2021 brick road-bridge booking hall on South Road, carrying Southall’s dual English and Gurmukhi Punjabi signage (`SOUTHALL · ਸਾਊਥਾਲ`; the 2021 glass Elizabeth line forecourt is excluded). Route 482 stands on The Green toward Heathrow Terminal 5, opposite the 1937 Grade II Chinese-pagoda Art Deco façade and representative bazaar hall of The Himalaya Palace, continuing past King Street’s sweet-centre and textile shopfronts to the public green outside the 1587 Grade II* timber-framed Southall Manor House.
 
 
 ## Verification record

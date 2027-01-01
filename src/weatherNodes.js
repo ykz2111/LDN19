@@ -200,8 +200,9 @@ function skyNode(source) {
             const dens = max(0.0, field.r).toVar();
             const stepT = exp(cloudLight.x.mul(ds).mul(dens).negate()).toVar();
             const powder = float(1.0).sub(float(0.42).mul(exp(cloudLight.x.mul(ds).mul(dens).mul(2.2).negate()))).toVar();
+            const silver = pow(max(0.0, mu), 6.0).mul(0.35).mul(float(1.0).sub(smoothstep(0.04, 0.24, dens))).toVar();
             const ambient = cloudLight.z.mul(mix(vec3(0.33, 0.37, 0.45), vec3(0.88, 0.92, 1.0), h)).toVar();
-            const src = ambient.add(direct.mul(field.g.add(sqrt(field.g).mul(0.20))).mul(powder)).toVar();
+            const src = ambient.add(direct.mul(field.g.add(sqrt(field.g).mul(0.20)).add(silver)).mul(powder)).toVar();
             const haze = exp(float(-0.000105).mul(t)).mul(float(1.0).sub(smoothstep(6700.0, 9000.0, t))).toVar();
             radiance.addAssign(transmission.mul(float(1.0).sub(stepT)).mul(mix(horizon, src, haze)));
             transmission.mulAssign(stepT);

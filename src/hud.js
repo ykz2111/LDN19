@@ -111,7 +111,11 @@ export function routeReadout() {
   function show(area, place, value, instruction = '', angle = 0) {
     text(district, area);
     const areaName = String(area ?? '').toUpperCase();
-    const theme = areaName.includes('THAMES WALK') ? 'thames' : areaName.includes('CANARY WHARF') ? 'wharf' : '';
+    const theme = areaName.includes('THAMES WALK') ? 'thames'
+      : (areaName.includes('CANARY WHARF') || areaName.includes('ISLE OF DOGS')) ? 'wharf'
+      : (areaName.includes('WESTMINSTER') || areaName.includes('MARYLEBONE')) ? 'marylebone'
+      : areaName.includes('WEMBLEY') ? 'wembley'
+      : '';
     if (bar.dataset.theme !== theme) {
       if (theme) bar.dataset.theme = theme;
       else delete bar.dataset.theme;
@@ -210,9 +214,9 @@ export function animate(element, keyframes, options = {}) {
 }
 
 /// A brief scale bump for a readout that just changed value or name.
-export function pulse(element, { scale = 1.05, duration = 240 } = {}) {
+export function pulse(element, { scale = 1.04, duration = 220 } = {}) {
   return animate(element, [{ scale: '1' }, { scale: String(scale) }, { scale: '1' }], {
     duration,
-    easing: 'cubic-bezier(.34, 1.56, .64, 1)'
+    easing: 'cubic-bezier(.16, 1, .3, 1)'
   });
 }
