@@ -1,6 +1,8 @@
 import {suiteReturn} from './suiteReturn.js';
 
 import { finishWalls,groundFittings,interiorShell } from './roomFinishes.js';
+import { windowDistrict } from './tourWindows.js';
+import { Thresholds } from './thresholds.js';
 import { createRoomLight } from './roomLight.js';
 import { roomActivity } from './roomActivity.js';
 import { createInteriorPopulation } from './interiorPopulation.js';
@@ -160,7 +162,8 @@ function buildRoom(id, surfaces) {
   const { floor, wall, ceiling } = interiorShell(S, spec, 0xf2efe8);
   group.userData.glazedFront = true;
   const dark = new THREE.MeshStandardMaterial({ color: 0x24282c, roughness: 0.55, metalness: 0.3 });
-  const glass = S.glass;
+  const front=new Thresholds(batch);
+  windowDistrict(group,spec,true);
 
   // Shell: floor, ceiling, three walls, and a glazed frontage around the door.
   batch.box(floor, 0, -0.05, d / 2, w, 0.1, d);
@@ -175,11 +178,14 @@ function buildRoom(id, surfaces) {
     const segW = w / 2 - doorHalf;
     const cx = side * (doorHalf + segW / 2);
     batch.box(wall, cx, 0.45, 0.1, segW, 0.9, 0.2);
-    batch.box(glass, cx, 1.8, 0.1, segW, 1.8, 0.08);
+    front.window(cx,.1,segW,.9,2.7);
     batch.box(wall, cx, (2.7 + h) / 2, 0.1, segW, h - 2.7, 0.2);
     // Mullion at the glazed panel's outer end.
     batch.box(dark, side * (w / 2 - 0.12), 1.8, 0.1, 0.1, 1.8, 0.14);
   }
+  // This shell flushes into a different group from the batch's default.
+  front.finish();
+  group.add(batch.group);
   batch.box(wall, 0, (2.7 + h) / 2, 0.1, doorHalf * 2, h - 2.7, 0.2);
   batch.box(dark, 0, 2.74, 0.1, doorHalf * 2, 0.09, 0.22);
 

@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { InteriorKit, canvasTexture, fitText, drawRoundel, parcelLockers, sofa, coffeeTable, armchair, liftBank, plant, roundTable, stool, lantern } from './interiorKit.js';
 import { districtPlan, makeWalkPlan } from './precinctPlan.js';
 import { releaseKit } from './expansionKit.js';
+import { Thresholds } from './thresholds.js';
+import { exhibition } from './harrowRooms.js';
 
 // ---------------------------------------------------------------------------
 // Precinct kit: compact walkable public places attached to the new stations.
@@ -64,12 +66,41 @@ function shell(api, k, o) {
   const cx = (x0 + x1) / 2, cs = (s0 + s1) / 2, w = x1 - x0, d = s1 - s0;
   const door = o.door || 'n', gapW = o.gapW ?? 5;
   const floor = o.floor ?? 0x9c9890;
-  k.ibox('satin', floor, cx, .012, cs, w - .3, .024, d - .3);
+  // Several of the station maps carry paving up to and below the facade.
+  const floorH=api.doors ? .05 : .024;
+  k.ibox('satin',floor,cx,floorH/2,cs,w-.3,floorH,d-.3);
   if (o.roof !== false) k.ibox('matte', o.roofColour ?? 0x555b60, cx, h + .08, cs, w + .4, .16, d + .4);
-  wallS(api, k, s0 + .21, x0, x1, h, wall, door === 'n' ? (o.doorX ?? cx) : null, gapW);
-  wallS(api, k, s1 - .21, x0, x1, h, wall, door === 's' || o.through ? (o.doorX ?? cx) : null, gapW);
-  wallX(api, k, x0 + .21, s0, s1, h, wall, door === 'w' ? (o.doorS ?? cs) : o.westDoor, o.westWidth ?? gapW);
-  wallX(api, k, x1 - .21, s0, s1, h, wall, door === 'e' ? (o.doorS ?? cs) : null, gapW);
+  // The rail directory uses different local coordinates from the west walk.
+  // Put the moving panels at these actual openings, including raised decks.
+  function face(edge,at,a,b,centre,gap) {
+    const side=edge==='e'||edge==='w';
+    if(!api.doors || edge!==door) {
+      (side?wallX:wallS)(api,k,at,a,b,h,wall,centre,gap);return;
+    }
+    const base=o.level??0, top=Math.min(h-.25,base+(api.id==='heathrow-t5'?10.5:2.79));
+    const opening=Math.min(gap,api.id==='heathrow-t5'?3.8:2.64), bottom=base+.58;
+    const band=(lo,hi,y0,y1)=>{
+      if(y1<=y0)return;
+      const p=(lo+hi)/2;
+      k.ibox('matte',wall,side?at:p,(y0+y1)/2,side?p:at,side ? .42 : hi-lo,y1-y0,side?hi-lo:.42);
+    };
+    for (const [lo,hi] of [[a,centre-opening/2],[centre+opening/2,b]]) {
+      const p=(lo+hi)/2, span=hi-lo;
+      if(span<.001)continue;
+      api.solid(side?at:p,side?p:at,side ? .21 : span/2,side?span/2:.21);
+      band(lo,hi,0,bottom);
+      api.doors.window(side?at:p,side?p:at,span,bottom,top,side);
+    }
+    band(a,b,top,h);
+    band(centre-opening/2,centre+opening/2,0,base);
+    const x=side?at:centre, s=side?centre:at;
+    api.doors.add(o.threshold??'Entrance',x,s,opening,2.38,side,base);
+    api.doors.sheet(x,s,opening,base+2.55,top,side);
+  }
+  face('n',s0+.21,x0,x1,door==='n'?(o.doorX??cx):null,gapW);
+  face('s',s1-.21,x0,x1,door==='s'||o.through?(o.doorX??cx):null,gapW);
+  face('w',x0+.21,s0,s1,door==='w'?(o.doorS??cs):o.westDoor,o.westWidth??gapW);
+  face('e',x1-.21,s0,s1,door==='e'?(o.doorS??cs):null,gapW);
   if (o.roof !== false) {
     api.roof(x0,x1,s0,s1, o.zone || 'hall');
     // Dropped illumination strips also make the door threshold readable at dusk.
@@ -216,6 +247,8 @@ function buildNorthwick(api, k) {
   k.ibox('satin', 0x7d7a74, 4, .56, 36, 7, 1.12, 1.4);      // reception desk
   api.solid(4, 36, 3.5, .7);
   sign(k, 'THE STREET', 'Café  /  Student services', 4, 2.7, 35.2, 4.8, 1.05, 0);
+  for(let i=0;i<66;i++)k.ibox('satin',i%3?0xb28462:0xbf9a76,.6+i*.104,.54,35.27,.072,.91,.084);
+  for(const x of [-4,0,4,8])lantern(k,x,34.8,5.2,3.2,.51);
   for (const [cx, cs] of [[-2, 41], [9, 41]]) {
     k.ibox('satin', 0xd9d2c5, cx, .74, cs, 1.8, .07, .9);
     k.ibox('metal', 0x333c44, cx, .37, cs, .09, .74, .74);
@@ -234,7 +267,7 @@ function buildNorthwick(api, k) {
   sign(k, 'LONDON GALLERY WEST', 'Free entry', 28, 5.9, 51.8, 8.4, 1.9, 0, '#34465c');
   for (const gx of [23, 29, 34]) {
     k.ibox('satin', 0xf1ece2, gx, 1.8, 60, 3.2, 2.2, .18);
-    k.ibox('gloss', 0x8c5a48, gx, 1.8, 59.85, 2.2, 1.4, .06);
+    k.sign(exhibition('Editions','London Gallery West',gx),gx,1.8,59.88,1.94,1.94);
     api.solid(gx, 60, 1.7, .2);
   }
   const sports = shell(api, k, { x0: 40, x1: 68, s0: 66, s1: 90, h: 8, wall: 0xbfb6a6, floor: 0x9a8f7a, door: 'w', doorS: 78, gapW: 6 });
@@ -254,6 +287,10 @@ function buildNorthwick(api, k) {
   }
   for(const x of [-2,9]){api.solid(x,41,.96,.52);stool(k,x,42,0x77588a,.48);}
   for(const [a,b,s] of [[-48,-16,33.94],[40,64,29.94],[40,68,65.94]])facadeWindows(k,a,b,s,'n',2,9,3,3);
+  for(const x of [-22,-10])api.doors.add('Changing room',x,154,2.4,2.25,true);
+  api.doors.add('Laundry',51,107,2,2.21);
+  for(const i of [1,2])api.doors.add(i===1?'Shared kitchen':'Study bedroom',58,106+i*20,2.4,2.23,true,i*3);
+  api.doors.add('En suite',63,148,1.35,2.2,false,6);
   // Representative perimeter masses: campus stops at the hospital boundary.
   for(const [x,s,w,d,h] of [[-64,57,20,50,24],[-68,36,13,22,32],[50,-11,48,10,12],[-48,-10,48,10,15]]) {
     k.ibox('matte',0xb7af9c,x,h/2,s,w,h,d); api.solid(x,s,w/2,d/2);
@@ -322,11 +359,12 @@ function buildNorthwick(api, k) {
   slab(k, 42, 72, 92, 156, 0x777f6d);
   for (let i = 0; i < 3; i++) {
     const s0 = 100 + i * 20, s1 = s0 + 13;
-    shell(api,k,{x0:46,x1:66,s0,s1,h:9.3,wall:0x9b6448,floor:0x8c8880,door:'n',through:i<2,doorX:56,gapW:4.4,roofColour:0x50575c,zone:'student'});
     const y=i*3;
-    for(const x of [50,62]) {
-      k.ibox('matte',0x8f9d7f,x,6.2,s0-.02,7.8,3.6,.16);
-      facadeWindows(k,x-3.5,x+3.5,s0-.12,'n',3,3,1.65,3);
+    shell(api,k,{x0:46,x1:66,s0,s1,h:9.3,wall:0x9b6448,floor:0x8c8880,door:'n',through:i<2,doorX:56,gapW:4.4,roofColour:0x50575c,zone:'student',level:y,threshold:['Harrow Hall','Kitchen level','Study level'][i]});
+    for(const x of [50,62]) for(let j=0;j<3;j++) {
+      if(j===i)continue;
+      k.ibox('matte',0x8f9d7f,x,1.65+j*3,s0-.02,7.8,2.66,.16);
+      facadeWindows(k,x-3.5,x+3.5,s0-.12,'n',1,3,1.65+j*3,3);
     }
     k.ibox('satin',0xf0f0ea,56,y+2.94,s0-1.6,8.4,.1,3.2);
     if(!i)for(const x of [52,60]){ k.icyl('metal',0xdfe2e2,x,1.45,s0-3,.09,2.9);api.solid(x,s0-3,.1,.1); }
@@ -344,7 +382,7 @@ function buildNorthwick(api, k) {
     for(let d=0;d<7;d++) {
       const level=y+(d+.5)*3/7;
       for(const x of [53.8,58.2]) {
-        k.ibox('gloss',d%2?0x7268ac:0x5276a5,x,level+1.4,ls+d+.5,.09,3.35,.96);
+        api.doors.sheet(x,ls+d+.5,1,level-.24,level+3.08,true);
         k.ibox('metal',0xe0e4eb,x,level+1.4,ls+d,.12,3.38,.09);
       }
       k.ibox('satin',0x8278ad,56,level+3,ls+d+.5,4.5,.15,1.04);
@@ -816,7 +854,7 @@ function buildHeathrowT5(api, k) {
   shell(api, k, { ...t5, floor: 0xb9b6ae, door: 'n', doorX: 0, gapW: 9, roofColour: 0x5a636a });
   sign(k, 'TERMINAL 5', 'HEATHROW  ·  DEPARTURES  ·  ARRIVALS  ·  Heathrow Express', 0, 12.6, 17.6, 15, 2.8, 0, '#6c1d45');
   for (let x = -30; x <= 30; x += 10) {
-    if(x!==0)k.ibox('gloss',0x3b4f5d,x,6.4,17.84,6.4,8.8,.12);
+    if(x!==0)k.ibox('satin',0x758790,x,5.5,18.12,.16,10.5,.28);
     k.ibox('satin', 0xcfd6da, x, 15.7, 53, .45, .5, 66);
   }
   for (const x of [-32, -16, 16, 32]) for (const s of [24, 52, 80]) {
@@ -852,7 +890,20 @@ function buildHeathrowT5(api, k) {
   sign(k, 'CAFÉ', 'Landside', 31.3, 3.4, 34, 4.4, 1.1, -Math.PI / 2, '#7a4b28');
   k.ibox('satin', 0x355a78, -32, 1.6, 36, 1.2, 3.2, 16);
   sign(k, 'NEWS & TRAVEL', 'Books  ·  essentials', -31.3, 3.4, 36, 4.8, 1.1, Math.PI / 2, '#1f4666');
-  for (const bx of [-24, 0, 24]) bench(api, k, bx, 22);
+  for (const bx of [-24,-5,24]) bench(api,k,bx,22);
+  for(const z of [4.1,7.8,10.5])k.ibox('metal',0x929fa4,0,z,18.2,71.8,.11,.21);
+  for (const side of [-1,1]) for(const s of [29,49,69]){
+    const x=side*16;
+    k.irod('satin',0xb7c4c6,x,15.2,s,x,6.4,s,.041);
+    k.ibox('metal',0x4f6168,x,6.3,s,12.4,.28,.47);
+    k.ibox('glow',0xffeed6,x,6.14,s,12.1,.073,.38);
+  }
+  ground(k,-105,105,-56,-12,0x73787b);
+  for(let i=0;i<8;i++) {
+    const x=-49+14*i;
+    k.ibox('satin',0x848786,x,4.4,-34,14,8.8,10);
+    for(const y of [2.4,5.1,8.5])k.ibox('satin',0x374858,x,y,-28.9,13.4,1.3,.28);
+  }
   for (const [lx, ls] of [[-12, 18], [12, 18], [-12, 56], [12, 56]]) lampPost(api, k, lx, ls, 5.2);
 }
 
@@ -935,7 +986,9 @@ export function buildPrecincts() {
     const def=districtPlan[id];
     if(!def)return null;
     const k=new InteriorKit(), api=makeWalkPlan(def,k);
+    if(id==='northwick'||id==='heathrow-t5')api.doors=new Thresholds(k);
     (BUILDERS[id] || buildLanding)(api,k);
+    api.doors?.finish();
     if(id==='heathrow-central') {
       arrivalsRail(api,k,-46,-10,67,82);arrivalsRail(api,k,10,46,67,82);
     } else if(id==='heathrow-t4') arrivalsRail(api,k,-32,32,61,70);

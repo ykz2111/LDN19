@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { pillow, cloth } from './tourDetails.js';
 import { roomKit } from './roomKit.js';
-import { windowView } from './tourWindows.js';
+import { windowDistrict } from './tourWindows.js';
 import { buildClusterApartment, buildCorridorDoorWall } from './apartmentKit.js';
 
 // Full 5-bedroom cluster apartment around the Bronze En-suite.
@@ -78,30 +78,10 @@ function shell(k, spec) {
 }
 
 function windowWall(k, spec) {
-  const { m, box, print, panel, solid } = k;
+  const { m, box, panel, solid } = k;
   const { depth: d, width, height, window: x } = spec;
   const r = width / 2, w = .89;
-  // Set a translucent-looking view behind the reveals; no specific floor or
-  // sightline is claimed.
-  const view = windowView(print, 256, 512, (g, W, H, night) => {
-    const sky = g.createLinearGradient(0, 0, 0, H);
-    sky.addColorStop(0, night ? '#1a3254' : '#bad9f0');
-    sky.addColorStop(.6, night ? '#947674' : '#fffefa');
-    sky.addColorStop(1, night ? '#22283b' : '#e1eaeb');
-    g.fillStyle = sky; g.fillRect(0, 0, W, H);
-    g.fillStyle = night ? '#353b4d' : '#e0e2df'; g.fillRect(52,104,210,408);
-    for (let i=0;i<4;i++) for (let j=0;j<5;j++) {
-      const a=67+i*51, b=125+j*84, seed=(i*17+j*7+i*j)%13;
-      g.fillStyle = night ? '#172334' : '#778284'; g.fillRect(a-3,b-4,31,58);
-      g.fillStyle = night ? (seed<4 ? '#ffd59b' : '#213049') : '#9fb6bf';
-      g.fillRect(a,b,26,53);
-      g.fillStyle = night ? '#16223394' : '#e1ececd0';
-      g.fillRect(a,b,26,seed*2.8); g.fillRect(a+10,b,2,53);
-      g.fillRect(a-5,b+53,36,3);
-    }
-    g.fillStyle = night ? '#33394796' : '#f3f4f390'; g.fillRect(0,310,256,202);
-  });
-  panel(view, x, 1.30, d + .09, w, 2.24);
+  windowDistrict(k.group,spec);
   panel(m.glass, x, 1.30, d + .054, w - .05, 2.18);
   for (const side of [-1, 1]) {
     const span = r - w / 2 - side * x;

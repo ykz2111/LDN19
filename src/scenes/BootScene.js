@@ -403,6 +403,7 @@ export class BootScene extends Scene {
    this.radioButton.title=label+(this.touch?'':' · T');
   }
   ambienceZoneFor(room,{onRiver=false,onPitch:onPitchNow=false,streetName=''}={}){
+   if(this.west?.active)return this.west.ambience();
    const mode=this.tube?.mode;
    if(mode&&mode!=='street'){
     if(mode==='precinct')return this.tube.placeZone || 'street';

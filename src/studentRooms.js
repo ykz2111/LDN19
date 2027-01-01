@@ -7,7 +7,7 @@ import { rafflesRoom, buildRafflesRoom } from './clusterRooms.js';
 
 import { feldaEnsuite } from './feldaEnsuite.js';
 import { scapeStudio } from './scapeStudio.js';
-import { tourWindow, windowView } from './tourWindows.js';
+import { tourWindow, windowDistrict } from './tourWindows.js';
 import { buildCorridorDoorWall, buildClusterApartment } from './apartmentKit.js';
 import { EXTRA_FELDA_TOURS, buildExtraAccommodationSuite } from './accommodationSuites.js';
 import { RAFFLES_WING_TOURS, buildRafflesWing } from './rafflesBuilding.js';
@@ -196,9 +196,7 @@ function glazing(k, spec) {
   box(m.white, x, (height + top) / 2, d + .115, w, height - top, .23);
   box(m.white, x, bottom / 2, d + .115, w, bottom, .23);
   for (const edge of [top - .035, bottom + .035]) box(frame, x, edge, d + .045, w, .07, .12);
-  // A local, original street elevation beyond the reveal, not the opaque blue
-  // glass used on distant buildings. Offset gives parallax even at the sill.
-  panel(windowView(print, 1024, 512, (ctx, W, H, night) => outlook(ctx, W, H, bronze, night)), x, 1.42, d + .80, 10, 7.3);
+  windowDistrict(k.group,spec);
   panel(m.glass, x, y, d + .081, w - .10, h - .12);
   const split = bronze ? x - .21 : x + w / 2 - .04;
   const vent = split - (x - w / 2);
@@ -228,38 +226,3 @@ function glazing(k, spec) {
   }
 }
 
-// Small, deliberately soft shapes: foliage, overcast light and the blocks
-// seen through the glazing. The room geometry is the limit of the walk.
-function outlook(ctx, w, h, bronze, night = false) {
-  let seed = 813;
-  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-  const sky = ctx.createLinearGradient(0, 160, 0, 337);
-  sky.addColorStop(0, night ? '#162c50' : '#d7e7f2'); sky.addColorStop(.55, night ? '#826777' : '#fcffff');
-  sky.addColorStop(.56, night ? '#33394a' : '#b8c2bb'); sky.addColorStop(1, night ? '#1e2732' : '#a3a29c');
-  ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
-  for (let i = 0; i < 16; i++) {
-    const x = i * 70, windows = bronze ? 7 : 6;
-    const y = bronze && i === 8 ? 169 : 216 + random() * 48;
-    ctx.fillStyle = night ? ['#374157','#303446','#38485a','#424358'][i%4] : ['#e7e5df', '#c4bbac', '#d2dde6', '#e3e1d8'][i % 4];
-    ctx.fillRect(x, y, 70, 316 - y);
-    ctx.fillStyle = night ? '#202d42' : bronze ? '#7b8faf' : '#829496';
-    ctx.fillRect(x, y, 19, 316 - y);
-    for (let row = y + 4; row < 310; row += 10) for (let col = 0; col < windows; col++) {
-      const tone = random();
-      ctx.fillStyle = night ? (tone>.82 ? '#ffda9d' : tone>.7 ? '#bf986f' : '#15273b') : tone>.5 ? '#879298' : '#aebbc4';
-      ctx.fillRect(x + 2 + col * 10, row, 5, 6);
-      ctx.fillStyle = '#14233355'; ctx.fillRect(x + 4 + col * 10, row, .6, 6);
-    }
-  }
-  for (let i = 0; i < 29; i++) {
-    const x = random() * w, y = 256 + random() * 51;
-    ctx.fillStyle = '#7d796e'; ctx.fillRect(x, y, 3, 340 - y);
-    const radius = 14 + random() * 35;
-    for (let j = 0; j < 580; j++) {
-      const angle = j * 6.28 / 90, r = radius * Math.sqrt(random());
-      ctx.fillStyle = night ? ['#1a2631','#202e36','#1b2935','#2a3235'][j%4] : ['#748461', '#9caa78', '#abb88d', '#859669'][j % 4];
-      ctx.fillRect(x + Math.sin(angle) * r, y + Math.cos(angle) * r, 2 + random() * 5, 2 + random() * 5);
-    }
-  }
-  ctx.fillStyle = night ? '#16284526' : 'rgba(248,252,255,.24)'; ctx.fillRect(0, 0, w, h);
-}

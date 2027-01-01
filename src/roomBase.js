@@ -1,5 +1,7 @@
 import { finishWalls,groundFittings,interiorShell } from './roomFinishes.js';
 import { InteriorKit, canvasTexture, fitText } from './interiorKit.js';
+import { windowDistrict } from './tourWindows.js';
+import { Thresholds } from './thresholds.js';
 
 // Shell, floor and frontage shared by the Olympic Way market, hotel, shops and
 // the London Designer Outlet interiors. It builds the same room envelope as the
@@ -34,13 +36,17 @@ export function baseRoom(spec, surfaces, options = {}) {
 
   finishWalls(kit,spec);
   if (options.customFront) return { kit, group: kit.group, S, w, d, h, spec, floor, wall, ceiling };
+  // The legacy shops are separate stages. Give both side lights the same
+  // deep street as the entrance instead of the opaque city facade finish.
+  const front=glazed?new Thresholds(kit):null;
+  if(glazed)windowDistrict(kit.group,spec,true);
   // Frontage: glazed side lights or solid wall panels around the entrance.
   for (const side of [-1, 1]) {
     const span = w / 2 - openingHalf;
     const cx = side * (openingHalf + span / 2);
     if (glazed) {
       kit.box(wall, cx, 0.45, 0.1, span, 0.9, 0.2);
-      kit.box(S.glass, cx, 1.8, 0.1, span, 1.8, 0.08);
+      front.sheet(cx,.1,span,.9,2.7);
       kit.box(wall, cx, (2.7 + h) / 2, 0.1, span, h - 2.7, 0.2);
       const bays = Math.max(1, Math.round(span / 2.3));
       for (let i = 0; i <= bays; i++) {
@@ -63,7 +69,7 @@ export function baseRoom(spec, surfaces, options = {}) {
   for (const side of [-1, 1]) {
     kit.ibox(matteFrame ? 'matte' : 'satin', frame, side * (openingHalf + 0.05), 1.36, 0.14, 0.12, 2.72, 0.2);
   }
-  // The door opening itself stays clear; the shell adds no floating handles.
+  front?.finish();
   return { kit, group: kit.group, S, w, d, h, spec, floor, wall, ceiling };
 }
 

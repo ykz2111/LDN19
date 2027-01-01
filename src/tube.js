@@ -6,6 +6,7 @@ import { addText, addButton, setDirectoryOpen } from './hud.js';
 import { registerIcons } from './icons.js';
 import { announcement, announcementCaption } from './announcements.js';
 import { traction, soundUnlock, playPA, silencePA, sound, soundFootstep, soundLoop, soundStop } from './sounds.js';
+import { haptic } from './haptics.js';
 import { buildWorld } from './railway.js';
 import { passengerGroup } from './railPassengers.js';
 import { buildCar } from './rollingStock.js';
@@ -177,6 +178,9 @@ export class Tube {
         if (!this.buskerButton.hidden) this.tipNearbyBusker();
         else this.listenConversation();
         return;
+      }
+      if(e.code==='KeyF' && this.place?.doors?.near && !e.repeat){
+        e.preventDefault();this.act(1);return;
       }
       const i = keys.indexOf(e.code);
       if (i >= 0 && !e.repeat && !this.actions[i].hidden) this.act(i);
@@ -860,9 +864,19 @@ export class Tube {
 
   updateDirections() {
     const place=this.place, x=this.px, s=this.ps;
-    const lift=place.liftAt(x,s);
-    this.actions[1].hidden=!lift;
-    this.actions[1].title=lift?.label || '';
+    const lift=place.liftAt(x,s), door=lift?null:place.doors?.near;
+    const button=this.actions[1];
+    button.hidden=!lift&&(!door||door.open);
+    if(!button.hidden) {
+      const title=door?'Open doors · '+door.label:lift.label;
+      if(button.title!==title){
+        button.title=title;
+        button.style.backgroundImage=door?'var(--icon-door-open)':'var(--icon-arrow-up-down)';
+        button.setAttribute('aria-label',title);
+        const chip=button.querySelector('.tube-action-chip');
+        if(chip)chip.textContent=this.p.touch?(door?'Open':'Lift'):'';
+      }
+    }
     let text=lift ? (this.p.touch?'':'C · ')+lift.label : '';
     const pin=this.destination;
     if(pin) {
@@ -880,6 +894,7 @@ export class Tube {
         } else text='Move clear of the doorway to route';
       }
     }
+    if(door)text=(door.open?'Walk through · ':this.p.touch?'Open doors · ':'F · Open doors · ')+door.label;
     if (this.goal.textContent!==text) this.goal.textContent=text;
   }
 
@@ -892,7 +907,10 @@ export class Tube {
       if (i === 0) this.returnToPlatform();
       if (i===1) {
         const lift=this.place.liftAt(this.px,this.ps);
-        if (!lift) return;
+        if(!lift){
+          if(this.place.doors?.activate()){sound('liftDoorOpen');haptic('doorCatch');}
+          return;
+        }
         this.px=lift.toX; this.ps=lift.toS;
         this.p.liftAudio?.(); this.p.release();
         this.refreshPath(); this.update(0,0,0); this.p.game.cameraHistory.cut();
@@ -1006,9 +1024,10 @@ export class Tube {
       const movedX = this.px, movedS = this.ps;
       const steps=Math.max(1,Math.ceil(Math.hypot(nx-movedX,ns-movedS)/.22));
       const dx=(nx-movedX)/steps,ds=(ns-movedS)/steps;
+      place.doors?.update(dt,this.px,this.ps);
       for(let i=0;i<steps;i++) {
-        if(place.walkable(this.px+dx,this.ps))this.px+=dx;
-        if(place.walkable(this.px,this.ps+ds))this.ps+=ds;
+        if(place.walkable(this.px+dx,this.ps)&&!place.doors?.blocks(this.px+dx,this.ps))this.px+=dx;
+        if(place.walkable(this.px,this.ps+ds)&&!place.doors?.blocks(this.px,this.ps+ds))this.ps+=ds;
       }
       this.py = place.floor(this.px, this.ps);
       this.updateDirections();

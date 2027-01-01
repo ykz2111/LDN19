@@ -190,8 +190,9 @@ export function wayfinding(text, {bg = '#0b3b78', ink = '#ffffff', arrow = '→'
     g.fillRect(0, 0, w, h);
     g.fillStyle = ink;
     g.fillRect(0, h - Math.max(3, h * .05), w, Math.max(3, h * .05));
-    if (arrow) fitText(g, arrow, 58, h * .48, 120, Math.round(h * .62), ink, 700, 'left');
-    fitText(g, text, arrow ? 210 : 48, h * .45, w * .58, Math.round(h * .44), ink, 700, 'left');
+    if (arrow) fitText(g, arrow, 38, h * .48, 110, Math.round(h * .62), ink, 700, 'left');
+    const left=arrow?165:42;
+    fitText(g,text,left,h*.47,w-left-(mode?w*.32:40),Math.round(h*.44),ink,700,'left');
     if (mode) fitText(g, mode, w - 34, h * .48, w * .26, Math.round(h * .3), ink, 500, 'right');
   });
 }
@@ -207,7 +208,7 @@ export function poster(title, sub, {bg = '#e7e5dc', ink = '#1d2f45', accent = '#
     fitText(g, sub, 58, h * .52, w * .8, Math.round(h * .1), '#41556b', 500, 'left');
     g.fillStyle = '#b9b6aa';
     g.fillRect(58, h * .62, w * .7, 3);
-    fitText(g, 'ESTIMATED LAYOUT', 58, h * .76, w * .5, Math.round(h * .075), '#6d7a86', 700, 'left');
+    fitText(g, 'HARROW   /   ARTS & MEDIA', 58, h * .76, w * .8, Math.round(h * .075), '#516075', 700, 'left');
   });
 }
 

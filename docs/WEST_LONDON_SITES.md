@@ -49,3 +49,32 @@ original procedural work.
 All dimensions, room plans and routes remain playable estimates rather than
 survey drawings. Physical-device performance, audio and accessibility checks
 are outstanding, as noted in the wider project progress record.
+
+
+## Continuous entry and interior pass
+
+- On the Northwick Park and Heathrow Terminal 5 walks, approach a framed
+  entrance, press **F** or tap the door symbol, and **walk** in either direction.
+  The same control operates the rail-map versions of the sites (also **C** on
+  those maps). The leaves close after the threshold is clear. The control does
+  not set position, turn the walker or replace the room. Map travel, station
+  returns, transport, optional lifts and older staged street interiors remain
+  separate systems.
+- The station and pavilion have new forecourt windows and interior fittings.
+  The campus now has a continuous entrance screen, gallery, library, media
+  studios and Forum entrances, garden outlooks and reception joinery. Walk
+  around the right side of the teaching wing for three illustrative Hall
+  pavilions: reception/laundry and common room, kitchen/diner, study rooms
+  and shower. On the rail map the three levels remain linked by stairs/lift.
+- Arrivals and departures each have a sliding entrance and are linked inside
+  the hall. The meeting rail and security line are still public boundaries.
+  The hall, terminal fittings, access widths, light positions and individual
+  window views are original playable interpretations, not a 2019 survey.
+- West walks use the actual surrounding geometry, sky and weather through
+  single-surface glazing. Selected legacy Wembley rooms instead have a local
+  street/skyline model at depth (not the live street simulation). The cluster
+  flat's five bedrooms and corner kitchen share that one view.
+- Checks: `tools/westWalk.js` exercises walking, obstruction and sightlines in
+  the west walk controller; `tools/precincts.test.mjs` covers the rail-map
+  doors and `tools/publicAccess.test.mjs` includes a Raffles window ray.
+  Runtime verification and device captures pending.

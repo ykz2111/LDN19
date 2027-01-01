@@ -250,16 +250,10 @@ export function fountain(k, { x, s, radius = 3.4 }) {
 
 /// A glass panel leaning in at `tilt` radians from vertical (Terminal 5's
 /// facades lean 6.5 degrees). The base sits on line s and the head moves +s.
-const tiltedMaterials = new WeakMap();
-export function tiltedGlass(k, material, x0, x1, s, h, tilt = 6.5 * Math.PI / 180) {
-  let mat = tiltedMaterials.get(material);
-  if (!mat) {
-    mat = material.clone();
-    mat.side = THREE.DoubleSide;
-    tiltedMaterials.set(material, mat);
-  }
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, h), mat);
-  mesh.position.set((x0 + x1) / 2, h / 2, -s - (h / 2) * Math.sin(tilt));
+export function tiltedGlass(k, material, x0, x1, s, h, tilt = 6.5 * Math.PI / 180, sill = 0) {
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, (h-sill)/Math.cos(tilt)), material);
+  const mid = (h+sill)/2;
+  mesh.position.set((x0 + x1) / 2, mid, -s - mid * Math.tan(tilt));
   mesh.rotation.x = -tilt;
   mesh.name = 'tilted glazing';
   k.group.add(mesh);
@@ -411,20 +405,23 @@ export function airliner() {
     add(new THREE.BoxGeometry(.065, .06, .7), m.grey, side * 2.58, .5, z);
   }
   // wings and winglets
-  add(s.wingGeo, m.wing, 0, 3.9, 0);
-  add(s.wingLeft, m.wing, 0, 3.9, 0);
+  // All heights in this group are relative to the centre of the fuselage,
+  // not the apron. The old wing root was over a metre above the cabin roof.
+  const wingY=-1.24, engineY=wingY-1.6;
+  add(s.wingGeo,m.wing,0,wingY,0);
+  add(s.wingLeft,m.wing,0,wingY,0);
   for (const side of [-1, 1]) {
-    add(new THREE.BoxGeometry(.16, 2.3, 1.5), m.blue, side * 28, 4.95, 11.1, 0, 0, side * -.2);
+    add(new THREE.BoxGeometry(.16, 2.3, 1.5), m.blue, side * 28, wingY+1.05, 11.1, 0, 0, side * -.2);
   }
   // tailplane
-  add(s.wingGeo, m.wing, 0, 5.1, 33.4, 0, 0, 0, .42, .42, .52);
-  add(s.wingLeft, m.wing, 0, 5.1, 33.4, 0, 0, 0, .42, .42, .52);
+  add(s.wingGeo, m.wing, 0, .64, 33.4, 0, 0, 0, .42, .42, .52);
+  add(s.wingLeft, m.wing, 0, .64, 33.4, 0, 0, 0, .42, .42, .52);
   // fin
-  add(s.finGeo, m.tail, 0, 2.35, 33);
+  add(s.finGeo, m.tail, 0, .48, 33);
   const livery = liveryMat(s.livery), title = liveryMat(s.title);
   for (const side of [-1, 1]) {
     const f = new THREE.Mesh(new THREE.PlaneGeometry(3.3, 5.0), livery);
-    f.position.set(side * .27, 6.9, 37.2);
+    f.position.set(side * .27, 5.17, 36.1);
     f.rotation.y = side * Math.PI / 2;
     g.add(f);
     const t = new THREE.Mesh(new THREE.PlaneGeometry(12, 1.5), title);
@@ -436,18 +433,18 @@ export function airliner() {
   for (const side of [-1, 1]) for (const ex of [8.8, 16.4]) {
     const lead = -4.2 + 12.8 * (Math.abs(ex) / 28);
     const ez = lead + 2.75;
-    add(s.engineGeo.nacelle, m.white, side * ex, 2.92, ez);
-    add(s.engineGeo.inlet, m.intake, side * ex, 2.92, ez - 2.62);
-    add(s.engineGeo.exhaust, m.grey, side * ex, 2.92, ez + 3.25);
-    add(new THREE.CylinderGeometry(.74, .74, .08, 16), m.dark, side * ex, 2.92, ez - 2.55, Math.PI / 2, 0, 0);
-    add(new THREE.BoxGeometry(.42, 1.15, 2.4), m.grey, side * ex, 3.78, ez - .2);
+    add(s.engineGeo.nacelle, m.white, side * ex, engineY, ez);
+    add(s.engineGeo.inlet, m.intake, side * ex, engineY, ez - 2.62);
+    add(s.engineGeo.exhaust, m.grey, side * ex, engineY, ez + 3.25);
+    add(new THREE.CylinderGeometry(.74, .74, .08, 16), m.dark, side * ex, engineY, ez - 2.55, Math.PI / 2, 0, 0);
+    add(new THREE.BoxGeometry(.42, 1.15, 2.4), m.grey, side * ex, wingY-.51, ez - .2);
   }
   // landing gear: nose and two main bogies
   add(s.strut, m.grey, 0, -3.95, -21.5, 0, 0, 0, 1, 3.3, 1);
   for (const side of [-1, 1]) add(s.wheel, m.tire, side * .36, -5.36, -21.5);
   for (const side of [-1, 1]) add(s.hub, m.grey, side * .36, -5.36, -21.5);
   for (const side of [-1, 1]) {
-    add(s.strut, m.grey, side * 4.1, -3.85, 2.2, 0, 0, 0, 1.5, 3.0, 1.5);
+    add(s.strut, m.grey, side * 4.1, -3.3, 2.2, 0, 0, 0, 1.5, 4.12, 1.5);
     for (const dz of [-1.05, 1.05]) for (const sx of [-.42, .42]) {
       add(s.wheel, m.tire, side * 4.1 + sx, -5.36, 2.2 + dz);
       add(s.hub, m.grey, side * 4.1 + sx, -5.36, 2.2 + dz);
@@ -457,8 +454,8 @@ export function airliner() {
   const beaconMat = new THREE.MeshBasicMaterial({ color: 0xff2a1a, toneMapped: false });
   const beacon1 = add(new THREE.SphereGeometry(.13, 8, 6), beaconMat, 0, 2.72, -6);
   const beacon2 = add(new THREE.SphereGeometry(.13, 8, 6), beaconMat, 0, 2.72, 18);
-  add(new THREE.SphereGeometry(.12, 8, 6), new THREE.MeshBasicMaterial({ color: 0x29d36b, toneMapped: false }), 27.9, 4.2, 11.2);
-  add(new THREE.SphereGeometry(.12, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff3a2a, toneMapped: false }), -27.9, 4.2, 11.2);
+  add(new THREE.SphereGeometry(.12, 8, 6), new THREE.MeshBasicMaterial({ color: 0x29d36b, toneMapped: false }), 27.9, wingY+.3, 11.2);
+  add(new THREE.SphereGeometry(.12, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff3a2a, toneMapped: false }), -27.9, wingY+.3, 11.2);
   add(new THREE.SphereGeometry(.12, 8, 6), new THREE.MeshBasicMaterial({ color: 0xfff5dd, toneMapped: false }), 0, 2.9, 40.4);
   return {
     group: g,

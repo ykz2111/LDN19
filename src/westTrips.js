@@ -1,11 +1,17 @@
 import * as THREE from 'three';
 import {createCharacter} from './characters.js';
+import {Thresholds} from './thresholds.js';
+import {sound} from './sounds.js';
+import {haptic} from './haptics.js';
+import {fitStation, fitPavilion, fitCampus, hallCluster, horizon, exhibition} from './harrowRooms.js';
+import {fitTerminal} from './terminalRooms.js';
+import {interiorLight} from './westFinishes.js';
 import {buildBus} from './busModel.js';
 import {buildUKCar} from './traffic.js';
-import {InteriorKit, canvasTexture, fitText, drawRoundel, roundTable, stool, armchair, plant, coffeeTable} from './interiorKit.js';
+import {InteriorKit, roundTable, stool, plant} from './interiorKit.js';
 import {
-  roofShellMesh, glowSheet, foliage, waterSurface,
-  roundelSign, wordmark, flightBoard, wayfinding, poster, label, board, clockFace
+  roofShellMesh, foliage,
+  roundelSign, wordmark, flightBoard, wayfinding, poster, label, board
 } from './westScenery.js';
 import { kioskK8, pitch, cricketSquare, playground, outdoorGym, noticeBoard, fountain, tiltedGlass, airliner } from './westDetails.js';
 
@@ -45,7 +51,11 @@ function site(scene) {
   const surfaces = scene.surfaces;
   const materials = surfaces?.materials || {};
   const k = new InteriorKit(surfaces || {materials: {}});
-  const people = [];
+  const people = [], roofs = [];
+  const doors = new Thresholds(k);
+  function roof(x0,x1,s0,s1,height,zone='hall') {
+    roofs.push({mask:[origin+(x0+x1)/2,-(s0+s1)/2,(x1-x0)/2,(s1-s0)/2],height,zone});
+  }
   let seed = 41;
   const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   const mat = (key, hex) => materials[key] || plain(key, hex);
@@ -89,23 +99,27 @@ function site(scene) {
   function wall(x0, x1, s0, s1) {
     k.solid((x0 + x1) / 2, (s0 + s1) / 2, Math.abs(x1 - x0) / 2, Math.abs(s1 - s0) / 2);
   }
-  // An open-fronted volume: four sides with door gaps left where the plan
-  // needs them, so the player can walk in without a corridor of invisible mass.
-  function room({x0, x1, s0, s1, h, floor, front = null, door = null, skin = M.ivory, thickness = .22}) {
-    if (floor) slab(floor, x0, x1, s0, s1, .02, .22);
-    block(skin, x0, x0 + thickness, s0, s1, 0, h); wall(x0, x0 + thickness, s0, s1);
-    block(skin, x1 - thickness, x1, s0, s1, 0, h); wall(x1 - thickness, x1, s0, s1);
-    block(skin, x0, x1, s1 - thickness, s1, 0, h); wall(x0, x1, s1 - thickness, s1);
-    const face = front || skin;
-    if (door) {
-      block(face, x0, door[0], s0, s0 + thickness, 0, h); wall(x0, door[0], s0, s0 + thickness);
-      block(face, door[1], x1, s0, s0 + thickness, 0, h); wall(door[1], x1, s0, s0 + thickness);
-      block(M.dark, door[0], door[1], s0, s0 + thickness, h - .4, h);
-    } else {
-      block(face, x0, x1, s0, s0 + thickness, 0, h); wall(x0, x1, s0, s0 + thickness);
+  // One shell, one threshold: the same opening drives the frame and the
+  // static wall collision. No opaque backer behind the fixed lights.
+  function room({x0,x1,s0,s1,h,floor,door,skin=M.ivory,title,zone,accent,sill=.55,head=3.12}) {
+    const [a,b]=door, mid=(a+b)/2, glassY=Math.min(head,h-.18), doorH=Math.min(2.62,glassY-.23);
+    roof(x0,x1,s0,s1,h,zone);
+    slab(floor,x0,x1,s0,s1,.02,.22);
+    for (const x of [x0,x1-.22]) {
+      block(skin,x,x+.22,s0,s1,0,h); wall(x,x+.22,s0,s1);
     }
-    // Ceiling with a shallow coffer, so the room reads as enclosed from inside.
-    block(M.matte, x0, x1, s0, s1, h, h + .3);
+    block(skin,x0,x1,s1-.22,s1,0,h); wall(x0,x1,s1-.22,s1);
+    for(const [lo,hi] of [[x0,a],[b,x1]]) {
+      wall(lo,hi,s0,s0+.22);
+      block(skin,lo,hi,s0,s0+.22,0,sill);
+      block(skin,lo,hi,s0,s0+.22,glassY,h);
+      doors.window((lo+hi)/2,s0+.11,hi-lo,sill,glassY);
+      block(M.stone,lo,hi,s0-.08,s0+.32,sill-.085,sill);
+    }
+    block(skin,a,b,s0,s0+.22,glassY,h);
+    doors.sheet(mid,s0+.11,b-a,doorH+.16,glassY);
+    doors.add(title,mid,s0+.11,b-a,doorH,false,0,accent);
+    block(M.matte,x0,x1,s0,s1,h,h+.24);
   }
   function ceilingStrips(x0, x1, s0, s1, y, rows = 3) {
     for (let i = 0; i < rows; i++) {
@@ -124,19 +138,9 @@ function site(scene) {
   function sign(tex, x, y, s, w, h, ry = 0, options) {
     return k.sign(tex, x, y, s, w, h, ry, options);
   }
-  // Transparent glazing for viewing walls (the shared glass finish is opaque).
-  const clearGlassMat = new THREE.MeshStandardMaterial({
-    color: 0xa9c8d5, roughness: .08, metalness: .05, transparent: true, opacity: .20,
-    depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.25, dithering: true
-  });
-  function clearGlass(x0, x1, s0, s1, y0, y1) {
-    const mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(s1 - s0)),
-      clearGlassMat);
-    mesh.position.set((x0 + x1) / 2, (y0 + y1) / 2, -(s0 + s1) / 2);
-    mesh.name = 'clear glazing';
-    k.group.add(mesh);
-    return mesh;
+  function clearGlass(x0,x1,s0,s1,y0,y1) {
+    const w=Math.abs(x1-x0), d=Math.abs(s1-s0);
+    doors.sheet((x0+x1)/2,(s0+s1)/2,Math.max(w,d),y0,y1,d>w);
   }
   function bench(x, s, ry = 0) {
     const cos = Math.cos(ry), sin = Math.sin(ry);
@@ -174,13 +178,15 @@ function site(scene) {
     } else k.ibox('satin', colour, (x0 + x1) / 2, .035, s, x1 - x0, .02, .16);
   }
   function finish(pickups = [], animated = []) {
+    doors.finish();
     const group = k.flush();
+    const lighting = roofs.length ? interiorLight(group,roofs,origin) : null;
     return {
-      group, people, pickups, animated,
+      group, people, pickups, animated, doors, roofs, lighting,
       walls: k.obstacles.map(([x0, x1, s0, s1]) => [(x0 + x1) / 2, (s0 + s1) / 2, (x1 - x0) / 2, (s1 - s0) / 2])
     };
   }
-  return {k, M, mat, block, slab, wall, room, ceilingStrips, person, sign, clearGlass, bench, bin, lamp, railing, roadMark, rand, finish, group: k.group};
+  return {k, M, doors, roof, mat, block, slab, wall, room, ceilingStrips, person, sign, clearGlass, bench, bin, lamp, railing, roadMark, rand, finish, group: k.group};
 }
 
 // ------------------------------------------------------- Northwick Park site
@@ -192,7 +198,7 @@ function northwickPark(scene) {
 
   // ---- grounds ------------------------------------------------------------
   t.slab(M.asphalt, -76, 76, -22, 22, 0, .3);          // forecourt apron
-  t.slab(M.ketley, -76, 76, -8, 22, .07, .12);         // station paving
+  t.slab(M.ketley, -76, 76, -8, 22, .009, .12);         // station paving
   t.slab(M.asphalt, -76, 76, -22, -8, .02, .06);       // bus and taxi carriageway
   t.roadMark(-74, 12, -15.4, true);
   t.roadMark(14, 74, -15.4, true);
@@ -205,32 +211,30 @@ function northwickPark(scene) {
   // ---- station ---------------------------------------------------------------
   // 1930s Metropolitan ticket hall: London stock brick, a stone band, a
   // projecting canopy and the roundel pylon on the forecourt corner.
-  t.room({x0: -39, x1: -21, s0: 2.5, s1: 15.5, h: 6.8, floor: M.ketley,
-    front: M.glassDark, skin: M.brick, door: [-33.2, -26.8]});
-  k.box(M.stone, -30, 6.95, 9, 18.4, .3, 13.4);
-  k.box(M.banding, -30, 3.25, 9, 18.6, .22, 13.6);
-  // Glazed screen with bronze mullions on the forecourt side.
-  for (let x = -38; x <= -22; x += 2) k.box(M.glassDark, x, 2.4, 2.5, 1.9, 3.4, .18);
-  for (let x = -39; x <= -21; x += 2) k.ibox('metal', 0x5b4a34, x, 2.4, 2.44, .14, 3.7, .2);
-  k.ibox('metal', 0x5b4a34, -30, 4.26, 2.44, 18, .16, .26);
-  k.box(M.dark, -33.2, -26.8, 2.44, 6.6, 2.9, .16);     // door opening
-  k.ibox('satin', 0x2a2f31, -30, 2.4, .12, 6.4, .12, .12);
+  t.room({x0:-39,x1:-21,s0:2.5,s1:15.5,h:6.8,floor:M.granite,
+    skin:M.brick,door:[-31.6,-28.4],title:'Ticket hall',zone:'station',accent:0x892754});
+  k.box(M.stone,-30,7.1,9,18.4,.3,13.4);
+  k.box(M.banding,-30,3.25,2.38,18.6,.22,.34);
+  fitStation(t);
   // Canopy over the doors, on two posts.
   k.box(M.concrete, -30, 3.9, 1.6, 13, .28, 5.4);
   for (const x of [-35.6, -24.4]) k.icyl('metal', 0x4d5355, x, 1.9, 3.6, .12, 3.8);
   k.ibox('glow', 0xfff1cf, -30, 3.82, 1.6, 9, .08, .5);
-  t.sign(roundelSign('NORTHWICK PARK'), -30, 3.34, 2.62, 5.2, 2.2);
+  t.sign(roundelSign('NORTHWICK PARK'), -30, 3.28, 2.17, 3.14, 1.27);
   // Roundel pylon on the corner, double-sided.
   k.icyl('metal', 0xc8cccd, -21.6, 1.6, 1.8, .12, 3.2);
   t.sign(roundelSign('NORTHWICK PARK'), -21.6, 3.9, 1.68, 3.2, 1.35);
   t.sign(roundelSign('NORTHWICK PARK'), -21.6, 3.9, 1.92, 3.2, 1.35, Math.PI);
+  t.sign(wayfinding('Harrow Campus',{bg:'#22413c',mode:'PARK',arrow:'→'}),-24.8,2.06,2.28,3.78,.65);
+  t.sign(wayfinding('Harrow Campus   /   Playing fields',{bg:'#22413c',mode:'PARK',arrow:'↑'}),0,3.22,17.4,7.1,1.04);
+  for(const x of [-3.34,3.34])k.icyl('metal',0x4f6163,x,1.6,17.52,.045,3.2);
   // Platform canopy beyond the hall, entered through the barrier line.
   k.box(M.concrete, -30, 4.6, 12, 17.4, .24, 6.4);
   for (const x of [-37.4, -22.6]) k.icyl('metal', 0x4d5355, x, 2.3, 13.6, .1, 4.6);
   // The listed Grade II K8 is an island-platform object, not a street-side kiosk.
   kioskK8(k, -27.1, 14.4, Math.PI / 2);
   // The station canopy stays over the island; the kiosk sits clear of its posts.
-  k.ibox('glow', 0xfff1cf, -30, 4.46, 12, 15, .06, 5.6);
+  for(const s of [10.1,12.3,14.4])k.ibox('glow',0xfff1cf,-30,4.46,s,15,.06,.17);
   k.ibox('satin', 0xa0141c, -30, .55, 15.2, 16, .9, .2);
   const stationBoard = board('NORTHWICK PARK', [
     'Metropolitan line · Zone 4',
@@ -256,15 +260,14 @@ function northwickPark(scene) {
 
   // ---- bus and taxi stands ---------------------------------------------------
   // The shelter is glazed, steel-framed and lit, with the local route list.
-  k.box(M.concrete, -22, .06, 9.5, 14, .16, 3.4);
-  for (const x of [-28.6, -15.4]) k.ibox('metal', 0x50565a, x, 1.4, 7.6, .12, 2.8, .12);
-  k.box(M.glass, -22, 1.4, 8.9, 13.4, 2.4, .1);
-  k.ibox('metal', 0x50565a, -22, 2.86, 9.2, 14.2, .16, 3.6);
-  k.ibox('glow', 0xfff1cf, -22, 2.76, 9.2, 11, .06, 1.2);
-  t.sign(roundelSign('BUS 182 · 483 · N18', {bg: '#0f1c66', paper: '#f4f2ea'}), -22, 2.1, 8.82, 4.6, 1.9, Math.PI);
-  t.bench(-24.4, 9.0, Math.PI / 2);
-  k.ibox('satin', 0x1f4d8f, -22, .55, 10.6, 3.4, 1.1, .14);
-  k.ibox('satin', 0xf3f0e4, -22, .8, 10.62, 3, .3, .06);
+  // The old stop overlapped the ticket barriers inside the station.
+  k.box(M.concrete,-13,.04,9.5,12,.1,3.4);
+  t.doors.window(-13,10.6,11.4,.18,2.76);
+  t.wall(-18.7,-7.3,10.5,10.7);
+  k.ibox('metal',0x50565a,-13,2.86,9.2,12,.16,3.6);
+  k.ibox('glow',0xfff1cf,-13,2.76,9.2,10,.06,.14);
+  t.sign(roundelSign('H18   H19'),-13,2.1,10.46,2.6,1.1);
+  t.bench(-16,9.9); t.bench(-10,9.9);
   // Taxi rank: a black cab on the stand and the rank plate.
   const cab = buildUKCar('taxi', 0x121416);
   cab.rotation.y = -Math.PI / 2;
@@ -275,8 +278,9 @@ function northwickPark(scene) {
   t.lamp(-44, 6); t.lamp(-12, 6); t.lamp(30, 6);
   for (const s of [-2, 12]) t.lamp(46, s, 5.2);
 
-  t.slab(M.planting, -76, 76, 22, 172, .06, .2);
-  t.slab(M.paving, -6.2, 6.2, 22, 172, .1, .12);
+  // Keep the landscape below the finished floors, road and playing lines.
+  t.slab(M.planting,-80,80,22,178,-.012,.2);
+  t.slab(M.paving,-6.2,6.2,52,56.2,.084,.12);
   // Watford Road crosses the walk between the park and the Harrow campus.
   t.slab(M.asphalt, -76, 76, 46, 52, .01, .08);
   t.slab(M.paving, -76, 76, 44.8, 46, .075, .12);
@@ -299,8 +303,9 @@ function northwickPark(scene) {
   t.bin(-7.6, 30); t.bin(7.4, 33.4);
   t.lamp(-6.9, 27, 4.3); t.lamp(6.9, 43, 4.3); t.lamp(-30, 43, 4.3);
   // Community pavilion: a single-storey 1950s brick hall with changing wings.
-  t.room({x0: -30, x1: -12, s0: 25, s1: 35, h: 4.4, floor: M.concrete,
-    front: M.brick, skin: M.brick, door: [-23, -17]});
+  t.room({x0:-30,x1:-12,s0:25,s1:35,h:4.4,floor:M.wood,
+    skin:M.brick,door:[-21.25,-18.75],title:'Pavilion',zone:'hall',accent:0x3c7259,sill:.91,head:2.9});
+  fitPavilion(t);
   k.ibox('satin', 0x4f5559, -21, 4.62, 30, 19.2, .24, 11.2);
   t.sign(wordmark('NORTHWICK PARK PAVILION', {sub: 'Sports hall · changing rooms · 1950', bg: '#6b2e25', ink: '#f2eadc', ratio: 5}),
     -21, 3.7, 24.94, 12.2, 1.65);
@@ -358,7 +363,8 @@ function northwickPark(scene) {
   // South-side shelter: 182, 483 and N18 (University of Westminster, stop BB).
   k.box(M.concrete, 18, .07, 53.2, 14, .14, 2.1);
   for (const x of [11.6, 24.4]) k.ibox('metal', 0x50565a, x, 1.4, 53.6, .1, 2.7, .1);
-  k.box(M.glass, 18, 1.45, 54.1, 12.6, 2.3, .08);
+  t.doors.window(18,54.1,12.6,.3,2.6);
+  t.wall(11.7,24.3,54.06,54.14);
   k.ibox('metal', 0x50565a, 18, 2.86, 53.8, 14, .14, 2.4);
   k.ibox('glow', 0xfff1cf, 18, 2.76, 53.8, 11, .05, .9);
   t.sign(roundelSign('182  483  N18', {bg: '#0f1c66', paper: '#f4f2ea'}), 18, 2.08, 52.92, 4.2, 1.72, Math.PI);
@@ -378,58 +384,63 @@ function northwickPark(scene) {
   // The present Harrow campus was formally reopened after redevelopment in
   // 1995; its documented college predecessor began on this site in 1954 and
   // opened in 1961. The exact visible arrangement remains an estimated model.
-  t.slab(M.paving, -40, 40, 52, 58, .1, .12);            // campus forecourt
+  t.slab(M.paving,-40,40,54,56.2,.012,.12);            // campus forecourt
   // Upper storeys bridge the entrance; ground bays flank the glazed doors.
   t.block(M.buff, -34, 34, 56.2, 94.2, 4.6, 11.4);
-  t.block(M.buff, -34, -9, 56.2, 58.2, 0, 4.6); t.wall(-34, -9, 56.2, 58.2);
-  t.block(M.buff, 9, 34, 56.2, 58.2, 0, 4.6); t.wall(9, 34, 56.2, 58.2);
+  // Reveal and cap both terminate at the jambs. Each bay is one sheet;
+  // the old solid brick backing and the second inner glass wall are gone.
+  for(const side of [-1,1]) {
+    for (const [a,b,sill] of [[1.6,8,.15],[8,34,.86]]) {
+      const x=side*(a+b)/2, w=b-a;
+      t.wall(x-w/2,x+w/2,56.2,56.65);
+      k.box(M.buff,x,sill/2,56.43,w,sill,.46);
+      k.box(M.stone,x,sill-.05,56.4,w,.105,.65);
+      t.doors.window(x,56.45,w,sill,3.54,false,2.4);
+      k.box(M.buff,x,3.955,56.43,w,.83,.46);
+    }
+    k.box(M.ivory,side*33.89,2.18,57.55,.22,4.36,2.4);
+    t.wall(side*33.78,side*34,56.2,58.8);
+  }
   t.block(M.stone, -34, 34, 55.9, 56.2, 4.3, 4.9);
   t.block(M.stone, -34, 34, 55.9, 56.2, 8.9, 9.3);
   t.block(M.stone, -34, 34, 55.9, 56.2, 11.1, 11.45);
-  k.box(M.stone, 0, .6, 55.7, 68.6, 1.2, .45);            // plinth
-  // Entrance screen: glazing either side of the doors, fins between panes.
-  t.block(M.glass, -9, -2.4, 56.4, 56.5, 0, 4.5); t.wall(-9, -2.4, 56.35, 56.55);
-  t.block(M.glass, 2.4, 9, 56.4, 56.5, 0, 4.5); t.wall(2.4, 9, 56.35, 56.55);
-  for (let x = -9; x <= 9; x += 1.4) k.ibox('metal', 0x9ea3a4, x, 2.25, 56.35, .1, 4.5, .2);
+  t.doors.add('Harrow Campus',0,56.45,3.2,2.72,false,0,0xb8236e);
+  t.doors.sheet(0,56.45,3.2,2.88,4.3);
   k.ibox('metal', 0x9ea3a4, 0, 4.5, 56.35, 18.4, .2, .3);
   k.ibox('glow', 0xfff4da, 0, 4.38, 56.7, 3.6, .08, 1.6); // entrance downlight
   // University of Westminster brand uses royal blue and fuchsia; signage and
   // colours follow the institution rather than an arbitrary purple/gold set.
   t.sign(wordmark('UNIVERSITY OF WESTMINSTER', {sub: 'Harrow Campus · Watford Road · Media, Arts & Design', bg: '#1b2452', ink: '#f4f1e8', accent: '#c2187a', ratio: 5}), 0, 7.7, 55.86, 18, 3.6);
-  t.sign(wayfinding('London Gallery West · Reception', {bg: '#1b2452', arrow: '←', mode: 'THE STREET', ratio: 5.8}), -18, 2.9, 55.88, 6.2, 1.06);
-  t.sign(wayfinding('Harrow Library · The Forum', {bg: '#1b2452', arrow: '→', mode: 'THE STREET', ratio: 5.8}), 18, 2.9, 55.88, 6.2, 1.06);
-  t.sign(wayfinding('Watford Road', {bg: '#1d4b34', arrow: '↓', mode: 'BUS 182 483 N18', ratio: 5.8}), 0, 1.6, 55.84, 4.4, .76);
+  t.sign(wayfinding('London Gallery West · Library',{bg:'#1b2452',arrow:'←',mode:'THE STREET'}),-18,3.91,55.88,5.3,.73);
+  t.sign(wayfinding('Reception · The Forum',{bg:'#1b2452',arrow:'→',mode:'THE STREET'}),18,3.91,55.88,5.3,.73);
+  t.sign(wayfinding('Watford Road', {bg: '#1d4b34', arrow: '↑', mode: 'BUS 182 483 N18', ratio: 5.8}), 0, 3.38, 56.75, 4.4, .76,Math.PI);
 
-  // The Harrow accommodation is a low-rise cluster of units with individual
-  // front doors and en-suite rooms. Keep its three-stop lift route, while the
-  // grounds show separate low-rise pavilions, lawns and sheltered links.
+  // The teaching wing's main floor shares the path datum. The three Hall
+  // pavilions beyond it each have a walk-in ground floor on this route.
   const h = 4.35;
-  t.room({x0: -34, x1: 34, s0: 58, s1: 94, h, floor: M.wood, front: M.glass, skin: M.ivory, door: [-2.4, 2.4]});
-  // Low-rise residential pavilions behind the teaching wing, with front doors,
-  // lawns, bicycle stands and a separate glazed link; each has its own lobby.
-  for (const [px, ps, name] of [[43, 94, 'HARROW HALL · RECEPTION'], [52, 111, 'HARROW HALL'], [43, 128, 'HARROW HALL']]) {
-    t.block(M.buff, px, px + 12, ps, ps + 10, 0, 8.6);
-    t.block(M.render, px + 4, px + 8, ps - .2, ps, 2.4, 8.2);
-    t.block(M.stone, px - .2, px + 12.2, ps - .2, ps, 8.2, 8.6);
-    for (const dx of [2, 10]) {
-      k.ibox('gloss', 0x2d3e49, px + dx, 2.4, ps - .04, 1.2, 1.4, .1);
-      k.ibox('gloss', 0x2d3e49, px + dx, 5.1, ps - .04, 1.2, 1.5, .1);
-    }
-    k.ibox('satin', 0x4b5d44, px + 6, 1.2, ps - .04, 1.5, 2.4, .16);
-    k.ibox('glow', 0xffe4b5, px + 6, 2.8, ps - .12, 2.2, .08, .2);
-    k.ibox('satin', 0x2a3033, px + 1.2, .82, ps - 1.2, 1.4, .08, .5);
-    for (const side of [-1, 1]) k.icyl('metal', 0x5f6864, px + 1.2 + side * .5, .42, ps - 1.2, .03, .84);
-    t.sign(label(name, {bg: '#3e513f', ink: '#f4f1e6', ratio: 4.6}), px + 6, 3.4, ps - .16, 5.4, 1.05);
-    t.wall(px, px + 12, ps, ps + 10);
-    k.ibox('matte', 0x5f6a45, px + 6, .04, ps + 2.4, 10, .04, 3.2);
+  t.roof(-34,34,56.45,94,h,'student');
+  t.slab(M.wood,-34,34,56.2,94,.02,.22);
+  t.block(M.matte,-34,34,56.2,94,h,h+.24);
+  for(const x of [-33.89,33.89]) {
+    t.wall(x-.11,x+.11,58.7,94);
+    k.box(M.ivory,x,h/2,68.45,.22,h,19.5);
+    k.box(M.ivory,x,.44,86.1,.22,.88,15.8);
+    k.box(M.ivory,x,3.92,86.1,.22,.86,15.8);
+    t.doors.window(x,86.1,15.8,.88,3.5,true);
+    k.box(M.timber,x,.87,86.1,.44,.08,15.8);
   }
+  t.wall(-34,34,93.78,94);
+  for(const side of [-1,1]) k.box(M.ivory,side*20,h/2,93.89,28,h,.22);
+  t.doors.window(0,93.89,12,.14,4.32,false,2.4);
+  k.box(M.granite,0,.07,93.89,12,.14,.25);
+  fitCampus(t);
+  // Garden paths link three representative slices of student accommodation.
+  hallCluster(t);
+  horizon(t);
   noticeBoard(k, board('HARROW HALL', ['24-hour reception & security', 'En-suite cluster units · shared kitchens',
     'Laundry (Circuit app) · large TV common room', 'Bicycle storage · car park · landscaped lawns'],
-    {bg: '#3e513f', ink: '#f4f1e6', accent: '#c9a35a', ratio: 1.45}), {x: 49, s: 92.2, ry: 0, w: 4.4, h: 2.9});
-  for (const px of [40, 48, 56, 64]) {
-    k.iring('metal', 0x687a7e, px, .5, 101, .38, 1, 0);
-    k.iring('metal', 0x687a7e, px, .5, 118, .38, 1, 0);
-  }
+    {bg: '#3e513f', ink: '#f4f1e6', accent: '#c9a35a', ratio: 1.45}), {x: 45.5, s: 91, ry: 0, w: 3.5, h: 1.95});
+  for(const px of [57,58,59,60,61,62])k.iring('metal',0x687a7e,px,.5,101,.38,1,0);
   for (const s of [96, 104, 112, 120, 128, 136]) t.lamp(72, s, 4.2);
   // The forum and The Street frontage: an original 1995 campus entrance with
   // the gallery on the left, library beyond and the Forum café to the right.
@@ -438,9 +449,10 @@ function northwickPark(scene) {
   // the right, London Gallery West to the left, the Harrow Library & Student
   // Centre behind it, Smoke Radio/Smoke TV and The Forum café on the right.
   // Room positions and sizes are representative, not a survey drawing.
-  k.box(M.timber, 0, h, 76, 67, .1, 36);                 // timber-lined ceiling
-  for (let x = -33; x <= 33; x += 1.6) k.box(M.buff, x, h - .06, 76, .12, .18, 36);
-  t.ceilingStrips(-30, 30, 60, 92, h - .12, 6);
+  k.box(M.timber,0,h,75,15.8,.1,37.5);
+  for(let i=-22;i<=22;i++) k.box(M.timber,i*.34,h-.09,75,.078,.16,37.5);
+  for(const x of [-5.25,-2.53,2.53,5.25])for(const s of [61,70,79,88])
+    k.ibox('glow',0xfff0d7,x,h-.18,s,.073,.04,7.8);
   t.slab(M.ketley, -7.6, 7.6, 58.4, 93.6, .03, .012);
   // Hanging wayfinding over the entrance.
   t.sign(wordmark('THE STREET', {sub: 'Reception · London Gallery West ← · Library ↑ · The Forum →', bg: '#1b2452', ink: '#f4f1e8', accent: '#c2187a', ratio: 5.2}), 0, 3.72, 62.6, 9.6, 1.84);
@@ -450,8 +462,8 @@ function northwickPark(scene) {
   for (const x of [2.45, 6.35]) k.ibox('metal', 0x2d2a28, x, .45, 69.0, .12, .88, .12);
   k.ibox('satin', 0x151a1e, 4.4, 1.44, 69.05, 1.5, .55, .08);
   t.wall(2, 6.8, 68.1, 69.1);
-  k.ibox('matte', 0x1b2452, 4.4, 2.72, 72.3, 7.8, 2.05, .08);
-  t.sign(wordmark('HARROW', {sub: 'Reception · The Street · Visitors sign in', bg: '#1b2452', ink: '#f6f1e4', accent: '#c2187a', ratio: 4.2}), 4.4, 2.72, 72.24, 7.4, 1.8, Math.PI);
+  k.ibox('matte',0x1b2452,4.4,2.72,72.3,6.8,1.8,.08);
+  t.sign(wordmark('HARROW', {sub:'Reception · The Street · Visitors sign in',bg:'#1b2452',ink:'#f6f1e4',accent:'#c2187a',ratio:4.2}),4.4,2.72,72.19,6.6,1.6);
   // Campus directory board in the corridor.
   noticeBoard(k, board('HARROW CAMPUS', [
     'London Gallery West · left past reception',
@@ -466,7 +478,7 @@ function northwickPark(scene) {
 
   // London Gallery West: the main gallery is just inside the main entrance to
   // the left, past reception. Works shown are original abstract canvases.
-  t.block(M.ivory, -8, -7.8, 59, 68.5, 0, 4.5); t.wall(-8, -7.8, 59, 68.5);
+  t.block(M.ivory,-8,-7.8,56.5,68.5,0,h); t.wall(-8,-7.8,56.5,68.5);
   t.block(M.ivory, -8, -7.8, 72.5, 78, 0, 4.5); t.wall(-8, -7.8, 72.5, 78);
   k.box(M.matte, -7.9, 3.95, 70.5, .22, 1.1, 4);
   t.block(M.ivory, -34, -8, 78, 78.2, 0, 4.5); t.wall(-34, -8, 78, 78.2);
@@ -481,7 +493,7 @@ function northwickPark(scene) {
   ];
   for (const [fx, fy, fs, fw, fh, fry, title, sub] of artFrames) {
     k.ibox('satin', 0x15181a, fx + (fry > 0 ? -.03 : .03), fy, fs, .08, fh + .16, fw + .16);
-    t.sign(poster(title, sub, {bg: '#e9e6dc', ink: '#1d2f45', accent: '#a4392f', ratio: 1.35}), fx + (fry > 0 ? .02 : -.02), fy, fs, fw, fh, fry);
+    t.sign(exhibition(title,sub,Math.floor(fs*2)),fx + (fry>0?.02:-.02),fy,fs,fw,fh,fry);
   }
   for (const [sx, ss, kind] of [[-24, 63.2, 1], [-20, 68.2, 2], [-25, 73.6, 3]]) {
     k.ibox('matte', 0xf1ede4, sx, .5, ss, 1.1, 1.0, 1.1);
@@ -495,8 +507,8 @@ function northwickPark(scene) {
     k.ibox('satin', 0x1f2225, lx, 4.12, 63.2, .12, .16, .12);
     k.ibox('glow', 0xffe6b8, lx, 4.0, 63.2, .1, .08, 1.0);
   }
-  t.sign(wayfinding('LONDON GALLERY WEST', {bg: '#1b2452', arrow: '←', mode: 'FREE', ratio: 5.4}), -7.84, 3.5, 70.5, 4.8, .92, Math.PI / 2);
-  t.sign(wayfinding('Project Space', {bg: '#1b2452', arrow: '↑', mode: 'GALLERY', ratio: 5.4}), -7.84, 2.75, 74.6, 3.6, .7, Math.PI / 2);
+  t.sign(wayfinding('LONDON GALLERY WEST', {bg: '#1b2452', arrow: '←', mode: 'FREE', ratio: 5.4}), -7.72, 3.5, 70.5, 4.8, .92, Math.PI / 2);
+  t.sign(wayfinding('Project Space', {bg: '#1b2452', arrow: '↑', mode: 'GALLERY', ratio: 5.4}), -7.72, 2.75, 74.6, 3.6, .7, Math.PI / 2);
   t.bench(-16, 61.2, Math.PI);
 
   // Harrow Library & Student Centre: stacks perpendicular to the entry, study
@@ -535,15 +547,16 @@ function northwickPark(scene) {
   k.ibox('satin', 0x353a3d, -10.4, .42, 88.4, .9, .82, .7);
   k.ibox('glow', 0xcfe6ea, -10.4, .84, 88.4, .8, .03, .6);
   t.wall(-10.9, -9.9, 88.05, 88.75);
-  t.sign(wayfinding('HARROW LIBRARY', {bg: '#3a2a5e', arrow: '←', mode: 'STUDENT CENTRE', ratio: 5.6}), -7.84, 3.5, 85, 5.4, .94, Math.PI / 2);
+  t.sign(wayfinding('HARROW LIBRARY', {bg: '#3a2a5e', arrow: '←', mode: 'STUDENT CENTRE', ratio: 5.6}), -7.72, 3.5, 85, 5.4, .94, Math.PI / 2);
   t.sign(wayfinding('QUIET STUDY', {bg: '#3a2a5e', arrow: '↑', mode: 'SILENT', ratio: 5.6}), -21, 2.6, 93.66, 4.4, .78, 0);
   t.sign(poster('HARROW LIBRARY', 'Opening hours · Mon–Sun'), -30, 2.6, 93.66, 2.4, 1.5);
   t.sign(poster('STUDY ROOMS', 'Book a group room online'), -14.8, 2.6, 93.66, 2.4, 1.5);
 
   // Smoke Radio and Smoke TV: student media studios behind glazed viewing walls.
-  t.wall(8, 8.16, 59, 78);
-  for (let s = 60; s <= 78; s += 2.2) k.ibox('metal', 0x9ea3a4, 7.94, 2.3, s, .1, 4.4, .16);
-  t.clearGlass(7.96, 8.08, 59, 78, .05, 4.45);
+  for(const [a,b] of [[56.5,60.7],[62.9,74.1],[76.3,78]]) {
+    t.wall(7.96,8.08,a,b);
+    t.doors.window(8.02,(a+b)/2,b-a,.08,h,true);
+  }
   t.block(M.ivory, 8.2, 34, 69.2, 69.5, 0, 4.5); t.wall(8.16, 34, 69.2, 69.5);
   // Radio studio.
   k.box(M.timber, 12.4, .86, 64.6, 1.5, .1, 4.6);
@@ -558,7 +571,7 @@ function northwickPark(scene) {
   k.irod('metal', 0x3a4146, 15.2, 1.7, 62.8, 13.8, 1.55, 63.9, .04);
   k.icyl('metal', 0x22272b, 13.65, 1.5, 64.05, .09, .25, 0, 0, Math.PI / 2);
   k.ibox('glow', 0xff4a3a, 8.2, 3.96, 65.2, .18, .18, .58);
-  t.sign(label('ON AIR', {bg: '#7a121b', ink: '#fff5ea', ratio: 3.2}), 7.86, 3.95, 65.2, 2.1, .62, -Math.PI / 2);
+  t.sign(label('ON AIR',{bg:'#7a121b',ink:'#fff5ea',ratio:3.2}),7.84,2.85,65.2,1.6,.47,-Math.PI/2);
   for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) k.ibox('matte', 0x2e3438, 32.8, 1.2 + j * .62, 61.4 + i * .62, .12, .5, .52);
   k.box(M.timber, 28, .7, 67.8, 4, .08, 1.2);
   for (let i = 0; i < 14; i++) k.ibox('matte', [0x7b2f2f, 0x2f4e66, 0xc9b27e, 0x3f5a44][i & 3], 26.4 + i * .26, .78, 67.8, .22, .1, 1.05);
@@ -585,7 +598,7 @@ function northwickPark(scene) {
     k.ibox('metal', 0x4f575c, x, .24, 70.3, .06, .46, .05);
   }
   k.ibox('matte', 0x4b3e2e, 21.4, 2.9, 78.0, 4.4, 2.6, .12);
-  t.sign(poster('SMOKE TV', 'Studio 2 · Live'), 21.4, 2.95, 77.92, 3.2, 2.0, Math.PI);
+  t.sign(poster('SMOKE TV', 'Studio 2 · Live'), 21.4, 2.95, 77.92, 3.2, 2.0);
   plant(k, 10.2, 76.8, .8);
 
   // The Forum: Harrow's large shared refectory and social space, with the
@@ -600,7 +613,7 @@ function northwickPark(scene) {
     k.ibox('glow', 0xffc873, x, 1.14, 91.2, 1.8, .05, .5);
     k.ibox('metal', 0x8f9498, x, 1.12, 90.72, 2.2, .04, .06);
   }
-  k.box(M.glass, 21, 1.58, 90.92, 17.2, .3, .05);
+  t.clearGlass(12.4,29.6,90.88,90.96,1.26,1.7);
   for (const x of [12, 27.5]) {
     k.ibox('satin', 0x151a1e, x, 1.52, 91.2, .9, .6, .5);
     k.ibox('glow', 0xa6d8f0, x, 1.52, 90.94, .72, .42, .02);
@@ -626,21 +639,22 @@ function northwickPark(scene) {
   }
   roundTable(k, 20.6, 82.2, .62, .74);
   for (const a of [.3, 2.5, 4.6]) stool(k, 20.6 + Math.cos(a) * .95, 82.2 + Math.sin(a) * .95, 0x5b7e69, .46);
-  roundTable(k, 28.6, 86.6, .62, .74);
-  for (const a of [.3, 2.5, 4.6]) stool(k, 28.6 + Math.cos(a) * .95, 86.6 + Math.sin(a) * .95, 0x5b7e69, .46);
+  roundTable(k, 23.8, 88, .62, .74);
+  for (const a of [.3, 2.5, 4.6]) stool(k, 23.8 + Math.cos(a) * .95, 88 + Math.sin(a) * .95, 0x5b7e69, .46);
   // Stepped timber seating with soft beanbags against the east wall.
   for (let i = 0; i < 4; i++) {
-    k.ibox('satin', 0xb39468, 27.6 + i * .55, .22 + i * .44, 85.4, 1.1, .44 + i * .88, 7.0);
-    k.ibox('matte', 0xc71b76, 27.6 + i * .55, .48 + i * .44, 82.7, 1.0, .12, .9);
-    k.ibox('matte', 0x2b4c7c, 27.6 + i * .55, .48 + i * .44, 86.2, 1.0, .12, .9);
-    k.iball('fabric', i % 2 ? 0x2f6f8f : 0xc71b76, 27.6 + i * .55, .72 + i * .44, 84.4, .82, .62, .8);
+    k.box(M.timber,27.6+i*.85,.24+i*.22,85.4,.85,.44+i*.44,7);
+    k.ibox('satin',0x664c35,27.16+i*.85,.43+i*.44,85.4,.03,.065,7);
+    k.ibox('matte', 0xc71b76, 27.6 + i * .85, .48 + i * .44, 82.7, 1.0, .12, .9);
+    k.ibox('matte', 0x2b4c7c, 27.6 + i * .85, .48 + i * .44, 86.2, 1.0, .12, .9);
+    k.iball('fabric', i % 2 ? 0x2f6f8f : 0xc71b76, 27.6 + i * .85, .72 + i * .44, 84.4, .82, .62, .8);
   }
-  t.wall(27.05, 33.8, 81.6, 89.2);
+  t.wall(27.05,30.6,81.85,88.95);
   plant(k, 32.4, 89.2, 1.2);
-  t.sign(wordmark('THE FORUM', {sub: 'Refectory · Forum Café · Social space', bg: '#1b2452', ink: '#f4f1e8', accent: '#c2187a', ratio: 4.4}), 21, 3.3, 93.66, 10.4, 2.35);
+  t.sign(wordmark('THE FORUM', {sub: 'Refectory · Forum Café', bg: '#1b2452', ink: '#f4f1e8', accent: '#c2187a', ratio: 4.4}), 21, 3.2, 80.32, 6.8, 1.5, Math.PI);
   t.sign(wayfinding('THE FORUM', {bg: '#1b2452', arrow: '→', mode: 'REFECTORY', ratio: 5.6}), 7.86, 3.5, 85.6, 5.2, .9, -Math.PI / 2);
-  t.sign(poster('HARROW', 'Studios open till 21:00'), -2.4, 2.4, 93.66, 2.2, 1.4);
-  t.sign(poster('CRIT', 'Review wall · pin work before 10:00'), 1.4, 2.4, 93.66, 2.2, 1.4);
+  t.sign(poster('HARROW','Studios open till 21:00'),-6.92,2.4,93.66,1.6,1.4);
+  t.sign(poster('CRIT','Review wall · pin work before 10:00'),6.92,2.4,93.66,1.6,1.4);
   t.bin(-6.4, 88.4);
   // Upper storeys: two teaching floors behind deep stone floor bands, glazed
   // only outside the central wordmark bay, under a pitched standing-seam roof
@@ -654,10 +668,8 @@ function northwickPark(scene) {
     k.ibox('metal', 0x8d9294, 0, y + .79, 56.01, 69, .1, .26);
     k.ibox('metal', 0x8d9294, 0, y - .79, 56.01, 69, .1, .26);
   }
-  for (const side of [-1, 1]) for (let x = 11; x <= 33; x += 2.6) {
-    k.box(M.glassDark, side * x, 2.35, 56.1, 1.85, 2.9, .12);
-    k.ibox('metal', 0x8d9294, side * (x - .95), 2.35, 56.04, .12, 3.0, .24);
-  }
+  for (const side of [-1,1]) for (let x=10.6;x<34;x+=5.2)
+    k.box(M.buff,side*x,2.23,56.19,.25,4.46,.38);
   const roofRise = 2.6, roofHalf = 18, roofAng = Math.atan2(roofRise, roofHalf);
   k.push('satin', 0x565b60, 'box', 0, 12.7, 67, 69.6, .28, 19.0, roofAng, 0, 0);
   k.push('satin', 0x565b60, 'box', 0, 12.7, 85, 69.6, .28, 19.0, -roofAng, 0, 0);
@@ -679,10 +691,10 @@ function northwickPark(scene) {
   t.lamp(-22, 55, 4.6); t.lamp(22, 55, 4.6);
 
   // ---- locals ----------------------------------------------------------------
-  t.person('steward', -29.4, 6.6, 'Station staff · Stand behind the yellow line, please.', {yaw: -Math.PI / 2});
+  t.person('steward', -28.15, 6.6, 'Station staff · Stand behind the yellow line, please.', {yaw: -Math.PI / 2});
   t.person('tourist', -14.6, 4.2, 'Visitor · Is this the way to Baker Street?', {yaw: -Math.PI / 2});
-  t.person('shopper', -22, 11.4, 'Waiting for the 182, 483 or N18.');
-  t.person('student', 0, 31, 'Student · The playing fields are right — the campus is across Watford Road.');
+  t.person('shopper', -12.6, 9, 'Waiting for the H18.');
+  t.person('student', 2, 31, 'Student · The playing fields are right — the campus is across Watford Road.');
   t.person('jogger', 24, 40.6, 'Runner · Two laps of the pitches before lectures.', {patrol: {x0: 8, x1: 30, s0: 25, s1: 43}});
   t.person('parent', -42.6, 31.8, 'Parent · The playground is beside the pavilion.', {yaw: Math.PI / 2});
   t.person('student', 5.4, 44.8, 'Student · The Harrow campus is straight across Watford Road.', {yaw: 0});
@@ -722,7 +734,7 @@ function terminal5(scene) {
   t.slab(M.paving, -64, 64, -8.8, -8, .09, .12);
   for (const s of [-29.4, -8.6]) k.ibox('satin', 0xd8d2c4, 0, .045, s, 126, .03, .18);
   t.roadMark(-62, -6, -20, true); t.roadMark(6, 62, -20, true);
-  for (const s of [-8, 22]) k.box(M.granite, 0, .09, s, 124, .2, .3);
+  k.box(M.granite,0,.09,-8,124,.2,.3);
   // Six-level frontal building: bus station and taxi rank at ground level,
   // four short-stay car park decks above and a drop-off roof terrace. It is
   // separated from the main terminal by the courtyard, as at T5.
@@ -733,8 +745,8 @@ function terminal5(scene) {
     for (const px of [x0, x1]) k.box(M.concrete, px, 7.7, -2.2, .36, 15.4, 11.2);
     for (let x = x0 + .6; x <= x1 - .6; x += 5.8) {
       for (const s of [-5.6, 1.2]) {
-        k.icyl('concrete', 0x9e9e98, x, 7.7, s, .36, 15.4);
-        t.solid(x, s, .38, .38);
+        k.icyl('matte', 0x9e9e98, x, 7.7, s, .36, 15.4);
+        k.solid(x, s, .38, .38);
       }
     }
     for (const y of [4.85, 7.95, 11.05, 14.15]) {
@@ -759,7 +771,7 @@ function terminal5(scene) {
     for (const s of [4.4, 12.4, 20.6]) for (const dx of [-2.2, 2.2]) k.icyl('metal', 0x565e62, bx + dx, 2.0, s, .11, 4.0);
     k.ibox('glow', 0xfff1cf, bx, 3.92, 12.7, 3.6, .06, 16);
     k.ibox('metal', 0xb4b9bb, bx, 13.4, 12.6, 4.6, .3, 19.4);
-    t.clearGlass(bx - 2.05, bx + 2.05, 3.2, 22, 13.6, 16.4);
+    for(const dx of [-2.05,2.05])t.doors.sheet(bx+dx,12.6,18.8,13.6,16.4,true);
     for (let s = 3.4; s <= 21.6; s += 2.6) k.ibox('metal', 0xb0b6b9, bx - 2.14, 15.0, s, .12, 2.9, .14);
     k.ibox('glow', 0xe9f6ff, bx, 16.46, 12.6, 3.4, .08, 18.6);
   }
@@ -779,12 +791,17 @@ function terminal5(scene) {
     if (planes.length >= 40) break;
     planes.push({x: px, s: ps, height: 8.8 + (planes.length % 3) * .7, tone: [0x6d7c4f, 0x7f8754, 0x5e7147][planes.length % 3]});
   }
-  k.group.add(foliage(planes, {trunk: 0x8e8d76, crownScale: 1.12}));
+  // Keep the walk from the courtyard to the sliding portals unobstructed.
+  for(const p of planes) {
+    if(Math.abs(p.x-10)<1.9&&p.s>10)p.x+=p.x<10?-2.4:2.4;
+    k.solid(p.x,p.s,.35,.35);
+  }
+  k.group.add(foliage(planes, {trunk: 0x8e8d76, crownScale: .92}));
   for (const x of [-24, 24]) k.box(M.granite, x, .12, 13, 10, .2, 8);
   for (const s of [5.2, 12.6, 19.6]) for (const x of [-12, 12]) {
     k.ibox('satin', 0x6d6254, x, .47, s, 1.8, .07, .5);
     k.ibox('satin', 0x51493f, x, .75, s + .24, 1.8, .38, .08);
-    t.solid(x, s, .95, .35);
+    k.solid(x, s, .95, .35);
   }
   t.bin(-9, 20.4); t.bin(9, 20.4);
   for (const x of [-42, -18, 18, 42]) t.lamp(x, 19.5, 5.4);
@@ -794,16 +811,10 @@ function terminal5(scene) {
   roof.position.z = -22;
   roof.name = 't5-roof';
   k.group.add(roof);
-  for (let i = -5; i <= 5; i++) {
-    if (!i) continue;
-    const x = i * 8.2, crest = 18.2 + 4.4 * (.5 + .5 * Math.cos(i * Math.PI / 6));
-    k.box(M.glassDark, x, crest - .8, 50, 2.8, 1.4, 54);
-    k.ibox('metal', 0xb4b9bb, x, crest - 1.65, 50, 3.2, .24, 55);
-  }
-  k.ibox('metal', 0xb9c0c3, 0, 22.85, 50, .7, .45, 56);
+  // Steel ribs and tension webs follow the roof profile in fitTerminal().
   // Side walls: steel mullions on a 3 m module with a mid transom.
   for (const side of [-1, 1]) {
-    k.box(M.glass, side * 48.2, 8.8, 50, .16, 17.4, 56);
+    t.doors.sheet(side*48.2,50,56,.04,21.1,true);
     for (let s = 22; s <= 78; s += 3) k.ibox('metal', 0xb4b9bb, side * 48.2, 8.8, s, .22, 17.4, .22);
     k.ibox('metal', 0xb4b9bb, side * 48.2, 8.9, 50, .3, .28, 56);
     k.ibox('metal', 0xb4b9bb, side * 48.2, 17.4, 50, .34, .34, 56);
@@ -811,8 +822,8 @@ function terminal5(scene) {
   // Frontage glazing leans in 6.5 degrees. Four bays leave the Arrivals and
   // Departures door openings clear; steel mullions and transoms follow.
   const lean = 6.5 * Math.PI / 180, frontH = 16.4, leanOut = Math.tan(lean) * frontH;
-  for (const [x0, x1] of [[-47, -40], [-30, -12], [-12, 4], [16, 47]]) {
-    tiltedGlass(k, M.glass, x0, x1, 22, frontH, lean);
+  for (const [x0, x1] of [[-48.2,-40],[-30,-12],[-12,4],[16,48.2]]) {
+    tiltedGlass(k,t.doors.glass,x0,x1,22,frontH,lean);
     for (let x = Math.max(x0, -46); x <= Math.min(x1, 46) + .01; x += 2.15) {
       k.irod('metal', 0xb4b9bb, x, 0, 22, x, frontH, 22 + leanOut, .09);
     }
@@ -827,21 +838,33 @@ function terminal5(scene) {
   t.sign(wordmark('ARRIVALS', {sub: 'Ground level · Baggage reclaim · Trains · Buses · Taxis', bg: '#102a1c', ink: '#f4f1e6', accent: '#2c7d55', ratio: 5}), -35, 5.2, 21.86, 9.4, 1.9);
   t.sign(wordmark('DEPARTURES', {sub: 'Level 3 · Check-in zones A–J · British Airways · Iberia', bg: '#0a2a5e', ink: '#f4f1e6', accent: '#c8102e', ratio: 5}), 10, 5.2, 21.86, 11.4, 2.3);
   for (const [x0, x1] of [[-40, -30], [4, 16]]) {
+    const x=(x0+x1)/2;
+    tiltedGlass(k,t.doors.glass,x0,x1,22,frontH,lean,4.1);
+    t.doors.add(x<0?'Arrivals':'Departures',x,22.1,3.8,2.95,false,0,0x263967);
+    t.doors.sheet(x,22.1,3.8,3.12,4.1);
+    for(const [a,b] of [[x0,x-1.9],[x+1.9,x1]]) {
+      t.doors.window((a+b)/2,22.1,b-a,.08,4.1);
+      t.wall(a,b,21.88,22.33);
+    }
     k.ibox('metal', 0xb4b9bb, (x0 + x1) / 2, 4.1, 21.72, x1 - x0 + 1.4, .28, .5);
     k.ibox('glow', 0xfff4da, (x0 + x1) / 2, 3.92, 21.9, x1 - x0 - 1.6, .06, .24);
     for (const x of [x0 + .25, x1 - .25]) k.icyl('metal', 0xb4b9bb, x, 2.05, 21.72, .09, 4.1);
   }
   // Floor, then shafts of daylight falling through the roof folds.
   t.slab(M.stone, -48, 48, 22, 78, .02, .24);
-  for (const [x, s, w] of [[-29, 34, 12], [0, 44, 16], [29, 34, 12], [-18, 62, 10], [18, 62, 10]]) {
-    k.group.add(glowSheet(scene.surfaces, {x, y: .06, s, w, h: w * .9, rx: -Math.PI / 2, opacity: .15}));
-  }
+  t.roof(-48.2,48.2,22.1,78,17,'station');
+  fitTerminal(t);
 
   // ---- arrivals hall (ground level) ---------------------------------------
   t.wall(-48, -47.4, 21.8, 78); t.wall(47.4, 48, 21.8, 78);
   t.wall(-47.8, -40, 21.8, 22.4); t.wall(-30, 4, 21.8, 22.4); t.wall(16, 47.8, 21.8, 22.4);
-  t.block(M.ivory, -8.2, -7.8, 22.2, 52, 0, 8.4);
-  t.wall(-8.2, -7.8, 21.8, 52);
+  // Landside connection between check-in and meeting hall; no need to go
+  // back out to the plaza. Keep both restricted zones sealed at the rear.
+  for(const [a,b] of [[22.2,25.9],[31.1,52.2]]) {
+    t.block(M.ivory,-8.2,-7.8,a,b,0,8.4); t.wall(-8.2,-7.8,a,b);
+  }
+  t.block(M.ivory,-8.2,-7.8,25.9,31.1,3.65,8.4);
+  t.wall(-8.2,-7.8,52.2,54.1);
   t.block(M.ivory, -47.8, -8.2, 51.8, 52.2, 0, 9);
   t.wall(-47.8, -8.2, 51.6, 52.2);
   // Two baggage carousels are visible behind the meeting-point glass rail;
@@ -869,7 +892,8 @@ function terminal5(scene) {
   t.clearGlass(-46, -10, 42.94, 43.04, .3, 3.5);
   k.ibox('metal', 0x8f979b, -28, 1.06, 43, 36.4, .08, .1);
   for (let x = -46; x <= -10; x += 2.4) k.icyl('metal', 0x7d8589, x, .53, 43, .04, 1.06);
-  t.wall(-46, -10, 42.8, 43.2);
+  t.wall(-48,-8,42.8,43.2);
+  for(const x of [-47,-9])k.box(M.metal,x,.86,43,2,1.72,.24);
   t.sign(label('MEETING POINT', {bg: '#102a1c', ink: '#f4f1e6', ratio: 5}), -28, 2.55, 42.84, 5.4, 1.08, 0);
   t.sign(wordmark('ARRIVALS', {sub: 'Ground level · Meeting point · Baggage reclaim', bg: '#102a1c', ink: '#f4f1e6', accent: '#2c7d55', ratio: 4.8}), -28, 5.2, 42.82, 11.5, 2.4);
   // Stairs beneath an ETFE-lit portal down to Heathrow Express and the
@@ -906,7 +930,7 @@ function terminal5(scene) {
       k.ibox('satin', 0x2f3d46, x + .55, .8, s + .23, 1.08, .6, .08);
       k.ibox('metal', 0x7d8489, x + .55, .22, s, 1.04, .44, .12);
     }
-    t.solid(-25, s + .1, 6.2, .45);
+    k.solid(-25, s + .1, 6.2, .45);
   }
   // Flight arrivals board fixed to the hall partition.
   const arrivalsRows = [
@@ -918,7 +942,7 @@ function terminal5(scene) {
   ];
   k.ibox('matte', 0x10161d, -8.26, 4.7, 37, .16, 4.7, 9.4);
   t.sign(flightBoard(arrivalsRows, {header: 'ARRIVALS  ·  TERMINAL 5', bg: '#0d141c', ratio: 1.95}), -8.36, 4.7, 37, 9, 4.6, -Math.PI / 2);
-  t.sign(wordmark('ARRIVALS', {sub: 'Way out · Trains · Buses · Taxis', bg: '#102a1c', ink: '#f4f1e6', accent: '#2c7d55', ratio: 4.8}), -35, 4.3, 24.1, 8.6, 1.8, Math.PI);
+  t.sign(wayfinding('Way out   ·   Trains & taxis',{bg:'#ffd234',ink:'#171819',mode:'T5',arrow:'↑'}),-35,3.72,23.4,6.8,1.08,Math.PI);
   for (const [s, labelText] of [[30.6, 'Baggage reclaim  ·  Belts 5–6'], [38.5, 'Trains  ↓  Heathrow Express · Piccadilly line'], [44.4, 'Way out  ↑  Buses · Taxis · RailAir']]) {
     t.sign(wayfinding(labelText, {bg: '#102a1c', arrow: '', mode: 'T5', ratio: 5.6}), -28, 3.5, s, 9.5, 1.5, 0);
   }
@@ -934,11 +958,11 @@ function terminal5(scene) {
   ];
   // British Airways and Iberia are the terminal's airlines.
   t.sign(wordmark('BRITISH AIRWAYS', {sub: 'Check-in zones A–J · Iberia also checks in here', bg: '#1b2a5e', ink: '#f4f1e6', accent: '#c8102e', ratio: 5}), -7.78, 6.4, 28.5, 9.8, 2.05, Math.PI / 2);
-  t.sign(wayfinding('Iberia', {bg: '#1b2a5e', arrow: '→', mode: 'CHECK-IN', ratio: 5.4}), -7.78, 4.8, 28.5, 4.4, .8, Math.PI / 2);
+  t.sign(wayfinding('Iberia',{bg:'#1b2a5e',arrow:'→',mode:'CHECK-IN',ratio:5.4}),-7.75,3.1,34,4.4,.8,Math.PI/2);
   // Self-service check-in kiosks against the front wall.
   for (const x of [-6, -4.2, -2.4, -.6, 1.2]) {
     k.ibox('satin', 0x22292e, x, .78, 23.2, .72, 1.56, .5);
-    k.ibox('glow', 0x6ebfe8, x, 1.18, 22.93, .52, .52, .02);
+    k.ibox('glow',0x6ebfe8,x,1.18,23.46,.52,.52,.02);
   }
   t.wall(-6.5, 1.7, 22.8, 23.6);
   // Five check-in islands carry zones A-J; bag belts, screens and desks.
@@ -960,7 +984,7 @@ function terminal5(scene) {
     for (const side of [-1, 1]) k.ibox('metal', 0x9297a0, ix + side * 2.7, 6.2, cs, .16, .3, 13.4);
     for (const s of [cs - 6.85, cs + 6.85]) {
       k.ibox('metal', 0x9297a0, ix, 4.9, s, 5.4, .18, .22);
-      t.sign(label('CHECK-IN  ' + zoneLabels[i], {bg: '#0a2a5e', ink: '#f4f1e6', ratio: 4}), ix, 4.55, s - .08, 5.0, 1.05, 0);
+      t.sign(label('CHECK-IN  ' + zoneLabels[i], {bg: '#0a2a5e', ink: '#f4f1e6', ratio: 4}), ix, 4.55, s - .14, 5.0, 1.05, 0);
       t.sign(label('CHECK-IN  ' + zoneLabels[i], {bg: '#0a2a5e', ink: '#f4f1e6', ratio: 4}), ix, 4.55, s + .08, 5.0, 1.05, Math.PI);
     }
     t.wall(ix - 3.05, ix + 3.05, cs - 6.8, cs + 6.8);
@@ -971,7 +995,7 @@ function terminal5(scene) {
   t.sign(boardTex, 19.5, 8.9, 27.62, 12, 6.5, 0);
   t.sign(boardTex, 19.5, 8.9, 28.38, 12, 6.5, Math.PI);
   for (const dx of [-5.9, 5.9]) k.irod('metal', 0x6b7378, 19.5 + dx, 12.1, 28, 19.5 + dx, 19.4, 28, .07);
-  t.sign(wordmark('DEPARTURES', {sub: 'Level 3 · Check-in zones A–J · Security ahead', bg: '#0a2a5e', ink: '#f4f1e6', accent: '#c8102e', ratio: 4.8}), 10, 5.4, 23.4, 9.6, 2.0);
+  t.sign(wayfinding('Way out   ·   Buses & taxis',{bg:'#ffd234',ink:'#171819',mode:'T5',arrow:'↑'}),10,3.72,23.4,6.8,1.08,Math.PI);
   // Landside shops on the east wall.
   for (const [s0, s1, title, sub] of [[25.5, 34.5, 'CAFÉ', 'Coffee · bakery · hot food'], [36.8, 43.6, 'NEWS & TRAVEL', 'Books · magazines · essentials'], [46.2, 51.6, 'PHARMACY', 'Health · travel goods']]) {
     const cm = (s0 + s1) / 2, len = s1 - s0;
@@ -999,7 +1023,7 @@ function terminal5(scene) {
     k.ibox('glow', 0x62d3a0, sx, 1.82, 52.56, .3, .08, .02);
     k.ibox('satin', 0x3a4247, sx + 2.4, .52, 52.2, 1.4, .16, .9);
     for (let t2 = 0; t2 < 4; t2++) k.ibox('satin', 0x6d777d, sx + 1.9 + t2 * .3, .64, 52.2, .24, .05, .62);
-    t.solid(sx, 52.8, .32, 1.25);
+    k.solid(sx, 52.8, .32, 1.25);
   }
   t.sign(wordmark('SECURITY', {sub: 'Passengers with a boarding pass only · Passport and boarding pass ready', bg: '#7a1520', ink: '#f4f1e6', accent: '#c8102e', ratio: 5.2}), 20, 4.35, 53.72, 13.5, 2.6);
   t.sign(wayfinding('Security', {bg: '#7a1520', arrow: '↑', mode: 'PASSENGERS ONLY', ratio: 5.8}), 20, 6.85, 53.72, 9.6, 1.55);
@@ -1007,7 +1031,7 @@ function terminal5(scene) {
   // Transit to the B and C gates, and gates A1-A23 (A4 and A10 coach gates).
   t.slab(M.carpet, -8, 47.8, 54.3, 78, .075, .1);
   // World Duty Free storefront on the east side.
-  k.box(M.matte, 0x181522, 34, 2.2, 58.6, 15, 4.4, .4);
+  k.ibox('matte', 0x181522, 34, 2.2, 58.6, 15, 4.4, .4);
   t.sign(wordmark('WORLD DUTY FREE', {sub: 'Fragrance · Skincare · Spirits · Confectionery', bg: '#181522', ink: '#f3ead6', accent: '#b98a3e', ratio: 5}), 34, 3.35, 58.34, 11.6, 2.6);
   for (let x = 27.5; x <= 40.5; x += 2.1) {
     k.ibox('satin', 0x2a2233, x, 1.05, 57.3, 1.6, 1.9, .7);
@@ -1054,7 +1078,7 @@ function terminal5(scene) {
   }
   t.sign(wayfinding('Gates A1 – A23', {bg: '#0a2a5e', arrow: '↓', mode: 'TRANSIT · B & C', ratio: 5.8}), 26, 5.9, 77.6, 9.4, 1.55);
   // Rear glazing, looking onto the apron and the aircraft.
-  t.clearGlass(-47, 47, 77.94, 78.06, .05, 17.2);
+  t.clearGlass(-48.2,48.2,77.94,78.06,.05,17.2);
   for (let x = -47; x <= 47; x += 3.2) k.ibox('metal', 0xb4b9bb, x, 8.8, 78.12, .22, 17.2, .24);
   k.ibox('metal', 0xb4b9bb, 0, 8.8, 78.12, 95, .26, .28);
   for (const x of [-20, 0, 20]) k.ibox('metal', 0xb4b9bb, x, 8.8, 78.12, .34, 17.2, .34);
@@ -1069,10 +1093,11 @@ function terminal5(scene) {
   k.group.add(plane.group);
   animated.push(plane.update);
   // Jet bridge from the terminal to the aircraft's forward door.
-  k.ibox('satin', 0xe2e4e1, 12, 3.7, 85.4, 2.4, 2.7, 13.6);
-  k.ibox('gloss', 0x27343d, 10.76, 4.02, 85.4, .1, 1.0, 11.8);
-  k.ibox('metal', 0x7d8489, 12, 1.5, 89.6, .28, 3.0, .28);
-  k.ibox('metal', 0x8f9498, 12, 3.7, 92.4, 2.8, 2.4, .5);
+  // The boarding tunnel tracks alongside the nose, then turns inboard to L1.
+  k.ibox('satin',0xe2e4e1,8.35,3.98,84.8,2.4,2.55,13.6);
+  for(const x of [7.13,9.57])k.ibox('gloss',0x27343d,x,4.14,84.8,.085,1.0,11.8);
+  k.ibox('metal',0x7d8489,8.35,1.4,89.6,.38,2.8,.48);
+  k.ibox('metal',0x8f9498,8.81,3.98,91.6,3.25,2.55,2.24);
   t.sign(label('A1', {bg: '#0a2a5e', ink: '#f4f1e6', ratio: 2.4}), 12, 5.3, 78.4, 1.8, .76);
   // Ground service equipment and a few cones.
   k.ibox('satin', 0xe0b72f, -9, 1.1, 86.4, 3.8, 1.5, 2.0);
@@ -1284,7 +1309,11 @@ export class WestTrips {
     this.time = 0;
   }
   close() {
-    if (this.active) this.active.group.visible = false;
+    if(this.active) {
+      this.active.group.visible=false;
+      this.active.doors.reset();
+      this.prompt('',false);
+    }
     this.active = null;
     this.near = null;
   }
@@ -1316,8 +1345,8 @@ export class WestTrips {
     this.bounds = area ? {x: 48, s0: -6, s1: 58} : {x: 76, s0: -6, s1: 172};
     g.release();
     g.game.cameraHistory.cut();
-    g.x = origin + (mode < 0 ? (area ? 9 : -27) : 0);
-    g.s = mode < 0 ? (area ? 8 : 9) : 0;
+    g.x = origin + (mode < 0 ? (area ? 10 : -30) : 0);
+    g.s = mode < 0 ? (area ? 17.9 : -2.1) : 0;
     g.y = g.v = 0;
     g.yaw = 0;
     g.pitch = mode < 0 ? 0 : -.23;
@@ -1326,8 +1355,32 @@ export class WestTrips {
     if (g.pad) g.pad.hidden = false;
     this.update(0, 0, 0);
   }
+  roofAt(x,s) {
+    let distance=12.5, nearest=null;
+    for (const roof of this.active.roofs) {
+      const [cx,cz,w,d]=roof.mask;
+      const delta=Math.max(Math.abs(x-cx)-w,Math.abs(s+cz)-d);
+      if(delta<distance){ nearest=roof; distance=delta; }
+    }
+    if(nearest)nearest.inside=distance<=0;
+    return nearest;
+  }
+  ambience() {
+    if(this.mode>=0)return this.mode===0?'train':'street';
+    const {x,s}=this.scene, roof=this.roofAt(x,s);
+    if(!roof?.inside)return !this.area&&s>22&&s<45?'park':'street';
+    if(roof.zone==='student' && x<origin+34){
+      if(x<origin-8)return s<78?'gallery':'library';
+      if(x>origin+8&&s>80)return 'dining';
+    }
+    return roof.zone;
+  }
   action() {
     if (this.mode < 0) {
+      if(this.active.doors.near) {
+        if(this.active.doors.activate()) { sound('liftDoorOpen'); haptic('doorCatch'); }
+        return;
+      }
       if (this.near) this.start({area: this.area, mode: this.near.mode}, true);
       return;
     }
@@ -1340,13 +1393,16 @@ export class WestTrips {
     g.prompt.textContent = (action && !g.touch ? 'F · ' : '') + message;
     if (g.doorButton) {
       g.doorButton.hidden = !action;
-      if (action) g.doorButton.setAttribute('aria-label', message);
+      if(action) {
+        g.doorButton.setAttribute('aria-label',message);
+        g.doorButton.style.backgroundImage='var(--icon-door-open)';
+      }
     }
   }
   zone(x, s) {
     if (!this.area) {
-      if (s < 5.1) return x < -18 ? 'Northwick Park station' : 'Station forecourt';
-      if (s < 22) return x < -18 ? 'Northwick Park station' : s < 14 ? 'Bus & taxi rank' : 'Station forecourt';
+      if(s<22)return x>-39&&x<-21&&s>2.5&&s<15.5?'Northwick Park · Ticket hall':s>6&&s<18?'Bus & taxi rank':'Station forecourt';
+      if(x>-30&&x<-12&&s>=25&&s<=35)return 'Pavilion · Sports hall';
       if (s < 45) {
         if (x > 8) return 'Northwick Park playing fields';
         if (x < -38) return 'Play area & outdoor gym';
@@ -1355,8 +1411,10 @@ export class WestTrips {
       }
       if (s < 54) return 'Watford Road · stop BB';
       if (s < 56) return 'Harrow Campus forecourt';
-      if (s < 58 && x > 34 && s > 47) return 'Harrow Hall grounds';
-      if (s > 94 && x > 36) return 'Harrow Hall grounds';
+      if (x>43&&x<55&&s>94&&s<104)return 'Harrow Hall · Reception & laundry';
+      if (x>52&&x<64&&s>111&&s<121)return 'Harrow Hall · Shared kitchen';
+      if (x>43&&x<55&&s>128&&s<138)return 'Harrow Hall · Study bedroom';
+      if(Math.abs(x)>=34 || s>94)return x>36?'Harrow Hall grounds':'Harrow Campus · Lawns';
       if (x < -8) return s < 78 ? 'London Gallery West' : 'Harrow Library & Student Centre';
       if (x > 8) return s < 78 ? 'Smoke Radio & Smoke TV' : 'The Forum · Refectory';
       return s > 80 ? 'The Street · The Forum' : 'The Street · Reception';
@@ -1423,13 +1481,18 @@ export class WestTrips {
 
     // ---- first-person walk ----------------------------------------------------
     let x = g.x - origin, s = g.s;
-    const speed = dt * (g.sprinting ? 8 : 4.7) / Math.max(1, Math.hypot(a, b)), u = Math.sin(g.yaw), v = Math.cos(g.yaw);
-    const bd = this.bounds;
-    const clear = (X, S) => Math.abs(X) < bd.x && S > bd.s0 && S < bd.s1 &&
-      !chunk.walls.some(([p, q, w, d]) => Math.abs(X - p) < w + .28 && Math.abs(S - q) < d + .28);
-    const dx = (a * v + b * u) * speed, ds = (b * v - a * u) * speed;
-    if (clear(x + dx, s)) x += dx;
-    if (clear(x, s + ds)) s += ds;
+    const speed = dt * (g.sprinting ? 7 : 3.35) / Math.max(1,Math.hypot(a,b)), u=Math.sin(g.yaw), v=Math.cos(g.yaw);
+    const bd=this.bounds;
+    const door=chunk.doors.update(dt,x,s);
+    const clear=(X,S)=>Math.abs(X)<bd.x && S>bd.s0 && S<bd.s1 && !chunk.doors.blocks(X,S) &&
+      !chunk.walls.some(([p,q,w,d])=>Math.abs(X-p)<w+.28 && Math.abs(S-q)<d+.28);
+    const steps=Math.max(1,Math.ceil(speed/.16));
+    const dx=(a*v+b*u)*speed/steps,ds=(b*v-a*u)*speed/steps;
+    for(let i=0;i<steps;i++) {
+      if(dx && clear(x+dx,s))x+=dx;
+      if(ds && clear(x,s+ds))s+=ds;
+    }
+    chunk.lighting(x,s,g.evening,dt);
     g.stepAudio(Math.hypot(g.x - origin - x, g.s - s), g.sprinting);
     g.x = origin + x;
     g.s = s;
@@ -1472,7 +1535,11 @@ export class WestTrips {
           actor.parts.rightArm.rotation.x = swing * .8;
         }
       }
-      if (Math.hypot(x - pos.x, s - (person.patrol ? person.s : person.s)) < 2.6) message = person.line;
+      const dist2=(x-pos.x)**2+(s+pos.z)**2;
+      // Do not submit every articulated person in the campus when the
+      // visitor is at the station. Hysteresis avoids thrashing at the edge.
+      actor.group.visible=dist2<(actor.group.visible?55*55:50*50);
+      if(dist2<2.6*2.6)message=person.line;
     }
 
     // The three ways home. Stand on the pad nearest the mode you want.
@@ -1480,8 +1547,9 @@ export class WestTrips {
     for (const pad of chunk.pickups || []) {
       if (Math.hypot(x - pad.x, s - pad.s) < 3.6) { near = pad; break; }
     }
-    this.near = near;
-    this.prompt(near ? near.label + ' · return to Wembley Park' : message || 'G · change destination', !!near);
+    this.near=door?null:near;
+    if(door)this.prompt(door.open?'Walk through · '+door.label:'Open doors · '+door.label,!door.open);
+    else this.prompt(near?near.label+' · return to Wembley Park':message,!!near);
     g.showRoute(names[this.area], this.zone(x, s), 'Estimated layout');
   }
 }

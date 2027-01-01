@@ -97,3 +97,23 @@ test('terminal meeting points stop at the baggage rail, not the belt',()=>{
   }
   zones.show(null);
 });
+
+
+// Closed glass is a movement constraint, not a permanent break in the map.
+for (const [id,x,s] of [['northwick',0,-5.21],['northwick',14,26.21],['northwick',56,100.21],['heathrow-t5',0,18.21]]) {
+  test(`${id} entrance at ${s} opens, stays clear and relatches on exit`,()=>{
+    const areas=buildPrecincts(), site=areas.show(id);
+    assert.ok(site.walkable(x,s));
+    const doors=site.doors;
+    assert.ok(doors?.blocks(x,s),'missing closed barrier');
+    assert.ok(doors.update(0,x,s-1));
+    assert.ok(doors.activate());
+    for(let i=0;i<45;i++)doors.update(1/60,x,s-1);
+    assert.ok(!doors.blocks(x,s));
+    for(let i=0;i<60;i++)doors.update(.1,x,s);
+    assert.ok(!doors.blocks(x,s),'occupied threshold closed');
+    for(let i=0;i<60;i++)doors.update(.1,x,s+3);
+    assert.ok(doors.blocks(x,s));
+    areas.show(null);
+  });
+}

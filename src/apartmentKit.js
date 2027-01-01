@@ -495,35 +495,7 @@ function buildSharedKitchenLounge(k, cfg) {
 
   // Dual-aspect corner Wembley glazing: stadium arch on far window, residential park skyline on east return
   const frameMat = isRaffles ? 0x24272b : 0x57483e;
-  const makeView = (seedNum, showArch) => print(1024, 512, (g, W, H) => {
-    const sky = g.createLinearGradient(0, 0, 0, H * 0.56);
-    sky.addColorStop(0, '#9fc4e2'); sky.addColorStop(0.75, '#f2f7fb'); sky.addColorStop(1, '#dce5ea');
-    g.fillStyle = sky; g.fillRect(0, 0, W, H);
-    g.fillStyle = '#b9c4c8'; g.fillRect(0, H * 0.56, W, H * 0.44);
-    let seed = seedNum;
-    const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-    for (let i = 0; i < 18; i++) {
-      const bx = i * 62 - 10, bh = 80 + rand() * 155, by = H * 0.56 - bh;
-      g.fillStyle = ['#dfd9cd', '#c7cfd4', '#d2c2b2', '#cfd6d6'][i % 4];
-      g.fillRect(bx, by, 54, bh + 90);
-      g.fillStyle = '#6f818d';
-      for (let r = by + 10; r < H * 0.72; r += 16) for (let c = bx + 6; c < bx + 48; c += 12) {
-        g.fillRect(c, r, 6, 9);
-      }
-    }
-    if (showArch) {
-      g.strokeStyle = 'rgba(245,248,252,0.85)'; g.lineWidth = 6;
-      g.beginPath(); g.arc(W * 0.52, H * 0.57, 130, Math.PI, Math.PI * 2); g.stroke();
-    } else {
-      for (let i = 0; i < 12; i++) {
-        g.fillStyle = i % 2 ? '#788e6d' : '#657a5c';
-        g.beginPath(); g.arc(40 + i * 88, H * 0.57, 34 + rand() * 20, 0, Math.PI * 2); g.fill();
-      }
-    }
-    g.fillStyle = 'rgba(255,255,255,0.22)'; g.fillRect(0, 0, W, H);
-  }, true);
-  const winView = makeView(isRaffles ? 419 : 211, true);
-  const eastView = makeView(isRaffles ? 733 : 607, false);
+  // Both bays look into the same depth model as the five bedrooms.
 
   // Far sMax wall with broad two-bay window overlooking Wembley
   const fwl = x0 + 0.65, fwr = x1 - 0.65, fww = fwr - fwl, fwc = (fwl + fwr) / 2;
@@ -537,7 +509,6 @@ function buildSharedKitchenLounge(k, cfg) {
   }
   for (const py of [fSill + 0.03, fTop - 0.03, 1.32]) box(frameMat, fwc, py, sMax + 0.05, fww, 0.055, 0.11);
   box(m.white, fwc, fSill + 0.012, sMax - 0.015, fww + 0.12, 0.04, 0.18);
-  panel(winView, fwc, 1.35, sMax + 1.4, fww + 5.5, 4.8);
   panel(m.glass, fwc, fwy, sMax + 0.09, fww - 0.08, fwh - 0.08);
   solid(cx, sMax + 0.08, w, 0.2);
 
@@ -550,7 +521,6 @@ function buildSharedKitchenLounge(k, cfg) {
   for (const pz of [ewl + 0.035, ewc, ewr - 0.035]) box(frameMat, x1 + 0.05, fwy, pz, 0.11, fwh, 0.058);
   for (const py of [fSill + 0.03, fTop - 0.03, 1.32]) box(frameMat, x1 + 0.05, py, ewc, 0.11, 0.055, eww);
   box(m.white, x1 - 0.015, fSill + 0.012, ewc, 0.18, 0.04, eww + 0.12);
-  panel(eastView, x1 + 1.4, 1.35, ewc, eww + 4.5, 4.8, -Math.PI / 2);
   panel(m.glass, x1 + 0.09, fwy, ewc, eww - 0.08, fwh - 0.08, -Math.PI / 2);
   solid(x1 + 0.08, cs, 0.2, d);
 
@@ -933,29 +903,6 @@ export function buildClusterApartment(k, spec, cfg) {
   // Outer left wall of Room B
   box(0xf0ede4, minX - 0.06, h / 2, roomD / 2, 0.12, h, roomD);
   solid(minX - 0.06, roomD / 2, 0.14, roomD);
-
-  // Distant Wembley skyline backdrop behind Rooms B–E (gives parallax out every window)
-  const roomSky = print(1024, 512, (g, W, H) => {
-    const sky = g.createLinearGradient(0, 0, 0, H * 0.56);
-    sky.addColorStop(0, '#adcde6'); sky.addColorStop(0.75, '#f4f8fc'); sky.addColorStop(1, '#dce4e9');
-    g.fillStyle = sky; g.fillRect(0, 0, W, H);
-    g.fillStyle = '#aeb9be'; g.fillRect(0, H * 0.56, W, H * 0.44);
-    let seed = isRaffles ? 821 : 571;
-    const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-    for (let i = 0; i < 24; i++) {
-      const bx = i * 44 - 6, bh = 55 + rand() * 140, by = H * 0.56 - bh;
-      g.fillStyle = ['#e2dcd0', '#cbd3d8', '#c8b8a8', '#d2d8d7'][i % 4];
-      g.fillRect(bx, by, 39, bh + 90);
-      g.fillStyle = '#758590';
-      for (let r = by + 9; r < H * 0.75; r += 13) for (let c = bx + 4; c < bx + 34; c += 10) {
-        g.fillRect(c, r, 5, 7);
-      }
-    }
-    g.fillStyle = 'rgba(255,255,255,0.28)'; g.fillRect(0, 0, W, H);
-  }, true);
-  for (const slot of [-1, 1, 2, 3]) {
-    panel(roomSky, slot * pitch, 1.32, roomD + 2.6, roomW + 2.8, 5.2);
-  }
 
   // ---------------- SECONDARY BEDROOMS: B, C, D, E ----------------
   const offsets = [-1, 1, 2, 3];

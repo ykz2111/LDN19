@@ -47,8 +47,9 @@ export function roomKit(spec, surfaces) {
   m.glass.userData.roomFinish = 'glass';
   m.window = m.glass.clone();
   m.window.userData.roomFinish = 'window';
-  m.window.opacity = .115;
-  m.window.envMapIntensity = 1.24;
+  m.window.opacity = .068;
+  m.window.envMapIntensity = .84;
+  m.window.forceSinglePass = true;
   m.light.color.multiplyScalar(2.15);
   // Reuse the woven material but shift the muted yarn to the Scape cobalt.
   m.blue.color.setRGB(.12, .59, 2.05);

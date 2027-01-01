@@ -1,3 +1,8 @@
+import * as THREE from 'three';
+import {canvasTexture} from './interiorKit.js';
+import {foliage} from './westScenery.js';
+
+
 // The ventilation light is left at North End Road, right at Fulton Road.
 // Keep the blind, frit, gaskets, aluminium sash and outer reveal at different
 // depths: all are visible from oblique positions beside the bed.
@@ -66,13 +71,7 @@ export function tourWindow(k, spec) {
   for (const dx of [.051, .067]) rod(m.steel, right + dx, top, d - .067, right + dx, 1.31, d - .067, .002);
   k.oval(m.white, right + .059, 1.31, d - .067, .021, .051, .012);
 
-  // Distant terraces and a separate nearer elevation give the view parallax.
-  // The camera never leaves the room; there are no exterior scene dependencies.
-  const distant = windowView(print, 1024, 512, skyline);
-  panel(distant, x, 1.36, d + 6, 48, 24);
-  const facade = windowView(print, 512, 512, (g, W, H, evening) => elevation(g, W, H, studio, evening));
-  if (studio) panel(facade, 2.71, -.98, d + 2.52, 4.8, 4.42);
-  else panel(facade, -.39, 1, d + 2.23, 3.72, 4.72);
+  windowDistrict(k.group,spec);
 }
 
 // Redraw the same canvas only on an actual day/night transition. The
@@ -167,4 +166,103 @@ function elevation(g, W, H, brick, evening) {
     }
   }
   g.fillStyle = evening ? '#4756791c' : '#faffff34'; g.fillRect(0,0,W,H);
+}
+
+
+// One continuous exterior per staged flat. The distant sky surrounds the room,
+// with built returns around the corner window, a street below and set-back
+// facades. No opaque card at the reveal, even at grazing angles. For a shop
+// facing the other way use the same local metres rotated through half a turn.
+export function windowDistrict(group,spec,street=false) {
+  const district=new THREE.Group();
+  district.name='Window outlook';
+  district.position.z=street?0:-spec.depth;
+  district.rotation.y=street?Math.PI:0;
+  group.add(district);
+  const views=group.userData.views??=[];
+  function print(w,h,paint) {
+    return new THREE.MeshBasicMaterial({map:canvasTexture(w,h,paint),toneMapped:false});
+  }
+  const sky=windowView(print,1536,512,skyline);
+  sky.side=THREE.BackSide;
+  sky.map.wrapS=THREE.RepeatWrapping;
+  sky.map.repeat.x=2;
+  const globe=new THREE.Mesh(new THREE.SphereGeometry(112,48,24),sky);
+  globe.position.y=1.6;district.add(globe);views.push(sky);
+  const base=street ? -.025 : -11.8;
+  const white=0xe0ded4,shadow=0x505b64;
+  const boxes=[];
+  const box=(x,y,s,w,h,d,c,rot=0)=>boxes.push([x,y,s,w,h,d,c,rot]);
+  // A local paving apron, kerbs, road and garden verge. Do not extend through
+  // the building's own floor or into a ground-floor courtyard.
+  box(0,base-.17,46,175,.32,92,0xb5b3aa);
+  box(0,base+.008,10,165,.026,6.6,0x64666a);
+  for(const s of [6.63,13.37])box(0,base+.022,s,165,.08,.14,0xd1cdc3);
+  for(let i=-14;i<=14;i++)box(i*5,base+.029,10,2,.014,.1,white);
+  for(let i=-13;i<=13;i++)box(i*3,base+.001,3.3,.018,.009,6.5,0x73787b);
+  for(let j=1;j<6;j++)box(0,base+.001,j*1.1,82,.009,.014,0x73787b);
+  const glass=[false,true].map(brick=>windowView(print,512,512,(g,w,h,dark)=>elevation(g,w,h,brick,dark)));
+  views.push(...glass);
+  // Facade maps are used on full-height walls, at actual storey spacing.
+  // The cut returns, lintels, balcony decks and piers provide parallax.
+  const panels=[[],[]];
+  function block(x,s,angle,y,brick,balconies) {
+    const cs=Math.cos(angle),sn=Math.sin(angle);
+    function part(u,v,cy,w,h,d,c) {box(x+cs*u-sn*v,cy,s+sn*u+cs*v,w,h,d,c,angle);}
+    panels[brick].push([x,s,angle,y]);
+    const height=26;
+    part(0,3.61,y-13,17.1,height,7.18,brick?0xa88165:0xc2c7c5);
+    part(0,3.55,y,17.5,.22,7.68,white);
+    part(1,2.4,y+.54,4.22,.93,2.54,0x959b99);
+    part(-3.2,2.2,y+.6,.41,1.18,1.87,shadow);
+    for(let i=0;i<5;i++)part(-8.49+i*4.25,-.11,y-13,.18,height,.26,brick?0xad8870:0xcdd1cf);
+    for(let j=1;j<10;j++) {
+      const level=y-j*2.74;
+      if(level<base-.1)break;
+      part(0,-.077,level,17,.115,.182,0x808689);
+      if(!balconies)continue;
+      for(const u of [-6.38,4.3]) {
+        part(u,-.58,level,3.92,.17,1.2,white);
+        part(u,-1.11,level+.95,3.9,.05,.058,shadow);
+        for(let i=-4;i<=4;i++)part(u+i*.47,-1.11,level+.5,.036,.94,.045,shadow);
+      }
+    }
+  }
+  const shop=street?6:0;
+  for(let i=-3;i<=3;i++) {
+    const offset=i*18.7;
+    block(offset,38+Math.abs(i)*2.5,0,shop+1.6+(i*i*3)%10,Math.abs(i)%2,false);
+    if(i===0||(!street&&i===1))continue;
+    block(offset,18.3+Math.abs(i)*1.5,0,shop+3+Math.abs(i)*2.5,(i+4)%2,true);
+  }
+  if(!street){
+    block(33,-1,-Math.PI/2,10,1,true);
+    block(37,-19,-Math.PI/2,6,0,false);
+    block(-21,-1,Math.PI/2,6,0,true);
+    // Twin arcs and diagonal hangers in the middle distance, above the
+    // residential roofline. This is a staged Wembley view, not a live feed.
+    const points=Array.from({length:35},(_,i)=>new THREE.Vector3(10+26*Math.cos(i*Math.PI/34),-3+18*Math.sin(i*Math.PI/34),-75-3*Math.sin(i*Math.PI/34)));
+    const archMat=new THREE.MeshBasicMaterial({color:0xf4f6ee,toneMapped:false});
+    for(const offset of [0,.55]){
+      const arch=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),40,.138,6,false),archMat);
+      arch.position.y=offset;district.add(arch);
+    }
+    for(const p of points)if(p.y>3)box(p.x,(p.y+3)/2,-p.z,.045,p.y-3,.04,white);
+    box(10,0,73,53,6.2,10,0xb3b6b9);
+  }
+  const matrix=new THREE.Matrix4(),v=new THREE.Vector3(),colour=new THREE.Color();
+  const basic=new THREE.MeshBasicMaterial({toneMapped:false});
+  const mass=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),basic,boxes.length);
+  boxes.forEach(([x,y,s,w,h,d,c,angle],i)=>{
+    matrix.makeRotationY(angle).scale(v.set(w,h,d)).setPosition(x,y,-s);
+    mass.setMatrixAt(i,matrix);mass.setColorAt(i,colour.setHex(c));
+  });
+  mass.computeBoundingSphere(); district.add(mass); views.push(basic);
+  for(let a=0;a<2;a++) {
+    const faces=new THREE.InstancedMesh(new THREE.PlaneGeometry(17,26),glass[a],panels[a].length);
+    panels[a].forEach(([x,s,angle,y],i)=>faces.setMatrixAt(i,matrix.makeRotationY(angle).setPosition(x,y-13,-s)));
+    faces.computeBoundingSphere();district.add(faces);
+  }
+  const trees=foliage(Array.from({length:16},(_,i)=>({x:(i-7.5)*5.6,s:i%2?15.6:5.7,height:7.8+i%5,tone:[0x738458,0x849263,0x566d48][i%3]})),{crownScale:.81});
+  trees.position.y=base;district.add(trees);
 }

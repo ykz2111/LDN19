@@ -520,3 +520,17 @@ test('rounded joinery retains planar centres and the requested footprint',async(
   }
   assert(flat>=4,'top stays flat to the start of the fillet');
 });
+
+
+// A picture pasted to a bedroom pane looks plausible from one tripod pose,
+// but fails as soon as the player walks up to a neighbouring window.
+test('Raffles window has a clear reveal with a distant, solid exterior',async()=>{
+  const {buildStudentRoom}=await import('../src/studentRooms.js');
+  const {group,spec}=buildStudentRoom('raffles-bronze-ensuite',surfaces);
+  group.updateMatrixWorld(true);
+  const eye=group.localToWorld(new THREE.Vector3(spec.window,1.58,-spec.depth-.075));
+  const direction=new THREE.Vector3(0,0,-1).transformDirection(group.matrixWorld);
+  const hits=new THREE.Raycaster(eye,direction,0,180).intersectObject(group,true);
+  const solid=hits.find(h=>!h.object.material.transparent);
+  assert.ok(solid && solid.distance>6,'opaque image on the window or no exterior');
+});

@@ -4,9 +4,33 @@ import {nearestOverheadShelter} from './districtCells.js';
 
 export const belowDeck = (s,y) => atWharf(s) && y < -1;
 
-export function classifyPlace({x,s,y,interiors,tube}) {
+export function classifyPlace({x,s,y,interiors,tube,west}) {
+  if (west?.active) {
+    // Keep the real sky, sun and distant weather through the glass. Mask
+    // precipitation in world coordinates instead of swapping the background.
+    const roof = west.roofAt(x,s);
+    const outdoor = !roof?.inside;
+    return {room:null,courtView:false,plaza:false,lightContext:'street',zone:'precinct',
+      inEstate:false,covered:false,mallBlend:0,outdoor,seasonalOutdoors:outdoor,
+      shelter:roof?.mask ?? null,coverHeight:roof?.height ?? 1e6};
+  }
   if (tube?.mode === 'precinct') {
     const outdoor = ['park','street','courtyard'].includes(tube.placeZone);
+    const place=tube.place;
+    if(place?.doors) {
+      // Preserve moving exterior light on the other side of rail-map glass.
+      let distance=12.5, shelter=null;
+      for(const [a,b,c,d] of place.roofs) {
+        const delta=Math.max(a-tube.px,tube.px-b,c-tube.ps,tube.ps-d);
+        if(delta<distance){
+          shelter=[place.origin.x+(a+b)/2,-place.origin.s-(c+d)/2,(b-a)/2,(d-c)/2];
+          distance=delta;
+        }
+      }
+      return {room:null,courtView:false,plaza:false,lightContext:'street',zone:'precinct',
+        inEstate:false,covered:false,mallBlend:0,outdoor,seasonalOutdoors:outdoor,
+        shelter,coverHeight:place.id==='northwick'?10:16};
+    }
     return {room:null,courtView:false,plaza:false,lightContext:outdoor?'street':'lobby',
       zone:outdoor?'precinct':'lobby',inEstate:false,covered:false,mallBlend:0,
       outdoor,seasonalOutdoors:outdoor,shelter:null,coverHeight:outdoor?1e6:0};
