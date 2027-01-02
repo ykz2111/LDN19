@@ -154,7 +154,11 @@ export function tuesdayMode(scene){
  }
  function openMessages(){
   if(!day)return;
-  scene.phone?.hide();renderMessages();unread=0;sync();messages.showModal();closeMessages.button.focus({preventScroll:true});
+  scene.phone?.hide();renderMessages();markRead();messages.showModal();closeMessages.button.focus({preventScroll:true});
+ }
+ function markRead(){
+  if(!unread)return;
+  unread=0;notice.hide();sync();
  }
  function open(){
   scene.phone?.hide();fillForm(day?.plan||saved);
@@ -192,6 +196,7 @@ export function tuesdayMode(scene){
  }
  function notifyNewMessages(){
   if(!day)return;
+  if(day.messages.length===lastMessageCount)return;
   const fresh=day.messages.slice(lastMessageCount);
   if(!fresh.length)return;
   lastMessageCount=day.messages.length;
@@ -208,9 +213,11 @@ export function tuesdayMode(scene){
   if(!available)return;
   const caption=day.seated?`Continue to ${day.next?.id==='seminar'?'the next part of class':day.next?.title||'the next stop'}`:row.action||'Take the saved seat';
   const icon=day.seated?'arrow-right':'armchair';
-  actionButton.style.backgroundImage=`var(--icon-${icon})`;
-  label(actionButton,caption);
-  actionButton.title=caption;
+  if(actionButton.title!==caption){
+   actionButton.style.backgroundImage=`var(--icon-${icon})`;
+   label(actionButton,caption);
+   actionButton.title=caption;
+  }
  }
  function sync(){
   hide(status,!day);
@@ -220,9 +227,10 @@ export function tuesdayMode(scene){
   text(statusClock,clock(day.minute));
   text(statusGoal,goal());
   const messageLabel=unread?`Open Tuesday messages · ${unread} unread`:'Open Tuesday messages';
-  label(messageButton,messageLabel);messageButton.title=messageLabel;
-  messageButton.dataset.count=unread?String(unread):'';
-  messageCloseHeader.button.setAttribute('aria-label','Close messages');
+  if(messageButton.title!==messageLabel){
+   label(messageButton,messageLabel);messageButton.title=messageLabel;
+   messageButton.dataset.count=unread?String(unread):'';
+  }
   syncAction();
  }
  function act(){
@@ -291,6 +299,9 @@ export function tuesdayMode(scene){
   get isOpen(){return dialog.open||messages.open;},
   get active(){return !!day;},
   get messages(){return day?.messages.slice()||[];},
+  get messageCount(){return day?.messages.length||0;},
+  get unread(){return unread;},
+  markRead,
   get time(){return day?clock(day.minute):null;},
   open,
   update,

@@ -133,11 +133,11 @@ export class SceneManager {
     this.scene?.presentation?.sync();
   }
 
-  grabFrame({canvas=null,maxEdge=1600,then}) {
+  grabFrame({canvas=null,maxEdge=1600,then,cancelled}) {
     // Consume after world post-processing and before the hand-held overlay.
     this._grabs ??= [];
     if(this._grabs.length>2)return false;
-    this._grabs.push({canvas,maxEdge,then,scene:this.scene});
+    this._grabs.push({canvas,maxEdge,then,cancelled,scene:this.scene});
     return true;
   }
 
@@ -157,32 +157,44 @@ export class SceneManager {
       // animate crowds, render reflections or downshift quality behind it.
       // Repaint once after a canvas resize, which clears the drawing buffer.
       const paused = this.scene?.paused;
-      if (document.hidden || (paused && !this.redraw)) return;
+      if (document.hidden || (paused && !this.redraw && !this._grabs.length)) {
+        this.skipSample=true;
+        return;
+      }
+      const elapsed=this.clock.getDelta();
+      const skipSample=this.skipSample || this.redraw;
       this.redraw = false;
-      const dt = paused ? 0 : Math.min(this.clock.getDelta(), 0.1);
+      const dt = paused ? 0 : Math.min(elapsed, 0.1);
       const active = post && !this._shaderError ? post : null;
       if (this.scene) {
         if (!paused) this.scene.update(dt);
+        const transition=this.cameraHistory.pending || this.scene.sleeping || this.scene.paused;
         this.cameraHistory.beforeRender(this.scene.root.userData.environment);
+        // Area construction, a camera cut and shader warm-up affect the next
+        // timer delta. Never mix that interval into a gameplay window.
+        this.skipSample=!!transition;
         this.scene.preRender?.(this.renderer, this.camera);
         if (active) active.render(this.scene.root, this.camera, dt);
         else this.renderer.render(this.scene.root, this.camera);
-        if (!paused) {
+        if (this._grabs.length) {
           const source=this.renderer.domElement;
           for (const grab of this._grabs.splice(0)) {
-            if(grab.scene!==this.scene)continue;
+            if(grab.scene!==this.scene || paused || grab.cancelled?.()) {grab.then(null);continue;}
             const ratio=Math.min(1,grab.maxEdge/Math.max(source.width,source.height));
             const output=grab.canvas||document.createElement('canvas');
             const width=Math.max(1,Math.round(source.width*ratio)),height=Math.max(1,Math.round(source.height*ratio));
-            if(output.width!==width||output.height!==height){output.width=width;output.height=height;}
-            try{output.getContext('2d').drawImage(source,0,0,width,height);grab.then?.(output);}
-            catch(error){console.warn('Frame grab failed',error);grab.then?.(null);}
+            try {
+              if(output.width!==width||output.height!==height){output.width=width;output.height=height;}
+              output.getContext('2d',{willReadFrequently:true}).drawImage(source,0,0,width,height);
+            } catch {grab.then(null);continue;}
+            grab.then(output);
           }
-          this.scene.renderOverlay?.(this.renderer,this.camera);
         }
+        if (!paused) this.scene.renderOverlay?.(this.renderer,this.camera);
       }
 
-      if (!paused && this.quality.sample(dt)) {
+      if (skipSample || this.skipSample) this.quality.resetSamples();
+      else if (this.quality.sample(elapsed)) {
         // A scale-only adjustment doesn't change actors, shadows or textures.
         if (this.appliedProfile !== this.quality.profile) this.applyQuality();
         else this.postfx?.setRenderScale(this.quality.scale);

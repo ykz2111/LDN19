@@ -1,179 +1,407 @@
-import {PHONE_WIDTH as W,PHONE_HEIGHT as H,clockLabel,hitRegion,snakeStart,snakeStep,snakeTurn,snakeInterval,FILTERS} from './phonePlan.js';
-import {RADIO_STATIONS,radioPhoneActive,radioStation} from './radio.js';
-import {forecasts} from './weather.js';
+import {clockLabel,phoneSession,snakeStart,snakeStep,snakeTurn,snakeInterval,FILTERS} from './phonePlan.js';
+import {RADIO_STATIONS,radioPhoneActive,radioPhone,radioPhoneStation,radioStation} from './radio.js';
+import {forecasts} from './forecasts.js';
+import {registerIcons} from './icons.js';
+import {addButton,text,hide,label} from './hud.js';
+import {haptic} from './haptics.js';
+import {Minimap} from './minimap.js';
 
 const APPS=['Camera','Photos','Maps','Radio','Messages','Snake'];
-const palette={bg:'#0a1727',pane:'#182d42',white:'#f4f3ed',muted:'#b6c8d3',gold:'#f2c97c',pink:'#f28aaa'};
-function text(ctx,value,x,y,size=19,color=palette.white,align='left',weight=600){
-  ctx.fillStyle=color;ctx.font=`${weight} ${size}px Cabin,system-ui,sans-serif`;ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillText(String(value),x,y);
+const symbols=['camera','images','map','radio','messages-square','gamepad-2'];
+const lenses=[.5,1,2];
+const directions={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'};
+const wallpaperKey='ldn19.phone.wallpaper',bestKey='ldn19.snake.best';
+function read(key){try{return Number(localStorage.getItem(key))||0;}catch{return 0;}}
+function save(key,value){
+  try{if(value==null)localStorage.removeItem(key);else localStorage.setItem(key,String(value));return true;}
+  catch{return false;}
 }
-function box(ctx,x,y,w,h,color,r=16){ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill();}
-function crop(ctx,image,x,y,w,h){
-  if(!image?.width||!image?.height)return;
-  const scale=Math.max(w/image.width,h/image.height),sw=w/scale,sh=h/scale;
-  ctx.drawImage(image,(image.width-sw)/2,(image.height-sh)/2,sw,sh,x,y,w,h);
+function part(parent,tag,cls,value){
+  const el=document.createElement(tag);el.className=cls;
+  if(value!=null)el.textContent=value;
+  parent.append(el);return el;
 }
-export function createPhoneApps(phone) {
-  const ctx=phone.screen.getContext('2d',{alpha:false});
-  const images=new Map();let regions=[],lastApp='',lastClock='',lastView=-Infinity,elapsed=0,lastMessageCount=-1;
-  let photoId=null,wallpaperId=null,grid=false,filter=0,lens=1,focus=null,flash=0;
-  let selected=0,showFocus=false,messagePage=0;
-  let snake=snakeStart(),snakeTime=0,best=0;
-  try{best=Number(localStorage.getItem('ldn19.snake.best'))||0;wallpaperId=Number(localStorage.getItem('ldn19.phone.wallpaper'))||null;}catch{}
+function button(parent,icon,name,action,cls=''){
+  const el=addButton({icon,label:name,className:'phone-key '+cls,onPress:e=>{haptic('tick');action(e);}});
+  el.title=name;parent.append(el);return el;
+}
+function symbol(el,name){el.style.backgroundImage=`var(--icon-${name})`;}
+function pressed(el,value){if(el.getAttribute('aria-pressed')!==String(value))el.setAttribute('aria-pressed',String(value));}
+function cycle(i,d,n){return (i+d+n)%n;}
+
+// Native HUD controls sit directly over the handset's glass. Only the active
+// app owns DOM, and it updates individual changed values, never a frame tree.
+export function createPhoneApps(phone){
+  registerIcons([...symbols,'signal','battery-full','house','chevron-left','chevron-right','grid-3x3','aperture',
+    'focus','wallpaper','trash-2','map-pin','play','pause','rotate-ccw','check','image-off','audio-lines',
+    ...Object.values(directions).map(d=>'arrow-'+d)]);
+  const {glass,roll,scene}=phone;
+  const status=part(glass,'div','phone-status');
+  const statusTime=part(status,'time','');
+  part(status,'span','phone-network','LDN');
+  symbol(part(status,'i',''),'signal');symbol(part(status,'i',''),'battery-full');
+  const panel=part(glass,'section','phone-panel');
+  const toast=part(glass,'div','phone-notice');toast.setAttribute('role','status');toast.hidden=true;
+  let prefs=phoneSession(),wallpaperId=read(wallpaperKey),wallpaper=null;
+  let best=read(bestKey),snake=null,snakeTime=0,gesture=null;
+  let active=null,minute=-1,clock='',noticeTime=0,photoId=null,photoScroll=0,mini=null;
   phone.app='Home';
-  function image(photo,small=false){
-    if(!photo)return null;
-    const key=`${photo.id}:${small}`,url=phone.roll.urlFor(photo,small);
-    if(!images.has(key)){const img=new Image();img.onload=()=>{phone.dirty=true;};img.src=url;images.set(key,img);}
-    return images.get(key);
+
+  function notify(message,seconds=2.2){
+    if(!phone.visible)return;
+    text(toast,message);hide(toast,false);noticeTime=seconds;
   }
-  function button(label,x,y,w,h,action,color=palette.pane,size=18){
-    box(ctx,x,y,w,h,color,12);text(ctx,label,x+w/2,y+h/2,size,palette.white,'center');
-    regions.push({x,y,w,h,action});
+  function title(name){
+    const header=part(panel,'header','phone-title');
+    if(photoId!=null)button(header,'chevron-left','Back to Photos',back);
+    part(header,'strong','',name);
+    button(header,'house','Phone home',home,'phone-home-key');
+    return header;
   }
-  function title(name){text(ctx,name,26,86,30,palette.white,'left',750);button('‹',285,60,54,48,()=>home(),palette.pane,32);}
-  function home(){if(phone.app==='Camera')phone.setZoom(1);phone.app='Home';photoId=null;selected=0;showFocus=false;phone.dirty=true;}
-  function open(name){if(phone.app==='Camera')phone.setZoom(1);phone.app=name;photoId=null;selected=0;showFocus=false;phone.dirty=true;}
-  function back(){if(phone.app==='Photos'&&photoId!=null){photoId=null;phone.dirty=true;}else if(phone.app!=='Home')home();else phone.hide();}
-  function photo(){return phone.roll.photos.find(item=>item.id===photoId);}
-  function paintHome(){
-    const weather=forecasts[phone.scene.weatherIndex];
-    const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,phone.scene.evening?'#091b3d':weather?.wet?'#344961':weather?.snow?'#8aa5b7':'#2e617d');sky.addColorStop(.52,phone.scene.evening?'#a56b7e':weather?.wet?'#677c88':'#d99d84');sky.addColorStop(1,'#112538');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
-    ctx.fillStyle='#102236';for(let i=0;i<11;i++){const height=80+(i*83%135);ctx.fillRect(i*38,H-250-height,30,height);}
-    const chosen=phone.roll.photos.find(item=>item.id===wallpaperId);if(chosen)crop(ctx,image(chosen),0,0,W,H);
-    box(ctx,19,116,322,142,'#071724aa',22);text(ctx,clockLabel(phone.seconds).split(' · ')[1],38,167,48);text(ctx,`LONDON · ${forecasts[phone.scene.weatherIndex]?.label||'2019'}`,40,218,17,palette.white);
-    APPS.forEach((app,i)=>{
-      const x=22+(i%3)*110,y=357+Math.floor(i/3)*130;
-      const colors=['#547e9a','#cb856c','#489978','#a66e9b','#6581a2','#79a484'];
-      box(ctx,x,y,92,86,colors[i],20);text(ctx,['◎','▣','◇','♫','●','▦'][i],x+46,y+42,39,'#fff','center');
-      text(ctx,app,x+46,y+103,16,'#fff','center');regions.push({x,y,w:92,h:112,action:()=>open(app)});
+  function home(){open('Home');}
+  function back(){
+    if(photoId!=null)open('Photos');
+    else if(phone.app!=='Home')home();
+    else phone.hide();
+  }
+  function open(name,id=null){
+    if(!phone.visible)return;
+    endGesture();
+    if(phone.app==='Camera'&&name!=='Camera')phone.setZoom(1);
+    if(name!=='Photos')photoScroll=0;
+    phone.app=name;photoId=id;panel.replaceChildren();panel.dataset.app=name;
+    active=null;
+    switch(name){
+      case 'Camera': active=camera();break;
+      case 'Photos': photos();break;
+      case 'Maps': active=maps();break;
+      case 'Radio': active=radio();break;
+      case 'Messages': active=messages();break;
+      case 'Snake': active=snakeScreen();break;
+      default: active=launcher();
+    }
+    glass.focus({preventScroll:true});
+    update(0);
+  }
+  function reset(){
+    endGesture();prefs.restore(scene.localMap);prefs=phoneSession();
+    active=null;snake=null;snakeTime=0;photoId=null;photoScroll=0;
+    phone.app='Home';panel.replaceChildren();hide(toast,true);noticeTime=0;
+  }
+  function loadWallpaper(){
+    if(wallpaperId===wallpaper?.id)return;
+    wallpaper=null;phone.wallpaperDirty=true;
+    const item=roll.photos.find(p=>p.id===wallpaperId);
+    if(!item)return;
+    const url=roll.urlFor(item);if(!url)return;
+    const image=new Image();wallpaper={id:item.id,image};
+    image.onload=()=>{if(wallpaper?.image===image)phone.wallpaperDirty=true;};
+    image.onerror=()=>{if(wallpaper?.image===image){wallpaper=null;notify('Wallpaper unavailable');}};
+    image.src=url;
+  }
+  function rollChanged(){
+    if(wallpaperId&&!roll.photos.some(p=>p.id===wallpaperId)){
+      wallpaperId=0;wallpaper=null;save(wallpaperKey,null);phone.wallpaperDirty=true;
+    }
+    if(!phone.visible)return;
+    if(phone.app==='Home'&&wallpaperId)loadWallpaper();
+    if(phone.app==='Photos'&&(!photoId||!roll.photos.some(p=>p.id===photoId)))open('Photos');
+  }
+  function launcher(){
+    if(wallpaperId)loadWallpaper();
+    const hero=part(panel,'div','phone-location');
+    const time=part(hero,'time','');
+    const weather=part(hero,'span','');
+    const grid=part(panel,'div','phone-launcher');
+    let badge,messagesKey,lastUnread=-1,forecast,evening;
+    APPS.forEach((name,i)=>{
+      const key=button(grid,null,name,()=>open(name),'phone-tile');
+      key.setAttribute('aria-keyshortcuts',String(i+1));
+      symbol(part(key,'i',''),symbols[i]);part(key,'span','',name);
+      if(name==='Messages'){messagesKey=key;badge=part(key,'b','phone-count');}
     });
-    box(ctx,90,680,180,4,'#ffffffaa',3);
+    return {update(){
+      text(time,statusTime.textContent);
+      if(forecast!==scene.weatherIndex||evening!==scene.evening){
+        forecast=scene.weatherIndex;evening=scene.evening;
+        const day=forecasts[forecast];
+        text(weather,`London · ${day.label}`);symbol(weather,evening&&!day.wet?'moon':day.icon);
+        if(!wallpaper)phone.wallpaperDirty=true;
+      }
+      const unread=scene.tuesday?.unread||0;
+      if(lastUnread!==unread){
+        lastUnread=unread;hide(badge,!unread);text(badge,String(unread));
+        label(messagesKey,unread?`Messages · ${unread} unread`:'Messages');
+      }
+    }};
   }
+
   function camera(){
-    ctx.fillStyle='#05090e';ctx.fillRect(0,0,W,H);
-    crop(ctx,phone.view,0,124,W,526);
-    if(grid){ctx.strokeStyle='#ffffff88';ctx.lineWidth=1;for(let i=1;i<3;i++){ctx.beginPath();ctx.moveTo(i*120,124);ctx.lineTo(i*120,650);ctx.moveTo(0,124+i*526/3);ctx.lineTo(360,124+i*526/3);ctx.stroke();}}
-    if(focus){ctx.strokeStyle='#f8dca0';ctx.lineWidth=3;ctx.strokeRect(focus.x-25,focus.y-25,50,50);}
-    if(flash>0){ctx.fillStyle=`rgba(255,255,255,${flash})`;ctx.fillRect(0,124,W,526);}
-    regions.push({x:0,y:124,w:W,h:526,action:(x,y)=>{focus={x,y};phone.dirty=true;}});
-    text(ctx,'CAMERA',22,83,18);button(grid?'GRID ON':'GRID',235,61,103,44,()=>{grid=!grid;phone.dirty=true;});
-    FILTERS.forEach((name,i)=>{const x=8+i*70;button(name,x,655,68,35,()=>{filter=i;phone.dirty=true;},i===filter?'#af745e':'#27394b',12);});
-    [0.5,1,2].forEach((value,i)=>button(`${value}×`,69+i*76,704,64,51,()=>{lens=value;phone.setZoom(value);phone.dirty=true;},lens===value?'#9d5a48':'#203a4e',18));
-    button('●',282,700,58,58,()=>phone.shutter(FILTERS[filter]),'#e9e9df',43);
+    const header=title('Camera');
+    const grid=button(header,'grid-3x3','Viewfinder grid',()=>{prefs.grid=!prefs.grid;sync();});
+    const view=part(panel,'div','phone-finder');
+    view.append(phone.view);phone.view.hidden=true;
+    const failure=part(view,'span','phone-empty','Preview unavailable');failure.hidden=true;
+    const focus=button(view,null,'Focus viewfinder',e=>{
+      const r=view.getBoundingClientRect();
+      const x=e.detail?e.clientX-r.left:r.width/2,y=e.detail?e.clientY-r.top:r.height/2;
+      reticle.style.left=Math.max(16,Math.min(r.width-16,x))+'px';
+      reticle.style.top=Math.max(16,Math.min(r.height-16,y))+'px';reticle.hidden=false;
+    },'phone-focus');
+    const reticle=part(focus,'i','');symbol(reticle,'focus');reticle.hidden=true;
+    const controls=part(panel,'div','phone-camera-keys');
+    const filters=part(controls,'div','phone-filters');
+    button(filters,'chevron-left','Previous filter',()=>changeFilter(-1));
+    const look=part(filters,'strong','');
+    button(filters,'chevron-right','Next filter',()=>changeFilter(1));
+    const lens=button(controls,null,'Change lens',()=>changeLens(1),'phone-lens');
+    const take=button(controls,'aperture','Take photo',shoot,'phone-shutter');
+    button(controls,'images','Open Photos',()=>open('Photos'));
+    let previewTime=Infinity;
+    function sync(){
+      phone.setZoom(prefs.lens);pressed(grid,prefs.grid);view.classList.toggle('grid',prefs.grid);
+      text(look,FILTERS[prefs.filter]);text(lens,`${prefs.lens}×`);label(lens,`Lens ${prefs.lens}× · change lens`);
+      previewTime=Infinity;
+    }
+    function changeLens(d){prefs.lens=lenses[cycle(lenses.indexOf(prefs.lens),d,lenses.length)];sync();}
+    function changeFilter(d){prefs.filter=cycle(prefs.filter,d,FILTERS.length);sync();}
+    function shoot(){phone.shutter(FILTERS[prefs.filter]);}
+    sync();
+    return {changeLens,changeFilter,shoot,
+      flash(){
+        if(!scene.reducedMotion.matches)view.animate?.([{opacity:.18},{opacity:1}],{duration:230});
+        notify('Saving photo…',5);
+      },
+      preview(ok){hide(phone.view,!ok);hide(failure,ok);},
+      update(dt){
+        if(take.disabled!==phone.shotPending)take.disabled=phone.shotPending;
+        previewTime+=dt;
+        if(previewTime>=(phone.game.quality.profile.mobile?.18:.14)){previewTime=0;phone.requestView();}
+      }
+    };
+  }
+  function photoImage(parent,item,small){
+    const img=part(parent,'img','');img.alt=item.place||'London';img.draggable=false;
+    if(small)img.loading='lazy';
+    const url=roll.urlFor(item,small);
+    img.onerror=()=>{img.remove();symbol(parent,'image-off');};
+    if(url)img.src=url;else img.onerror();
   }
   function photos(){
-    title('Photos');const all=phone.roll.photos;
-    if(photoId!=null){const item=photo();if(!item){photoId=null;return;}
-      crop(ctx,image(item),12,145,336,424);
-      box(ctx,12,578,336,74,palette.pane);text(ctx,item.place||'London',22,600,17);text(ctx,`${item.date} · ${item.filter}`,22,630,14,palette.muted);
-      button('Wallpaper',18,675,155,60,()=>{wallpaperId=item.id;try{localStorage.setItem('ldn19.phone.wallpaper',item.id);}catch{}phone.dirty=true;});
-      button('Delete',185,675,155,60,()=>{phone.roll.remove(item.id);if(wallpaperId===item.id){wallpaperId=null;try{localStorage.removeItem('ldn19.phone.wallpaper');}catch{}}images.delete(`${item.id}:false`);images.delete(`${item.id}:true`);photoId=null;phone.dirty=true;},'#723b43');return;
+    const item=roll.photos.find(p=>p.id===photoId);
+    title('Photos');
+    if(item){
+      const detail=part(panel,'div','phone-photo');photoImage(detail,item,false);
+      const info=part(panel,'div','phone-meta');
+      part(info,'strong','',item.place||'London');part(info,'span','',`${item.date} · ${item.filter}`);
+      const actions=part(panel,'div','phone-actions');
+      const wall=button(actions,'wallpaper','Set wallpaper',()=>{
+        wallpaperId=item.id;loadWallpaper();pressed(wall,true);
+        notify(save(wallpaperKey,item.id)&&roll.persistent?'Wallpaper set':'Wallpaper for this visit');
+      });
+      pressed(wall,item.id===wallpaperId);part(wall,'span','','Wallpaper');
+      const remove=button(actions,'trash-2','Delete photo',async()=>{
+        const saved=roll.persistent;
+        const done=roll.remove(item.id);rollChanged();
+        await done;
+        if(phone.visible)notify(saved&&!roll.persistent?'Removed for this visit only':'Photo deleted');
+      },'phone-delete');
+      part(remove,'span','','Delete');return;
     }
-    if(!all.length){text(ctx,'No photos yet',180,354,25,palette.white,'center');text(ctx,'Open Camera to capture London.',180,393,16,palette.muted,'center');return;}
-    all.slice().reverse().forEach((item,i)=>{const x=16+(i%3)*112,y=128+Math.floor(i/3)*78;
-      if(y>H-76)return;
-      box(ctx,x,y,104,72,palette.pane,8);crop(ctx,image(item,true),x,y,104,72);
-      regions.push({x,y,w:104,h:72,action:()=>{photoId=item.id;phone.dirty=true;}});
-    });
+    if(!roll.photos.length){
+      part(panel,'p','phone-empty','No photos yet. Capture London with Camera.');
+      button(panel,'camera','Open Camera',()=>open('Camera'));return;
+    }
+    const grid=part(panel,'div','phone-scroll phone-photos');
+    for(let i=roll.photos.length-1;i>=0;i--){
+      const photo=roll.photos[i];
+      const key=button(grid,null,`${photo.place} · ${photo.date}`,()=>{photoScroll=grid.scrollTop;open('Photos',photo.id);});
+      photoImage(key,photo,true);
+    }
+    grid.scrollTop=photoScroll;
   }
+
   function maps(){
-    title('Maps');const map=phone.scene.localMap;
-    text(ctx,map.zone==='river'?'THAMES WALK':map.zone==='estate'||map.zone==='mall'?'CANARY WHARF':map.zone?'MARYLEBONE':'WEMBLEY PARK',20,123,17,palette.gold);
-    box(ctx,16,145,328,218,palette.pane);
-    if(phone.map.canvas.width)ctx.drawImage(phone.map.canvas,16,145,328,218);
-    text(ctx,'NEAR YOU · TAP TO PLOT A ROUTE',20,397,15,palette.muted);
-    const pos=map.player;
-    const closest=[...map.destinations].sort((a,b)=>Math.hypot(a.x-pos.x,a.s-pos.s)-Math.hypot(b.x-pos.x,b.s-pos.s)).slice(0,4);
-    closest.forEach((item,i)=>{const y=418+i*63;const distance=Math.round(Math.hypot(item.x-pos.x,item.s-pos.s));
-      button(`${item.name.slice(0,25)}  ·  ${distance}m`,16,y,328,55,()=>{map.selectDestination(item.id);phone.dirty=true;},map.destination?.id===item.id?'#365d65':palette.pane,14);
-    });
-    button('Open full map',16,689,328,56,()=>{phone.hide();phone.scene.setMapOpen(true);});
+    const local=scene.localMap;
+    title('Maps');
+    const list=part(panel,'div','phone-scroll');
+    const area=part(list,'strong','phone-kicker');
+    const map=part(list,'div','phone-map');
+    if(!mini)mini=new Minimap(map,scene.walls);else map.append(mini.canvas);
+    const rows=part(list,'div','phone-places');
+    const full=button(panel,'map','Open full map',()=>scene.setMapOpen(true),'phone-full-map');
+    part(full,'span','','Full map');
+    let data,entries,elapsed=Infinity,x,s,target;
+    function places(){
+      data=local.mapData;
+      mini.district(data.zone,data.streets,data.water,data.stops);
+      text(area,local.zone==='river'?'Thames Walk':local.zone==='estate'||local.zone==='mall'?'Canary Wharf':local.zone?'Marylebone':'Wembley Park');
+      rows.replaceChildren();
+      const distance=item=>Math.hypot(item.x-local.player.x,item.s-local.player.s);
+      entries=[...local.destinations].sort((a,b)=>distance(a)-distance(b)).map(item=>{
+        const key=button(rows,'map-pin',item.name,()=>{prefs.plot(local,item.id);sync();});
+        part(key,'span','',item.name);
+        return {key,item,metres:part(key,'small','')};
+      });
+      sync();
+    }
+    function sync(){
+      target=local.destination;x=local.player.x;s=local.player.s;
+      for(const {item,key,metres} of entries){
+        pressed(key,target===item);text(metres,Math.round(Math.hypot(item.x-x,item.s-s))+' m');
+      }
+    }
+    return {update(dt){
+      elapsed+=dt;if(elapsed<.18)return;elapsed=0;
+      if(data!==local.mapData)places();
+      else if(target!==local.destination||Math.abs(x-local.player.x)+Math.abs(s-local.player.s)>.6)sync();
+      mini.update(local.player,local.route,null);
+    }};
   }
   function radio(){
-    title('Radio');const current=radioPhoneActive()?radioStation():null;
-    box(ctx,16,126,328,118,palette.pane);text(ctx,current?.label||'Radio is off',180,176,20,palette.white,'center');
-    button(current?'Pause':'Play',35,259,290,52,()=>{phone.toggleRadio();phone.dirty=true;});
-    RADIO_STATIONS.forEach((station,i)=>{const y=328+i*39;if(y>H-45)return;
-      button(station.label,15,y,330,35,()=>{phone.tuneRadio(station.id);phone.dirty=true;},current?.id===station.id?'#3b6170':palette.pane,15);
+    title('Radio');
+    const playing=button(panel,'play','Play phone radio',toggle,'phone-playing');
+    const name=part(playing,'span','');
+    const list=part(panel,'div','phone-scroll');
+    const keys=RADIO_STATIONS.map(station=>{
+      const key=button(list,'radio',station.label,()=>tune(station));
+      part(key,'span','',station.label);return key;
     });
+    function sync(){
+      const current=radioStation('phone'),on=radioPhoneActive();
+      pressed(playing,on);symbol(playing,on?'pause':'play');
+      text(name,current.label);label(playing,(on?'Pause ':'Play ')+current.label);
+      keys.forEach((key,i)=>{
+        const selected=RADIO_STATIONS[i]===current;
+        pressed(key,selected);symbol(key,selected&&on?'audio-lines':'radio');
+      });
+    }
+    function tune(station){radioPhoneStation(station.id);sync();}
+    function toggle(){radioPhone(!radioPhoneActive());sync();}
+    sync();
+    return {toggle,next(){tune(RADIO_STATIONS[cycle(RADIO_STATIONS.indexOf(radioStation('phone')),1,keys.length)]);}};
   }
   function messages(){
-    title('Messages');const thread=phone.scene.tuesday?.messages;
-    if(!thread?.length){text(ctx,'Nothing yet',180,323,25,palette.white,'center');text(ctx,'Start an ordinary Tuesday',180,363,17,palette.muted,'center');text(ctx,'in World settings.',180,394,17,palette.muted,'center');return;}
-    text(ctx,'COURSE GROUP · TUESDAY',20,125,14,palette.gold);
-    const pages=Math.ceil(thread.length/7);messagePage=Math.min(messagePage,pages-1);
-    thread.slice(messagePage*7,(messagePage+1)*7).forEach((entry,i)=>{const y=153+i*74;box(ctx,16,y,328,68,entry.personal?'#4c4658':palette.pane,13);
-      text(ctx,`${entry.at} · ${entry.sender}`,25,y+17,13,palette.gold);
-      const body=entry.body||'A personal memory';text(ctx,body.slice(0,38),25,y+42,15);
-    });
-    if(pages>1){
-      button('‹ Earlier',17,688,153,49,()=>{messagePage=Math.max(0,messagePage-1);phone.dirty=true;});
-      button('Later ›',190,688,153,49,()=>{messagePage=Math.min(pages-1,messagePage+1);phone.dirty=true;});
-    }
+    const day=scene.tuesday;
+    title('Messages');
+    const thread=part(panel,'div','phone-scroll phone-thread');thread.tabIndex=0;
+    let count=-1;
+    return {update(){
+      if(count===day.messageCount)return;
+      count=day.messageCount;thread.replaceChildren();
+      if(!count){
+        part(thread,'p','phone-empty',day.active?'No messages yet.':'Start an ordinary Tuesday in World settings.');return;
+      }
+      part(thread,'strong','phone-kicker','Tuesday · Course group');
+      for(const entry of day.messages){
+        const bubble=part(thread,'article',entry.personal?'memory':'');
+        part(bubble,'small','',`${entry.at} · ${entry.sender}`);
+        if(entry.body)part(bubble,'p','',entry.body);
+        if(entry.photo){const img=part(bubble,'img','');img.src=entry.photo;img.alt='Personal memory';}
+      }
+      thread.scrollTop=thread.scrollHeight;day.markRead();
+    }};
+  }
+
+  function endGesture(){
+    if(!gesture)return;
+    const {board,id}=gesture;gesture=null;
+    if(board.hasPointerCapture(id))board.releasePointerCapture(id);
   }
   function snakeScreen(){
-    title('Snake');text(ctx,`SCORE ${snake.score}    BEST ${best}`,22,123,18,palette.gold);
-    const cell=12,ox=54,oy=151;
-    box(ctx,ox-8,oy-8,21*cell+16,27*cell+16,'#152c31',8);
-    ctx.fillStyle='#1f3839';ctx.fillRect(ox,oy,21*cell,27*cell);
-    ctx.fillStyle='#e7ae6f';if(snake.fruit)ctx.fillRect(ox+snake.fruit.x*cell+2,oy+snake.fruit.y*cell+2,cell-4,cell-4);
-    ctx.fillStyle='#83d2a3';snake.body.forEach(part=>ctx.fillRect(ox+part.x*cell+1,oy+part.y*cell+1,cell-2,cell-2));
-    if(snake.over){box(ctx,83,299,195,70,'#0a1a25ee');text(ctx,'GAME OVER',180,334,23,palette.white,'center');}
-    button(snake.over?'Restart':snake.paused?'Resume':'Pause',104,500,152,45,()=>{
-      snake=snake.over?snakeStart():{...snake,paused:!snake.paused};snakeTime=0;phone.dirty=true;
-    });
-    for(const [label,x,y,dir] of [['↑',148,559,'up'],['←',82,620,'left'],['↓',148,620,'down'],['→',214,620,'right']])button(label,x,y,63,54,()=>turn(dir),palette.pane,28);
-    text(ctx,'Swipe or use arrow keys',180,715,16,palette.muted,'center');
+    snake??=snakeStart();
+    const header=title('Snake');
+    const control=button(header,'pause','Pause Snake',toggle);
+    const score=part(panel,'div','phone-score');
+    const play=part(panel,'div','phone-play');
+    const board=part(play,'canvas','phone-board');board.width=252;board.height=324;
+    const ctx=board.getContext('2d',{alpha:false});
+    const banner=part(play,'strong','phone-over');
+    const pad=part(panel,'div','phone-dpad');
+    for(const dir of ['left','up','down','right'])button(pad,'arrow-'+dir,`Turn ${dir}`,()=>turn(dir));
+    function draw(){
+      const state=snake.over?'Game over':snake.paused?'Paused':'';
+      text(score,`Score ${snake.score}     Best ${best}`);text(banner,state);hide(banner,!state);
+      const icon=snake.over?'rotate-ccw':snake.paused?'play':'pause';
+      if(control.dataset.icon!==icon){
+        control.dataset.icon=icon;symbol(control,icon);
+        label(control,control.title=snake.over?'Restart Snake':snake.paused?'Resume Snake':'Pause Snake');
+      }
+      ctx.fillStyle='#132e32';ctx.fillRect(0,0,252,324);
+      ctx.fillStyle='#ffc776';if(snake.fruit)ctx.fillRect(snake.fruit.x*12+1,snake.fruit.y*12+1,10,10);
+      snake.body.forEach((p,i)=>{ctx.fillStyle=i?'#80d3ad':'#f1fff0';ctx.fillRect(p.x*12+1,p.y*12+1,10,10);});
+    }
+    function turn(dir){snake=snakeTurn(snake,dir);}
+    function toggle(){snake=snake.over?snakeStart():{...snake,paused:!snake.paused};snakeTime=0;draw();}
+    board.onpointerdown=e=>{
+      if(gesture||e.button!==0)return;
+      gesture={board,id:e.pointerId,x:e.clientX,y:e.clientY};
+      board.setPointerCapture(e.pointerId);
+    };
+    board.onpointerup=e=>{
+      if(gesture?.id!==e.pointerId)return;
+      const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;endGesture();
+      if(Math.hypot(dx,dy)>12)turn(Math.abs(dx)>Math.abs(dy)?dx>0?'right':'left':dy>0?'down':'up');
+    };
+    board.onpointercancel=board.onlostpointercapture=e=>{if(gesture?.id===e.pointerId)endGesture();};
+    draw();
+    return {toggle,turn,update(dt){
+      if(snake.over||snake.paused)return;
+      snakeTime+=dt;if(snakeTime<snakeInterval(snake.score))return;
+      snakeTime-=snakeInterval(snake.score);snake=snakeStep(snake);
+      if(snake.score>best){best=snake.score;save(bestKey,best);}
+      draw();
+    }};
   }
-  function turn(direction){snake=snakeTurn(snake,direction);phone.dirty=true;}
-  function paint(){
-    regions=[];ctx.fillStyle=palette.bg;ctx.fillRect(0,0,W,H);
-    switch(phone.app){case 'Home':paintHome();break;case 'Camera':camera();break;case 'Photos':photos();break;case 'Maps':maps();break;case 'Radio':radio();break;case 'Messages':messages();break;case 'Snake':snakeScreen();break;}
-    box(ctx,0,0,W,38,'#061424bb',0);text(ctx,clockLabel(phone.seconds).split(' · ')[1],18,19,16);text(ctx,'▰  ●●●',338,19,15,palette.white,'right');
-    if(phone.app!=='Home')button('⌂',134,751,92,25,home,'#ffffff30',22);
-    if(showFocus && regions.length){selected=Math.min(selected,regions.length-1);const r=regions[selected];ctx.strokeStyle='#ffdc96';ctx.lineWidth=3;ctx.strokeRect(r.x+2,r.y+2,r.w-4,r.h-4);}
-    ctx.fillStyle='#ffffff';ctx.fillRect(139,775,82,3);phone.texture.needsUpdate=true;phone.dirty=false;
-  }
-  function tap(x,y){const region=hitRegion(regions,x,y);if(!region)return false;showFocus=false;region.action(x,y);phone.click();return true;}
-  function key(event){const code=event.code;
-    if(code==='Escape'||code==='Backspace'){back();return true;}
-    if(phone.app==='Home'&&/^Digit[1-6]$/.test(code)){open(APPS[Number(code.slice(-1))-1]);return true;}
+
+  function key(event){
+    const {code,target,repeat}=event;
+    if(event.altKey||event.metaKey||event.ctrlKey)return false;
+    if(code==='Escape'||code==='Backspace'){if(!repeat)back();return true;}
+    if(/^Digit[1-6]$/.test(code)){if(!repeat)open(APPS[Number(code.slice(-1))-1]);return true;}
+    const focused=target?.closest?.('button');
+    if(focused&&!glass.contains(focused)&&(code==='Enter'||code==='Space'))return false;
+    if(code==='KeyT'&&phone.app==='Radio'){if(!repeat)active.next();return true;}
+    if(code==='KeyT'&&radioPhoneActive()){
+      if(!repeat){
+        const station=RADIO_STATIONS[cycle(RADIO_STATIONS.indexOf(radioStation('phone')),1,RADIO_STATIONS.length)];
+        radioPhoneStation(station.id);notify(station.label);
+      }
+      return true;
+    }
+    if(code==='Space'||code==='Enter'){
+      if(repeat)return true;
+      if(focused&&(code==='Enter'||focused.matches(':focus-visible')))focused.click();
+      else if(phone.app==='Camera')active.shoot();
+      else if(phone.app==='Snake'||phone.app==='Radio')active.toggle();
+      else (focused||panel.querySelector('button:not(.phone-home-key)')||panel.querySelector('button'))?.click();
+      return true;
+    }
+    const dir=directions[code];if(!dir)return false;
+    if(phone.app==='Snake'){if(!repeat)active.turn(dir);return true;}
+    const vertical=dir==='up'||dir==='down',step=dir==='left'||dir==='up'?-1:1;
     if(phone.app==='Camera'){
-      if(code==='Space'||code==='Enter'){phone.shutter(FILTERS[filter]);return true;}
-      if(code==='ArrowLeft'||code==='ArrowRight'){lens=[.5,1,2][Math.max(0,Math.min(2,[.5,1,2].indexOf(lens)+(code==='ArrowRight'?1:-1)))];phone.setZoom(lens);phone.dirty=true;return true;}
-      if(code==='ArrowUp'||code==='ArrowDown'){filter=(filter+(code==='ArrowDown'?1:4))%5;phone.dirty=true;return true;}
+      if(vertical)active.changeFilter(step);else active.changeLens(step);
+    }else if(phone.app==='Messages')panel.querySelector('.phone-scroll').scrollBy(0,step*90);
+    else{
+      const keys=[...panel.querySelectorAll('button:not([disabled])')];
+      const index=keys.indexOf(focused),cols=vertical&&(phone.app==='Home'||(phone.app==='Photos'&&!photoId))?3:1;
+      const next=keys[index<0?(phone.app==='Home'?0:Math.min(1,keys.length-1)):cycle(index,step*cols,keys.length)];
+      next?.focus({preventScroll:true});next?.scrollIntoView({block:'nearest'});
     }
-    if(phone.app==='Snake'){
-      const direction={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'}[code];
-      if(direction){turn(direction);return true;}
-      if(code==='Space'||code==='Enter'){snake=snake.over?snakeStart():{...snake,paused:!snake.paused};phone.dirty=true;return true;}
-    }
-    if(phone.app==='Radio'&&code==='Space'){phone.toggleRadio();phone.dirty=true;return true;}
-    if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(code)){
-      selected=(selected+(code==='ArrowUp'||code==='ArrowLeft'?-1:1)+regions.length)%Math.max(1,regions.length);
-      showFocus=true;phone.dirty=true;return true;
-    }
-    if(code==='Enter'||code==='Space'){
-      const target=regions[selected];if(!target)return false;
-      target.action(target.x+target.w/2,target.y+target.h/2);phone.click();phone.dirty=true;return true;
-    }
-    return false;
+    return true;
   }
   function update(dt){
-    elapsed+=dt;
-    if(phone.app==='Snake'&&!snake.over&&!snake.paused){snakeTime+=dt;if(snakeTime>=snakeInterval(snake.score)){
-      snakeTime=0;snake=snakeStep(snake);if(snake.score>best){best=snake.score;try{localStorage.setItem('ldn19.snake.best',String(best));}catch{}}phone.dirty=true;
-    }}
-    if(phone.app==='Camera'&&elapsed-lastView>=.1){lastView=elapsed;phone.requestView();}
-    if(phone.app!==lastApp||clockLabel(phone.seconds)!==lastClock){lastApp=phone.app;lastClock=clockLabel(phone.seconds);phone.dirty=true;}
-    if(phone.app==='Messages'&&phone.scene.tuesday?.messages.length!==lastMessageCount){lastMessageCount=phone.scene.tuesday?.messages.length;phone.dirty=true;}
-    if(phone.dirty)paint();
-    if(flash>0){flash=Math.max(0,flash-dt*4);phone.dirty=true;}
+    const now=Math.floor(phone.seconds/60);
+    if(now!==minute){minute=now;clock=clockLabel(phone.seconds).split(' · ')[1];}
+    const current=scene.tuesday?.time||clock;
+    text(statusTime,current);
+    if(noticeTime>0){noticeTime-=dt;if(noticeTime<=0)hide(toast,true);}
+    active?.update?.(dt);
   }
-  function swipe(dx,dy){
-    if(phone.app==='Snake'&&Math.hypot(dx,dy)>25)turn(Math.abs(dx)>Math.abs(dy)?dx>0?'right':'left':dy>0?'down':'up');
-    if(phone.app==='Messages'&&Math.abs(dy)>35){messagePage=Math.max(0,messagePage+(dy<0?1:-1));phone.dirty=true;}
-  }
-  return {update,tap,key,back,swipe,home,open,flash(){flash=.85;phone.dirty=true;},get filter(){return FILTERS[filter]},dispose(){images.clear();}};
+  return {update,key,back,home,open,reset,notify,rollChanged,
+    flash(){active?.flash?.();},preview(ok){active?.preview?.(ok);},
+    get filter(){return FILTERS[prefs.filter];},get wallpaper(){return wallpaper?.image;},
+    dispose(){endGesture();wallpaper=null;mini=null;}
+  };
 }

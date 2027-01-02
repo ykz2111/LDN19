@@ -139,7 +139,7 @@ export class Tube {
     });
 
     on(window, 'keydown', e => {
-      if (p.teleport?.isOpen || p.localMap?.isOpen || p.sleeping) return;
+      if (e.defaultPrevented || p.teleport?.isOpen || p.localMap?.isOpen || p.sleeping) return;
       if (this.loungeOpen) {
         if (e.code === 'Escape' || e.code === 'KeyK') {
           e.preventDefault();
@@ -910,6 +910,7 @@ export class Tube {
   }
 
   act(i) {
+    this.p.phone?.hide();
     const p = this.p;
     if (this.actions[i]?.hidden || p.done) return;
     if (p.interiors?.active && !(this.mode === 'street' && i === 0 && p.interiors.activeId === 'greenwich')) return;

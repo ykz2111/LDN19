@@ -198,7 +198,7 @@ export function television(camera,signal){
   else{playing=false;finished=true;syncControls();syncCaption();}
  });
  const onKeyDown=event=>{
-  if(!active||event.repeat||event.metaKey||event.ctrlKey)return;
+  if(event.defaultPrevented||!active||event.repeat||event.metaKey||event.ctrlKey)return;
   if(event.target?.closest?.('button')&&(event.code==='Space'||event.code==='Enter'))return;
   if(event.code==='BracketLeft')changeChannel(-1);
   else if(event.code==='BracketRight')changeChannel(1);

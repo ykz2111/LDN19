@@ -28,13 +28,25 @@ export class AdaptiveQuality {
     this.name=preferences.includes(name)?name:'auto';
     this.profile=qualityProfile(this.mobile,this.name);
     this.scale=this.profile.startScale;
+    this.resetSamples();
+  }
+  resetSamples() {
     this.frames=this.seconds=this.calm=this.slow=0;
+    this.hitch=false;
   }
   sample(dt) {
-    if (!(dt>0) || dt>.25) return false;
+    // Use real frame intervals, not the simulation's clamped delta. Discard
+    // one-off stalls but recognise consecutive very slow frames as load.
+    if (!(dt>0) || dt>.25) { this.resetSamples(); return false; }
+    if (dt>.08 && !this.hitch) {
+      this.resetSamples();
+      this.hitch=true;
+      return false;
+    }
+    this.hitch=dt>.08;
     this.seconds+=dt;
-    if (++this.frames<45) return false;
-    const mean=this.seconds/this.frames;
+    if (++this.frames<45 && this.seconds<1.5) return false;
+    const duration=this.seconds, mean=duration/this.frames;
     this.frames=this.seconds=0;
     let {minScale,maxScale,level}=this.profile;
     const before=this.scale;
@@ -46,7 +58,9 @@ export class AdaptiveQuality {
       else level=Math.min(4,level+1);
     } else if (mean<(this.mobile?.030:.0173)) {
       this.slow=0;
-      if (++this.calm<3) return false;
+      // Measure headroom in seconds; a 120 Hz device must not climb twice as fast.
+      this.calm+=duration;
+      if (this.calm<4.5) return false;
       this.calm=0;
       if (level>0) level--;
       else this.scale=Math.min(maxScale,before+.05);

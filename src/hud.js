@@ -116,7 +116,7 @@ export function routeReadout() {
       : (areaName.includes('WESTMINSTER') || areaName.includes('MARYLEBONE')) ? 'marylebone'
       : areaName.includes('WEMBLEY') ? 'wembley'
       : '';
-    if (bar.dataset.theme !== theme) {
+    if ((bar.dataset.theme || '') !== theme) {
       if (theme) bar.dataset.theme = theme;
       else delete bar.dataset.theme;
     }

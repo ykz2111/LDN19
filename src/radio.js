@@ -34,27 +34,30 @@ export const RADIO_STATIONS = [
 const byId = new Map(RADIO_STATIONS.map(s => [s.id, s]));
 const defaults = {
   common: 'ldn19', felda: 'ldn19', scape: 'ldn19', raffles: 'raffles',
-  boxpark: 'boxpark', market: 'market', station: 'travel', outlet: 'outlet', novotel: 'chill', phone: 'ldn19',
+  boxpark: 'boxpark', market: 'market', station: 'travel', outlet: 'outlet', novotel: 'chill',
 };
-let phoneActive = false;
-
+// The handset borrows the output, never the room's tuner or speaker.
+let phoneActive = false, phoneStation = RADIO_STATIONS[0];
 export function radioPhoneActive() { return phoneActive; }
-
 export function radioPhone(active) {
+  if (phoneActive === !!active) return phoneActive;
   phoneActive = !!active;
-  if (phoneActive) speaker = null;
-  radioPlayback(baseRequested, baseLocation);
-  if (phoneActive) radioUnlock();
+  if (phoneActive) soundUnlock();
+  if (radioStation()) void tune();
+  else stopSession(.08);
   return phoneActive;
 }
-
+export function radioPhoneReset() {
+  radioPhone(false);
+  phoneStation = RADIO_STATIONS[0];
+}
 export function radioPhoneStation(id) {
-  if (!byId.has(id)) return false;
-  selection.set('phone', id);
+  const station = byId.get(id);
+  if (!station) return false;
+  if (phoneActive && phoneStation === station) return true;
+  phoneStation = station;
   phoneActive = true;
-  speaker = null;
-  radioPlayback(baseRequested, baseLocation);
-  radioUnlock();
+  soundUnlock();
   void tune(true);
   return true;
 }
@@ -72,9 +75,9 @@ export function radioContext({ roomId = null, spec = null, inCourtyard = false,
 const selection = new Map();
 const tails = new Set();
 const SWEEP = .6;
-let requested = null, location = null, baseRequested = null, baseLocation = null, session = null, speaker = null;
+let requested = null, location = null, session = null, speaker = null;
 
-export function radioSpeaker(position) { speaker = phoneActive ? null : position || null; }
+export function radioSpeaker(position) { speaker = position || null; }
 
 function stopSession(fade) {
   const old = session;
@@ -101,10 +104,12 @@ function track(run, voice) {
 async function tune(sweep = false) {
   const selected = radioStation();
   const graph = selected && soundGraph();
-  if (!graph || session?.station === selected) return;
-  stopSession(.22);
+  const source = phoneActive ? 'phone' : location;
+  if (!graph || (session?.station === selected && session.source === source)) return;
+  stopSession(.08);
   const run = session = {
-    station: selected, graph, order: scheduleFor(selected), buffers: new Map(),
+    station: selected, source, speaker: phoneActive ? null : speaker,
+    graph, order: scheduleFor(selected), buffers: new Map(),
     voices: new Set(), index: 0, next: Infinity,
   };
   const loading = Promise.all([...new Set(run.order)].map(async url => {
@@ -118,7 +123,7 @@ async function tune(sweep = false) {
     if (seconds > 0) {
       track(run, graph.playBuffer(buffer, {
         bus: 'radio', volume: .52, duration: seconds, playbackRate: seconds / SWEEP, fadeIn: .025, fadeOut: .08,
-        position: speaker, lowpass: speaker ? 4200 : 0,
+        position: run.speaker, lowpass: run.speaker ? 4200 : 0,
       }));
       after = graph.audio.currentTime + SWEEP;
     }
@@ -143,7 +148,7 @@ export function radioUpdate() {
   const overlap = Math.min(buffer.duration / 4, isMusic ? .42 : .12, nextIsMusic ? .4 : .12);
   const at = Math.max(now, run.next);
   track(run, run.graph.playBuffer(buffer, {
-    bus: 'radio', volume: isMusic ? .46 : .66, at, position: speaker, lowpass: speaker ? 4800 : 0,
+    bus: 'radio', volume: isMusic ? .46 : .66, at, position: run.speaker, lowpass: run.speaker ? 4800 : 0,
     fadeIn: isMusic ? .4 : .12, fadeOut: overlap,
   }));
   run.index++;
@@ -155,41 +160,40 @@ export function radioUnlock() {
 }
 
 export function radioPlayback(context, key = context) {
-  baseRequested = context || null;
-  baseLocation = key || null;
-  const next = phoneActive ? 'phone' : baseRequested;
-  const nextKey = phoneActive ? 'phone' : baseLocation;
-  if (next === requested && nextKey === location) return;
-  requested = next;
-  location = nextKey;
+  if (context === requested && key === location) return;
+  requested = context || null;
+  location = key || null;
+  if (phoneActive) return;
   if (requested) void tune();
   else stopSession(.35);
 }
 
 export function radioCycle() {
-  const current = radioStation();
+  const current = radioStation(requested);
   if (!current) return null;
   const next = RADIO_STATIONS[(RADIO_STATIONS.indexOf(current) + 1) % RADIO_STATIONS.length];
   selection.set(location, next.id);
-  if (soundUnlock()) void tune(true);
+  if (!phoneActive && soundUnlock()) void tune(true);
   return next;
 }
 
-export function radioStation(context = requested) {
+export function radioStation(context = phoneActive ? 'phone' : requested) {
+  if (context === 'phone') return phoneStation;
   if (!context) return null;
   const key = context === requested ? location : context;
   return byId.get(selection.get(key) || defaults[context]) || null;
 }
 
 export function radioCurrentStation() { return session?.station ?? null; }
-export function radioStationLabel(context = requested) { return radioStation(context)?.label ?? ''; }
+export function radioStationLabel(context) { return radioStation(context)?.label ?? ''; }
 export function radioContextForStation(id) { return Object.keys(defaults).find(key => defaults[key] === id) ?? null; }
 
 export function radioDispose() {
   stopSession(0);
   for (const voice of tails) voice.stop(0);
   tails.clear();
-  requested = location = baseRequested = baseLocation = speaker = null;
+  requested = location = speaker = null;
   phoneActive = false;
+  phoneStation = RADIO_STATIONS[0];
   selection.clear();
 }

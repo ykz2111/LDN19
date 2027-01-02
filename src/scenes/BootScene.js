@@ -106,11 +106,11 @@ export class BootScene extends Scene {
   on(window,'keydown',e=>{
    soundUnlock();
    if(this.sleeping){e.preventDefault();return}
-   if(e.code==='KeyH'&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!this.paused&&!e.target?.isContentEditable&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName||'')){e.preventDefault();if(!e.repeat)this.phone?.toggle();return;}
-   if(this.phone?.visible){
-    if(e.repeat&&(e.code==='Space'||e.code==='Enter')){e.preventDefault();return;}
-    if(this.phone.key(e)){e.preventDefault();return;}
+   if(e.defaultPrevented||e.target?.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName||''))return;
+   if(e.code==='KeyH'&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&this.phone?.available){
+    e.preventDefault();if(!e.repeat)this.phone.toggle();return;
    }
+   if(this.phone?.visible && this.phone.key(e)){e.preventDefault();return;}
    if((e.code==='Enter'||e.code==='Space')&&e.target instanceof HTMLButtonElement){
     if(e.repeat)e.preventDefault();
     return;
@@ -131,7 +131,7 @@ export class BootScene extends Scene {
     return;
    }
    if(this.tube?.loungeOpen)return;
-   if(e.code==='KeyT'&&(this._radioContext||radioPhoneActive())){e.preventDefault();if(!e.repeat)this.cycleRadio();return}
+   if(e.code==='KeyT'&&this._radioContext){e.preventDefault();if(!e.repeat)this.cycleRadio();return}
    if(e.code==='Escape' && this.interiors?.active?.spec.suite) {
     e.preventDefault();
     if(!e.repeat) this.leaveAccommodationRoom();
@@ -178,10 +178,10 @@ export class BootScene extends Scene {
   on(window,'keyup',e=>this.keys.delete(e.code));on(window,'blur',()=>this.release());
    on(document,'visibilitychange',()=>{if(document.hidden){this.release();this.npcChatter?.stop();this.radioToast?.hide();}});
   const canvas=this.game.renderer.domElement;
-  on(canvas,'pointerdown',e=>{soundUnlock();if(this.phone?.pointerDown(e)||this.look!=null||this.done)return;canvas.setPointerCapture(e.pointerId);this.look=e.pointerId;this.lx=e.clientX;this.ly=e.clientY});
+  on(canvas,'pointerdown',e=>{soundUnlock();if(this.look!=null||this.paused||this.sleeping)return;canvas.setPointerCapture(e.pointerId);this.look=e.pointerId;this.lx=e.clientX;this.ly=e.clientY});
   on(canvas,'pointermove',e=>{if(e.pointerId!==this.look)return;this.yaw+=(e.clientX-this.lx)*.006;this.pitch=Math.max(-1.35,Math.min(1.35,this.pitch-(e.clientY-this.ly)*.005));this.lx=e.clientX;this.ly=e.clientY});
   const endPointer=['pointerup','pointercancel','lostpointercapture'];
-  for(const type of endPointer)on(canvas,type,e=>{if(type==='pointerup')this.phone?.pointerUp(e);else if(this.phone?.pointer?.id===e.pointerId)this.phone.pointer=null;if(e.pointerId===this.look)this.look=null});
+  for(const type of endPointer)on(canvas,type,e=>{if(e.pointerId===this.look)this.look=null});
   if(touch){const pad=this.pad=addText('');pad.className='pad';pad.innerHTML='<div></div>';
    const move=e=>{
     if(this.id!==e.pointerId)return;
@@ -312,7 +312,14 @@ export class BootScene extends Scene {
   this.festiveButton.title=on?'Christmas decorations on':'Christmas decorations off';
  }
  center(){this.ax=this.az=0;this.id=null;if(this.pad)this.pad.firstChild.style.transform='none'}
- release(){this.center();this.keys.clear();this.look=null;this.walker=null}
+ release(){
+  // Shared by travel, directories, vehicle changes, doors and focus loss.
+  this.phone?.hide();
+  const canvas=this.game?.renderer?.domElement;
+  if(this.id!=null&&this.pad?.hasPointerCapture(this.id))this.pad.releasePointerCapture(this.id);
+  if(this.look!=null&&canvas?.hasPointerCapture(this.look))canvas.releasePointerCapture(this.look);
+  this.center();this.keys.clear();this.look=null;this.walker=null;
+ }
  setSprint(on){
   this.sprinting=!!on;
   this.sprintButton?.setAttribute('aria-pressed',String(this.sprinting));
@@ -414,16 +421,19 @@ export class BootScene extends Scene {
    return true;
   }
   syncVenueMusic(place){
-   if(!place){venueMusicStop();this._venueId=null;return;}
+   if(!place||radioPhoneActive()){
+    if(this._venueId!=null)venueMusicStop();
+    this._venueId=null;return;
+   }
    if(place.id!==this._venueId){
     this._venueId=place.id;
+    venueMusicPlay(place.id);
     this.radioToast.show({kicker:'Speakers',text:VENUE_LABEL,duration:3200});
    }
    const speakers=place.kind==='room'?this.roomSpeakerWorld():speakersFor(place.id);
    const ear=this.interiors.active?this.interiors.cameraPosition():{x:this.x,y:this.y,z:-this.s};
    if(this.interiors.active)ear.y+=(this.interiors.active.spec.entry?.eye??1.66);
    else ear.y+=1.68;
-   venueMusicPlay(place.id);
    venueMusicHear(ear,speakers,{duck:this.npcChatter?.playing?.4:1,paused:document.hidden||!!this.sleeping});
   }
   roomSpeakerWorld(){
@@ -437,7 +447,6 @@ export class BootScene extends Scene {
    if(!station)return false;
    this.radioToast.show({kicker:'Radio',text:`Now tuned to ${station.label}`,duration:3200});
    this.radioLabel(station);
-   if(this.phone?.visible)this.phone.dirty=true;
    return true;
   }
   radioLabel(station=null){
@@ -714,6 +723,7 @@ export class BootScene extends Scene {
    if(tubeStop!=null&&tubeStop!==WEMBLEY_INDEX)return {label:JUB_STOPS[tubeStop]+' · Underground platforms',tubeStop};
  }
  interact(){
+  this.phone?.hide();
   if(this.west?.active)return this.west.action();
   if(this.underpass?.active)return this.underpass.action();
   if(this.bicycle.mounted||this.scooters.mounted||this.traffic.mounted||this.done)return;
@@ -838,6 +848,7 @@ export class BootScene extends Scene {
   }
   exitToBridgeRoad(){
    if(!this.interiors?.nearBridgeExit)return false;
+   this.phone?.hide();
    sound('doorInterior');
    this.tourMenu?.remove();this.tourMenu=null;this.lobbyView=null;
    const pose=this.interiors.leaveToBridgeRoad();
@@ -1152,15 +1163,15 @@ export class BootScene extends Scene {
    this._radioContext=radio;
    this.syncVenueMusic(venue);
    const radioKey=radio?(roomId||radio):null;
-   if(radio&&this.interiors?.origin)radioSpeaker({x:this.interiors.origin.x+1.6,y:1.15,z:this.interiors.origin.z,range:14});
-   else radioSpeaker(null);
    if(radioKey!==this._lastRadio){
+    const origin=this.interiors?.origin;
+    radioSpeaker(radio&&origin?{x:origin.x+1.6,y:1.15,z:origin.z,range:14}:null);
     this._lastRadio=radioKey;radioPlayback(radio,radioKey);
-    this.radioLabel(radioStation());
+    this.radioLabel(radioStation(radio));
     if(!radio && !venue)this.radioToast.hide();
    }
    const menuOpen=!!(this.teleport.isOpen||this.localMap.isOpen||this.tube.loungeOpen||this.presentation?.dialog.open||this.done);
-   this.radioButton.hidden=!radio||menuOpen||!!this.sleeping;
+   hide(this.radioButton,!radio||menuOpen||!!this.sleeping);
    const mounted=this.bicycle.mounted||this.scooters.mounted||this.traffic.mounted;
    this.tv??=television(this.game.camera,this.ctrl.signal);
    const watching=this.tv(dt,room?.group,menuOpen||mounted||this.sleeping||courtView,{weather:forecast,evening:this.evening});
