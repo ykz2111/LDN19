@@ -86,6 +86,7 @@ export class SceneManager {
       this.scene.dispose();
       disposeSceneGraph(this.scene.root);
     }
+    this._grabs = [];
     this.scene = new SceneClass(this, ...args);
     this.scene.create();
     this.applyQuality();
@@ -132,6 +133,14 @@ export class SceneManager {
     this.scene?.presentation?.sync();
   }
 
+  grabFrame({canvas=null,maxEdge=1600,then}) {
+    // Consume after world post-processing and before the hand-held overlay.
+    this._grabs ??= [];
+    if(this._grabs.length>2)return false;
+    this._grabs.push({canvas,maxEdge,then,scene:this.scene});
+    return true;
+  }
+
   run() {
     // The internal 3D resolution adapts the way a dynamic-resolution upscaler
     // does: it steps down when frames run long and recovers once there is
@@ -158,6 +167,19 @@ export class SceneManager {
         this.scene.preRender?.(this.renderer, this.camera);
         if (active) active.render(this.scene.root, this.camera, dt);
         else this.renderer.render(this.scene.root, this.camera);
+        if (!paused) {
+          const source=this.renderer.domElement;
+          for (const grab of this._grabs.splice(0)) {
+            if(grab.scene!==this.scene)continue;
+            const ratio=Math.min(1,grab.maxEdge/Math.max(source.width,source.height));
+            const output=grab.canvas||document.createElement('canvas');
+            const width=Math.max(1,Math.round(source.width*ratio)),height=Math.max(1,Math.round(source.height*ratio));
+            if(output.width!==width||output.height!==height){output.width=width;output.height=height;}
+            try{output.getContext('2d').drawImage(source,0,0,width,height);grab.then?.(output);}
+            catch(error){console.warn('Frame grab failed',error);grab.then?.(null);}
+          }
+          this.scene.renderOverlay?.(this.renderer,this.camera);
+        }
       }
 
       if (!paused && this.quality.sample(dt)) {

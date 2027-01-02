@@ -362,6 +362,7 @@ export class LocalMap {
       const p=mapPoint(x+w,s,map);
       return `<rect x="${p.x}" y="${p.y}" width="${w*map.scale}" height="${d*map.scale}" fill="#235783"/>`;
     }).join('') : '';
+    this.mapData={zone,streets,water,stops:this.destinations};
     this.minimap.district(zone,streets,water,this.destinations);
     const touch = this.touch;
     const district = estate ? 'Canary Wharf · '+(zone==='mall'?'B1':'E14') : river ? 'Thames Walk' : zone ? 'Marylebone · Zone 1' : 'Wembley Park · HA9';

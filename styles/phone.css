@@ -1,0 +1,19 @@
+#hud .phone-toggle {
+  position:absolute;
+  right: max(18px, env(safe-area-inset-right));
+  top: calc(243px + env(safe-area-inset-top));
+  width: 52px;
+  height: 52px;
+  background-color:#173654;
+  box-shadow:0 5px 18px #0007;
+  z-index:12;
+}
+#hud .phone-toggle[aria-pressed="true"] {background-color:#ad715b;}
+#hud .phone-toggle:focus-visible {outline:3px solid #f2c97c;outline-offset:3px;}
+#hud .phone-toggle[hidden] {display:none;}
+@media (max-height:560px) and (orientation:landscape) {
+  #hud .phone-toggle {top:calc(var(--top) + 56px);right:calc(var(--right) + 56px);width:44px;height:44px;}
+}
+@media (max-width:380px) and (orientation:portrait) {
+  #hud .phone-toggle {top:calc(238px + env(safe-area-inset-top));width:46px;height:46px;}
+}

@@ -63,6 +63,7 @@ export function shoppingMenu(scene) {
 
   function open() {
     if (scene.paused || scene.sleeping) return;
+    scene.phone?.hide();
     sync(true);
     if (button.hidden) return;
     scene.release();

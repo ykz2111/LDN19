@@ -154,10 +154,10 @@ export function tuesdayMode(scene){
  }
  function openMessages(){
   if(!day)return;
-  renderMessages();unread=0;sync();messages.showModal();closeMessages.button.focus({preventScroll:true});
+  scene.phone?.hide();renderMessages();unread=0;sync();messages.showModal();closeMessages.button.focus({preventScroll:true});
  }
  function open(){
-  fillForm(day?.plan||saved);
+  scene.phone?.hide();fillForm(day?.plan||saved);
   text(formStatus,day?'You are partway through a Tuesday. Starting again resets the day; Save details leaves this one unchanged.':'');
   startAction.caption.textContent=day?'Start a fresh Tuesday':'Start this Tuesday';
   dialog.showModal();
@@ -290,6 +290,8 @@ export function tuesdayMode(scene){
  return {
   get isOpen(){return dialog.open||messages.open;},
   get active(){return !!day;},
+  get messages(){return day?.messages.slice()||[];},
+  get time(){return day?clock(day.minute):null;},
   open,
   update,
   action:act,

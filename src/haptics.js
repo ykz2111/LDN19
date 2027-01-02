@@ -38,7 +38,9 @@ export const HAPTICS = {
 
   groupMessage: { events: [{ attackTime: 0.01, duration: 0.072, intensity: 0.4, releaseTime: 0.021, sharpness: 0.28, time: 0, type: 'continuous' }, { duration: 0.077, intensity: 0.32, releaseTime: 0.03, sharpness: 0.35, time: 0.148, type: 'continuous' }] },
 
-  doorCatch: { events: [{ intensity: 0.29, sharpness: 0.88, time: 0, type: 'transient' }, { intensity: 0.45, sharpness: 0.35, time: 0.058, type: 'transient' }] }
+  doorCatch: { events: [{ intensity: 0.29, sharpness: 0.88, time: 0, type: 'transient' }, { intensity: 0.45, sharpness: 0.35, time: 0.058, type: 'transient' }] },
+
+  shutter: { events: [{ intensity: 0.65, sharpness: 0.9, time: 0, type: 'transient' }, { intensity: 0.45, sharpness: 0.8, time: 0.09, type: 'transient' }] }
 };
 
 const channel =

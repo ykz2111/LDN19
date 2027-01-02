@@ -50,6 +50,7 @@ Additional standalone tools:
 | Bicycle / Shared E-Scooter / UK Car | `B` / `V` / `R` | Vehicle action buttons |
 | Tube Lounge & Radio | `K` (Tube) / `T` (Radio) | HUD toggles |
 | Quality / Presentation Menu | `Esc` | Pause / Settings button |
+| In-hand phone (Camera, Photos, Maps, Radio, Messages, Snake) | `H`; `1–6` apps, `Space` shutter, arrows in Snake | Phone button; tap the screen / swipe in Snake |
 
 ## Districts & Transport
 

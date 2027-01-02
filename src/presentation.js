@@ -55,6 +55,7 @@ export function presentation(scene) {
   dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});
   dialog.addEventListener('close',()=>scene.release());
   function open(){
+    scene.phone?.hide();
     scene.release();
     sync();
     dialog.showModal();

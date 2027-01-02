@@ -34,8 +34,30 @@ export const RADIO_STATIONS = [
 const byId = new Map(RADIO_STATIONS.map(s => [s.id, s]));
 const defaults = {
   common: 'ldn19', felda: 'ldn19', scape: 'ldn19', raffles: 'raffles',
-  boxpark: 'boxpark', market: 'market', station: 'travel', outlet: 'outlet', novotel: 'chill',
+  boxpark: 'boxpark', market: 'market', station: 'travel', outlet: 'outlet', novotel: 'chill', phone: 'ldn19',
 };
+let phoneActive = false;
+
+export function radioPhoneActive() { return phoneActive; }
+
+export function radioPhone(active) {
+  phoneActive = !!active;
+  if (phoneActive) speaker = null;
+  radioPlayback(baseRequested, baseLocation);
+  if (phoneActive) radioUnlock();
+  return phoneActive;
+}
+
+export function radioPhoneStation(id) {
+  if (!byId.has(id)) return false;
+  selection.set('phone', id);
+  phoneActive = true;
+  speaker = null;
+  radioPlayback(baseRequested, baseLocation);
+  radioUnlock();
+  void tune(true);
+  return true;
+}
 
 export function radioContext({ roomId = null, spec = null, inCourtyard = false,
   tubeMode = 'street', street = '' } = {}) {
@@ -50,9 +72,9 @@ export function radioContext({ roomId = null, spec = null, inCourtyard = false,
 const selection = new Map();
 const tails = new Set();
 const SWEEP = .6;
-let requested = null, location = null, session = null, speaker = null;
+let requested = null, location = null, baseRequested = null, baseLocation = null, session = null, speaker = null;
 
-export function radioSpeaker(position) { speaker = position || null; }
+export function radioSpeaker(position) { speaker = phoneActive ? null : position || null; }
 
 function stopSession(fade) {
   const old = session;
@@ -133,9 +155,13 @@ export function radioUnlock() {
 }
 
 export function radioPlayback(context, key = context) {
-  if (context === requested && key === location) return;
-  requested = context || null;
-  location = key || null;
+  baseRequested = context || null;
+  baseLocation = key || null;
+  const next = phoneActive ? 'phone' : baseRequested;
+  const nextKey = phoneActive ? 'phone' : baseLocation;
+  if (next === requested && nextKey === location) return;
+  requested = next;
+  location = nextKey;
   if (requested) void tune();
   else stopSession(.35);
 }
@@ -163,6 +189,7 @@ export function radioDispose() {
   stopSession(0);
   for (const voice of tails) voice.stop(0);
   tails.clear();
-  requested = location = speaker = null;
+  requested = location = baseRequested = baseLocation = speaker = null;
+  phoneActive = false;
   selection.clear();
 }
