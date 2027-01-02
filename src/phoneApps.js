@@ -4,7 +4,6 @@ import {forecasts} from './forecasts.js';
 import {registerIcons} from './icons.js';
 import {addButton,text,hide,label} from './hud.js';
 import {haptic} from './haptics.js';
-import {Minimap} from './minimap.js';
 
 const APPS=['Camera','Photos','Maps','Radio','Messages','Snake'];
 const symbols=['camera','images','map','radio','messages-square','gamepad-2'];
@@ -69,6 +68,8 @@ export function createPhoneApps(phone){
     endGesture();
     if(phone.app==='Camera'&&name!=='Camera')phone.setZoom(1);
     if(name!=='Photos')photoScroll=0;
+    if(phone.app==='Camera')phone.view.remove();
+    if(phone.app==='Maps')mini?.remove();
     phone.app=name;photoId=id;panel.replaceChildren();panel.dataset.app=name;
     active=null;
     switch(name){
@@ -86,6 +87,7 @@ export function createPhoneApps(phone){
   function reset(){
     endGesture();prefs.restore(scene.localMap);prefs=phoneSession();
     active=null;snake=null;snakeTime=0;photoId=null;photoScroll=0;
+    phone.view.remove();mini?.remove();
     phone.app='Home';panel.replaceChildren();hide(toast,true);noticeTime=0;
   }
   function loadWallpaper(){
@@ -227,14 +229,18 @@ export function createPhoneApps(phone){
     const list=part(panel,'div','phone-scroll');
     const area=part(list,'strong','phone-kicker');
     const map=part(list,'div','phone-map');
-    if(!mini)mini=new Minimap(map,scene.walls);else map.append(mini.canvas);
+    // Reuse the street map's already-rendered tile, including when a cached
+    // navigation module predates the handset. No second cartography pipeline.
+    mini??=document.createElement('canvas');map.append(mini);
+    const source=local.minimap.canvas;
+    if(mini.width!==source.width||mini.height!==source.height){mini.width=source.width;mini.height=source.height;}
+    const ctx=mini.getContext('2d',{alpha:false});
     const rows=part(list,'div','phone-places');
     const full=button(panel,'map','Open full map',()=>scene.setMapOpen(true),'phone-full-map');
     part(full,'span','','Full map');
-    let data,entries,elapsed=Infinity,x,s,target;
+    let stops,entries,elapsed=Infinity,x,s,target,lastPaint;
     function places(){
-      data=local.mapData;
-      mini.district(data.zone,data.streets,data.water,data.stops);
+      stops=local.destinations;
       text(area,local.zone==='river'?'Thames Walk':local.zone==='estate'||local.zone==='mall'?'Canary Wharf':local.zone?'Marylebone':'Wembley Park');
       rows.replaceChildren();
       const distance=item=>Math.hypot(item.x-local.player.x,item.s-local.player.s);
@@ -253,9 +259,11 @@ export function createPhoneApps(phone){
     }
     return {update(dt){
       elapsed+=dt;if(elapsed<.18)return;elapsed=0;
-      if(data!==local.mapData)places();
+      if(stops!==local.destinations)places();
       else if(target!==local.destination||Math.abs(x-local.player.x)+Math.abs(s-local.player.s)>.6)sync();
-      mini.update(local.player,local.route,null);
+      // Outside, syncNavigation draws the map. Indoors its HUD is just an icon.
+      if(scene.interiors.active)local.minimap.update(local.player,local.route,null);
+      if(lastPaint!==local.minimap.next){ctx.drawImage(source,0,0);lastPaint=local.minimap.next;}
     }};
   }
   function radio(){

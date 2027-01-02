@@ -24,7 +24,7 @@
   #hud:has(.phone-toggle[aria-pressed="true"]) .local-map-toggle canvas { display:none; }
   #hud:has(.phone-toggle:not([hidden])) .radio-toggle { left:auto;right:var(--right);top:calc(var(--top) + 270px);width:46px;height:46px; }
   #hud:has(.phone-toggle[aria-pressed="true"]) .tuesday-messages-toggle { left:auto;right:var(--right);top:calc(var(--top) + 324px);width:46px;height:46px; }
-  #hud:has(.phone-toggle[aria-pressed="true"]) .sprint-action { bottom:calc(var(--base) + 68px);left:calc(var(--left) + 130px); }
+  #hud:has(.phone-toggle[aria-pressed="true"]) .sprint-action { bottom:calc(var(--base) + 86px);left:calc(var(--left) + 130px);width:46px;height:46px; }
   #hud:has(.phone-toggle[aria-pressed="true"]) .route { max-height:96px;overflow:hidden; }
 }
 @media (max-height:560px) and (orientation:landscape) {
@@ -109,7 +109,7 @@
 .phone-finder canvas,.phone-photo img { position:absolute;width:100%;height:100%;object-fit:contain; }
 #hud .phone-focus { position:absolute;inset:0;width:100%;height:100%;background-color:transparent; }
 .phone-focus i { position:absolute;transform:translate(-50%,-50%);width:32px;height:32px; }
-.phone-finder.grid .phone-focus { background:linear-gradient(90deg,transparent 33%,#fff5 33% 33.4%,transparent 33.4% 66.6%,#fff5 66.6% 67%,transparent 67%),linear-gradient(transparent 33%,#fff5 33% 33.4%,transparent 33.4% 66.6%,#fff5 66.6% 67%,transparent 67%); }
+#hud .phone-finder.grid .phone-focus { background-size:100% 100%;background-image:linear-gradient(90deg,transparent 33%,#fff5 33% 33.4%,transparent 33.4% 66.6%,#fff5 66.6% 67%,transparent 67%),linear-gradient(transparent 33%,#fff5 33% 33.4%,transparent 33.4% 66.6%,#fff5 66.6% 67%,transparent 67%); }
 .phone-camera-keys,.phone-filters { display:grid;align-items:center;justify-items:center;grid-template-columns:1fr 1.3fr 1fr;gap:6px; }
 .phone-filters { grid-column:1/-1;width:100%;color:var(--signal); }
 #hud .phone-shutter { width:62px;height:62px;border-radius:50%;background-color:#b7193c;background-size:32px;border:3px solid var(--paper); }
@@ -134,6 +134,9 @@
 .phone-glass.compact .phone-location time { font-size:min(14cqh,20cqw); }
 .phone-glass.compact .phone-tile i { width:min(16cqh,21cqw);height:min(16cqh,21cqw); }
 #hud .phone-glass.compact .phone-shutter { width:46px;height:46px;background-size:24px; }
-#hud .phone-glass.compact .phone-actions .phone-key { padding:0;background-position:center; }
-.phone-glass.compact .phone-actions span { display:none; }
+@container (max-width:235px) {
+  #hud .phone-actions .phone-key { padding:0;background-position:center; }
+  .phone-actions span { display:none; }
+}
+#hud .phone-glass.compact .phone-dpad { gap:3px; }
 .phone-glass.compact .phone-meta { font-size:11px; }

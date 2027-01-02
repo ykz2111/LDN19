@@ -174,7 +174,7 @@ assert.deepEqual(order, ['chill', 'bbc1', 'bbc4', 'capital', 'ldn19', 'raffles',
 // A phone on the same station still needs a non-positional session. Repeating
 // the same command must not restart it; changes below it belong to the shop.
 radio.radioPhoneStation('travel');
-await setImmediate(); ctx.advance(1); radio.radioUpdate();
+await setImmediate(); ctx.advance(ctx.currentTime+1); radio.radioUpdate();
 const playing = ctx.sources.length;
 radio.radioPhoneStation('travel'); radio.radioUnlock(); radio.radioUpdate();
 assert.equal(ctx.sources.length,playing);
@@ -213,7 +213,7 @@ await setImmediate(); assert.deepEqual(heard, []);
 chatter.update(6, area);
 await setImmediate(); assert.deepEqual(heard, [lines[0].speaker]);
 assert.equal(audio.busGain('radio'), .4);
-ctx.advance(10.4); chatter.update(.1, area); await setImmediate();
+ctx.advance(ctx.currentTime+5.5); chatter.update(.1, area); await setImmediate();
 assert.deepEqual(heard, lines.map(l => l.speaker));
 await audio.playPA(['gap']);
 assert.equal(chatter.playing, false);

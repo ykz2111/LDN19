@@ -402,6 +402,9 @@ export class BootScene extends Scene {
    if(destination.type==='street'){
     this.upperBridge=false;this.x=destination.x;this.s=destination.s;this.y=atWharf(this.s)?0:this.groundAt(this.x,this.s);this.v=0;
     this.yaw=destination.yaw||0;this.pitch=0.02;this.bob=0;this.release();
+    // District culling and streaming run before the walking camera tick. Seed
+    // them at the arrival point, not at the last frame's street or interior.
+    this.game.camera.position.set(this.x,this.y+1.68,-this.s);
     this.tube.update(0,0,0);
     return true;
    }
@@ -824,6 +827,7 @@ export class BootScene extends Scene {
   }
   enterAccommodationRoom(id=this.interiors?.roomTour,courtDoor=null){
    if(this.done||this.bicycle.mounted||this.scooters.mounted||this.traffic.mounted||this.localMap?.isOpen||!id||(this.interiors?.inCourtyard&&!courtDoor))return false;
+   this.phone?.hide();
    const yaw=this.interiors.enterSuite(id,courtDoor,{yaw:this.yaw,pitch:this.pitch});if(yaw==null)return false;
    if(this.tourMenu)this.tourMenu.hidden=true;
    this.yaw=yaw;this.pitch=this.interiors.active.spec.entry.pitch;this.bob=0;this.release();
@@ -866,6 +870,7 @@ export class BootScene extends Scene {
    return true;
   }
   leaveAccommodationRoom(){
+   this.phone?.hide();
    const pose=this.interiors.leaveSuite();if(!pose)return false;
    this.suiteReturn.hidden=true;
    sound('doorInterior');
@@ -1272,7 +1277,8 @@ export class BootScene extends Scene {
    }
    if(this.doorButton){
     hide(this.doorButton,!!spec.suite&&!action);
-    this.doorButton.style.backgroundImage=leaf?'var(--icon-door-open)':'var(--icon-log-out)';
+    const icon=leaf?'var(--icon-door-open)':'var(--icon-log-out)';
+    if(this.doorButton.style.backgroundImage!==icon)this.doorButton.style.backgroundImage=icon;
     label(this.doorButton,action||(inCourt?'Return to the street':'Leave building'));
    }
    return;
@@ -1363,7 +1369,7 @@ export class BootScene extends Scene {
     const place=door.address?`${door.label} · ${door.address}`:door.label;
     prompt=this.touch?`Enter ${place}`:`F · Enter ${place}`;
     if(this.doorButton){
-     this.doorButton.style.backgroundImage='var(--icon-door-open)';
+     if(this.doorButton.style.backgroundImage!=='var(--icon-door-open)')this.doorButton.style.backgroundImage='var(--icon-door-open)';
      label(this.doorButton,`Enter ${door.label}`);
     }
    }

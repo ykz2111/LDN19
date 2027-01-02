@@ -161,7 +161,8 @@ export class InHandPhone {
       try{shutterSound();}catch{/* Muted or unavailable Web Audio must not block capture. */}
       this.shot??=document.createElement('canvas');this.thumb??=document.createElement('canvas');
       const canvas=await new Promise(resolve=>{
-        if(!this.game.grabFrame({canvas:this.shot,maxEdge:1600,then:resolve}))resolve(null);
+        const cancelled=()=>!this.visible||this.session!==session||this.app!=='Camera';
+        if(!this.game.grabFrame({canvas:this.shot,maxEdge:1600,then:resolve,cancelled}))resolve(null);
       });
       if(this.disposed)return;
       applyLook(canvas,filter);
@@ -231,7 +232,7 @@ export class InHandPhone {
     if(this.raise<1){this.raise=Math.min(1,this.raise+dt*5);this.pose();}
     if(this.profile!==this.game.quality.profile)this.syncTexture();
     this.apps.update(dt);
-    if(this.wallpaperDirty){
+    if(this.wallpaperDirty&&this.app==='Home'){
       drawWallpaper(this.screen,this.scene,this.apps.wallpaper);
       this.texture.needsUpdate=true;this.wallpaperDirty=false;
     }

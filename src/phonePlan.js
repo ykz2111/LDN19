@@ -58,10 +58,10 @@ export function phoneSession() {
 // Let the short layout grow wider rather than shrinking buttons below 44px.
 export function phoneLayout(w,h,{left,right,top,bottom}) {
   const wide=w>h, edge=wide&&h<=560?10:Math.max(12,Math.min(28,w*.022));
-  const rail=edge+(wide || w>600 ? 128 : 72);
+  const rail=edge+(wide || w>600 ? 148 : 72);
   const room=h-top-bottom;
-  const upper=wide?20:room<580?98:120;
-  const lower=wide?18:158;
+  const upper=wide?32:room<580?114:138;
+  const lower=wide?34:176;
   const usable=Math.max(210,room-upper-lower);
   const width=Math.floor(Math.min(318,w-left-right-rail-16,Math.max(204,usable*.51)));
   const height=Math.floor(Math.min(usable,width*2.08));
